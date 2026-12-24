@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>default_anim.png — Realistic 2D Soulslike IK Rig + PvP Matchmaking</title>
+<title>default_anim.png — 2D Soulslike 1v1 Fighter + P2P Matchmaking (v3.1)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -120,20 +120,46 @@
   /* Centered Top PvP Matchmaking Bar */
   .pvp-bar {
     position: fixed;
-    top: 14px;
+    top: 12px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 10px;
-    background: rgba(14, 14, 20, 0.92);
-    border: 1px solid #52483c;
-    border-radius: 5px;
+    gap: 8px;
+    background: rgba(14, 14, 20, 0.95);
+    border: 1px solid #5c5042;
+    border-radius: 6px;
     padding: 6px 12px;
     z-index: 25;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(6px);
+    max-width: 97vw;
+    flex-wrap: wrap;
+    justify-content: center;
   }
+  .build-tag {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: #1b2232;
+    border: 1px solid #4c648f;
+    color: #9ec5ff;
+    font-family: monospace;
+    white-space: nowrap;
+  }
+  .conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6c727f;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.6);
+    flex-shrink: 0;
+  }
+  .conn-dot.searching { background: #ffd166; box-shadow: 0 0 8px rgba(255, 209, 102, 0.85); }
+  .conn-dot.matched { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.95); }
+  .conn-dot.error { background: #ff595e; box-shadow: 0 0 8px rgba(255, 89, 94, 0.9); }
   .pvp-pill {
     font-size: 11px;
     font-weight: 700;
@@ -148,6 +174,16 @@
   .pvp-pill.searching { color: #ffd166; border-color: #b88b2a; background: rgba(66, 48, 12, 0.7); }
   .pvp-pill.matched { color: #7ef29d; border-color: #2f8f4e; background: rgba(16, 56, 28, 0.75); }
   .pvp-pill.error { color: #ff7b7b; border-color: #9e2b2b; background: rgba(68, 16, 16, 0.75); }
+  .pvp-diag {
+    font-size: 10.5px;
+    font-family: monospace;
+    color: #b8aa96;
+    background: rgba(10, 11, 16, 0.8);
+    border: 1px solid #35302a;
+    border-radius: 3px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
   .pvp-sub {
     font-size: 11px;
     color: #9d907e;
@@ -175,7 +211,7 @@
 
   .hud-top-right {
     position: fixed;
-    top: 58px;
+    top: 62px;
     right: 18px;
     display: flex;
     flex-wrap: wrap;
@@ -203,7 +239,7 @@
 
   .panel {
     position: fixed;
-    top: 102px;
+    top: 106px;
     right: 18px;
     width: 310px;
     max-height: calc(100vh - 180px);
@@ -240,7 +276,7 @@
 
   .status-banner {
     position: fixed;
-    top: 66px;
+    top: 72px;
     left: 20px;
     background: rgba(25, 20, 18, 0.92);
     border: 1px solid #8a5a3c;
@@ -375,7 +411,10 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
+  <span class="build-tag" id="buildTag">v3.1-1V1</span>
+  <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
+  <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
   <button class="btn pvp-find" id="btnPvpMatch">Find Match</button>
   <button class="btn" id="btnPvpHost">Host Match</button>
   <button class="btn" id="btnPvpJoin">Join Server</button>
@@ -383,7 +422,7 @@
     <input class="pvp-code-input" id="pvpCodeInput" maxlength="4" placeholder="CODE">
     <button class="btn pvp-find" id="btnPvpCodeConfirm">Create</button>
   </div>
-  <span class="pvp-sub" id="pvpSub">PeerJS P2P (no config needed)</span>
+  <span class="pvp-sub" id="pvpSub">1v1 P2P Arena</span>
 </div>
 
 <div class="status-banner" id="statusBanner">
@@ -463,6 +502,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
+  const BUILD_VERSION = 'v3.1-1V1';
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
@@ -684,7 +724,7 @@ if (typeof Peer === 'undefined') {
   window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files?.[0]) loadFileAsImage(e.dataTransfer.files[0], processDefaultAnim); });
 
   // =========================================================================
-  // 2. BIOMECHANICAL 2-BONE IK & FULL SOULSLIKE ANIMATIONS
+  // 2. BIOMECHANICAL 2-BONE IK & FULL SOULSLIKE 1V1 ANIMATIONS
   // =========================================================================
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1147,7 +1187,7 @@ if (typeof Peer === 'undefined') {
   }
 
   // =========================================================================
-  // 4. ARENA, DUMMY TOGGLE & BATTLE-BROS-STYLE P2P MATCHMAKING + SYNC
+  // 4. 1V1 ARENA, DUMMY TOGGLE & P2P MATCHMAKING + TELEMETRY
   // =========================================================================
   let W = window.innerWidth, H = window.innerHeight, groundY = Math.round(H * 0.78), dpr = 1;
 
@@ -1168,7 +1208,6 @@ if (typeof Peer === 'undefined') {
     gear: { head: 'bandana', shield: 'buckler', weight: 'medium' }
   };
 
-  // Snapshot history for rollback-lite hit/position reconciliation
   const localHistory = [];
   const pvp = {
     mode: 'idle', // idle | searching | hosting | matched | error
@@ -1181,13 +1220,15 @@ if (typeof Peer === 'undefined') {
     lastRemoteSeq: 0,
     lastSyncSend: 0,
     remoteSeenAt: 0,
+    rxCount: 0,
+    pingMs: null,
     peer: null,
     conn: null,
     mmTimer: null,
     mmHeartbeat: null,
     remote: {
       x: 780, y: groundY, tx: 780, ty: groundY, vx: 0, vy: 0,
-      facing: -1, hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0,
+      facing: -1, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0,
       gear: { head: 'bandana', shield: 'buckler', weight: 'medium' }
     }
   };
@@ -1209,7 +1250,9 @@ if (typeof Peer === 'undefined') {
   const pvpCodeBox = document.getElementById('pvpCodeBox');
   const pvpCodeInput = document.getElementById('pvpCodeInput');
   const btnPvpCodeConfirm = document.getElementById('btnPvpCodeConfirm');
+  const pvpConnDot = document.getElementById('pvpConnDot');
   const pvpStatusPill = document.getElementById('pvpStatusPill');
+  const pvpDiag = document.getElementById('pvpDiag');
   const pvpSub = document.getElementById('pvpSub');
 
   let codeActionMode = null;
@@ -1237,18 +1280,27 @@ if (typeof Peer === 'undefined') {
     btnDummy.classList.toggle('active', !enemy.enabled);
   }
 
+  function updatePvpDiag() {
+    const linked = Boolean(pvp.conn && pvp.conn.open);
+    const linkLabel = linked ? `CONNECTED (${(pvp.role || 'P?').toUpperCase()})` : (pvp.mode === 'hosting' ? 'WAITING' : pvp.mode === 'searching' ? 'SCANNING' : 'OFF');
+    const pingText = pvp.pingMs !== null ? `${pvp.pingMs}ms` : '--';
+    pvpDiag.textContent = `LINK: ${linkLabel} | RX: ${pvp.rxCount} | PING: ${pingText}`;
+  }
+
   function setPvpUi(mode, text, sub) {
     pvp.mode = mode;
     pvpStatusPill.textContent = text;
     pvpStatusPill.className = 'pvp-pill' + (mode === 'searching' || mode === 'hosting' ? ' searching' : mode === 'matched' ? ' matched' : mode === 'error' ? ' error' : '');
+    pvpConnDot.className = 'conn-dot' + (mode === 'searching' || mode === 'hosting' ? ' searching' : mode === 'matched' ? ' matched' : mode === 'error' ? ' error' : '');
     if (sub) pvpSub.textContent = sub;
     if (mode === 'idle' || mode === 'error') { btnPvpMatch.textContent = 'Find Match'; btnPvpMatch.className = 'btn pvp-find'; }
     else if (mode === 'searching' || mode === 'hosting') { btnPvpMatch.textContent = 'Cancel'; btnPvpMatch.className = 'btn pvp-cancel'; }
     else { btnPvpMatch.textContent = 'Leave Match'; btnPvpMatch.className = 'btn pvp-cancel'; }
     syncDummyUi();
+    updatePvpDiag();
   }
 
-  setPvpUi('idle', 'PVP: IDLE', 'PeerJS P2P (no config needed)');
+  setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
 
   function leavePvpMatch() {
     pvp.generation++;
@@ -1257,9 +1309,10 @@ if (typeof Peer === 'undefined') {
     if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} pvp.conn = null; }
     if (pvp.peer && !pvp.peer.destroyed) { try { pvp.peer.destroy(); } catch (_) {} pvp.peer = null; }
     pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
+    pvp.rxCount = 0; pvp.pingMs = null;
     localHistory.length = 0;
     setCodePrompt(null);
-    setPvpUi('idle', 'PVP: IDLE', 'PeerJS P2P (no config needed)');
+    setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
   }
 
   function sendPvpPacket(packet) {
@@ -1270,22 +1323,11 @@ if (typeof Peer === 'undefined') {
   }
 
   function recordLocalSnapshot(now) {
-    localHistory.push({
-      t: now,
-      x: player.x,
-      y: player.y,
-      vx: player.vx,
-      vy: player.vy,
-      hp: player.hp,
-      state: player.state,
-      stateTime: player.stateTime
-    });
+    localHistory.push({ t: now, x: player.x, y: player.y, vx: player.vx, vy: player.vy, hp: player.hp, state: player.state, stateTime: player.stateTime });
     if (localHistory.length > 90) localHistory.shift();
   }
 
   function buildStatePacket() {
-    // Normalize X across [0..1] and Y as ground-relative offset (0 when grounded)
-    // so mismatched aspect ratios/window heights never put the friend 50ft in the air.
     const groundDelta = Math.min(0, player.y - groundY);
     return {
       type: 'state',
@@ -1311,7 +1353,6 @@ if (typeof Peer === 'undefined') {
     const mappedX = typeof s.nx === 'number'
       ? clamp(70 + s.nx * Math.max(1, W - 140), 70, W - 70)
       : clamp(s.x ?? r.tx, 70, W - 70);
-    // Always anchor remote Y to local groundY + grounded offset (clamped >= 0 so never above ground)
     const rawGy = typeof s.gy === 'number' ? s.gy : 0;
     const clampedGy = s.onGround ? 0 : clamp(rawGy, -Math.min(360, groundY - 80), 0);
     const mappedY = groundY + clampedGy;
@@ -1337,7 +1378,25 @@ if (typeof Peer === 'undefined') {
   function handlePvpPacket(msg) {
     if (!msg || msg.sender === pvp.clientId) return;
     if (msg.matchId && pvp.matchId && msg.matchId !== pvp.matchId) return;
+    pvp.rxCount++;
+    if (typeof msg.sentAt === 'number') {
+      pvp.pingMs = Math.max(1, Math.min(999, Math.round(Date.now() - msg.sentAt)));
+    }
+    updatePvpDiag();
 
+    if (msg.type === 'ping') {
+      sendPvpPacket({ type: 'pong', echoSentAt: msg.sentAt });
+      return;
+    }
+    if (msg.type === 'pong' && typeof msg.echoSentAt === 'number') {
+      pvp.pingMs = Math.max(1, Math.min(999, Math.round(Date.now() - msg.echoSentAt)));
+      updatePvpDiag();
+      return;
+    }
+    if (msg.type === 'hello' && msg.state) {
+      applyRemoteState(msg.state, true);
+      return;
+    }
     if (msg.type === 'state' && msg.state) {
       applyRemoteState(msg.state, false);
     } else if (msg.type === 'event' && msg.event) {
@@ -1349,8 +1408,6 @@ if (typeof Peer === 'undefined') {
       if (ev.kind === 'hit') {
         const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
         if (player.invuln > 0) return;
-        // Rollback-lite check: if the attacker claims a hit, verify against recent local history
-        // within a generous 220ms window so laggy parries/blocks still feel fair.
         const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
         if (player.state === 'parry') {
           hitstop = 0.10; shake = 8;
@@ -1394,6 +1451,8 @@ if (typeof Peer === 'undefined') {
     pvp.conn = conn;
     pvp.role = role;
     pvp.remoteSeenAt = 0;
+    pvp.rxCount = 0;
+    pvp.pingMs = null;
 
     const myX = role === 'p2' ? Math.round(W * 0.72) : Math.round(W * 0.28);
     const oppX = role === 'p2' ? Math.round(W * 0.28) : Math.round(W * 0.72);
@@ -1407,17 +1466,23 @@ if (typeof Peer === 'undefined') {
     pvp.remote.facing = role === 'p2' ? 1 : -1;
     pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0;
 
-    const sendHelloState = () => {
+    const sendHello = () => {
       if (gen !== pvp.generation || !conn.open) return;
-      sendPvpPacket(buildStatePacket());
+      sendPvpPacket({ type: 'hello', role, state: buildStatePacket().state });
     };
 
     conn.on('open', () => {
       if (gen !== pvp.generation) return;
+      pvp.mode = 'matched';
       setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub);
-      sendHelloState();
-      setTimeout(sendHelloState, 120);
-      pvp.mmHeartbeat = setInterval(sendHelloState, 1200);
+      sendHello();
+      setTimeout(sendHello, 250);
+      setTimeout(sendHello, 1000);
+      pvp.mmHeartbeat = setInterval(() => {
+        if (gen !== pvp.generation || !conn.open) return;
+        sendPvpPacket({ type: 'ping' });
+        sendPvpPacket(buildStatePacket());
+      }, 1200);
     });
     conn.on('data', msg => {
       if (gen !== pvp.generation) return;
@@ -1519,13 +1584,12 @@ if (typeof Peer === 'undefined') {
     leavePvpMatch();
     const gen = pvp.generation;
     setCodePrompt(null);
-    setPvpUi('searching', 'PVP: SEARCHING...', 'Scanning matchmaking pools...');
+    setPvpUi('searching', 'PVP: SEARCHING...', 'Scanning 1v1 matchmaking pools...');
 
     const epoch = Math.floor(Date.now() / (5 * 60 * 1000));
     const pools = [0, 1, 2, 3, 4, 5].map(i => `SOULSLIKE_MM_${epoch}_P${i}`);
     let idx = 0;
 
-    // Dedicated client peer for probing pools so we never overwrite an active host peer
     const probePeer = new Peer(PEER_CONFIG);
     pvp.peer = probePeer;
 
@@ -1635,7 +1699,7 @@ if (typeof Peer === 'undefined') {
   syncDummyUi();
 
   // =========================================================================
-  // 5. GAMEPLAY LOOP, COMBAT & UI
+  // 5. 1V1 GAMEPLAY LOOP, COMBAT & UI
   // =========================================================================
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
@@ -1661,14 +1725,14 @@ if (typeof Peer === 'undefined') {
     player.hp = 0; startAction(player, 'death'); player.vx = -player.facing * 120;
     hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
     deathOverlay.classList.add('show');
-    if (pvp.mode === 'matched') sendPvpPacket(buildStatePacket());
+    if (pvp.conn && pvp.conn.open) sendPvpPacket(buildStatePacket());
   }
   function respawnPlayer() {
     player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5;
     player.exhausted = false; player.sprintLocked = false; player.x = pvp.role === 'p2' ? Math.round(W * 0.72) : Math.round(W * 0.28);
     player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
-    if (pvp.mode === 'matched') {
+    if (pvp.conn && pvp.conn.open) {
       sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'respawn' } });
       sendPvpPacket(buildStatePacket());
     }
@@ -1843,9 +1907,8 @@ if (typeof Peer === 'undefined') {
     } else enemy.y = groundY;
   }
 
-  function checkCombatHits(pPose, ePose) {
-    const inPvp = pvp.mode === 'matched';
-    if (inPvp) {
+  function checkCombatHits(pPose, ePose, hasPvpConn) {
+    if (hasPvpConn) {
       const dist = Math.abs(player.x - pvp.remote.x);
       if (pvp.remote.hp > 0 && pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(pvp.remote.x - player.x) === player.facing) {
         player.hitApplied = true;
@@ -1993,7 +2056,9 @@ if (typeof Peer === 'undefined') {
     lastT = now;
 
     let pPose, ePose = null;
-    const inPvp = pvp.mode === 'matched';
+    const hasPvpConn = Boolean(pvp.conn && pvp.conn.open);
+    const inPvp = hasPvpConn || pvp.mode === 'matched';
+
     if (hitstop > 0) {
       hitstop -= rawDt;
       pPose = computePoseForCharacter(player, 0, inspectAnim, inspectTime);
@@ -2007,7 +2072,7 @@ if (typeof Peer === 'undefined') {
       } else {
         updatePlayer(dt);
         if (inPvp) recordLocalSnapshot(now);
-        if (inPvp) {
+        if (hasPvpConn) {
           pvp.remote.x = lerp(pvp.remote.x, pvp.remote.tx, Math.min(1, rawDt * 18));
           pvp.remote.y = clamp(lerp(pvp.remote.y, pvp.remote.ty, Math.min(1, rawDt * 18)), 80, groundY);
           pvp.remote.stateTime += dt;
@@ -2021,7 +2086,7 @@ if (typeof Peer === 'undefined') {
           ePose = computePoseForCharacter(enemy, dt);
         }
         pPose = computePoseForCharacter(player, dt);
-        checkCombatHits(pPose, ePose);
+        checkCombatHits(pPose, ePose, hasPvpConn);
       }
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 520 * dt; pt.life -= dt;
@@ -2035,14 +2100,17 @@ if (typeof Peer === 'undefined') {
     drawBackdrop();
 
     if (!inspectAnim && ePose) {
-      const opp = inPvp ? pvp.remote : enemy;
-      const oppFresh = !inPvp || (performance.now() - pvp.remoteSeenAt < 6000);
-      if (oppFresh) {
-        renderCharacter(opp, ePose, debugMode, groundY);
-        if (opp.hp > 0) {
-          ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7);
-          ctx.fillStyle = inPvp ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5);
-        }
+      const opp = hasPvpConn ? pvp.remote : enemy;
+      renderCharacter(opp, ePose, debugMode, groundY);
+      if (opp.hp > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7);
+        ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5);
+      }
+      if (hasPvpConn && (now - pvp.remoteSeenAt > 2000)) {
+        ctx.font = '700 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('SYNCING...', opp.x, opp.y - 190);
       }
     }
     renderCharacter(player, pPose, debugMode, groundY);
