@@ -1173,9 +1173,12 @@ if (typeof Peer === 'undefined') {
     eventSeq: 0,
     lastRemoteSeq: 0,
     lastSyncSend: 0,
+    remoteSeenAt: 0,
     peer: null,
     conn: null,
     mmTimer: null,
+    mmHeartbeat: null,
+    mmSlot: 0,
     remote: { x: 780, y: groundY, tx: 780, ty: groundY, facing: -1, hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0, gear: { head: 'bandana', shield: 'buckler', weight: 'medium' } }
   };
 
@@ -1239,9 +1242,10 @@ if (typeof Peer === 'undefined') {
 
   function leavePvpMatch() {
     if (pvp.mmTimer) { clearTimeout(pvp.mmTimer); pvp.mmTimer = null; }
+    if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; }
     if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} pvp.conn = null; }
     if (pvp.peer && !pvp.peer.destroyed) { try { pvp.peer.destroy(); } catch (_) {} pvp.peer = null; }
-    pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.lastRemoteSeq = 0;
+    pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
     setCodePrompt(null);
     setPvpUi('idle', 'PVP: IDLE', 'PeerJS P2P (no config needed)');
   }
@@ -1260,8 +1264,13 @@ if (typeof Peer === 'undefined') {
     if (msg.type === 'state' && msg.state) {
       const s = msg.state;
       const r = pvp.remote;
-      r.tx = typeof s.x === 'number' ? s.x : r.tx;
-      r.ty = typeof s.y === 'number' ? s.y : r.ty;
+      const hasNorm = typeof s.nx === 'number' && typeof s.ny === 'number';
+      const mappedX = hasNorm ? clamp(s.nx * W, 70, W - 70) : clamp(s.x ?? r.tx, 70, W - 70);
+      const mappedY = hasNorm ? clamp(groundY + s.ny * H, 80, groundY + 4) : clamp(s.y ?? r.ty, 80, groundY + 4);
+      r.tx = mappedX;
+      r.ty = mappedY;
+      if (pvp.remoteSeenAt === 0) { r.x = mappedX; r.y = mappedY; }
+      pvp.remoteSeenAt = performance.now();
       if (typeof s.facing === 'number') r.facing = s.facing;
       if (typeof s.hp === 'number') r.hp = s.hp;
       if (typeof s.state === 'string') r.state = s.state;
@@ -1302,18 +1311,40 @@ if (typeof Peer === 'undefined') {
   }
 
   function bindPeerConn(conn, role, labelSub) {
+    if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; }
     if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} }
     pvp.conn = conn;
     pvp.role = role;
-    if (role === 'p2') {
-      player.x = W * 0.72; player.facing = -1;
-      pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
-    } else {
-      player.x = W * 0.28; player.facing = 1;
-      pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
-    }
+    pvp.remoteSeenAt = 0;
+    const myX = role === 'p2' ? W * 0.72 : W * 0.28;
+    const oppX = role === 'p2' ? W * 0.28 : W * 0.72;
+    player.x = myX; player.y = groundY; player.vy = 0; player.onGround = true;
+    player.facing = role === 'p2' ? -1 : 1;
+    pvp.remote.x = pvp.remote.tx = oppX;
+    pvp.remote.y = pvp.remote.ty = groundY;
+    pvp.remote.facing = role === 'p2' ? 1 : -1;
+
+    const sendHelloState = () => {
+      sendPvpPacket({
+        type: 'state',
+        matchId: pvp.matchId,
+        state: {
+          nx: player.x / Math.max(1, W),
+          ny: (player.y - groundY) / Math.max(1, H),
+          facing: player.facing,
+          hp: player.hp,
+          state: player.state,
+          stateTime: player.stateTime,
+          gaitPhase: player.gaitPhase,
+          gear: player.gear
+        }
+      });
+    };
+
     conn.on('open', () => {
       setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub);
+      sendHelloState();
+      setTimeout(sendHelloState, 120);
     });
     conn.on('data', msg => handlePvpPacket(msg));
     conn.on('close', () => {
@@ -1390,42 +1421,98 @@ if (typeof Peer === 'undefined') {
     }
     leavePvpMatch();
     setCodePrompt(null);
-    setPvpUi('searching', 'PVP: SEARCHING...', 'Claiming public lobby slot...');
+    setPvpUi('searching', 'PVP: SEARCHING...', 'Scanning public matchmaking pools...');
 
-    let lobbyIdx = 0;
-    const tryLobby = () => {
+    // Use a 5-minute UTC epoch bucket so both players target the same live pool,
+    // and probe existing hosts first before claiming a host slot.
+    const epoch = Math.floor(Date.now() / (5 * 60 * 1000));
+    const pools = [0, 1, 2, 3, 4, 5].map(i => `SOULSLIKE_MM_${epoch}_P${i}`);
+    let idx = 0;
+
+    const tryJoinPool = () => {
       if (pvp.mode !== 'searching') return;
-      const lobbyId = `SOULSLIKE_MM_L${lobbyIdx}`;
-      pvp.matchId = lobbyId;
-      const p = new Peer(lobbyId, PEER_CONFIG);
-      pvp.peer = p;
-      p.on('open', () => {
-        setPvpUi('hosting', `PVP: QUEUE L${lobbyIdx}`, 'Waiting for another player...');
-        p.on('connection', conn => bindPeerConn(conn, 'p1', `Matchmaking L${lobbyIdx}`));
+      if (idx >= pools.length) {
+        // No open host found: claim the first available pool slot as host.
+        idx = 0;
+        tryHostPool();
+        return;
+      }
+      const targetId = pools[idx];
+      pvp.matchId = targetId;
+      setPvpUi('searching', `PVP: SCAN ${idx + 1}/${pools.length}`, 'Checking for waiting opponent...');
+
+      const probe = new Peer(PEER_CONFIG);
+      pvp.peer = probe;
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (settled || pvp.mode !== 'searching') return;
+        settled = true;
+        try { probe.destroy(); } catch (_) {}
+        idx++;
+        pvp.mmTimer = setTimeout(tryJoinPool, 140);
+      }, 1300);
+
+      probe.on('open', () => {
+        const conn = probe.connect(targetId, { reliable: true });
+        conn.on('open', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          bindPeerConn(conn, 'p2', `Matched Pool ${idx}`);
+        });
+        conn.on('error', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          try { probe.destroy(); } catch (_) {}
+          idx++;
+          pvp.mmTimer = setTimeout(tryJoinPool, 140);
+        });
       });
-      p.on('error', err => {
-        const errType = err?.type || 'unknown';
-        if (errType === 'unavailable-id') {
-          try { p.destroy(); } catch (_) {}
-          const clientPeer = new Peer(PEER_CONFIG);
-          pvp.peer = clientPeer;
-          clientPeer.on('open', () => {
-            const conn = clientPeer.connect(lobbyId, { reliable: false });
-            bindPeerConn(conn, 'p2', `Matchmaking L${lobbyIdx}`);
-          });
-          clientPeer.on('error', cErr => {
-            if (lobbyIdx < 3) { lobbyIdx++; pvp.mmTimer = setTimeout(tryLobby, 350); }
-            else setPvpUi('error', `PVP: ${(cErr?.type || 'FULL').toUpperCase()}`, 'Try Find Match again');
-          });
-        } else if (lobbyIdx < 3) {
-          lobbyIdx++;
-          pvp.mmTimer = setTimeout(tryLobby, 350);
+      probe.on('error', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        try { probe.destroy(); } catch (_) {}
+        idx++;
+        pvp.mmTimer = setTimeout(tryJoinPool, 140);
+      });
+    };
+
+    const tryHostPool = () => {
+      if (pvp.mode !== 'searching') return;
+      if (idx >= pools.length) {
+        setPvpUi('error', 'PVP: POOLS BUSY', 'All matchmaking pools full — retry');
+        return;
+      }
+      const hostId = pools[idx];
+      pvp.matchId = hostId;
+      const hostPeer = new Peer(hostId, PEER_CONFIG);
+      pvp.peer = hostPeer;
+
+      hostPeer.on('open', () => {
+        setPvpUi('hosting', `PVP: QUEUE P${idx}`, 'Waiting for opponent to join...');
+        hostPeer.on('connection', conn => {
+          // Reject extra challengers if already in a match.
+          if (pvp.mode === 'matched' && pvp.conn && pvp.conn.open) {
+            try { conn.close(); } catch (_) {}
+            return;
+          }
+          bindPeerConn(conn, 'p1', `Matched Pool ${idx}`);
+        });
+      });
+      hostPeer.on('error', err => {
+        if (err?.type === 'unavailable-id') {
+          try { hostPeer.destroy(); } catch (_) {}
+          idx++;
+          pvp.mmTimer = setTimeout(tryHostPool, 140);
         } else {
-          setPvpUi('error', `PVP: ${errType.toUpperCase()}`, err?.message || 'Matchmaking failed');
+          setPvpUi('error', `PVP: ${(err?.type || 'ERR').toUpperCase()}`, err?.message || 'Host failed');
         }
       });
     };
-    tryLobby();
+
+    tryJoinPool();
   }
 
   window.addEventListener('beforeunload', () => {
@@ -1887,7 +1974,20 @@ if (typeof Peer === 'undefined') {
           ePose = computePoseForCharacter(pvp.remote, dt);
           if (now - pvp.lastSyncSend > 45) {
             pvp.lastSyncSend = now;
-            sendPvpPacket({ type: 'state', matchId: pvp.matchId, state: { x: player.x, y: player.y, facing: player.facing, hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear } });
+            sendPvpPacket({
+              type: 'state',
+              matchId: pvp.matchId,
+              state: {
+                nx: player.x / Math.max(1, W),
+                ny: (player.y - groundY) / Math.max(1, H),
+                facing: player.facing,
+                hp: player.hp,
+                state: player.state,
+                stateTime: player.stateTime,
+                gaitPhase: player.gaitPhase,
+                gear: player.gear
+              }
+            });
           }
         } else if (enemy.enabled) {
           updateEnemy(dt);
@@ -1909,10 +2009,13 @@ if (typeof Peer === 'undefined') {
 
     if (!inspectAnim && ePose) {
       const opp = inPvp ? pvp.remote : enemy;
-      renderCharacter(opp, ePose, debugMode);
-      if (opp.hp > 0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7);
-        ctx.fillStyle = inPvp ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5);
+      const oppFresh = !inPvp || (performance.now() - pvp.remoteSeenAt < 4000);
+      if (oppFresh) {
+        renderCharacter(opp, ePose, debugMode);
+        if (opp.hp > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7);
+          ctx.fillStyle = inPvp ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5);
+        }
       }
     }
     renderCharacter(player, pPose, debugMode);
