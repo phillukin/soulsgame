@@ -376,28 +376,10 @@
   <button class="btn" id="btnPvpHost">Host Match</button>
   <button class="btn" id="btnPvpJoin">Join Server</button>
   <div class="pvp-code-box" id="pvpCodeBox">
-    <input class="pvp-code-input" id="pvpCodeInput" maxlength="12" placeholder="CODE">
+    <input class="pvp-code-input" id="pvpCodeInput" maxlength="4" placeholder="CODE">
     <button class="btn pvp-find" id="btnPvpCodeConfirm">Create</button>
   </div>
-  <button class="btn" id="btnPvpConfig" title="Configure cloud matchmaking for GitHub Pages">Cloud Setup</button>
-  <span class="pvp-sub" id="pvpSub">Local-only (no cloud config)</span>
-</div>
-
-<div class="pvp-config-modal" id="pvpConfigModal">
-  <div class="pvp-config-card">
-    <h3>GitHub Pages Cross-Device Matchmaking</h3>
-    <p>
-      GitHub Pages has no backend server. Without a cloud database config, <b>Find Match</b> only pairs two tabs in the same browser.
-      Paste your Firebase web config JSON (with Anonymous Auth &amp; Firestore enabled) to match friends across devices.
-    </p>
-    <textarea id="pvpConfigInput" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
-    <div id="pvpConfigMsg" style="font-size:11px;color:#ffd166;min-height:16px;"></div>
-    <div class="pvp-config-actions">
-      <button class="btn" id="btnPvpClearCfg">Use Local Tabs Only</button>
-      <button class="btn" id="btnPvpCloseCfg">Cancel</button>
-      <button class="btn pvp-find" id="btnPvpSaveCfg">Save &amp; Connect</button>
-    </div>
-  </div>
+  <span class="pvp-sub" id="pvpSub">PeerJS P2P (no config needed)</span>
 </div>
 
 <div class="status-banner" id="statusBanner">
@@ -499,8 +481,8 @@ async function initFirebaseClient(cfg) {
   }
 }
 
-await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
-
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
 (() => {
   'use strict';
 
@@ -1209,18 +1191,27 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
   };
 
   const pvp = {
-    mode: 'idle', // idle | searching | matched | fallback | error
+    mode: 'idle', // idle | searching | hosting | matched | error
     role: null,   // p1 | p2
     matchId: null,
+    roomCode: '',
     clientId: 'p_' + Math.random().toString(36).slice(2, 10),
     eventSeq: 0,
     lastRemoteSeq: 0,
     lastSyncSend: 0,
-    channel: null,
-    unsubQueue: null,
-    unsubMatch: null,
-    queueDocRef: null,
+    peer: null,
+    conn: null,
+    mmTimer: null,
     remote: { x: 780, y: groundY, tx: 780, ty: groundY, facing: -1, hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0, gear: { head: 'bandana', shield: 'buckler', weight: 'medium' } }
+  };
+
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
   };
 
   const btnDummy = document.getElementById('btnDummy');
@@ -1230,10 +1221,6 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
   const pvpCodeBox = document.getElementById('pvpCodeBox');
   const pvpCodeInput = document.getElementById('pvpCodeInput');
   const btnPvpCodeConfirm = document.getElementById('btnPvpCodeConfirm');
-  const btnPvpConfig = document.getElementById('btnPvpConfig');
-  const pvpConfigModal = document.getElementById('pvpConfigModal');
-  const pvpConfigInput = document.getElementById('pvpConfigInput');
-  const pvpConfigMsg = document.getElementById('pvpConfigMsg');
   const pvpStatusPill = document.getElementById('pvpStatusPill');
   const pvpSub = document.getElementById('pvpSub');
 
@@ -1248,7 +1235,7 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
       return;
     }
     pvpCodeBox.classList.add('open');
-    pvpCodeInput.placeholder = mode === 'host' ? 'NEW CODE' : 'ENTER CODE';
+    pvpCodeInput.placeholder = mode === 'host' ? 'CODE' : 'ENTER';
     btnPvpCodeConfirm.textContent = mode === 'host' ? 'Create' : 'Join';
     btnPvpHost.classList.toggle('active', mode === 'host');
     btnPvpJoin.classList.toggle('active', mode === 'join');
@@ -1256,7 +1243,7 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
   }
 
   function syncDummyUi() {
-    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback' || pvp.mode === 'hosting';
+    const inPvp = pvp.mode === 'matched' || pvp.mode === 'hosting';
     btnDummy.style.display = inPvp ? 'none' : '';
     btnDummy.textContent = enemy.enabled ? 'Remove Dummy' : 'Spawn Dummy';
     btnDummy.classList.toggle('active', !enemy.enabled);
@@ -1265,299 +1252,208 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
   function setPvpUi(mode, text, sub) {
     pvp.mode = mode;
     pvpStatusPill.textContent = text;
-    pvpStatusPill.className = 'pvp-pill' + (mode === 'searching' || mode === 'hosting' ? ' searching' : mode === 'matched' ? ' matched' : mode === 'fallback' ? ' fallback' : mode === 'error' ? ' error' : '');
+    pvpStatusPill.className = 'pvp-pill' + (mode === 'searching' || mode === 'hosting' ? ' searching' : mode === 'matched' ? ' matched' : mode === 'error' ? ' error' : '');
     if (sub) pvpSub.textContent = sub;
-    if (mode === 'idle') { btnPvpMatch.textContent = 'Find Match'; btnPvpMatch.className = 'btn pvp-find'; }
+    if (mode === 'idle' || mode === 'error') { btnPvpMatch.textContent = 'Find Match'; btnPvpMatch.className = 'btn pvp-find'; }
     else if (mode === 'searching' || mode === 'hosting') { btnPvpMatch.textContent = 'Cancel'; btnPvpMatch.className = 'btn pvp-cancel'; }
     else { btnPvpMatch.textContent = 'Leave Match'; btnPvpMatch.className = 'btn pvp-cancel'; }
     syncDummyUi();
   }
 
-  if (firebaseInitError) {
-    setPvpUi('error', 'PVP: CLOUD ERR', firebaseInitError);
-  } else if (!firebaseApp) {
-    setPvpUi('idle', 'PVP: IDLE', 'Local-only (no cloud config)');
-  } else {
-    setPvpUi('idle', 'PVP: IDLE', 'Cloud queue ready');
+  setPvpUi('idle', 'PVP: IDLE', 'PeerJS P2P (no config needed)');
+
+  function leavePvpMatch() {
+    if (pvp.mmTimer) { clearTimeout(pvp.mmTimer); pvp.mmTimer = null; }
+    if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} pvp.conn = null; }
+    if (pvp.peer && !pvp.peer.destroyed) { try { pvp.peer.destroy(); } catch (_) {} pvp.peer = null; }
+    pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.lastRemoteSeq = 0;
+    setCodePrompt(null);
+    setPvpUi('idle', 'PVP: IDLE', 'PeerJS P2P (no config needed)');
   }
 
-  btnPvpConfig.addEventListener('click', () => {
-    pvpConfigMsg.textContent = firebaseInitError ? `Last error: ${firebaseInitError}` : '';
-    pvpConfigInput.value = window.PVP_FIREBASE_CONFIG ? JSON.stringify(window.PVP_FIREBASE_CONFIG, null, 2) : '';
-    pvpConfigModal.classList.add('open');
-  });
-  document.getElementById('btnPvpCloseCfg').addEventListener('click', () => pvpConfigModal.classList.remove('open'));
-  document.getElementById('btnPvpClearCfg').addEventListener('click', async () => {
-    leavePvpMatch();
-    window.PVP_FIREBASE_CONFIG = null;
-    await initFirebaseClient(null);
-    pvpConfigMsg.textContent = '';
-    pvpConfigModal.classList.remove('open');
-    setPvpUi('idle', 'PVP: IDLE', 'Local-only (no cloud config)');
-  });
-  document.getElementById('btnPvpSaveCfg').addEventListener('click', async () => {
+  function sendPvpPacket(packet) {
+    if (!packet || !pvp.conn || !pvp.conn.open) return;
     try {
-      const parsed = JSON.parse(pvpConfigInput.value.trim());
-      if (!parsed || !parsed.apiKey || !parsed.projectId) {
-        pvpConfigMsg.textContent = 'Config must include apiKey and projectId.';
-        return;
-      }
-      leavePvpMatch();
-      window.PVP_FIREBASE_CONFIG = parsed;
-      pvpConfigMsg.textContent = 'Connecting...';
-      await initFirebaseClient(parsed);
-      if (!firebaseApp) {
-        pvpConfigMsg.textContent = `Failed: ${firebaseInitError || 'check Auth/Firestore settings'}`;
-        return;
-      }
-      pvpConfigMsg.textContent = '';
-      pvpConfigModal.classList.remove('open');
-      setPvpUi('idle', 'PVP: IDLE', 'Cloud queue ready');
-    } catch (_) {
-      pvpConfigMsg.textContent = 'Invalid JSON. Paste the Firebase config object.';
-    }
-  });
-  function leavePvpMatch() {
-    if (pvp.unsubQueue) { pvp.unsubQueue(); pvp.unsubQueue = null; }
-    if (pvp.unsubMatch) { pvp.unsubMatch(); pvp.unsubMatch = null; }
-    if (pvp.heartbeatId) { clearInterval(pvp.heartbeatId); pvp.heartbeatId = null; }
-    if (pvp.queueDocRef && firebaseApp) {
-      firebaseApp.fs.deleteDoc(pvp.queueDocRef).catch(() => {});
-      pvp.queueDocRef = null;
-    }
-    if (pvp.channel) { pvp.channel.close(); pvp.channel = null; }
-    pvp.role = null;
-    pvp.matchId = null;
-    pvp.lastRemoteSeq = 0;
-    setCodePrompt(null);
-    setPvpUi('idle', 'PVP: IDLE', firebaseApp ? 'Cloud queue ready' : 'Local-only (no cloud config)');
+      pvp.conn.send({ ...packet, matchId: pvp.matchId, sender: pvp.clientId, role: pvp.role, sentAt: Date.now() });
+    } catch (_) {}
   }
-  function startSameBrowserFallback(customRoom = null, roleOverride = null) {
-    if (pvp.channel) pvp.channel.close();
-    const matchId = customRoom ? 'room_' + customRoom : 'local_pvp_arena';
-    const ch = new BroadcastChannel('soulslike_pvp_' + matchId);
-    pvp.channel = ch;
-    pvp.matchId = matchId;
-    pvp.role = roleOverride || 'p1';
-    if (pvp.role === 'p2') {
+
+  function handlePvpPacket(msg) {
+    if (!msg || msg.sender === pvp.clientId) return;
+    if (msg.matchId && pvp.matchId && msg.matchId !== pvp.matchId) return;
+
+    if (msg.type === 'state' && msg.state) {
+      const s = msg.state;
+      const r = pvp.remote;
+      r.tx = typeof s.x === 'number' ? s.x : r.tx;
+      r.ty = typeof s.y === 'number' ? s.y : r.ty;
+      if (typeof s.facing === 'number') r.facing = s.facing;
+      if (typeof s.hp === 'number') r.hp = s.hp;
+      if (typeof s.state === 'string') r.state = s.state;
+      if (typeof s.stateTime === 'number') r.stateTime = s.stateTime;
+      if (typeof s.gaitPhase === 'number') r.gaitPhase = s.gaitPhase;
+      if (s.gear) r.gear = s.gear;
+    } else if (msg.type === 'event' && msg.event) {
+      const ev = msg.event;
+      if (typeof ev.seq === 'number') {
+        if (ev.seq <= pvp.lastRemoteSeq) return;
+        pvp.lastRemoteSeq = ev.seq;
+      }
+      if (ev.kind === 'hit') {
+        const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
+        if (player.invuln > 0) return;
+        if (player.state === 'parry') {
+          hitstop = 0.10; shake = 8;
+          spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260);
+        } else if (player.state === 'block' && player.facing !== pvp.remote.facing) {
+          player.stamina = Math.max(0, player.stamina - Math.round(dmg * 0.8));
+          player.vx = pvp.remote.facing * 120;
+          hitstop = 0.04; shake = 4;
+          spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 14, 180);
+        } else {
+          player.hp = Math.max(0, player.hp - dmg);
+          if (player.hp <= 0) {
+            killPlayer();
+          } else {
+            startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light');
+            player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120);
+            hitstop = ev.heavy ? 0.065 : 0.035;
+            shake = ev.heavy ? 10 : 5;
+            spawnParticles(player.x, player.y - 100, '#c92a2a', ev.heavy ? 22 : 12, 200);
+          }
+        }
+      }
+    }
+  }
+
+  function bindPeerConn(conn, role, labelSub) {
+    if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} }
+    pvp.conn = conn;
+    pvp.role = role;
+    if (role === 'p2') {
       player.x = W * 0.72; player.facing = -1;
       pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
     } else {
       player.x = W * 0.28; player.facing = 1;
       pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
     }
-    ch.onmessage = e => {
-      const msg = e.data;
-      if (!msg || msg.sender === pvp.clientId) return;
-      if (msg.type === 'hello' && !roleOverride) {
-        pvp.role = 'p2';
-        player.x = W * 0.72; player.facing = -1;
-        pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
-        ch.postMessage({ type: 'welcome', matchId, sender: pvp.clientId });
-      } else if (msg.type === 'welcome' && !roleOverride) {
-        pvp.role = 'p1';
-      } else {
-        handlePvpPacket(msg);
-      }
-    };
-    ch.postMessage({ type: 'hello', matchId, sender: pvp.clientId });
-    setPvpUi('fallback', customRoom ? `PVP: ROOM ${customRoom}` : 'PVP: LOCAL TAB', customRoom ? 'Local tab room active' : 'Same-browser tabs only (add Cloud Setup for friends)');
+    conn.on('open', () => {
+      setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub);
+    });
+    conn.on('data', msg => handlePvpPacket(msg));
+    conn.on('close', () => {
+      setPvpUi('error', 'PVP: DISCONNECTED', 'Opponent left the match');
+    });
   }
 
-  async function hostMatchWithCode(rawCode) {
-    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (!code) {
-      setPvpUi('error', 'PVP: NEED CODE', 'Type a code and click Create');
+  function hostMatchWithCode(rawCode) {
+    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 2) {
+      setPvpUi('error', 'PVP: NEED CODE', 'Enter a room code (e.g. ABCD)');
       pvpCodeInput.focus();
       return;
     }
-    leavePvpMatch();
-    const matchId = 'room_' + code;
-    pvp.matchId = matchId;
-    pvp.role = 'p1';
-    player.x = W * 0.28; player.facing = 1;
-    pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
-    setCodePrompt(null);
-    setPvpUi('hosting', `PVP: HOST ${code}`, 'Waiting for friend to join...');
-
-    if (!firebaseApp) {
-      startSameBrowserFallback(code, 'p1');
-      setPvpUi('hosting', `PVP: HOST ${code}`, 'Local tab host (add Cloud Setup for friends)');
+    if (typeof Peer === 'undefined') {
+      setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load');
       return;
     }
+    leavePvpMatch();
+    setCodePrompt(null);
+    pvp.roomCode = code;
+    pvp.matchId = 'room_' + code;
+    setPvpUi('hosting', `PVP: HOST ${code}`, 'Waiting for friend to join...');
 
-    try {
-      const { db, fs, auth } = firebaseApp;
-      const uid = auth.currentUser?.uid || pvp.clientId;
-      const roomRef = fs.doc(db, 'custom_rooms', code);
-      await fs.setDoc(roomRef, {
-        code,
-        hostId: uid,
-        status: 'waiting',
-        createdAt: Date.now(),
-        heartbeatAt: Date.now()
-      });
-      pvp.queueDocRef = roomRef;
-      pvp.heartbeatId = setInterval(() => {
-        if (pvp.mode === 'hosting' && firebaseApp) {
-          fs.updateDoc(roomRef, { heartbeatAt: Date.now() }).catch(() => {});
-        }
-      }, 6000);
-      pvp.unsubQueue = fs.onSnapshot(roomRef, snap => {
-        const d = snap.data();
-        if (d && d.status === 'matched' && d.guestId) {
-          if (pvp.heartbeatId) { clearInterval(pvp.heartbeatId); pvp.heartbeatId = null; }
-          attachFirebaseMatch(matchId);
-          setPvpUi('matched', `PVP: ROOM ${code} (P1)`, 'Friend joined host server');
-        }
-      }, err => {
-        setPvpUi('error', 'PVP: HOST ERR', err?.code === 'permission-denied' ? 'Firestore rules blocked room' : 'Host stream error');
-      });
-    } catch (err) {
-      setPvpUi('error', 'PVP: HOST ERR', err?.code === 'permission-denied' ? 'Firestore rules blocked room' : 'Failed to host room');
-    }
+    const p = new Peer('SOULSLIKE_ROOM_' + code, PEER_CONFIG);
+    pvp.peer = p;
+    p.on('open', () => setPvpUi('hosting', `PVP: HOST ${code}`, `Code: ${code} — waiting...`));
+    p.on('connection', conn => bindPeerConn(conn, 'p1', `Room ${code} (Host)`));
+    p.on('error', err => {
+      const msg = err?.type === 'unavailable-id' ? `Code ${code} is already in use` : (err?.type || 'PeerJS error');
+      setPvpUi('error', 'PVP: HOST ERR', msg);
+    });
   }
 
-  async function joinMatchWithCode(rawCode) {
-    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (!code) {
+  function joinMatchWithCode(rawCode) {
+    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 2) {
       setPvpUi('error', 'PVP: NEED CODE', 'Type the host code and click Join');
       pvpCodeInput.focus();
       return;
     }
+    if (typeof Peer === 'undefined') {
+      setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load');
+      return;
+    }
     leavePvpMatch();
-    const matchId = 'room_' + code;
     setCodePrompt(null);
-    setPvpUi('searching', `PVP: JOIN ${code}`, 'Connecting to host server...');
+    pvp.roomCode = code;
+    pvp.matchId = 'room_' + code;
+    setPvpUi('searching', `PVP: JOIN ${code}`, 'Connecting to host...');
 
-    if (!firebaseApp) {
-      startSameBrowserFallback(code, 'p2');
-      setPvpUi('matched', `PVP: ROOM ${code} (P2)`, 'Joined local tab room');
-      return;
-    }
-
-    try {
-      const { db, fs, auth } = firebaseApp;
-      const uid = auth.currentUser?.uid || pvp.clientId;
-      const roomRef = fs.doc(db, 'custom_rooms', code);
-      const snap = await fs.getDoc(roomRef);
-      if (!snap.exists()) {
-        setPvpUi('error', 'PVP: NOT FOUND', `No active server for code ${code}`);
-        return;
-      }
-      const roomData = snap.data() || {};
-      await fs.setDoc(fs.doc(db, 'matches', matchId), {
-        code,
-        p1Id: roomData.hostId || 'host',
-        p2Id: uid,
-        createdAt: Date.now(),
-        updatedAt: fs.serverTimestamp()
-      }, { merge: true });
-      await fs.updateDoc(roomRef, { status: 'matched', guestId: uid, matchedAt: Date.now() });
-      pvp.matchId = matchId;
-      pvp.role = 'p2';
-      player.x = W * 0.72; player.facing = -1;
-      pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
-      attachFirebaseMatch(matchId);
-      setPvpUi('matched', `PVP: ROOM ${code} (P2)`, 'Connected to host server');
-    } catch (err) {
-      setPvpUi('error', 'PVP: JOIN ERR', err?.code === 'permission-denied' ? 'Firestore rules blocked join' : 'Failed to join room');
-    }
-  }
-
-  async function findMatch() {
-    if (pvp.mode === 'searching' || pvp.mode === 'matched' || pvp.mode === 'fallback') {
-      leavePvpMatch();
-      return;
-    }
-    setPvpUi('searching', 'PVP: SEARCHING...', firebaseApp ? 'Checking cloud queue...' : 'Opening local tab queue...');
-    if (!firebaseApp) {
-      startSameBrowserFallback();
-      return;
-    }
-
-    try {
-      const { db, fs, auth } = firebaseApp;
-      const uid = auth.currentUser?.uid || pvp.clientId;
-      const qRef = fs.collection(db, 'matchmaking_queue');
-      const snap = await fs.getDocs(fs.query(qRef, fs.limit(30)));
-      const now = Date.now();
-      const waiting = snap.docs.find(d => {
-        const data = d.data() || {};
-        const lastPing = data.heartbeatAt || data.createdAt || 0;
-        return d.id !== uid && d.id !== pvp.clientId && data.status === 'waiting' && (now - lastPing) < 25000;
-      });
-
-      if (waiting) {
-        const matchId = 'match_' + waiting.id + '_' + uid;
-        const matchRef = fs.doc(db, 'matches', matchId);
-        // Create the match doc before flipping the queue entry so P1's onSnapshot never hits an empty match
-        await fs.setDoc(matchRef, {
-          p1Id: waiting.id,
-          p2Id: uid,
-          createdAt: now,
-          updatedAt: fs.serverTimestamp()
-        }, { merge: true });
-        await fs.updateDoc(waiting.ref, { status: 'matched', matchId, matchedWith: uid, matchedAt: now });
-        pvp.role = 'p2'; pvp.matchId = matchId;
-        player.x = W * 0.72; player.facing = -1;
-        pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
-        attachFirebaseMatch(matchId);
-        setPvpUi('matched', 'PVP: MATCHED (P2)', 'Connected via cloud queue');
-      } else {
-        const myDoc = fs.doc(db, 'matchmaking_queue', uid);
-        pvp.queueDocRef = myDoc;
-        await fs.setDoc(myDoc, { status: 'waiting', createdAt: now, heartbeatAt: now, owner: uid });
-        pvp.heartbeatId = setInterval(() => {
-          if (pvp.mode === 'searching' && pvp.queueDocRef && firebaseApp) {
-            firebaseApp.fs.updateDoc(pvp.queueDocRef, { heartbeatAt: Date.now() }).catch(() => {});
-          }
-        }, 6000);
-        pvp.unsubQueue = fs.onSnapshot(myDoc, s => {
-          const data = s.data();
-          if (data && data.status === 'matched' && data.matchId && pvp.mode === 'searching') {
-            if (pvp.heartbeatId) { clearInterval(pvp.heartbeatId); pvp.heartbeatId = null; }
-            pvp.role = 'p1'; pvp.matchId = data.matchId;
-            player.x = W * 0.28; player.facing = 1;
-            pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
-            attachFirebaseMatch(data.matchId);
-            setPvpUi('matched', 'PVP: MATCHED (P1)', 'Connected via cloud queue');
-            fs.deleteDoc(myDoc).catch(() => {});
-            pvp.queueDocRef = null;
-          }
-        }, err => {
-          const msg = err?.code === 'permission-denied' ? 'Firestore rules blocked queue' : 'Queue listener error';
-          setPvpUi('error', 'PVP: QUEUE ERROR', msg);
-        });
-      }
-    } catch (err) {
-      const reason = err?.code === 'permission-denied' ? 'Check Firestore rules (using local tabs)' : 'Falling back to same-browser';
-      setPvpUi('error', 'PVP: QUEUE ERROR', reason);
-      startSameBrowserFallback();
-    }
-  }
-
-  function attachFirebaseMatch(matchId) {
-    if (!firebaseApp) return;
-    if (pvp.unsubMatch) { pvp.unsubMatch(); pvp.unsubMatch = null; }
-    const { db, fs } = firebaseApp;
-    const ref = fs.doc(db, 'matches', matchId);
-    pvp.unsubMatch = fs.onSnapshot(ref, s => {
-      const data = s.data();
-      if (!data) return;
-      const oppRole = pvp.role === 'p1' ? 'p2' : 'p1';
-      if (data[oppRole]) handlePvpPacket({ type: 'state', matchId, state: data[oppRole] });
-      if (data.lastEvent) handlePvpPacket({ type: 'event', matchId, event: data.lastEvent });
-    }, () => {
-      setPvpUi('error', 'PVP: SYNC ERROR', 'Match stream interrupted');
+    const p = new Peer(PEER_CONFIG);
+    pvp.peer = p;
+    p.on('open', () => {
+      const conn = p.connect('SOULSLIKE_ROOM_' + code, { reliable: false });
+      bindPeerConn(conn, 'p2', `Room ${code} (Guest)`);
+    });
+    p.on('error', err => {
+      const msg = err?.type === 'peer-unavailable' ? `No host found for ${code}` : (err?.type || 'Connect failed');
+      setPvpUi('error', 'PVP: JOIN ERR', msg);
     });
   }
 
-  window.addEventListener('beforeunload', () => {
-    if (pvp.heartbeatId) clearInterval(pvp.heartbeatId);
-    if (pvp.queueDocRef && firebaseApp) {
-      firebaseApp.fs.deleteDoc(pvp.queueDocRef).catch(() => {});
+  function findMatch() {
+    if (pvp.mode !== 'idle' && pvp.mode !== 'error') {
+      leavePvpMatch();
+      return;
     }
+    if (typeof Peer === 'undefined') {
+      setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load');
+      return;
+    }
+    leavePvpMatch();
+    setCodePrompt(null);
+    setPvpUi('searching', 'PVP: SEARCHING...', 'Claiming public lobby slot...');
+
+    let lobbyIdx = 0;
+    const tryLobby = () => {
+      if (pvp.mode !== 'searching') return;
+      const lobbyId = `SOULSLIKE_MM_L${lobbyIdx}`;
+      pvp.matchId = lobbyId;
+      const p = new Peer(lobbyId, PEER_CONFIG);
+      pvp.peer = p;
+      p.on('open', () => {
+        setPvpUi('hosting', `PVP: QUEUE L${lobbyIdx}`, 'Waiting for another player...');
+        p.on('connection', conn => bindPeerConn(conn, 'p1', `Matchmaking L${lobbyIdx}`));
+      });
+      p.on('error', err => {
+        if (err?.type === 'unavailable-id') {
+          try { p.destroy(); } catch (_) {}
+          const clientPeer = new Peer(PEER_CONFIG);
+          pvp.peer = clientPeer;
+          clientPeer.on('open', () => {
+            const conn = clientPeer.connect(lobbyId, { reliable: false });
+            bindPeerConn(conn, 'p2', `Matchmaking L${lobbyIdx}`);
+          });
+          clientPeer.on('error', () => {
+            if (lobbyIdx < 3) { lobbyIdx++; pvp.mmTimer = setTimeout(tryLobby, 350); }
+            else setPvpUi('error', 'PVP: QUEUE FULL', 'Try Find Match again');
+          });
+        } else if (lobbyIdx < 3) {
+          lobbyIdx++;
+          pvp.mmTimer = setTimeout(tryLobby, 350);
+        } else {
+          setPvpUi('error', 'PVP: QUEUE ERR', err?.type || 'Matchmaking failed');
+        }
+      });
+    };
+    tryLobby();
+  }
+
+  window.addEventListener('beforeunload', () => {
+    if (pvp.mmTimer) clearTimeout(pvp.mmTimer);
+    if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} }
+    if (pvp.peer && !pvp.peer.destroyed) { try { pvp.peer.destroy(); } catch (_) {} }
   });
 
   btnPvpMatch.addEventListener('click', findMatch);
@@ -1787,7 +1683,7 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
   }
 
   function checkCombatHits(pPose, ePose) {
-    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback';
+    const inPvp = pvp.mode === 'matched';
     if (inPvp) {
       const dist = Math.abs(player.x - pvp.remote.x);
       if (pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(pvp.remote.x - player.x) === player.facing) {
@@ -1993,7 +1889,7 @@ await initFirebaseClient(window.PVP_FIREBASE_CONFIG);
     lastT = now;
 
     let pPose, ePose = null;
-    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback';
+    const inPvp = pvp.mode === 'matched';
     if (hitstop > 0) {
       hitstop -= rawDt;
       pPose = computePoseForCharacter(player, 0, inspectAnim, inspectTime);
