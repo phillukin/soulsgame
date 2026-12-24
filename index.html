@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>default_anim.png — Realistic 2D Soulslike IK Rig + PvP Matchmaking (v10)</title>
+<title>default_anim.png — Realistic 2D Soulslike IK Rig + PvP Matchmaking</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -19,86 +19,9 @@
     width: 100vw;
     height: 100vh;
   }
-
-  /* Centered Top PvP Matchmaking Bar */
-  .pvp-bar {
-    position: fixed;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(14, 14, 20, 0.92);
-    border: 1px solid #594b3b;
-    border-radius: 6px;
-    padding: 6px 10px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(6px);
-    max-width: 96vw;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .pvp-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.9px;
-    text-transform: uppercase;
-    color: #e5be84;
-    padding: 0 4px;
-    white-space: nowrap;
-  }
-  .pvp-status {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 9px;
-    border-radius: 999px;
-    border: 1px solid #554c42;
-    background: #1b1b24;
-    color: #cbbba4;
-    white-space: nowrap;
-  }
-  .pvp-status.searching {
-    border-color: #e0a938;
-    color: #ffd166;
-    background: rgba(92, 65, 14, 0.45);
-  }
-  .pvp-status.hosting {
-    border-color: #4ea8de;
-    color: #90e0ef;
-    background: rgba(18, 58, 86, 0.5);
-  }
-  .pvp-status.connected {
-    border-color: #38d97c;
-    color: #8ce99a;
-    background: rgba(18, 72, 42, 0.52);
-  }
-  .pvp-status.fallback {
-    border-color: #c97b3a;
-    color: #ffc078;
-    background: rgba(84, 45, 16, 0.5);
-  }
-  .pvp-room-input {
-    width: 108px;
-    background: #101117;
-    color: #f0e4d0;
-    border: 1px solid #494035;
-    border-radius: 3px;
-    padding: 5px 7px;
-    font-size: 11px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-  }
-  .pvp-room-input:focus {
-    outline: none;
-    border-color: #c9975a;
-  }
-
   .hud-top-left {
     position: fixed;
-    top: 68px;
+    top: 18px;
     left: 20px;
     display: flex;
     flex-direction: column;
@@ -115,10 +38,7 @@
     position: relative;
     overflow: visible;
   }
-  .bar-fill {
-    height: 100%;
-    transition: none;
-  }
+  .bar-fill { height: 100%; transition: none; }
   .hp-fill { background: linear-gradient(90deg, #6e1414, #b82525); }
   .stamina-fill { background: linear-gradient(90deg, #1d5c2b, #3da352); }
   .stamina-fill.exhausted {
@@ -196,34 +116,73 @@
     letter-spacing: 0.5px;
     text-shadow: 0 1px 3px #000;
   }
+
+  /* Centered Top PvP Matchmaking Bar */
+  .pvp-bar {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(14, 14, 20, 0.92);
+    border: 1px solid #52483c;
+    border-radius: 5px;
+    padding: 6px 12px;
+    z-index: 25;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+  }
+  .pvp-pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: #23222a;
+    border: 1px solid #48423a;
+    color: #d6c8b2;
+    white-space: nowrap;
+  }
+  .pvp-pill.searching { color: #ffd166; border-color: #b88b2a; background: rgba(66, 48, 12, 0.7); }
+  .pvp-pill.matched { color: #7ef29d; border-color: #2f8f4e; background: rgba(16, 56, 28, 0.75); }
+  .pvp-pill.fallback { color: #8ecae6; border-color: #3a7ca5; background: rgba(18, 44, 64, 0.75); }
+  .pvp-pill.error { color: #ff7b7b; border-color: #9e2b2b; background: rgba(68, 16, 16, 0.75); }
+  .pvp-sub {
+    font-size: 11px;
+    color: #9d907e;
+    white-space: nowrap;
+  }
+
   .hud-top-right {
     position: fixed;
-    top: 68px;
+    top: 58px;
     right: 18px;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     z-index: 20;
     justify-content: flex-end;
-    max-width: 620px;
+    max-width: 580px;
   }
   .btn {
-    background: rgba(20, 19, 24, 0.9);
+    background: rgba(20, 19, 24, 0.88);
     color: #e2d7c5;
     border: 1px solid #52483c;
     padding: 6px 11px;
     font-size: 12px;
     cursor: pointer;
     border-radius: 3px;
-    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    transition: background 0.15s, border-color 0.15s;
     white-space: nowrap;
   }
-  .btn:hover:not(:disabled) { background: rgba(45, 38, 34, 0.95); border-color: #9e8462; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn:hover { background: rgba(45, 38, 34, 0.95); border-color: #9e8462; }
   .btn.active { background: #5a221c; border-color: #d46a4e; color: #fff; }
-  .btn.pvp-primary { background: #263d2d; border-color: #4f9d69; color: #e7f5ec; }
-  .btn.pvp-primary:hover:not(:disabled) { background: #31523c; border-color: #74c69d; }
-  .btn.pvp-danger { background: #592020; border-color: #d9534f; color: #fff; }
+  .btn.pvp-find { background: #263f2c; border-color: #4f8a5b; color: #e8f7ec; }
+  .btn.pvp-find:hover { background: #315439; border-color: #77bd86; }
+  .btn.pvp-cancel { background: #54221c; border-color: #c25948; color: #fff; }
+
   .hud-bottom {
     position: fixed;
     bottom: 14px;
@@ -253,10 +212,10 @@
   }
   .panel {
     position: fixed;
-    top: 112px;
+    top: 102px;
     right: 18px;
     width: 320px;
-    max-height: calc(100vh - 175px);
+    max-height: calc(100vh - 165px);
     overflow-y: auto;
     background: rgba(15, 15, 20, 0.94);
     border: 1px solid #4c4237;
@@ -284,45 +243,24 @@
     margin-bottom: 6px;
     gap: 6px;
   }
-  .anim-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-  }
+  .anim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .anim-grid .btn { text-align: left; padding: 5px 8px; font-size: 11px; }
   .status-banner {
     position: fixed;
-    top: 156px;
+    top: 66px;
     left: 20px;
-    background: rgba(25, 20, 18, 0.94);
+    background: rgba(25, 20, 18, 0.92);
     border: 1px solid #8a5a3c;
     color: #f0d7b8;
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 12px;
-    max-width: 420px;
+    max-width: 400px;
     z-index: 30;
     display: none;
   }
   .status-banner.show { display: block; }
   .status-banner .btn { margin-top: 6px; margin-right: 6px; }
-  .toast-msg {
-    position: fixed;
-    top: 68px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(20, 24, 32, 0.95);
-    border: 1px solid #7d9bb8;
-    color: #e8f1fa;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    z-index: 40;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-  .toast-msg.show { opacity: 1; }
   .slice-preview-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -395,16 +333,11 @@
 <canvas id="game"></canvas>
 <input type="file" id="fileInput" class="hidden-input" accept="image/png,image/webp,image/jpeg">
 
-<!-- Centered Top PvP Matchmaking Bar -->
 <div class="pvp-bar" id="pvpBar">
-  <span class="pvp-title">PvP Arena</span>
-  <button class="btn pvp-primary" id="btnPvpMatch">Find PvP Duel</button>
-  <input class="pvp-room-input" id="pvpRoomInput" type="text" maxlength="10" placeholder="ROOM CODE" title="Enter or share a room code">
-  <button class="btn" id="btnCopyInvite" title="Copy invite link with room code">Copy Link</button>
-  <span class="pvp-status" id="pvpStatusPill">Idle</span>
+  <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
+  <button class="btn pvp-find" id="btnPvpMatch">Find Match</button>
+  <span class="pvp-sub" id="pvpSub">Queue (Same-Browser Fallback)</span>
 </div>
-
-<div class="toast-msg" id="toastMsg"></div>
 
 <div class="hud-top-left">
   <div class="bar-wrap"><div id="hpBar" class="bar-fill hp-fill" style="width:100%"></div></div>
@@ -432,7 +365,7 @@
 </div>
 
 <div class="hud-top-right">
-  <button class="btn" id="btnToggleDummy">Remove Dummy</button>
+  <button class="btn" id="btnDummy">Remove Dummy</button>
   <button class="btn" id="btnHead">Head: Hood</button>
   <button class="btn" id="btnShield">Shield: Kite</button>
   <button class="btn" id="btnWeight">Roll: Med</button>
@@ -490,21 +423,39 @@
 </div>
 
 <script>
+// Optional Firebase config for cross-device PvP queue matchmaking on GitHub Pages.
+// Leave empty to automatically use BroadcastChannel same-browser fallback.
+window.PVP_FIREBASE_CONFIG = window.PVP_FIREBASE_CONFIG || null;
+</script>
+
+<script type="module">
+let firebaseApp = null;
+try {
+  const cfg = window.PVP_FIREBASE_CONFIG;
+  if (cfg && cfg.apiKey && cfg.projectId) {
+    const [{ initializeApp }, firestoreMod, authMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js')
+    ]);
+    const app = initializeApp(cfg);
+    const auth = authMod.getAuth(app);
+    await authMod.signInAnonymously(auth);
+    firebaseApp = {
+      db: firestoreMod.getFirestore(app),
+      auth,
+      fs: firestoreMod
+    };
+  }
+} catch (_) {
+  firebaseApp = null;
+}
+
 (() => {
   'use strict';
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
-
-  // Toast helper (replaces alert/confirm)
-  const toastEl = document.getElementById('toastMsg');
-  let toastTimer = null;
-  function showToast(msg, duration = 2600) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
-  }
 
   // =========================================================================
   // 1. DEFAULT_ANIM.PNG AUTO-LOADER & PIXEL-ACCURATE CONNECTED-COMPONENT SLICER
@@ -514,7 +465,6 @@
     { key: 'head_bandana',          cx: 0.372, cy: 0.135, box: [0.325, 0.055, 0.095, 0.160] },
     { key: 'torso',                 cx: 0.522, cy: 0.135, box: [0.455, 0.035, 0.135, 0.210] },
     { key: 'hips',                  cx: 0.712, cy: 0.150, box: [0.635, 0.065, 0.155, 0.180] },
-
     { key: 'upper_arm_fg',          cx: 0.065, cy: 0.365, box: [0.020, 0.275, 0.090, 0.180] },
     { key: 'forearm_fg',            cx: 0.155, cy: 0.400, box: [0.120, 0.320, 0.070, 0.165] },
     { key: 'hand_fg_fist',          cx: 0.228, cy: 0.380, box: [0.198, 0.340, 0.058, 0.080] },
@@ -526,7 +476,6 @@
     { key: 'hand_bg_fist',          cx: 0.770, cy: 0.385, box: [0.740, 0.345, 0.058, 0.080] },
     { key: 'hand_bg_open',          cx: 0.840, cy: 0.385, box: [0.808, 0.340, 0.065, 0.090] },
     { key: 'hand_bg_grip',          cx: 0.912, cy: 0.385, box: [0.882, 0.345, 0.060, 0.080] },
-
     { key: 'thigh_fg',              cx: 0.070, cy: 0.590, box: [0.028, 0.495, 0.085, 0.190] },
     { key: 'shin_fg',               cx: 0.175, cy: 0.618, box: [0.135, 0.525, 0.078, 0.185] },
     { key: 'boot_fg',               cx: 0.272, cy: 0.660, box: [0.230, 0.605, 0.085, 0.115] },
@@ -534,12 +483,10 @@
     { key: 'shin_bg',               cx: 0.490, cy: 0.618, box: [0.452, 0.525, 0.078, 0.185] },
     { key: 'boot_bg',               cx: 0.598, cy: 0.660, box: [0.555, 0.605, 0.085, 0.115] },
     { key: 'sword',                 cx: 0.800, cy: 0.562, box: [0.625, 0.510, 0.350, 0.105] },
-
     { key: 'shield_kite_inside',    cx: 0.090, cy: 0.855, box: [0.015, 0.720, 0.155, 0.270] },
     { key: 'shield_buckler_inside', cx: 0.248, cy: 0.862, box: [0.180, 0.770, 0.140, 0.185] },
     { key: 'shield_kite',           cx: 0.390, cy: 0.865, box: [0.340, 0.780, 0.100, 0.175] },
     { key: 'shield_buckler',        cx: 0.505, cy: 0.865, box: [0.460, 0.805, 0.090, 0.125] },
-
     { key: 'head_hood_dead',        cx: 0.635, cy: 0.815, box: [0.580, 0.750, 0.115, 0.125] },
     { key: 'head_bandana_dead',     cx: 0.752, cy: 0.810, box: [0.700, 0.755, 0.105, 0.115] },
     { key: 'blood_puddle',          cx: 0.705, cy: 0.935, box: [0.565, 0.890, 0.280, 0.090] },
@@ -557,16 +504,12 @@
   const spriteStatusLabel = document.getElementById('spriteStatusLabel');
   const deathOverlay = document.getElementById('deathOverlay');
 
-  function showStatus(msg) {
-    statusText.textContent = msg;
-    statusBanner.classList.add('show');
-  }
+  function showStatus(msg) { statusText.textContent = msg; statusBanner.classList.add('show'); }
   function hideStatus() { statusBanner.classList.remove('show'); }
 
   function sliceSheet(img, partsSpec, maxMatchDist = 0.095) {
     const W = img.naturalWidth || img.width;
     const H = img.naturalHeight || img.height;
-
     const off = document.createElement('canvas');
     off.width = W; off.height = H;
     const octx = off.getContext('2d', { willReadFrequently: true });
@@ -575,7 +518,7 @@
     let imgData;
     try {
       imgData = octx.getImageData(0, 0, W, H);
-    } catch (err) {
+    } catch (_) {
       partsSpec.forEach(p => {
         const sx = Math.floor(p.box[0] * W), sy = Math.floor(p.box[1] * H);
         const sw = Math.max(1, Math.floor(p.box[2] * W)), sh = Math.max(1, Math.floor(p.box[3] * H));
@@ -591,49 +534,22 @@
     const total = W * H;
     const isBg = new Uint8Array(total);
     const tol = bgTolerance;
-
-    function isNearWhite(idx) {
-      if (data[idx + 3] < 20) return true;
-      return (255 - data[idx]) <= tol && (255 - data[idx + 1]) <= tol && (255 - data[idx + 2]) <= tol;
-    }
+    const isNearWhite = idx => data[idx + 3] < 20 || ((255 - data[idx]) <= tol && (255 - data[idx + 1]) <= tol && (255 - data[idx + 2]) <= tol);
 
     const queue = new Int32Array(total);
     let qHead = 0, qTail = 0;
-    function enqueue(x, y) {
-      const p = y * W + x;
-      if (isBg[p]) return;
-      if (isNearWhite(p * 4)) { isBg[p] = 1; queue[qTail++] = p; }
-    }
-
+    const enqueue = (x, y) => { const p = y * W + x; if (!isBg[p] && isNearWhite(p * 4)) { isBg[p] = 1; queue[qTail++] = p; } };
     for (let x = 0; x < W; x++) { enqueue(x, 0); enqueue(x, H - 1); }
     for (let y = 0; y < H; y++) { enqueue(0, y); enqueue(W - 1, y); }
-
     while (qHead < qTail) {
-      const p = queue[qHead++];
-      const x = p % W, y = (p - x) / W;
+      const p = queue[qHead++], x = p % W, y = (p - x) / W;
       if (x > 0) enqueue(x - 1, y);
       if (x < W - 1) enqueue(x + 1, y);
       if (y > 0) enqueue(x, y - 1);
       if (y < H - 1) enqueue(x, y + 1);
     }
-
     for (let p = 0; p < total; p++) {
-      if (isBg[p]) {
-        data[p * 4 + 3] = 0;
-      } else {
-        const idx = p * 4;
-        const minC = Math.min(data[idx], data[idx + 1], data[idx + 2]);
-        if (minC > 220) {
-          const x = p % W, y = (p - x) / W;
-          const adjBg =
-            (x > 0 && isBg[p - 1]) || (x < W - 1 && isBg[p + 1]) ||
-            (y > 0 && isBg[p - W]) || (y < H - 1 && isBg[p + W]);
-          if (adjBg) {
-            const fade = Math.max(0, 1 - (minC - 215) / 40);
-            data[idx + 3] = Math.round(data[idx + 3] * fade);
-          }
-        }
-      }
+      if (isBg[p]) data[p * 4 + 3] = 0;
     }
     octx.putImageData(imgData, 0, 0);
 
@@ -642,73 +558,44 @@
     const mask = new Uint8Array(dw * dh);
     for (let y = 0; y < H; y++) {
       const dy = (y / ds) | 0;
-      for (let x = 0; x < W; x++) {
-        if (data[(y * W + x) * 4 + 3] > 28) mask[dy * dw + ((x / ds) | 0)] = 1;
-      }
+      for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 28) mask[dy * dw + ((x / ds) | 0)] = 1;
     }
-
     const dil = new Uint8Array(dw * dh);
-    for (let y = 0; y < dh; y++) {
-      for (let x = 0; x < dw; x++) {
-        if (!mask[y * dw + x]) continue;
-        for (let oy = -1; oy <= 1; oy++) {
-          const ny = y + oy;
-          if (ny < 0 || ny >= dh) continue;
-          for (let ox = -1; ox <= 1; ox++) {
-            const nx = x + ox;
-            if (nx >= 0 && nx < dw) dil[ny * dw + nx] = 1;
-          }
-        }
+    for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) if (mask[y * dw + x]) {
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const ny = y + oy, nx = x + ox;
+        if (ny >= 0 && ny < dh && nx >= 0 && nx < dw) dil[ny * dw + nx] = 1;
       }
     }
-
     const visited = new Uint8Array(dw * dh);
     const blobs = [];
     const bq = new Int32Array(dw * dh);
-
-    for (let y = 0; y < dh; y++) {
-      for (let x = 0; x < dw; x++) {
-        const start = y * dw + x;
-        if (!dil[start] || visited[start]) continue;
-        let head = 0, tail = 0;
-        visited[start] = 1;
-        bq[tail++] = start;
-        let minX = x, maxX = x, minY = y, maxY = y, area = 0;
-        while (head < tail) {
-          const cur = bq[head++];
-          const cx = cur % dw, cy = (cur - cx) / dw;
-          area++;
-          if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
-          if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-          const neighbors = [
-            cx > 0 ? cur - 1 : -1, cx < dw - 1 ? cur + 1 : -1,
-            cy > 0 ? cur - dw : -1, cy < dh - 1 ? cur + dw : -1
-          ];
-          for (let i = 0; i < 4; i++) {
-            const nb = neighbors[i];
-            if (nb >= 0 && dil[nb] && !visited[nb]) { visited[nb] = 1; bq[tail++] = nb; }
-          }
+    for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) {
+      const start = y * dw + x;
+      if (!dil[start] || visited[start]) continue;
+      let head = 0, tail = 0; visited[start] = 1; bq[tail++] = start;
+      let minX = x, maxX = x, minY = y, maxY = y, area = 0;
+      while (head < tail) {
+        const cur = bq[head++], cx = cur % dw, cy = (cur - cx) / dw; area++;
+        if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+        const nbs = [cx > 0 ? cur - 1 : -1, cx < dw - 1 ? cur + 1 : -1, cy > 0 ? cur - dw : -1, cy < dh - 1 ? cur + dw : -1];
+        for (let i = 0; i < 4; i++) if (nbs[i] >= 0 && !visited[nbs[i]] && dil[nbs[i]]) { visited[nbs[i]] = 1; bq[tail++] = nbs[i]; }
+      }
+      if (area < 28) continue;
+      const fx0 = Math.max(0, minX * ds), fy0 = Math.max(0, minY * ds);
+      const fx1 = Math.min(W - 1, (maxX + 1) * ds), fy1 = Math.min(H - 1, (maxY + 1) * ds);
+      let tMinX = fx1, tMaxX = fx0, tMinY = fy1, tMaxY = fy0;
+      for (let py = fy0; py <= fy1; py++) for (let px = fx0; px <= fx1; px++) {
+        if (data[(py * W + px) * 4 + 3] > 25) {
+          if (px < tMinX) tMinX = px; if (px > tMaxX) tMaxX = px;
+          if (py < tMinY) tMinY = py; if (py > tMaxY) tMaxY = py;
         }
-        if (area < 28) continue;
-        const fx0 = Math.max(0, minX * ds), fy0 = Math.max(0, minY * ds);
-        const fx1 = Math.min(W - 1, (maxX + 1) * ds), fy1 = Math.min(H - 1, (maxY + 1) * ds);
-        let tMinX = fx1, tMaxX = fx0, tMinY = fy1, tMaxY = fy0;
-        for (let py = fy0; py <= fy1; py++) {
-          for (let px = fx0; px <= fx1; px++) {
-            if (data[(py * W + px) * 4 + 3] > 25) {
-              if (px < tMinX) tMinX = px; if (px > tMaxX) tMaxX = px;
-              if (py < tMinY) tMinY = py; if (py > tMaxY) tMaxY = py;
-            }
-          }
-        }
-        if (tMaxX <= tMinX || tMaxY <= tMinY) continue;
-        blobs.push({
-          x: tMinX, y: tMinY, w: tMaxX - tMinX + 1, h: tMaxY - tMinY + 1,
-          ncx: ((tMinX + tMaxX) * 0.5) / W, ncy: ((tMinY + tMaxY) * 0.5) / H, used: false
-        });
+      }
+      if (tMaxX > tMinX && tMaxY > tMinY) {
+        blobs.push({ x: tMinX, y: tMinY, w: tMaxX - tMinX + 1, h: tMaxY - tMinY + 1, ncx: ((tMinX + tMaxX) * 0.5) / W, ncy: ((tMinY + tMaxY) * 0.5) / H, used: false });
       }
     }
-
     partsSpec.forEach(part => {
       let best = null, bestDist = maxMatchDist;
       for (const b of blobs) {
@@ -718,8 +605,7 @@
       }
       const c = document.createElement('canvas');
       if (best) {
-        best.used = true;
-        c.width = best.w; c.height = best.h;
+        best.used = true; c.width = best.w; c.height = best.h;
         c.getContext('2d').drawImage(off, best.x, best.y, best.w, best.h, 0, 0, best.w, best.h);
       } else {
         const sx = Math.floor(part.box[0] * W), sy = Math.floor(part.box[1] * H);
@@ -729,7 +615,6 @@
       }
       spriteParts[part.key] = c;
     });
-
     return { clean: true, count: blobs.length, W, H };
   }
 
@@ -741,7 +626,7 @@
       hideStatus();
     } else {
       spriteStatusLabel.textContent = 'default_anim.png (file:// fallback)';
-      showStatus('default_anim.png auto-loaded! Browser file:// security blocked automatic pixel slicing. Click below to select default_anim.png once (or run a local server).');
+      showStatus('Browser file:// security blocked automatic pixel slicing. Select default_anim.png or run via GitHub Pages / local server.');
     }
     rebuildSliceGrid();
   }
@@ -752,16 +637,11 @@
     const keys = Object.keys(spriteParts);
     document.getElementById('sliceCount').textContent = keys.length;
     keys.forEach(k => {
-      const card = document.createElement('div');
-      card.className = 'slice-card';
-      const c = document.createElement('canvas');
-      const src = spriteParts[k];
-      c.width = src.width; c.height = src.height;
-      c.getContext('2d').drawImage(src, 0, 0);
-      const lbl = document.createElement('span');
-      lbl.textContent = k;
-      card.appendChild(c); card.appendChild(lbl);
-      grid.appendChild(card);
+      const card = document.createElement('div'); card.className = 'slice-card';
+      const c = document.createElement('canvas'); const src = spriteParts[k];
+      c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+      const lbl = document.createElement('span'); lbl.textContent = k;
+      card.appendChild(c); card.appendChild(lbl); grid.appendChild(card);
     });
   }
 
@@ -770,7 +650,7 @@
     img.onload = () => processDefaultAnim(img);
     img.onerror = () => {
       spriteStatusLabel.textContent = 'default_anim.png not found';
-      showStatus('Could not auto-load "./default_anim.png". Make sure default_anim.png is in the same folder as this HTML file, or select it below.');
+      showStatus('Could not auto-load "./default_anim.png". Place it next to this HTML file or pick it below.');
     };
     img.src = 'default_anim.png?t=' + Date.now();
   }
@@ -778,11 +658,7 @@
   function loadFileAsImage(file, cb) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => cb(img);
-      img.src = e.target.result;
-    };
+    reader.onload = e => { const img = new Image(); img.onload = () => cb(img); img.src = e.target.result; };
     reader.readAsDataURL(file);
   }
 
@@ -795,114 +671,71 @@
     document.getElementById('bgTolVal').textContent = bgTolerance;
     if (sourceSpriteImg) processDefaultAnim(sourceSpriteImg);
   });
-
   window.addEventListener('dragover', e => e.preventDefault());
-  window.addEventListener('drop', e => {
-    e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      loadFileAsImage(e.dataTransfer.files[0], processDefaultAnim);
-    }
-  });
+  window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files?.[0]) loadFileAsImage(e.dataTransfer.files[0], processDefaultAnim); });
 
   // =========================================================================
-  // 2. BIOMECHANICAL 2-BONE IK & MATH
+  // 2. BIOMECHANICAL 2-BONE IK & FULL SOULSLIKE ANIMATIONS
   // =========================================================================
-  function lerp(a, b, t) { return a + (b - a) * t; }
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-  function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
-  function easeInOutQuad(t) { t = clamp(t, 0, 1); return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2; }
-  function easeInCubic(t) { t = clamp(t, 0, 1); return t * t * t; }
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const smoothstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutQuad = t => { t = clamp(t, 0, 1); return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2; };
+  const easeInCubic = t => Math.pow(clamp(t, 0, 1), 3);
 
   function solve2BoneIK(hx, hy, tx, ty, L1, L2, bendDir) {
-    const dx = tx - hx;
-    const dy = ty - hy;
-    const maxReach = (L1 + L2) * 0.998;
-    const minReach = Math.abs(L1 - L2) + 2;
-    const dist = clamp(Math.hypot(dx, dy), minReach, maxReach);
-
+    const dx = tx - hx, dy = ty - hy;
+    const dist = clamp(Math.hypot(dx, dy), Math.abs(L1 - L2) + 2, (L1 + L2) * 0.998);
     const baseAngle = Math.atan2(dy, dx);
-    const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
-    const angleA = Math.acos(cosA);
-
+    const angleA = Math.acos(clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1));
     const upperAngle = baseAngle - bendDir * angleA;
-    const jx = hx + Math.cos(upperAngle) * L1;
-    const jy = hy + Math.sin(upperAngle) * L1;
-
+    const jx = hx + Math.cos(upperAngle) * L1, jy = hy + Math.sin(upperAngle) * L1;
     const lowerAngle = Math.atan2(ty - jy, tx - jx);
-    const ex = jx + Math.cos(lowerAngle) * L2;
-    const ey = jy + Math.sin(lowerAngle) * L2;
-
-    return { jx, jy, ex, ey, upperAngle, lowerAngle };
+    return { jx, jy, ex: jx + Math.cos(lowerAngle) * L2, ey: jy + Math.sin(lowerAngle) * L2, upperAngle, lowerAngle };
   }
 
-  // =========================================================================
-  // 3. ANATOMICAL SKELETON DIMENSIONS & PART FITTING
-  // =========================================================================
   const RIG = {
-    ankleHeight: 15,
-    shinLen: 43,
-    thighLen: 44,
-    standHipY: -101,
-    torsoLen: 52,
-    neckAttachLen: 49,
-    upperArmLen: 36,
-    forearmLen: 34,
-    fgHipX: -5,
-    bgHipX: 6,
-    fgShoulderX: -10,
-    fgShoulderY: -45,
-    bgShoulderX: 13,
-    bgShoulderY: -44
+    ankleHeight: 15, shinLen: 43, thighLen: 44, standHipY: -101,
+    torsoLen: 52, neckAttachLen: 49, upperArmLen: 36, forearmLen: 34,
+    fgHipX: -5, bgHipX: 6, fgShoulderX: -10, fgShoulderY: -45, bgShoulderX: 13, bgShoulderY: -44
   };
 
   const PART_FIT = {
-    torso:        { w: 60, h: 68, px: 0.48, py: 0.84, rotOff: 0 },
-    hips:         { w: 66, h: 48, px: 0.49, py: 0.24, rotOff: 0 },
-    head_hood:    { w: 56, h: 60, px: 0.48, py: 0.65, rotOff: 0 },
+    torso: { w: 60, h: 68, px: 0.48, py: 0.84, rotOff: 0 },
+    hips: { w: 66, h: 48, px: 0.49, py: 0.24, rotOff: 0 },
+    head_hood: { w: 56, h: 60, px: 0.48, py: 0.65, rotOff: 0 },
     head_bandana: { w: 43, h: 49, px: 0.46, py: 0.70, rotOff: 0 },
-    head_hood_dead:    { w: 54, h: 44, px: 0.48, py: 0.62, rotOff: 0.35, preserveAspect: true },
+    head_hood_dead: { w: 54, h: 44, px: 0.48, py: 0.62, rotOff: 0.35, preserveAspect: true },
     head_bandana_dead: { w: 46, h: 38, px: 0.48, py: 0.64, rotOff: 0.35, preserveAspect: true },
-
     upper_arm_fg: { w: 34, h: 52, px: 0.55, py: 0.20, rotOff: -Math.PI / 2 - 0.16 },
-    forearm_fg:   { w: 28, h: 48, px: 0.48, py: 0.16, rotOff: -Math.PI / 2 + 0.05 },
+    forearm_fg: { w: 28, h: 48, px: 0.48, py: 0.16, rotOff: -Math.PI / 2 + 0.05 },
     upper_arm_bg: { w: 34, h: 52, px: 0.46, py: 0.20, rotOff: -Math.PI / 2 + 0.14 },
-    forearm_bg:   { w: 28, h: 48, px: 0.50, py: 0.16, rotOff: -Math.PI / 2 - 0.02 },
-
+    forearm_bg: { w: 28, h: 48, px: 0.50, py: 0.16, rotOff: -Math.PI / 2 - 0.02 },
     forearm_block_palm: { w: 46, h: 26, px: 0.16, py: 0.56, rotOff: 0.18, preserveAspect: true },
-
-    thigh_fg:     { w: 35, h: 58, px: 0.52, py: 0.14, rotOff: -Math.PI / 2 - 0.06 },
-    shin_fg:      { w: 30, h: 60, px: 0.52, py: 0.24, rotOff: -Math.PI / 2 + 0.03 },
-    boot_fg:      { w: 42, h: 32, px: 0.34, py: 0.44, rotOff: 0 },
-
-    thigh_bg:     { w: 33, h: 56, px: 0.48, py: 0.14, rotOff: -Math.PI / 2 + 0.08 },
-    shin_bg:      { w: 28, h: 58, px: 0.50, py: 0.24, rotOff: -Math.PI / 2 + 0.03 },
-    boot_bg:      { w: 40, h: 31, px: 0.34, py: 0.44, rotOff: 0 },
-
-    sword:        { w: 146, h: 34, px: 0.21, py: 0.50, rotOff: 0 },
-
-    shield_kite_inside:    { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
+    thigh_fg: { w: 35, h: 58, px: 0.52, py: 0.14, rotOff: -Math.PI / 2 - 0.06 },
+    shin_fg: { w: 30, h: 60, px: 0.52, py: 0.24, rotOff: -Math.PI / 2 + 0.03 },
+    boot_fg: { w: 42, h: 32, px: 0.34, py: 0.44, rotOff: 0 },
+    thigh_bg: { w: 33, h: 56, px: 0.48, py: 0.14, rotOff: -Math.PI / 2 + 0.08 },
+    shin_bg: { w: 28, h: 58, px: 0.50, py: 0.24, rotOff: -Math.PI / 2 + 0.03 },
+    boot_bg: { w: 40, h: 31, px: 0.34, py: 0.44, rotOff: 0 },
+    sword: { w: 146, h: 34, px: 0.21, py: 0.50, rotOff: 0 },
+    shield_kite_inside: { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
     shield_buckler_inside: { w: 44, h: 44, px: 0.50, py: 0.50, rotOff: 0 },
-    shield_kite:           { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
-    shield_buckler:        { w: 44, h: 44, px: 0.50, py: 0.50, rotOff: 0 },
-
+    shield_kite: { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
+    shield_buckler: { w: 44, h: 44, px: 0.50, py: 0.50, rotOff: 0 },
     blood_puddle: { w: 145, h: 36, px: 0.50, py: 0.55, rotOff: 0, preserveAspect: true },
-    blood_stain:  { w: 46,  h: 46, px: 0.50, py: 0.50, rotOff: 0, preserveAspect: true }
+    blood_stain: { w: 46, h: 46, px: 0.50, py: 0.50, rotOff: 0, preserveAspect: true }
   };
 
-  // =========================================================================
-  // 4. REALISTIC POSES + MODULAR SOULSLIKE DEATH COLLAPSE
-  // =========================================================================
   const GROUND = -RIG.ankleHeight;
   const IDLE_SWORD_ANG = -0.68;
 
   function makeNeutralCombatPose(t) {
     const breath = Math.sin(t * 2.4);
     return {
-      hipX: 0, hipY: RIG.standHipY + breath * 1.2,
-      torsoLean: 0.08 + breath * 0.010, headPitch: -0.04 - breath * 0.012, bodyRoll: 0,
-      fgFootX: -15, fgFootY: GROUND, fgFootAng: 0.0,
-      bgFootX:  17, bgFootY: GROUND, bgFootAng: 0.0,
+      hipX: 0, hipY: RIG.standHipY + breath * 1.2, torsoLean: 0.08 + breath * 0.010, headPitch: -0.04 - breath * 0.012, bodyRoll: 0,
+      fgFootX: -15, fgFootY: GROUND, fgFootAng: 0.0, bgFootX: 17, bgFootY: GROUND, bgFootAng: 0.0,
       fgHandX: 16, fgHandY: -100 + breath * 1.4, swordAng: IDLE_SWORD_ANG + breath * 0.025,
       bgHandX: 50, bgHandY: -118 + breath * 1.2, shieldAng: 0.08, shieldScaleX: 0.84,
       smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
@@ -911,67 +744,50 @@
 
   function evalLegWalk(phase, strideHalf, swingLift) {
     const p = ((phase % 1) + 1) % 1;
-    const stanceFrac = 0.58;
-    if (p < stanceFrac) {
-      const s = p / stanceFrac;
-      const x = lerp(strideHalf, -strideHalf, s);
+    if (p < 0.58) {
+      const s = p / 0.58, x = lerp(strideHalf, -strideHalf, s);
       let ang = 0, yLift = 0;
       if (s < 0.15) { const k = 1 - s / 0.15; ang = -0.24 * k; yLift = 2.0 * k; }
       else if (s > 0.76) { const k = (s - 0.76) / 0.24; ang = 0.36 * k; yLift = 5.0 * k; }
       return { x, y: GROUND - yLift, ang, grounded: true };
-    } else {
-      const s = (p - stanceFrac) / (1 - stanceFrac);
-      const x = lerp(-strideHalf, strideHalf, easeInOutQuad(s));
-      const lift = Math.sin(s * Math.PI) * swingLift * (1 + 0.18 * Math.sin(s * Math.PI * 2));
-      const ang = lerp(0.36, -0.24, smoothstep(s));
-      return { x, y: GROUND - Math.max(0, lift), ang, grounded: false };
     }
+    const s = (p - 0.58) / 0.42;
+    return {
+      x: lerp(-strideHalf, strideHalf, easeInOutQuad(s)),
+      y: GROUND - Math.max(0, Math.sin(s * Math.PI) * swingLift * (1 + 0.18 * Math.sin(s * Math.PI * 2))),
+      ang: lerp(0.36, -0.24, smoothstep(s)), grounded: false
+    };
   }
 
   function makeWalkPose(phase) {
-    const stride = 31, lift = 16;
-    const fg = evalLegWalk(phase, stride, lift);
-    const bg = evalLegWalk(phase + 0.5, stride, lift);
+    const fg = evalLegWalk(phase, 31, 16), bg = evalLegWalk(phase + 0.5, 31, 16);
     const pendulum = Math.cos((phase - 0.29) * Math.PI * 4);
     let hipY = -100.5 - pendulum * 3.2;
-    const stanceFoot = fg.grounded ? fg : bg;
-    const stanceHipX = fg.grounded ? RIG.fgHipX : RIG.bgHipX;
-    const dx = stanceFoot.x - stanceHipX;
-    const maxR = (RIG.thighLen + RIG.shinLen) * 0.992;
-    const maxVert = Math.sqrt(Math.max(100, maxR * maxR - dx * dx));
-    const highestAllowedHipY = stanceFoot.y - maxVert - 2;
-    if (hipY < highestAllowedHipY) hipY = highestAllowedHipY;
+    const stanceFoot = fg.grounded ? fg : bg, stanceHipX = fg.grounded ? RIG.fgHipX : RIG.bgHipX;
+    const dx = stanceFoot.x - stanceHipX, maxR = (RIG.thighLen + RIG.shinLen) * 0.992;
+    const highestAllowed = stanceFoot.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
+    if (hipY < highestAllowed) hipY = highestAllowed;
     const swing = Math.sin(phase * Math.PI * 2);
-
     return {
       hipX: 0, hipY, torsoLean: 0.10 + (1 - pendulum) * 0.012, headPitch: -0.05, bodyRoll: 0,
-      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang,
-      bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
-      fgHandX: 15 - swing * 10, fgHandY: hipY + 1 + Math.abs(swing) * 2.5,
-      swordAng: IDLE_SWORD_ANG + 0.08 - swing * 0.10,
-      bgHandX: 48 + swing * 7, bgHandY: hipY - 17 - pendulum * 1.5,
-      shieldAng: 0.08 + swing * 0.04, shieldScaleX: 0.84,
+      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang, bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
+      fgHandX: 15 - swing * 10, fgHandY: hipY + 1 + Math.abs(swing) * 2.5, swordAng: IDLE_SWORD_ANG + 0.08 - swing * 0.10,
+      bgHandX: 48 + swing * 7, bgHandY: hipY - 17 - pendulum * 1.5, shieldAng: 0.08 + swing * 0.04, shieldScaleX: 0.84,
       smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
 
   function evalLegRun(phase) {
-    const p = ((phase % 1) + 1) % 1;
-    const stanceFrac = 0.42, stride = 41;
-    if (p < stanceFrac) {
-      const s = p / stanceFrac;
-      const x = lerp(stride * 0.78, -stride * 1.05, s);
+    const p = ((phase % 1) + 1) % 1, stride = 41;
+    if (p < 0.42) {
+      const s = p / 0.42, x = lerp(stride * 0.78, -stride * 1.05, s);
       let ang = 0, yLift = 0;
       if (s < 0.2) { ang = -0.18 * (1 - s / 0.2); yLift = 2 * (1 - s / 0.2); }
       else if (s > 0.7) { const k = (s - 0.7) / 0.3; ang = 0.45 * k; yLift = 6 * k; }
       return { x, y: GROUND - yLift, ang, grounded: true };
-    } else {
-      const s = (p - stanceFrac) / (1 - stanceFrac);
-      const x = lerp(-stride * 1.05, stride * 0.78, easeInOutQuad(s));
-      const lift = Math.sin(s * Math.PI) * 30;
-      const ang = lerp(0.45, -0.18, smoothstep(s));
-      return { x, y: GROUND - lift, ang, grounded: false };
     }
+    const s = (p - 0.42) / 0.58;
+    return { x: lerp(-stride * 1.05, stride * 0.78, easeInOutQuad(s)), y: GROUND - Math.sin(s * Math.PI) * 30, ang: lerp(0.45, -0.18, smoothstep(s)), grounded: false };
   }
 
   function makeRunPose(phase) {
@@ -981,35 +797,23 @@
     const stanceFoot = fg.grounded ? fg : (bg.grounded ? bg : null);
     if (stanceFoot) {
       const maxR = (RIG.thighLen + RIG.shinLen) * 0.985;
-      const maxV = Math.sqrt(Math.max(100, maxR * maxR - stanceFoot.x * stanceFoot.x));
-      if (hipY < stanceFoot.y - maxV - 2) hipY = stanceFoot.y - maxV - 2;
+      const highestAllowed = stanceFoot.y - Math.sqrt(Math.max(100, maxR * maxR - stanceFoot.x * stanceFoot.x)) - 2;
+      if (hipY < highestAllowed) hipY = highestAllowed;
     }
     const swing = Math.sin(phase * Math.PI * 2);
     return {
       hipX: 2, hipY, torsoLean: 0.28 + bob * 0.005, headPitch: -0.18, bodyRoll: 0,
-      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang,
-      bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
-      fgHandX: -10 - swing * 12, fgHandY: hipY - 4 + Math.abs(swing) * 4,
-      swordAng: 0.45 - swing * 0.10,
-      bgHandX: 46 + swing * 10, bgHandY: hipY - 17 + bob * 0.4,
-      shieldAng: 0.14, shieldScaleX: 0.80,
+      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang, bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
+      fgHandX: -10 - swing * 12, fgHandY: hipY - 4 + Math.abs(swing) * 4, swordAng: 0.45 - swing * 0.10,
+      bgHandX: 46 + swing * 10, bgHandY: hipY - 17 + bob * 0.4, shieldAng: 0.14, shieldScaleX: 0.80,
       smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
 
   function blendPose(a, b, t) {
-    const k = smoothstep(t);
-    return {
-      hipX: lerp(a.hipX, b.hipX, k), hipY: lerp(a.hipY, b.hipY, k),
-      torsoLean: lerp(a.torsoLean, b.torsoLean, k), headPitch: lerp(a.headPitch, b.headPitch, k), bodyRoll: lerp(a.bodyRoll, b.bodyRoll, k),
-      fgFootX: lerp(a.fgFootX, b.fgFootX, k), fgFootY: lerp(a.fgFootY, b.fgFootY, k), fgFootAng: lerp(a.fgFootAng, b.fgFootAng, k),
-      bgFootX: lerp(a.bgFootX, b.bgFootX, k), bgFootY: lerp(a.bgFootY, b.bgFootY, k), bgFootAng: lerp(a.bgFootAng, b.bgFootAng, k),
-      fgHandX: lerp(a.fgHandX, b.fgHandX, k), fgHandY: lerp(a.fgHandY, b.fgHandY, k), swordAng: lerp(a.swordAng, b.swordAng, k),
-      bgHandX: lerp(a.bgHandX, b.bgHandX, k), bgHandY: lerp(a.bgHandY, b.bgHandY, k),
-      shieldAng: lerp(a.shieldAng, b.shieldAng, k), shieldScaleX: lerp(a.shieldScaleX, b.shieldScaleX, k),
-      smear: k > 0.5 ? b.smear : a.smear, hitbox: k > 0.5 ? b.hitbox : a.hitbox,
-      deadLevel: lerp(a.deadLevel || 0, b.deadLevel || 0, k), puddleScale: lerp(a.puddleScale || 0, b.puddleScale || 0, k)
-    };
+    const k = smoothstep(t), out = {};
+    for (const key in a) out[key] = typeof a[key] === 'boolean' ? b[key] : lerp(a[key], b[key], k);
+    return out;
   }
 
   function evalKeyframes(frames, u) {
@@ -1017,173 +821,191 @@
     for (let i = 0; i < frames.length - 1; i++) {
       const f0 = frames[i], f1 = frames[i + 1];
       if (u >= f0.t && u <= f1.t) {
-        const local = (u - f0.t) / Math.max(0.0001, f1.t - f0.t);
-        const eased = f1.ease ? f1.ease(local) : smoothstep(local);
+        const eased = f1.ease ? f1.ease((u - f0.t) / Math.max(0.0001, f1.t - f0.t)) : smoothstep((u - f0.t) / Math.max(0.0001, f1.t - f0.t));
         const out = {};
-        for (const k in f0) {
-          if (k === 't' || k === 'ease') continue;
-          out[k] = typeof f0[k] === 'boolean' ? f1[k] : lerp(f0[k], f1[k], eased);
-        }
+        for (const k in f0) if (k !== 't' && k !== 'ease') out[k] = typeof f0[k] === 'boolean' ? f1[k] : lerp(f0[k], f1[k], eased);
         return out;
       }
     }
     return frames[frames.length - 1];
   }
 
-  const IDLE_KF = {
-    hipX: 0, hipY: RIG.standHipY, torsoLean: 0.08, headPitch: -0.04, bodyRoll: 0,
-    fgFootX: -15, fgFootY: GROUND, fgFootAng: 0, bgFootX: 17, bgFootY: GROUND, bgFootAng: 0,
-    fgHandX: 16, fgHandY: -100, swordAng: IDLE_SWORD_ANG,
-    bgHandX: 50, bgHandY: -118, shieldAng: 0.08, shieldScaleX: 0.84,
-    smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
-  };
-  const CROUCH_KF = {
-    hipX: -2, hipY: -64, torsoLean: 0.32, headPitch: -0.26, bodyRoll: 0,
-    fgFootX: -22, fgFootY: GROUND, fgFootAng: 0.24, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0.0,
-    fgHandX: 12, fgHandY: -72, swordAng: -0.48,
-    bgHandX: 48, bgHandY: -90, shieldAng: 0.12, shieldScaleX: 0.84,
-    smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
-  };
-  const JUMP_KF = {
-    hipX: 0, hipY: -100, torsoLean: 0.14, headPitch: -0.08, bodyRoll: 0,
-    fgFootX: -18, fgFootY: -30, fgFootAng: 0.30, bgFootX: 20, bgFootY: -40, bgFootAng: 0.18,
-    fgHandX: 12, fgHandY: -106, swordAng: IDLE_SWORD_ANG - 0.14,
-    bgHandX: 48, bgHandY: -124, shieldAng: 0.08, shieldScaleX: 0.84,
-    smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
-  };
+  const IDLE_KF = makeNeutralCombatPose(0);
+  const CROUCH_KF = { ...IDLE_KF, hipX: -2, hipY: -64, torsoLean: 0.32, headPitch: -0.26, fgFootX: -22, fgFootAng: 0.24, bgFootX: 24, fgHandX: 12, fgHandY: -72, swordAng: -0.48, bgHandX: 48, bgHandY: -90 };
+  const JUMP_KF = { ...IDLE_KF, hipY: -100, torsoLean: 0.14, fgFootY: -30, bgFootY: -40 };
 
   const ANIMS = {
-    light1: { dur: 0.44, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -94, torsoLean: -0.14, headPitch: 0.08, fgFootX: -23, bgFootX: 15, fgHandX: -26, fgHandY: -154, swordAng: -2.30, bgHandX: 44, bgHandY: -118, shieldAng: -0.06, shieldScaleX: 0.80 },
-      { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -88, torsoLean: 0.28, headPitch: -0.15, fgFootX: -22, fgFootY: GROUND - 3, fgFootAng: 0.28, bgFootX: 36, fgHandX: 54, fgHandY: -110, swordAng: 0.10, bgHandX: 28, bgHandY: -110, shieldAng: -0.22, shieldScaleX: 0.74, smear: 1, hitbox: true },
-      { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 12, hipY: -90, torsoLean: 0.22, headPitch: -0.12, fgFootX: -20, fgFootAng: 0.12, bgFootX: 33, fgHandX: 42, fgHandY: -82, swordAng: 0.85, bgHandX: 36, bgHandY: -112, shieldAng: -0.10, shieldScaleX: 0.78, smear: 0.3 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    light2: { dur: 0.44, frames: [
-      { t: 0.00, ...IDLE_KF, hipX: 10, hipY: -90, torsoLean: 0.20, headPitch: -0.10, fgFootX: -20, fgFootAng: 0.10, bgFootX: 30, fgHandX: 34, fgHandY: -82, swordAng: 0.88, bgHandX: 38, bgHandY: -112, shieldAng: -0.08, shieldScaleX: 0.78 },
-      { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -86, torsoLean: 0.24, headPitch: -0.14, fgFootX: -24, bgFootX: 22, fgHandX: -16, fgHandY: -78, swordAng: 2.30, bgHandX: 42, bgHandY: -108, shieldAng: 0.05, shieldScaleX: 0.82 },
-      { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -100, torsoLean: -0.04, headPitch: 0.02, fgFootX: -19, fgFootY: GROUND - 3, fgFootAng: 0.22, bgFootX: 34, fgHandX: 50, fgHandY: -150, swordAng: -0.82, bgHandX: 32, bgHandY: -116, shieldAng: -0.18, shieldScaleX: 0.74, smear: -1, hitbox: true },
-      { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 10, hipY: -99, torsoLean: 0.04, headPitch: -0.02, fgFootX: -17, fgFootAng: 0.05, bgFootX: 28, fgHandX: 38, fgHandY: -140, swordAng: -0.92, bgHandX: 40, bgHandY: -118, shieldAng: -0.04, shieldScaleX: 0.80, smear: 0.2 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    light3: { dur: 0.50, frames: [
-      { t: 0.00, ...IDLE_KF, hipX: 6, hipY: -99, fgFootX: -17, bgFootX: 22, fgHandX: 24, fgHandY: -118, swordAng: -0.45, bgHandX: 44, bgHandY: -118, shieldAng: 0.0, shieldScaleX: 0.80 },
-      { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -12, hipY: -90, torsoLean: 0.04, headPitch: -0.02, fgFootX: -26, bgFootX: 16, fgHandX: -22, fgHandY: -112, swordAng: -0.04, bgHandX: 46, bgHandY: -118, shieldAng: 0.08, shieldScaleX: 0.82 },
-      { t: 0.48, ease: easeInCubic, ...IDLE_KF, hipX: 20, hipY: -84, torsoLean: 0.30, headPitch: -0.20, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.34, bgFootX: 42, fgHandX: 66, fgHandY: -116, swordAng: 0.0, bgHandX: 24, bgHandY: -110, shieldAng: -0.26, shieldScaleX: 0.72, smear: 0.7, hitbox: true },
-      { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -88, torsoLean: 0.22, headPitch: -0.14, fgFootX: -26, fgFootAng: 0.14, bgFootX: 38, fgHandX: 54, fgHandY: -114, swordAng: -0.06, bgHandX: 34, bgHandY: -112, shieldAng: -0.14, shieldScaleX: 0.76 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    heavy: { dur: 0.78, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.36, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -92, torsoLean: -0.22, headPitch: 0.15, fgFootX: -28, bgFootX: 15, bgFootY: GROUND - 3, bgFootAng: -0.14, fgHandX: -22, fgHandY: -174, swordAng: -2.42, bgHandX: 36, bgHandY: -130, shieldAng: -0.20, shieldScaleX: 0.76 },
-      { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -12, hipY: -93, torsoLean: -0.18, headPitch: 0.12, fgFootX: -28, bgFootX: 17, fgHandX: -16, fgHandY: -176, swordAng: -2.32, bgHandX: 38, bgHandY: -128, shieldAng: -0.18, shieldScaleX: 0.78 },
-      { t: 0.58, ease: easeInCubic, ...IDLE_KF, hipX: 18, hipY: -80, torsoLean: 0.38, headPitch: -0.24, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.32, bgFootX: 42, fgHandX: 54, fgHandY: -82, swordAng: 0.65, bgHandX: 24, bgHandY: -102, shieldAng: -0.32, shieldScaleX: 0.70, smear: 1.4, hitbox: true },
-      { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20, fgFootX: -28, fgFootAng: 0.16, bgFootX: 40, fgHandX: 48, fgHandY: -74, swordAng: 0.80, bgHandX: 30, bgHandY: -106, shieldAng: -0.22, shieldScaleX: 0.76, smear: 0.2 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    crouch_light: { dur: 0.44, frames: [
-      { t: 0.00, ...CROUCH_KF },
-      { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -62, torsoLean: 0.22, headPitch: -0.14, fgFootX: -26, bgFootX: 22, fgHandX: -16, fgHandY: -86, swordAng: -0.06, bgHandX: 42, bgHandY: -88, shieldAng: -0.06, shieldScaleX: 0.80 },
-      { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -58, torsoLean: 0.44, headPitch: -0.30, fgFootX: -28, bgFootX: 38, fgHandX: 74, fgHandY: -88, swordAng: 0.0, bgHandX: 26, bgHandY: -84, shieldAng: -0.24, shieldScaleX: 0.72, smear: 0.55, hitbox: true },
-      { t: 0.74, ease: easeOutCubic, ...CROUCH_KF, hipX: 12, hipY: -61, torsoLean: 0.36, fgHandX: 52, fgHandY: -86, swordAng: -0.04, smear: 0.15 },
-      { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
-    ]},
-    crouch_heavy: { dur: 0.94, frames: [
-      { t: 0.00, ...CROUCH_KF },
-      { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -52, torsoLean: 0.50, headPitch: -0.14, fgFootX: -26, bgFootX: 24, fgHandX: -18, fgHandY: -34, swordAng: 1.38, bgHandX: 32, bgHandY: -76, shieldAng: -0.22, shieldScaleX: 0.76 },
-      { t: 0.46, ease: easeInOutQuad, ...CROUCH_KF, hipX: -16, hipY: -50, torsoLean: 0.54, headPitch: -0.10, fgFootX: -28, bgFootX: 26, fgHandX: -22, fgHandY: -30, swordAng: 1.46, bgHandX: 30, bgHandY: -74, shieldAng: -0.26, shieldScaleX: 0.74 },
-      { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 16, hipY: -98, torsoLean: -0.22, headPitch: 0.14, bodyRoll: 0.46, fgFootX: -20, fgFootY: GROUND - 10, bgFootX: 30, fgHandX: 56, fgHandY: -128, swordAng: -0.55, bgHandX: 26, bgHandY: -118, shieldAng: -0.30, shieldScaleX: 0.72, smear: -1.55, hitbox: true },
-      { t: 0.78, ease: easeOutCubic, ...IDLE_KF, hipX: 20, hipY: -114, torsoLean: -0.36, headPitch: 0.26, bodyRoll: 0.76, fgFootX: -18, fgFootY: GROUND - 14, bgFootX: 32, fgHandX: 46, fgHandY: -182, swordAng: -1.62, bgHandX: 30, bgHandY: -132, smear: -0.95, hitbox: true },
-      { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
-    ]},
-    jump_light: { dur: 0.44, frames: [
-      { t: 0.00, ...JUMP_KF },
-      { t: 0.26, ease: easeOutCubic, ...JUMP_KF, hipX: -12, torsoLean: 0.04, headPitch: -0.02, fgHandX: -16, fgHandY: -114, swordAng: -0.08, bgHandX: 40, bgHandY: -124 },
-      { t: 0.50, ease: easeInCubic, ...JUMP_KF, hipX: 20, torsoLean: 0.30, headPitch: -0.22, fgFootX: -24, fgFootY: -22, bgFootX: 28, fgHandX: 78, fgHandY: -116, swordAng: 0.0, bgHandX: 28, bgHandY: -114, shieldAng: -0.24, smear: 0.65, hitbox: true },
-      { t: 0.76, ease: easeOutCubic, ...JUMP_KF, hipX: 12, torsoLean: 0.20, fgHandX: 54, fgHandY: -112, swordAng: -0.05, smear: 0.15 },
-      { t: 1.00, ease: easeInOutQuad, ...JUMP_KF }
-    ]},
-    jump_heavy: { dur: 0.84, frames: [
-      { t: 0.00, ...JUMP_KF, hipX: -4, hipY: -106, torsoLean: -0.18, headPitch: 0.14, fgHandX: -10, fgHandY: -188, swordAng: -1.65, bgHandX: 30, bgHandY: -146, shieldAng: -0.26, shieldScaleX: 0.74 },
-      { t: 0.24, ease: easeOutCubic, ...JUMP_KF, hipX: -10, hipY: -110, torsoLean: -0.28, headPitch: 0.20, fgHandX: -18, fgHandY: -194, swordAng: -1.85, bgHandX: 26, bgHandY: -148, shieldAng: -0.32, shieldScaleX: 0.72 },
-      { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -62, torsoLean: 0.52, headPitch: -0.32, fgFootX: -30, fgFootY: GROUND, fgFootAng: 0.40, bgFootX: 38, bgFootY: GROUND, fgHandX: 72, fgHandY: -78, swordAng: 0.62, bgHandX: 22, bgHandY: -92, shieldAng: -0.34, shieldScaleX: 0.70, smear: 1.65, hitbox: true },
-      { t: 0.70, ease: easeOutCubic, ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.42, headPitch: -0.24, fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.30, bgFootX: 36, bgFootY: GROUND, fgHandX: 84, fgHandY: -96, swordAng: 0.02, bgHandX: 26, bgHandY: -98, smear: 0.55, hitbox: true },
-      { t: 0.86, ease: easeInOutQuad, ...CROUCH_KF, hipX: 16, hipY: -68, torsoLean: 0.26, headPitch: -0.14, fgHandX: 66, fgHandY: -98, swordAng: -0.06, smear: 0.15 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    sprint_attack: { dur: 0.56, frames: [
-      { t: 0.00, ...IDLE_KF, hipX: 4, hipY: -94, torsoLean: 0.30, headPitch: -0.18, fgFootX: -24, bgFootX: 28, fgHandX: -12, fgHandY: -96, swordAng: -0.22, bgHandX: 44, bgHandY: -112, shieldAng: -0.12, shieldScaleX: 0.78 },
-      { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -88, torsoLean: 0.14, headPitch: -0.06, fgFootX: -28, bgFootX: 22, fgHandX: -24, fgHandY: -122, swordAng: -0.08, bgHandX: 40, bgHandY: -116, shieldAng: -0.16, shieldScaleX: 0.76 },
-      { t: 0.46, ease: easeInCubic, ...IDLE_KF, hipX: 26, hipY: -82, torsoLean: 0.46, headPitch: -0.32, fgFootX: -32, fgFootY: GROUND - 4, fgFootAng: 0.38, bgFootX: 46, fgHandX: 88, fgHandY: -102, swordAng: 0.02, bgHandX: 22, bgHandY: -104, shieldAng: -0.30, shieldScaleX: 0.70, smear: 1.15, hitbox: true },
-      { t: 0.70, ease: easeOutCubic, ...IDLE_KF, hipX: 18, hipY: -88, torsoLean: 0.28, headPitch: -0.18, fgFootX: -24, bgFootX: 36, fgHandX: 56, fgHandY: -98, swordAng: -0.10, bgHandX: 34, bgHandY: -110, shieldAng: -0.14, shieldScaleX: 0.76, smear: 0.25 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    sprint_heavy: { dur: 0.86, frames: [
-      { t: 0.00, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.18, headPitch: -0.10, fgFootX: -26, bgFootX: 24, fgHandX: -14, fgHandY: -106, swordAng: -0.35, bgHandX: 42, bgHandY: -116, shieldAng: -0.14, shieldScaleX: 0.78 },
-      { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -18, hipY: -86, torsoLean: -0.12, headPitch: 0.08, fgFootX: -32, bgFootX: 18, fgHandX: -36, fgHandY: -146, swordAng: -1.55, bgHandX: 34, bgHandY: -124, shieldAng: -0.24, shieldScaleX: 0.74 },
-      { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -22, hipY: -83, torsoLean: -0.18, headPitch: 0.12, fgFootX: -34, bgFootX: 16, fgHandX: -42, fgHandY: -154, swordAng: -1.78, bgHandX: 30, bgHandY: -126, shieldAng: -0.28, shieldScaleX: 0.72 },
-      { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 32, hipY: -78, torsoLean: 0.54, headPitch: -0.38, fgFootX: -36, fgFootY: GROUND - 5, fgFootAng: 0.44, bgFootX: 52, fgHandX: 102, fgHandY: -100, swordAng: 0.02, bgHandX: 18, bgHandY: -102, shieldAng: -0.36, shieldScaleX: 0.68, smear: 1.65, hitbox: true },
-      { t: 0.80, ease: easeOutCubic, ...IDLE_KF, hipX: 24, hipY: -84, torsoLean: 0.34, headPitch: -0.22, fgFootX: -28, bgFootX: 42, fgHandX: 68, fgHandY: -96, swordAng: -0.08, bgHandX: 30, bgHandY: -108, shieldAng: -0.18, shieldScaleX: 0.74, smear: 0.45 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    special: { dur: 0.76, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -74, torsoLean: 0.34, headPitch: -0.26, fgFootX: -30, fgFootAng: 0.18, bgFootX: 26, fgHandX: -24, fgHandY: -74, swordAng: 2.65, bgHandX: 44, bgHandY: -94, shieldAng: 0.12, shieldScaleX: 0.82 },
-      { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 22, hipY: -108, torsoLean: -0.10, headPitch: 0.04, fgFootX: -17, fgFootY: GROUND - 15, fgFootAng: 0.42, bgFootX: 32, bgFootY: GROUND - 9, bgFootAng: 0.20, fgHandX: 58, fgHandY: -164, swordAng: -0.95, bgHandX: 24, bgHandY: -118, shieldAng: -0.32, shieldScaleX: 0.72, smear: -1.5, hitbox: true },
-      { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 14, hipY: -86, torsoLean: 0.22, headPitch: -0.16, fgFootX: -22, fgFootAng: 0.08, bgFootX: 34, fgHandX: 44, fgHandY: -116, swordAng: -0.35, bgHandX: 40, bgHandY: -112, shieldAng: -0.06, shieldScaleX: 0.80, smear: 0.2 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    parry: { dur: 0.44, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.20, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -94, torsoLean: 0.16, headPitch: -0.08, fgFootX: -20, bgFootX: 20, fgHandX: 4, fgHandY: -98, swordAng: -0.50, bgHandX: 38, bgHandY: -118, shieldAng: -0.22, shieldScaleX: 0.72 },
-      { t: 0.42, ease: easeInCubic, ...IDLE_KF, hipX: 8, hipY: -100, torsoLean: 0.04, headPitch: -0.02, fgFootX: -19, bgFootX: 26, fgHandX: -4, fgHandY: -100, swordAng: -0.35, bgHandX: 66, bgHandY: -142, shieldAng: 0.45, shieldScaleX: 0.94, hitbox: true },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    hurt_light: { dur: 0.34, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.25, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -95, torsoLean: -0.22, headPitch: -0.26, fgFootX: -22, bgFootX: 16, bgFootY: GROUND - 3, bgFootAng: -0.15, fgHandX: 6, fgHandY: -92, swordAng: -0.20, bgHandX: 42, bgHandY: -128, shieldAng: -0.22, shieldScaleX: 0.78 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    hurt_heavy: { dur: 0.68, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -22, hipY: -88, torsoLean: -0.48, headPitch: -0.40, fgFootX: -34, fgFootAng: 0.10, bgFootX: 10, bgFootY: GROUND - 10, bgFootAng: -0.28, fgHandX: -18, fgHandY: -92, swordAng: 0.95, bgHandX: 34, bgHandY: -142, shieldAng: -0.48, shieldScaleX: 0.72 },
-      { t: 0.56, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -86, torsoLean: -0.20, headPitch: -0.14, fgFootX: -28, bgFootX: 16, fgHandX: 0, fgHandY: -88, swordAng: 0.25, bgHandX: 42, bgHandY: -118, shieldAng: -0.16, shieldScaleX: 0.80 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    heal: { dur: 0.92, frames: [
-      { t: 0.00, ...IDLE_KF },
-      { t: 0.28, ease: easeOutCubic, ...IDLE_KF, torsoLean: -0.05, headPitch: -0.20, fgFootX: -13, bgFootX: 15, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -146, shieldAng: -0.42, shieldScaleX: 0.65 },
-      { t: 0.72, ease: easeInOutQuad, ...IDLE_KF, torsoLean: -0.07, headPitch: -0.24, fgFootX: -13, bgFootX: 15, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -148, shieldAng: -0.45, shieldScaleX: 0.65 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-    ]},
-    death: { dur: 1.25, frames: [
-      { t: 0.00, ...IDLE_KF, deadLevel: 0, puddleScale: 0 },
-      { t: 0.16, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -94, torsoLean: -0.34, headPitch: -0.30, bodyRoll: 0, fgFootX: -24, fgFootY: GROUND, fgFootAng: 0.05, bgFootX: 14, bgFootY: GROUND, bgFootAng: -0.10, fgHandX: -10, fgHandY: -92, swordAng: 0.45, bgHandX: 34, bgHandY: -130, shieldAng: -0.30, shieldScaleX: 0.76, deadLevel: 0.4, puddleScale: 0 },
-      { t: 0.42, ease: easeInOutQuad, ...IDLE_KF, hipX: -18, hipY: -54, torsoLean: -0.42, headPitch: -0.20, bodyRoll: -0.15, fgFootX: -32, fgFootY: GROUND, fgFootAng: 0.35, bgFootX: 16, bgFootY: GROUND, bgFootAng: 0.12, fgHandX: -14, fgHandY: -54, swordAng: 1.15, bgHandX: 24, bgHandY: -78, shieldAng: -0.45, shieldScaleX: 0.72, deadLevel: 1.0, puddleScale: 0.18 },
-      { t: 0.74, ease: easeInCubic, ...IDLE_KF, hipX: -26, hipY: -18, torsoLean: -1.48, headPitch: 0.05, bodyRoll: 0, fgFootX: 48, fgFootY: GROUND - 2, fgFootAng: -0.95, bgFootX: 56, bgFootY: GROUND, bgFootAng: -1.15, fgHandX: -36, fgHandY: -12, swordAng: 0.15, bgHandX: -22, bgHandY: -16, shieldAng: -1.35, shieldScaleX: 0.80, deadLevel: 1.0, puddleScale: 0.65 },
-      { t: 1.00, ease: easeOutCubic, ...IDLE_KF, hipX: -26, hipY: -15, torsoLean: -1.52, headPitch: 0.10, bodyRoll: 0, fgFootX: 50, fgFootY: GROUND + 2, fgFootAng: -1.05, bgFootX: 58, bgFootY: GROUND + 2, bgFootAng: -1.25, fgHandX: -34, fgHandY: -10, swordAng: 0.08, bgHandX: -18, bgHandY: -14, shieldAng: -1.45, shieldScaleX: 0.80, deadLevel: 1.0, puddleScale: 1.0 }
-    ]}
+    light1: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -94, torsoLean: -0.14, headPitch: 0.08, fgFootX: -23, bgFootX: 15, fgHandX: -26, fgHandY: -154, swordAng: -2.30, bgHandX: 44, bgHandY: -118, shieldAng: -0.06, shieldScaleX: 0.80 },
+        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -88, torsoLean: 0.28, headPitch: -0.15, fgFootX: -22, fgFootY: GROUND - 3, fgFootAng: 0.28, bgFootX: 36, fgHandX: 54, fgHandY: -110, swordAng: 0.10, bgHandX: 28, bgHandY: -110, shieldAng: -0.22, shieldScaleX: 0.74, smear: 1, hitbox: true },
+        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 12, hipY: -90, torsoLean: 0.22, headPitch: -0.12, fgFootX: -20, fgFootAng: 0.12, bgFootX: 33, fgHandX: 42, fgHandY: -82, swordAng: 0.85, bgHandX: 36, bgHandY: -112, shieldAng: -0.10, shieldScaleX: 0.78, smear: 0.3 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    light2: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...IDLE_KF, hipX: 10, hipY: -90, torsoLean: 0.20, headPitch: -0.10, fgFootX: -20, fgFootAng: 0.10, bgFootX: 30, fgHandX: 34, fgHandY: -82, swordAng: 0.88, bgHandX: 38, bgHandY: -112, shieldAng: -0.08, shieldScaleX: 0.78 },
+        { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -86, torsoLean: 0.24, headPitch: -0.14, fgFootX: -24, bgFootX: 22, fgHandX: -16, fgHandY: -78, swordAng: 2.30, bgHandX: 42, bgHandY: -108, shieldAng: 0.05, shieldScaleX: 0.82 },
+        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -100, torsoLean: -0.04, headPitch: 0.02, fgFootX: -19, fgFootY: GROUND - 3, fgFootAng: 0.22, bgFootX: 34, fgHandX: 50, fgHandY: -150, swordAng: -0.82, bgHandX: 32, bgHandY: -116, shieldAng: -0.18, shieldScaleX: 0.74, smear: -1, hitbox: true },
+        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 10, hipY: -99, torsoLean: 0.04, headPitch: -0.02, fgFootX: -17, fgFootAng: 0.05, bgFootX: 28, fgHandX: 38, fgHandY: -140, swordAng: -0.92, bgHandX: 40, bgHandY: -118, shieldAng: -0.04, shieldScaleX: 0.80, smear: 0.2 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    light3: {
+      dur: 0.50,
+      frames: [
+        { t: 0.00, ...IDLE_KF, hipX: 6, hipY: -99, fgFootX: -17, bgFootX: 22, fgHandX: 24, fgHandY: -118, swordAng: -0.45, bgHandX: 44, bgHandY: -118, shieldAng: 0.0, shieldScaleX: 0.80 },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -12, hipY: -90, torsoLean: 0.04, headPitch: -0.02, fgFootX: -26, bgFootX: 16, fgHandX: -22, fgHandY: -112, swordAng: -0.04, bgHandX: 46, bgHandY: -118, shieldAng: 0.08, shieldScaleX: 0.82 },
+        { t: 0.48, ease: easeInCubic, ...IDLE_KF, hipX: 20, hipY: -84, torsoLean: 0.30, headPitch: -0.20, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.34, bgFootX: 42, fgHandX: 66, fgHandY: -116, swordAng: 0.0, bgHandX: 24, bgHandY: -110, shieldAng: -0.26, shieldScaleX: 0.72, smear: 0.7, hitbox: true },
+        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -88, torsoLean: 0.22, headPitch: -0.14, fgFootX: -26, fgFootAng: 0.14, bgFootX: 38, fgHandX: 54, fgHandY: -114, swordAng: -0.06, bgHandX: 34, bgHandY: -112, shieldAng: -0.14, shieldScaleX: 0.76 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    heavy: {
+      dur: 0.78,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.36, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -92, torsoLean: -0.22, headPitch: 0.15, fgFootX: -28, bgFootX: 15, bgFootY: GROUND - 3, bgFootAng: -0.14, fgHandX: -22, fgHandY: -174, swordAng: -2.42, bgHandX: 36, bgHandY: -130, shieldAng: -0.20, shieldScaleX: 0.76 },
+        { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -12, hipY: -93, torsoLean: -0.18, headPitch: 0.12, fgFootX: -28, bgFootX: 17, fgHandX: -16, fgHandY: -176, swordAng: -2.32, bgHandX: 38, bgHandY: -128, shieldAng: -0.18, shieldScaleX: 0.78 },
+        { t: 0.58, ease: easeInCubic, ...IDLE_KF, hipX: 18, hipY: -80, torsoLean: 0.38, headPitch: -0.24, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.32, bgFootX: 42, fgHandX: 54, fgHandY: -82, swordAng: 0.65, bgHandX: 24, bgHandY: -102, shieldAng: -0.32, shieldScaleX: 0.70, smear: 1.4, hitbox: true },
+        { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20, fgFootX: -28, fgFootAng: 0.16, bgFootX: 40, fgHandX: 48, fgHandY: -74, swordAng: 0.80, bgHandX: 30, bgHandY: -106, shieldAng: -0.22, shieldScaleX: 0.76, smear: 0.2 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    crouch_light: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...CROUCH_KF },
+        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -62, torsoLean: 0.22, headPitch: -0.14, fgHandX: -16, fgHandY: -86, swordAng: -0.06, bgHandX: 42, bgHandY: -88, shieldAng: -0.06, shieldScaleX: 0.80 },
+        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -58, torsoLean: 0.44, headPitch: -0.30, fgFootX: -28, bgFootX: 38, fgHandX: 74, fgHandY: -88, swordAng: 0.0, bgHandX: 26, bgHandY: -84, shieldAng: -0.24, shieldScaleX: 0.72, smear: 0.55, hitbox: true },
+        { t: 0.74, ease: easeOutCubic, ...CROUCH_KF, hipX: 12, hipY: -61, torsoLean: 0.36, fgHandX: 52, fgHandY: -86, swordAng: -0.04, smear: 0.15 },
+        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
+      ]
+    },
+    crouch_heavy: {
+      dur: 0.94,
+      frames: [
+        { t: 0.00, ...CROUCH_KF },
+        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -52, torsoLean: 0.50, headPitch: -0.14, fgHandX: -18, fgHandY: -34, swordAng: 1.38, bgHandX: 32, bgHandY: -76, shieldAng: -0.22, shieldScaleX: 0.76 },
+        { t: 0.46, ease: easeInOutQuad, ...CROUCH_KF, hipX: -16, hipY: -50, torsoLean: 0.54, headPitch: -0.10, fgHandX: -22, fgHandY: -30, swordAng: 1.46, bgHandX: 30, bgHandY: -74, shieldAng: -0.26, shieldScaleX: 0.74 },
+        { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 16, hipY: -98, torsoLean: -0.22, headPitch: 0.14, bodyRoll: 0.46, fgFootX: -20, fgFootY: GROUND - 10, bgFootX: 30, fgHandX: 56, fgHandY: -128, swordAng: -0.55, bgHandX: 26, bgHandY: -118, shieldAng: -0.30, shieldScaleX: 0.72, smear: -1.55, hitbox: true },
+        { t: 0.78, ease: easeOutCubic, ...IDLE_KF, hipX: 20, hipY: -114, torsoLean: -0.36, headPitch: 0.26, bodyRoll: 0.76, fgFootX: -18, fgFootY: GROUND - 14, bgFootX: 32, fgHandX: 46, fgHandY: -182, swordAng: -1.62, bgHandX: 30, bgHandY: -132, smear: -0.95, hitbox: true },
+        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
+      ]
+    },
+    jump_light: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...JUMP_KF },
+        { t: 0.26, ease: easeOutCubic, ...JUMP_KF, hipX: -12, torsoLean: 0.04, headPitch: -0.02, fgHandX: -16, fgHandY: -114, swordAng: -0.08, bgHandX: 40, bgHandY: -124 },
+        { t: 0.50, ease: easeInCubic, ...JUMP_KF, hipX: 20, torsoLean: 0.30, headPitch: -0.22, fgFootX: -24, fgFootY: -22, bgFootX: 28, fgHandX: 78, fgHandY: -116, swordAng: 0.0, bgHandX: 28, bgHandY: -114, shieldAng: -0.24, smear: 0.65, hitbox: true },
+        { t: 0.76, ease: easeOutCubic, ...JUMP_KF, hipX: 12, torsoLean: 0.20, fgHandX: 54, fgHandY: -112, swordAng: -0.05, smear: 0.15 },
+        { t: 1.00, ease: easeInOutQuad, ...JUMP_KF }
+      ]
+    },
+    jump_heavy: {
+      dur: 0.84,
+      frames: [
+        { t: 0.00, ...JUMP_KF, hipX: -4, hipY: -106, torsoLean: -0.18, headPitch: 0.14, fgHandX: -10, fgHandY: -188, swordAng: -1.65, bgHandX: 30, bgHandY: -146, shieldAng: -0.26, shieldScaleX: 0.74 },
+        { t: 0.24, ease: easeOutCubic, ...JUMP_KF, hipX: -10, hipY: -110, torsoLean: -0.28, headPitch: 0.20, fgHandX: -18, fgHandY: -194, swordAng: -1.85, bgHandX: 26, bgHandY: -148, shieldAng: -0.32, shieldScaleX: 0.72 },
+        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -62, torsoLean: 0.52, headPitch: -0.32, fgFootX: -30, fgFootY: GROUND, fgFootAng: 0.40, bgFootX: 38, bgFootY: GROUND, fgHandX: 72, fgHandY: -78, swordAng: 0.62, bgHandX: 22, bgHandY: -92, shieldAng: -0.34, shieldScaleX: 0.70, smear: 1.65, hitbox: true },
+        { t: 0.70, ease: easeOutCubic, ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.42, headPitch: -0.24, fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.30, bgFootX: 36, bgFootY: GROUND, fgHandX: 84, fgHandY: -96, swordAng: 0.02, bgHandX: 26, bgHandY: -98, smear: 0.55, hitbox: true },
+        { t: 0.86, ease: easeInOutQuad, ...CROUCH_KF, hipX: 16, hipY: -68, torsoLean: 0.26, headPitch: -0.14, fgHandX: 66, fgHandY: -98, swordAng: -0.06, smear: 0.15 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    sprint_attack: {
+      dur: 0.56,
+      frames: [
+        { t: 0.00, ...IDLE_KF, hipX: 4, hipY: -94, torsoLean: 0.30, headPitch: -0.18, fgHandX: -12, fgHandY: -96, swordAng: -0.22, bgHandX: 44, bgHandY: -112 },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -88, torsoLean: 0.14, headPitch: -0.06, fgHandX: -24, fgHandY: -122, swordAng: -0.08, bgHandX: 40, bgHandY: -116 },
+        { t: 0.46, ease: easeInCubic, ...IDLE_KF, hipX: 26, hipY: -82, torsoLean: 0.46, headPitch: -0.32, fgFootX: -32, fgFootY: GROUND - 4, fgFootAng: 0.38, bgFootX: 46, fgHandX: 88, fgHandY: -102, swordAng: 0.02, bgHandX: 22, bgHandY: -104, smear: 1.15, hitbox: true },
+        { t: 0.70, ease: easeOutCubic, ...IDLE_KF, hipX: 18, hipY: -88, torsoLean: 0.28, headPitch: -0.18, fgHandX: 56, fgHandY: -98, swordAng: -0.10, smear: 0.25 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    sprint_heavy: {
+      dur: 0.86,
+      frames: [
+        { t: 0.00, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.18, headPitch: -0.10, fgHandX: -14, fgHandY: -106, swordAng: -0.35 },
+        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -18, hipY: -86, torsoLean: -0.12, headPitch: 0.08, fgHandX: -36, fgHandY: -146, swordAng: -1.55 },
+        { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -22, hipY: -83, torsoLean: -0.18, headPitch: 0.12, fgHandX: -42, fgHandY: -154, swordAng: -1.78 },
+        { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 32, hipY: -78, torsoLean: 0.54, headPitch: -0.38, fgFootX: -36, fgFootY: GROUND - 5, fgFootAng: 0.44, bgFootX: 52, fgHandX: 102, fgHandY: -100, swordAng: 0.02, smear: 1.65, hitbox: true },
+        { t: 0.80, ease: easeOutCubic, ...IDLE_KF, hipX: 24, hipY: -84, torsoLean: 0.34, headPitch: -0.22, fgHandX: 68, fgHandY: -96, swordAng: -0.08, smear: 0.45 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    special: {
+      dur: 0.76,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -74, torsoLean: 0.34, headPitch: -0.26, fgFootX: -30, fgFootAng: 0.18, bgFootX: 26, fgHandX: -24, fgHandY: -74, swordAng: 2.65, bgHandX: 44, bgHandY: -94 },
+        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 22, hipY: -108, torsoLean: -0.10, headPitch: 0.04, fgFootX: -17, fgFootY: GROUND - 15, fgFootAng: 0.42, bgFootX: 32, bgFootY: GROUND - 9, fgHandX: 58, fgHandY: -164, swordAng: -0.95, bgHandX: 24, bgHandY: -118, smear: -1.5, hitbox: true },
+        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 14, hipY: -86, torsoLean: 0.22, headPitch: -0.16, fgHandX: 44, fgHandY: -116, swordAng: -0.35, smear: 0.2 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    parry: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.20, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -94, torsoLean: 0.16, fgHandX: 4, fgHandY: -98, swordAng: -0.50, bgHandX: 38, bgHandY: -118, shieldAng: -0.22, shieldScaleX: 0.72 },
+        { t: 0.42, ease: easeInCubic, ...IDLE_KF, hipX: 8, hipY: -100, torsoLean: 0.04, fgHandX: -4, fgHandY: -100, swordAng: -0.35, bgHandX: 66, bgHandY: -142, shieldAng: 0.45, shieldScaleX: 0.94, hitbox: true },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    hurt_light: {
+      dur: 0.34,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.25, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -95, torsoLean: -0.22, headPitch: -0.26, bgFootY: GROUND - 3, fgHandX: 6, fgHandY: -92, swordAng: -0.20, bgHandX: 42, bgHandY: -128, shieldAng: -0.22 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    hurt_heavy: {
+      dur: 0.68,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -22, hipY: -88, torsoLean: -0.48, headPitch: -0.40, fgFootX: -34, bgFootX: 10, bgFootY: GROUND - 10, fgHandX: -18, fgHandY: -92, swordAng: 0.95, bgHandX: 34, bgHandY: -142, shieldAng: -0.48 },
+        { t: 0.56, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -86, torsoLean: -0.20, headPitch: -0.14, fgFootX: -28, fgHandX: 0, fgHandY: -88, swordAng: 0.25 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    heal: {
+      dur: 0.92,
+      frames: [
+        { t: 0.00, ...IDLE_KF },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, torsoLean: -0.05, headPitch: -0.20, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -146, shieldAng: -0.42, shieldScaleX: 0.65 },
+        { t: 0.72, ease: easeInOutQuad, ...IDLE_KF, torsoLean: -0.07, headPitch: -0.24, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -148, shieldAng: -0.45, shieldScaleX: 0.65 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+    death: {
+      dur: 1.25,
+      frames: [
+        { t: 0.00, ...IDLE_KF, deadLevel: 0, puddleScale: 0 },
+        { t: 0.16, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -94, torsoLean: -0.34, headPitch: -0.30, fgFootX: -24, bgFootX: 14, fgHandX: -10, fgHandY: -92, swordAng: 0.45, bgHandX: 34, bgHandY: -130, shieldAng: -0.30, deadLevel: 0.4, puddleScale: 0 },
+        { t: 0.42, ease: easeInOutQuad, ...IDLE_KF, hipX: -18, hipY: -54, torsoLean: -0.42, headPitch: -0.20, bodyRoll: -0.15, fgFootX: -32, bgFootX: 16, fgHandX: -14, fgHandY: -54, swordAng: 1.15, bgHandX: 24, bgHandY: -78, shieldAng: -0.45, deadLevel: 1.0, puddleScale: 0.18 },
+        { t: 0.74, ease: easeInCubic, ...IDLE_KF, hipX: -26, hipY: -18, torsoLean: -1.48, headPitch: 0.05, fgFootX: 48, fgFootY: GROUND - 2, fgFootAng: -0.95, bgFootX: 56, bgFootY: GROUND, bgFootAng: -1.15, fgHandX: -36, fgHandY: -12, swordAng: 0.15, bgHandX: -22, bgHandY: -16, shieldAng: -1.35, deadLevel: 1.0, puddleScale: 0.65 },
+        { t: 1.00, ease: easeOutCubic, ...IDLE_KF, hipX: -26, hipY: -15, torsoLean: -1.52, headPitch: 0.10, fgFootX: 50, fgFootY: GROUND + 2, fgFootAng: -1.05, bgFootX: 58, bgFootY: GROUND + 2, bgFootAng: -1.25, fgHandX: -34, fgHandY: -10, swordAng: 0.08, bgHandX: -18, bgHandY: -14, shieldAng: -1.45, deadLevel: 1.0, puddleScale: 1.0 }
+      ]
+    }
   };
 
   function makeBlockPose(t) {
     const p = makeNeutralCombatPose(t);
-    p.hipY = -92; p.torsoLean = 0.14;
-    p.fgFootX = -22; p.bgFootX = 24;
-    p.bgHandX = 56; p.bgHandY = -128;
-    p.shieldAng = 0.02; p.shieldScaleX = 0.68;
+    p.hipY = -92; p.torsoLean = 0.14; p.fgFootX = -22; p.bgFootX = 24;
+    p.bgHandX = 56; p.bgHandY = -128; p.shieldAng = 0.02; p.shieldScaleX = 0.68;
     p.fgHandX = 2; p.fgHandY = -102; p.swordAng = -0.88;
     return p;
   }
-
-  function makeCrouchPose(t) {
-    const breath = Math.sin(t * 2.0);
-    return { ...CROUCH_KF, hipY: -64 + breath * 1.0 };
-  }
-
+  function makeCrouchPose(t) { return { ...CROUCH_KF, hipY: -64 + Math.sin(t * 2.0) }; }
   function makeJumpPose(vy) {
-    const rising = vy < 0;
-    const t = clamp(vy / 520, -1, 1);
+    const rising = vy < 0, t = clamp(vy / 520, -1, 1);
     return {
       hipX: 0, hipY: -100, torsoLean: rising ? 0.16 : 0.08, headPitch: rising ? -0.10 : 0.08, bodyRoll: 0,
       fgFootX: lerp(-20, -13, (t + 1) * 0.5), fgFootY: lerp(-36, -17, (t + 1) * 0.5), fgFootAng: lerp(0.40, 0.18, (t + 1) * 0.5),
@@ -1193,149 +1015,114 @@
       smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
-
   function makeRollPose(u, weight) {
     const uncurlStart = weight === 'heavy' ? 0.70 : 0.76;
     if (u < 0.16) {
-      const k = u / 0.16;
       return blendPose(makeNeutralCombatPose(0), {
         hipX: 8, hipY: -60, torsoLean: 0.72, headPitch: 0.35, bodyRoll: 0.35,
         fgFootX: -20, fgFootY: GROUND, fgFootAng: 0.35, bgFootX: 18, bgFootY: GROUND, bgFootAng: 0.15,
-        fgHandX: 16, fgHandY: -68, swordAng: 0.8, bgHandX: 40, bgHandY: -80, shieldAng: 0.25, shieldScaleX: 0.80, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
-      }, k);
+        fgHandX: 16, fgHandY: -68, swordAng: 0.8, bgHandX: 40, bgHandY: -80, shieldAng: 0.25, shieldScaleX: 0.80,
+        smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      }, u / 0.16);
     } else if (u < uncurlStart) {
-      const k = (u - 0.16) / (uncurlStart - 0.16);
-      const rollAngle = lerp(0.35, Math.PI * 2 - 0.25, easeInOutQuad(k));
-      const groundH = weight === 'heavy' ? -42 : -46;
+      const k = (u - 0.16) / (uncurlStart - 0.16), groundH = weight === 'heavy' ? -42 : -46;
       return {
-        hipX: 0, hipY: groundH, torsoLean: 0.55, headPitch: 0.45, bodyRoll: rollAngle,
+        hipX: 0, hipY: groundH, torsoLean: 0.55, headPitch: 0.45, bodyRoll: lerp(0.35, Math.PI * 2 - 0.25, easeInOutQuad(k)),
         fgFootX: -14, fgFootY: groundH + 32, fgFootAng: 0.5, bgFootX: 10, bgFootY: groundH + 30, bgFootAng: 0.4,
         fgHandX: 14, fgHandY: groundH - 10, swordAng: 1.2, bgHandX: 30, bgHandY: groundH - 14, shieldAng: 0.2, shieldScaleX: 0.80,
         smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
       };
-    } else {
-      const k = (u - uncurlStart) / (1 - uncurlStart);
-      const recoverBase = {
-        hipX: 4, hipY: weight === 'heavy' ? -60 : -72, torsoLean: 0.40, headPitch: -0.22, bodyRoll: 0,
-        fgFootX: -20, fgFootY: GROUND, fgFootAng: 0.18, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0,
-        fgHandX: 14, fgHandY: -78, swordAng: -0.35, bgHandX: 46, bgHandY: -96, shieldAng: 0.12, shieldScaleX: 0.84, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
-      };
-      return blendPose(recoverBase, makeNeutralCombatPose(0), k);
     }
+    const k = (u - uncurlStart) / (1 - uncurlStart);
+    return blendPose({
+      hipX: 4, hipY: weight === 'heavy' ? -60 : -72, torsoLean: 0.40, headPitch: -0.22, bodyRoll: 0,
+      fgFootX: -20, fgFootY: GROUND, fgFootAng: 0.18, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0,
+      fgHandX: 14, fgHandY: -78, swordAng: -0.35, bgHandX: 46, bgHandY: -96, shieldAng: 0.12, shieldScaleX: 0.84,
+      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+    }, makeNeutralCombatPose(0), k);
   }
 
   // =========================================================================
-  // 5. SKELETAL RENDERER
+  // 3. SKELETAL RENDERER
   // =========================================================================
   function drawPart(key, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
-    const img = spriteParts[key];
-    const fit = PART_FIT[key];
+    const img = spriteParts[key], fit = PART_FIT[key];
     if (!img || !fit) return;
     const drawW = fit.w;
     const drawH = fit.preserveAspect ? drawW * (img.height / Math.max(1, img.width)) : fit.h;
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.rotate(rot + fit.rotOff);
-    ctx.scale(scaleX, scaleY);
+    ctx.translate(x, y); ctx.rotate(rot + fit.rotOff); ctx.scale(scaleX, scaleY);
     ctx.drawImage(img, -drawW * fit.px, -drawH * fit.py, drawW, drawH);
     ctx.restore();
   }
 
-  function renderCharacter(ch, pose, debugMode, tintLabel = null) {
-    ctx.save();
-    ctx.translate(ch.x, ch.y);
-    ctx.scale(ch.facing, 1);
-
+  function renderCharacter(ch, pose, debugMode) {
+    ctx.save(); ctx.translate(ch.x, ch.y); ctx.scale(ch.facing, 1);
     if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) {
       drawPart('blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2));
     }
-
-    const airHeight = Math.max(0, groundY - ch.y);
-    const shadowScale = clamp(1 - airHeight / 260, 0.35, 1);
-    const shadowWidth = pose.deadLevel > 0.5 ? 72 : 42;
+    const airHeight = Math.max(0, groundY - ch.y), shadowScale = clamp(1 - airHeight / 260, 0.35, 1);
     ctx.fillStyle = `rgba(0, 0, 0, ${0.52 * shadowScale})`;
-    ctx.beginPath();
-    ctx.ellipse(pose.hipX * 0.5, 2 + airHeight, shadowWidth * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(pose.hipX * 0.5, 2 + airHeight, (pose.deadLevel > 0.5 ? 72 : 42) * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
 
     if (Math.abs(pose.bodyRoll) > 0.001) {
-      ctx.translate(pose.hipX, pose.hipY - 12);
-      ctx.rotate(pose.bodyRoll);
-      ctx.translate(-pose.hipX, -(pose.hipY - 12));
+      ctx.translate(pose.hipX, pose.hipY - 12); ctx.rotate(pose.bodyRoll); ctx.translate(-pose.hipX, -(pose.hipY - 12));
     }
 
     const hipX = pose.hipX, hipY = pose.hipY;
     const spineSin = Math.sin(pose.torsoLean), spineCos = Math.cos(pose.torsoLean);
-    const chestX = hipX + spineSin * RIG.torsoLen, chestY = hipY - spineCos * RIG.torsoLen;
     const headX = hipX + spineSin * RIG.neckAttachLen, headY = hipY - spineCos * RIG.neckAttachLen;
-
     const fgShX = hipX + (RIG.fgShoulderX * spineCos - RIG.fgShoulderY * spineSin);
     const fgShY = hipY + (RIG.fgShoulderX * spineSin + RIG.fgShoulderY * spineCos);
     const bgShX = hipX + (RIG.bgShoulderX * spineCos - RIG.bgShoulderY * spineSin);
     const bgShY = hipY + (RIG.bgShoulderX * spineSin + RIG.bgShoulderY * spineCos);
 
-    const fgHipX = hipX + RIG.fgHipX, fgHipY = hipY + 2;
-    const bgHipX = hipX + RIG.bgHipX, bgHipY = hipY + 2;
-
-    const bgLeg = solve2BoneIK(bgHipX, bgHipY, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
-    const fgLeg = solve2BoneIK(fgHipX, fgHipY, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
+    const bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
+    const fgLeg = solve2BoneIK(hipX + RIG.fgHipX, hipY + 2, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
     const bgArm = solve2BoneIK(bgShX, bgShY, pose.bgHandX, pose.bgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
     const fgArm = solve2BoneIK(fgShX, fgShY, pose.fgHandX, pose.fgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
 
     if (ch.gear.shield !== 'none') {
       const isKite = ch.gear.shield === 'kite';
       const insideKey = isKite ? 'shield_kite_inside' : 'shield_buckler_inside';
-      const fallbackKey = isKite ? 'shield_kite' : 'shield_buckler';
-      const shieldKey = spriteParts[insideKey] ? insideKey : fallbackKey;
-      if (isKite) {
-        drawPart(shieldKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
-      } else {
-        drawPart(shieldKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
-      }
+      const shieldKey = spriteParts[insideKey] ? insideKey : (isKite ? 'shield_kite' : 'shield_buckler');
+      if (isKite) drawPart(shieldKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
+      else drawPart(shieldKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
     }
 
     drawPart('upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
     drawPart(spriteParts['forearm_block_palm'] ? 'forearm_block_palm' : 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
-
-    drawPart('thigh_bg', bgHipX, bgHipY, bgLeg.upperAngle);
+    drawPart('thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
     drawPart('boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
     drawPart('shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
 
     drawPart('hips', hipX, hipY - 4, pose.torsoLean * 0.35);
     drawPart('torso', hipX, hipY - 2, pose.torsoLean);
     if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
-      drawPart('blood_stain', lerp(hipX, chestX, 0.55), lerp(hipY, chestY, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
+      drawPart('blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
     }
 
     let headKey = ch.gear.head === 'hood' ? 'head_hood' : 'head_bandana';
-    if (pose.deadLevel > 0.35) {
-      const deadKey = ch.gear.head === 'hood' ? 'head_hood_dead' : 'head_bandana_dead';
-      if (spriteParts[deadKey]) headKey = deadKey;
-    }
+    if (pose.deadLevel > 0.35) headKey = spriteParts[headKey + '_dead'] ? headKey + '_dead' : headKey;
     drawPart(headKey, headX, headY, pose.torsoLean * 0.55 + pose.headPitch);
 
-    drawPart('thigh_fg', fgHipX, fgHipY, fgLeg.upperAngle);
+    drawPart('thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
     drawPart('boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
     drawPart('shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
     if (Math.abs(pose.smear) > 0.15) {
-      ctx.save();
-      ctx.translate(fgArm.ex, fgArm.ey);
-      const dir = Math.sign(pose.smear);
-      const alpha = Math.min(0.65, Math.abs(pose.smear) * 0.48);
+      ctx.save(); ctx.translate(fgArm.ex, fgArm.ey);
+      const dir = Math.sign(pose.smear), alpha = Math.min(0.65, Math.abs(pose.smear) * 0.48);
       const grad = ctx.createRadialGradient(0, 0, 28, 0, 0, 122);
       grad.addColorStop(0, 'rgba(255, 220, 180, 0)');
       grad.addColorStop(0.7, `rgba(235, 225, 210, ${alpha * 0.7})`);
       grad.addColorStop(1, `rgba(255, 160, 110, ${alpha})`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
+      ctx.fillStyle = grad; ctx.beginPath();
       const a0 = pose.swordAng - dir * 1.15, a1 = pose.swordAng + dir * 0.08;
       ctx.arc(0, 0, 120, Math.min(a0, a1), Math.max(a0, a1));
       ctx.arc(0, 0, 48, Math.max(a0, a1), Math.min(a0, a1), true);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      ctx.closePath(); ctx.fill(); ctx.restore();
     }
 
     drawPart('upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
@@ -1343,607 +1130,333 @@
     drawPart('forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
     if (debugMode) {
-      ctx.strokeStyle = '#38d97c'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-70, 0); ctx.lineTo(70, 0); ctx.stroke();
-      const drawChain = (ax, ay, bx, by, cx, cy, col) => {
-        ctx.strokeStyle = col; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy); ctx.stroke();
-        ctx.fillStyle = '#fff';
-        [[ax, ay], [bx, by], [cx, cy]].forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill(); });
-      };
-      drawChain(bgHipX, bgHipY, bgLeg.jx, bgLeg.jy, bgLeg.ex, bgLeg.ey, '#5fa8ff');
-      drawChain(fgHipX, fgHipY, fgLeg.jx, fgLeg.jy, fgLeg.ex, fgLeg.ey, '#ffaa44');
-      drawChain(bgShX, bgShY, bgArm.jx, bgArm.jy, bgArm.ex, bgArm.ey, '#82e0ff');
-      drawChain(fgShX, fgShY, fgArm.jx, fgArm.jy, fgArm.ex, fgArm.ey, '#ff5f5f');
-      ctx.strokeStyle = '#e6ff66'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(headX, headY); ctx.stroke();
-      if (pose.hitbox) {
-        const tipX = fgArm.ex + Math.cos(pose.swordAng) * 114;
-        const tipY = fgArm.ey + Math.sin(pose.swordAng) * 114;
-        ctx.strokeStyle = 'rgba(255, 60, 60, 0.9)'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(fgArm.ex, fgArm.ey); ctx.lineTo(tipX, tipY); ctx.stroke();
-      }
+      ctx.strokeStyle = '#ff5f5f'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fgShX, fgShY); ctx.lineTo(fgArm.jx, fgArm.jy); ctx.lineTo(fgArm.ex, fgArm.ey); ctx.stroke();
     }
-
-    ctx.globalAlpha = 1;
-    ctx.restore();
-
-    if (tintLabel && ch.state !== 'death') {
-      ctx.save();
-      ctx.font = '600 11px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(10, 12, 18, 0.78)';
-      ctx.fillRect(ch.x - 44, ch.y - 202, 88, 16);
-      ctx.fillStyle = '#8ce99a';
-      ctx.fillText(tintLabel, ch.x, ch.y - 190);
-      ctx.restore();
-    }
+    ctx.globalAlpha = 1; ctx.restore();
   }
 
   // =========================================================================
-  // 6. PLAYABLE ARENA, DUMMY TOGGLE & CONTROLLER
+  // 4. ARENA, DUMMY TOGGLE & QUEUE-BASED PVP MATCHMAKING
   // =========================================================================
-  let W = window.innerWidth, H = window.innerHeight;
-  let groundY = Math.round(H * 0.78);
-  let dpr = 1;
+  let W = window.innerWidth, H = window.innerHeight, groundY = Math.round(H * 0.78), dpr = 1;
 
   const keys = {};
   const player = {
-    x: 340, y: 0, vx: 0, vy: 0,
-    facing: 1, onGround: true,
-    hp: 100, maxHp: 100,
-    stamina: 100, maxStamina: 100,
-    flasks: 5,
-    state: 'idle', stateTime: 0, gaitPhase: 0,
-    comboQueued: false, hitApplied: false, slamLanded: false,
-    exhausted: false, sprintLocked: false, invuln: 0,
+    x: 340, y: 0, vx: 0, vy: 0, facing: 1, onGround: true,
+    hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, flasks: 5,
+    state: 'idle', stateTime: 0, gaitPhase: 0, comboQueued: false,
+    hitApplied: false, slamLanded: false, exhausted: false, sprintLocked: false, invuln: 0,
     gear: { head: 'hood', shield: 'kite', weight: 'medium' }
   };
+  player.y = groundY;
 
-  let dummyEnabled = true;
   const enemy = {
-    x: 780, y: 0, vx: 0, vy: 0,
-    facing: -1, onGround: true,
-    hp: 160, maxHp: 160,
-    state: 'idle', stateTime: 0, gaitPhase: 0,
-    aiTimer: 1.2, hitApplied: false,
+    x: 780, y: groundY, vx: 0, vy: 0, facing: -1, onGround: true,
+    hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0,
+    aiTimer: 1.2, hitApplied: false, enabled: true,
     gear: { head: 'bandana', shield: 'buckler', weight: 'medium' }
   };
 
-  const remotePlayer = {
-    active: false,
-    x: 780, y: 0, vx: 0, vy: 0,
-    facing: -1, onGround: true,
-    hp: 100, maxHp: 100, stamina: 100,
-    state: 'idle', stateTime: 0, gaitPhase: 0,
-    hitApplied: false,
-    gear: { head: 'bandana', shield: 'buckler', weight: 'medium' }
+  const pvp = {
+    mode: 'idle', // idle | searching | matched | fallback | error
+    role: null,   // p1 | p2
+    matchId: null,
+    clientId: 'p_' + Math.random().toString(36).slice(2, 10),
+    eventSeq: 0,
+    lastRemoteSeq: 0,
+    lastSyncSend: 0,
+    channel: null,
+    unsubQueue: null,
+    unsubMatch: null,
+    queueDocRef: null,
+    remote: { x: 780, y: groundY, tx: 780, ty: groundY, facing: -1, hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0, gear: { head: 'bandana', shield: 'buckler', weight: 'medium' } }
   };
 
+  const btnDummy = document.getElementById('btnDummy');
+  const btnPvpMatch = document.getElementById('btnPvpMatch');
+  const pvpStatusPill = document.getElementById('pvpStatusPill');
+  const pvpSub = document.getElementById('pvpSub');
+
+  function syncDummyUi() {
+    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback';
+    btnDummy.style.display = inPvp ? 'none' : '';
+    btnDummy.textContent = enemy.enabled ? 'Remove Dummy' : 'Spawn Dummy';
+    btnDummy.classList.toggle('active', !enemy.enabled);
+  }
+
+  function setPvpUi(mode, text, sub) {
+    pvp.mode = mode;
+    pvpStatusPill.textContent = text;
+    pvpStatusPill.className = 'pvp-pill' + (mode === 'searching' ? ' searching' : mode === 'matched' ? ' matched' : mode === 'fallback' ? ' fallback' : mode === 'error' ? ' error' : '');
+    if (sub) pvpSub.textContent = sub;
+    if (mode === 'idle') { btnPvpMatch.textContent = 'Find Match'; btnPvpMatch.className = 'btn pvp-find'; }
+    else if (mode === 'searching') { btnPvpMatch.textContent = 'Cancel Search'; btnPvpMatch.className = 'btn pvp-cancel'; }
+    else { btnPvpMatch.textContent = 'Leave Match'; btnPvpMatch.className = 'btn pvp-cancel'; }
+    syncDummyUi();
+  }
+
+  function sendPvpPacket(pkt) {
+    if (pvp.mode !== 'matched' && pvp.mode !== 'fallback') return;
+    pkt.sender = pvp.clientId;
+    pkt.role = pvp.role;
+    pkt.ts = Date.now();
+    if (pvp.channel) pvp.channel.postMessage(pkt);
+    if (pvp.mode === 'matched' && firebaseApp && pvp.matchId) {
+      const { db, fs } = firebaseApp;
+      const ref = fs.doc(db, 'matches', pvp.matchId);
+      if (pkt.type === 'state') {
+        fs.setDoc(ref, { [pvp.role]: pkt.state, updatedAt: fs.serverTimestamp() }, { merge: true }).catch(() => {});
+      } else if (pkt.type === 'event') {
+        fs.setDoc(ref, { lastEvent: pkt.event, updatedAt: fs.serverTimestamp() }, { merge: true }).catch(() => {});
+      }
+    }
+  }
+
+  function handlePvpPacket(pkt) {
+    if (!pkt || pkt.sender === pvp.clientId) return;
+    if (pvp.matchId && pkt.matchId && pkt.matchId !== pvp.matchId) return;
+    if (pkt.type === 'state' && pkt.state) {
+      const r = pvp.remote;
+      r.tx = clamp(pkt.state.x, 70, W - 70);
+      r.ty = clamp(pkt.state.y, 80, groundY);
+      r.facing = pkt.state.facing || -1;
+      r.hp = pkt.state.hp ?? r.hp;
+      r.state = pkt.state.state || 'idle';
+      r.stateTime = pkt.state.stateTime || 0;
+      r.gaitPhase = pkt.state.gaitPhase || 0;
+      if (pkt.state.gear) r.gear = pkt.state.gear;
+    } else if (pkt.type === 'event' && pkt.event) {
+      const ev = pkt.event;
+      if (ev.seq <= pvp.lastRemoteSeq) return;
+      pvp.lastRemoteSeq = ev.seq;
+      if (ev.kind === 'hit' && player.state !== 'death' && player.invuln <= 0) {
+        if (player.state === 'parry') {
+          hitstop = 0.10; shake = 8;
+          spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260);
+          sendPvpPacket({ type: 'event', matchId: pvp.matchId, event: { seq: ++pvp.eventSeq, kind: 'parried' } });
+        } else if (player.state === 'block' && player.facing !== pvp.remote.facing) {
+          player.stamina = Math.max(0, player.stamina - 20);
+          spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 14, 180);
+        } else {
+          player.hp = Math.max(0, player.hp - (ev.dmg || 20));
+          if (player.hp <= 0) killPlayer();
+          else { startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); shake = ev.heavy ? 10 : 5; spawnParticles(player.x, player.y - 100, '#c92a2a', 16, 190); }
+        }
+      } else if (ev.kind === 'parried') {
+        startAction(player, 'hurt_heavy'); shake = 10;
+      }
+    }
+  }
+
+  function leavePvpMatch() {
+    if (pvp.unsubQueue) { pvp.unsubQueue(); pvp.unsubQueue = null; }
+    if (pvp.unsubMatch) { pvp.unsubMatch(); pvp.unsubMatch = null; }
+    if (pvp.queueDocRef && firebaseApp) {
+      firebaseApp.fs.deleteDoc(pvp.queueDocRef).catch(() => {});
+      pvp.queueDocRef = null;
+    }
+    if (pvp.channel) { pvp.channel.close(); pvp.channel = null; }
+    pvp.role = null;
+    pvp.matchId = null;
+    pvp.lastRemoteSeq = 0;
+    setPvpUi('idle', 'PVP: IDLE', 'Queue (Same-Browser Fallback)');
+  }
+
+  function startSameBrowserFallback() {
+    const ch = new BroadcastChannel('soulslike_pvp_queue_v1');
+    pvp.channel = ch;
+    const roomId = 'local_queue_match';
+    ch.onmessage = e => {
+      const msg = e.data;
+      if (!msg || msg.sender === pvp.clientId) return;
+      if (msg.type === 'queue_hello' && pvp.mode === 'searching') {
+        pvp.role = 'p1'; pvp.matchId = roomId;
+        ch.postMessage({ type: 'queue_accept', sender: pvp.clientId, matchId: roomId });
+        player.x = W * 0.28; player.facing = 1;
+        pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
+        setPvpUi('fallback', 'PVP: SAME-BROWSER (P1)', 'Paired in local tab queue');
+      } else if (msg.type === 'queue_accept' && pvp.mode === 'searching') {
+        pvp.role = 'p2'; pvp.matchId = msg.matchId;
+        player.x = W * 0.72; player.facing = -1;
+        pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
+        setPvpUi('fallback', 'PVP: SAME-BROWSER (P2)', 'Paired in local tab queue');
+      } else {
+        handlePvpPacket(msg);
+      }
+    };
+    ch.postMessage({ type: 'queue_hello', sender: pvp.clientId });
+  }
+
+  async function findMatch() {
+    if (pvp.mode !== 'idle') { leavePvpMatch(); return; }
+    setPvpUi('searching', 'PVP: SEARCHING...', 'Joining matchmaking queue');
+
+    if (!firebaseApp) {
+      startSameBrowserFallback();
+      return;
+    }
+
+    try {
+      const { db, fs } = firebaseApp;
+      const qRef = fs.collection(db, 'matchmaking_queue');
+      const snap = await fs.getDocs(fs.query(qRef, fs.limit(10)));
+      const now = Date.now();
+      const waiting = snap.docs.find(d => d.id !== pvp.clientId && d.data().status === 'waiting' && (now - (d.data().createdAt || 0)) < 60000);
+
+      if (waiting) {
+        const matchId = 'match_' + waiting.id + '_' + pvp.clientId;
+        await fs.updateDoc(waiting.ref, { status: 'matched', matchId, matchedWith: pvp.clientId });
+        pvp.role = 'p2'; pvp.matchId = matchId;
+        player.x = W * 0.72; player.facing = -1;
+        pvp.remote.x = pvp.remote.tx = W * 0.28; pvp.remote.facing = 1;
+        attachFirebaseMatch(matchId);
+        setPvpUi('matched', 'PVP: MATCHED (P2)', 'Connected via cloud queue');
+      } else {
+        const myDoc = fs.doc(db, 'matchmaking_queue', pvp.clientId);
+        pvp.queueDocRef = myDoc;
+        await fs.setDoc(myDoc, { status: 'waiting', createdAt: now });
+        pvp.unsubQueue = fs.onSnapshot(myDoc, s => {
+          const data = s.data();
+          if (data && data.status === 'matched' && data.matchId && pvp.mode === 'searching') {
+            pvp.role = 'p1'; pvp.matchId = data.matchId;
+            player.x = W * 0.28; player.facing = 1;
+            pvp.remote.x = pvp.remote.tx = W * 0.72; pvp.remote.facing = -1;
+            attachFirebaseMatch(data.matchId);
+            setPvpUi('matched', 'PVP: MATCHED (P1)', 'Connected via cloud queue');
+          }
+        });
+      }
+    } catch (_) {
+      setPvpUi('error', 'PVP: QUEUE ERROR', 'Falling back to same-browser');
+      startSameBrowserFallback();
+    }
+  }
+
+  function attachFirebaseMatch(matchId) {
+    if (!firebaseApp) return;
+    const { db, fs } = firebaseApp;
+    const ref = fs.doc(db, 'matches', matchId);
+    pvp.unsubMatch = fs.onSnapshot(ref, s => {
+      const data = s.data();
+      if (!data) return;
+      const oppRole = pvp.role === 'p1' ? 'p2' : 'p1';
+      if (data[oppRole]) handlePvpPacket({ type: 'state', matchId, state: data[oppRole] });
+      if (data.lastEvent) handlePvpPacket({ type: 'event', matchId, event: data.lastEvent });
+    });
+  }
+
+  btnPvpMatch.addEventListener('click', findMatch);
+  btnDummy.addEventListener('click', () => { enemy.enabled = !enemy.enabled; syncDummyUi(); });
+  syncDummyUi();
+
+  // =========================================================================
+  // 5. GAMEPLAY LOOP, COMBAT & UI
+  // =========================================================================
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
     dpr = Math.max(1, window.devicePixelRatio || 1);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     groundY = Math.round(H * 0.78);
     if (player.onGround) player.y = groundY;
     if (enemy.onGround) enemy.y = groundY;
-    if (remotePlayer.onGround) remotePlayer.y = groundY;
-  }
-  player.y = groundY;
-  enemy.y = groundY;
-  remotePlayer.y = groundY;
-
-  const btnToggleDummy = document.getElementById('btnToggleDummy');
-  function syncDummyButtonUI() {
-    if (pvp.mode === 'connected') {
-      btnToggleDummy.disabled = true;
-      btnToggleDummy.textContent = 'Dummy (PvP Active)';
-      btnToggleDummy.classList.remove('active');
-      return;
-    }
-    btnToggleDummy.disabled = false;
-    btnToggleDummy.textContent = dummyEnabled ? 'Remove Dummy' : 'Spawn Dummy';
-    btnToggleDummy.classList.toggle('active', !dummyEnabled);
-  }
-  btnToggleDummy.addEventListener('click', () => {
-    if (pvp.mode === 'connected') return;
-    dummyEnabled = !dummyEnabled;
-    if (dummyEnabled) {
-      enemy.hp = enemy.maxHp;
-      enemy.x = clamp(player.x + 360, 120, W - 120);
-      enemy.y = groundY;
-      enemy.vx = 0; enemy.vy = 0; enemy.onGround = true;
-      enemy.state = 'idle'; enemy.stateTime = 0; enemy.aiTimer = 1.0;
-      spawnParticles(enemy.x, enemy.y - 90, '#e8b954', 18, 150);
-      showToast('Training dummy spawned');
-    } else {
-      enemy.state = 'idle'; enemy.vx = 0; enemy.vy = 0;
-      showToast('Training dummy removed');
-    }
-    syncDummyButtonUI();
-  });
-
-  // =========================================================================
-  // 7. STATIC GITHUB PAGES PVP MATCHMAKING (WebRTC + BroadcastChannel)
-  // =========================================================================
-  // Note: GitHub Pages is static hosting with no backend server.
-  // - Same-origin BroadcastChannel enables instant zero-config 2-tab PvP testing.
-  // - Room codes & invite links (?room=CODE) allow two players on GitHub Pages
-  //   to coordinate via BroadcastChannel (same browser) or WebRTC RTCPeerConnection
-  //   with a lightweight public signaling queue fallback when available.
-  const pvp = {
-    mode: 'idle', // 'idle' | 'searching' | 'hosting' | 'connected' | 'fallback'
-    roomCode: '',
-    clientId: 'p_' + Math.random().toString(36).slice(2, 8),
-    channel: null,
-    pc: null,
-    dc: null,
-    isHost: false,
-    rttMs: null,
-    lastPingSent: 0,
-    lastSyncSent: 0,
-    searchTimer: null,
-    heartbeatTimer: null
-  };
-
-  const pvpMatchBtn = document.getElementById('btnPvpMatch');
-  const pvpRoomInput = document.getElementById('pvpRoomInput');
-  const pvpCopyInviteBtn = document.getElementById('btnCopyInvite');
-  const pvpStatusPill = document.getElementById('pvpStatusPill');
-
-  function genRoomCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let out = '';
-    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
-    return out;
+    if (pvp.remote.y >= groundY - 4) pvp.remote.y = pvp.remote.ty = groundY;
   }
 
-  function updatePvpUI() {
-    pvpStatusPill.className = 'pvp-status';
-    if (pvp.mode === 'idle') {
-      pvpMatchBtn.textContent = 'Find PvP Duel';
-      pvpMatchBtn.className = 'btn pvp-primary';
-      pvpStatusPill.textContent = 'Idle';
-    } else if (pvp.mode === 'searching') {
-      pvpMatchBtn.textContent = 'Cancel Search';
-      pvpMatchBtn.className = 'btn pvp-danger';
-      pvpStatusPill.textContent = `Searching (${pvp.roomCode})`;
-      pvpStatusPill.classList.add('searching');
-    } else if (pvp.mode === 'hosting') {
-      pvpMatchBtn.textContent = 'Cancel Search';
-      pvpMatchBtn.className = 'btn pvp-danger';
-      pvpStatusPill.textContent = `Hosting (${pvp.roomCode})`;
-      pvpStatusPill.classList.add('hosting');
-    } else if (pvp.mode === 'connected') {
-      pvpMatchBtn.textContent = 'Disconnect PvP';
-      pvpMatchBtn.className = 'btn pvp-danger';
-      const rttTxt = pvp.rttMs !== null ? ` ${pvp.rttMs}ms` : '';
-      pvpStatusPill.textContent = `Connected${rttTxt} · ${pvp.roomCode}`;
-      pvpStatusPill.classList.add('connected');
-    } else if (pvp.mode === 'fallback') {
-      pvpMatchBtn.textContent = 'Disconnect PvP';
-      pvpMatchBtn.className = 'btn pvp-danger';
-      pvpStatusPill.textContent = `Local Demo · ${pvp.roomCode}`;
-      pvpStatusPill.classList.add('fallback');
-    }
-    syncDummyButtonUI();
-  }
-
-  function sendPvpMessage(payload) {
-    const msg = { ...payload, from: pvp.clientId, room: pvp.roomCode, ts: performance.now() };
-    if (pvp.dc && pvp.dc.readyState === 'open') {
-      try { pvp.dc.send(JSON.stringify(msg)); return; } catch (_) {}
-    }
-    if (pvp.channel) {
-      try { pvp.channel.postMessage(msg); } catch (_) {}
-    }
-  }
-
-  function setupWebRtcPeer(roomCode, asOfferer) {
-    if (typeof RTCPeerConnection === 'undefined') return null;
-    try {
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-      });
-      const attachChannel = (dc) => {
-        pvp.dc = dc;
-        dc.onopen = () => {
-          pvp.mode = 'connected';
-          remotePlayer.active = true;
-          remotePlayer.hp = remotePlayer.maxHp;
-          remotePlayer.x = clamp(W * 0.72, 140, W - 140);
-          remotePlayer.y = groundY;
-          player.x = clamp(W * 0.28, 140, W - 140);
-          player.y = groundY;
-          updatePvpUI();
-          showToast(`Connected to PvP duel in room ${roomCode}`);
-        };
-        dc.onclose = () => {
-          if (pvp.mode === 'connected') {
-            pvp.mode = 'hosting';
-            remotePlayer.active = false;
-            updatePvpUI();
-            showToast('Opponent disconnected');
-          }
-        };
-        dc.onmessage = (ev) => {
-          try { handlePvpMessage(JSON.parse(ev.data)); } catch (_) {}
-        };
-      };
-
-      if (asOfferer) {
-        const dc = pc.createDataChannel('pvp', { ordered: false, maxRetransmits: 1 });
-        attachChannel(dc);
-        pc.createOffer().then(offer => pc.setLocalDescription(offer)).then(() => {
-          sendPvpMessage({ type: 'rtc-offer', sdp: pc.localDescription });
-        }).catch(() => {});
-      } else {
-        pc.ondatachannel = (ev) => attachChannel(ev.channel);
-      }
-
-      pc.onicecandidate = (ev) => {
-        if (ev.candidate) {
-          sendPvpMessage({ type: 'rtc-ice', candidate: ev.candidate });
-        }
-      };
-
-      pvp.pc = pc;
-      return pc;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function handlePvpMessage(msg) {
-    if (!msg || msg.from === pvp.clientId || msg.room !== pvp.roomCode) return;
-
-    if (msg.type === 'hello') {
-      if (pvp.mode === 'searching' || pvp.mode === 'hosting') {
-        pvp.isHost = pvp.clientId < msg.from;
-        sendPvpMessage({ type: 'welcome', isHost: pvp.isHost });
-        if (pvp.isHost && !pvp.pc) setupWebRtcPeer(pvp.roomCode, true);
-        pvp.mode = 'connected';
-        remotePlayer.active = true;
-        remotePlayer.hp = remotePlayer.maxHp;
-        remotePlayer.x = clamp(W * 0.72, 140, W - 140);
-        remotePlayer.y = groundY;
-        player.x = clamp(W * 0.28, 140, W - 140);
-        player.y = groundY;
-        updatePvpUI();
-        showToast(`Matched in room ${pvp.roomCode}`);
-      }
-    } else if (msg.type === 'welcome') {
-      if (pvp.mode !== 'connected') {
-        pvp.mode = 'connected';
-        remotePlayer.active = true;
-        remotePlayer.hp = remotePlayer.maxHp;
-        updatePvpUI();
-        showToast(`Joined PvP duel ${pvp.roomCode}`);
-      }
-    } else if (msg.type === 'rtc-offer' && pvp.mode !== 'idle') {
-      const pc = pvp.pc || setupWebRtcPeer(pvp.roomCode, false);
-      if (pc) {
-        pc.setRemoteDescription(msg.sdp)
-          .then(() => pc.createAnswer())
-          .then(ans => pc.setLocalDescription(ans))
-          .then(() => sendPvpMessage({ type: 'rtc-answer', sdp: pc.localDescription }))
-          .catch(() => {});
-      }
-    } else if (msg.type === 'rtc-answer' && pvp.pc) {
-      pvp.pc.setRemoteDescription(msg.sdp).catch(() => {});
-    } else if (msg.type === 'rtc-ice' && pvp.pc) {
-      pvp.pc.addIceCandidate(msg.candidate).catch(() => {});
-    } else if (msg.type === 'state') {
-      remotePlayer.active = true;
-      remotePlayer.x = clamp(msg.x, 70, W - 70);
-      remotePlayer.y = msg.y;
-      remotePlayer.vx = msg.vx;
-      remotePlayer.vy = msg.vy;
-      remotePlayer.facing = msg.facing;
-      remotePlayer.onGround = msg.onGround;
-      remotePlayer.hp = msg.hp;
-      remotePlayer.stamina = msg.stamina;
-      if (remotePlayer.state !== msg.state) remotePlayer.hitApplied = false;
-      remotePlayer.state = msg.state;
-      remotePlayer.stateTime = msg.stateTime;
-      if (msg.gear) remotePlayer.gear = msg.gear;
-    } else if (msg.type === 'hit') {
-      if (player.state === 'death' || player.invuln > 0) return;
-      if (player.state === 'parry') {
-        hitstop = 0.09; shake = 8;
-        spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 240);
-        sendPvpMessage({ type: 'parried' });
-      } else if (player.state === 'block') {
-        player.stamina = Math.max(0, player.stamina - (msg.heavy ? 26 : 14));
-        player.vx = -player.facing * 120;
-        spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 12, 160);
-      } else {
-        player.hp = Math.max(0, player.hp - msg.damage);
-        if (player.hp <= 0) {
-          killPlayer();
-        } else {
-          startAction(player, msg.heavy ? 'hurt_heavy' : 'hurt_light');
-          player.vx = (msg.dir || 1) * (msg.heavy ? 240 : 130);
-          shake = msg.heavy ? 10 : 5;
-          spawnParticles(player.x, player.y - 100, '#c92a2a', 16, 200);
-        }
-      }
-    } else if (msg.type === 'ping') {
-      sendPvpMessage({ type: 'pong', pingId: msg.pingId });
-    } else if (msg.type === 'pong') {
-      pvp.rttMs = Math.max(1, Math.round(performance.now() - pvp.lastPingSent));
-      updatePvpUI();
-    } else if (msg.type === 'bye') {
-      disconnectPvp(true);
-      showToast('Opponent left the PvP match');
-    }
-  }
-
-  function startPvpMatchmaking() {
-    disconnectPvp(false);
-    const code = (pvpRoomInput.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || genRoomCode();
-    pvp.roomCode = code;
-    pvpRoomInput.value = code;
-    pvp.mode = 'searching';
-    pvp.rttMs = null;
-    updatePvpUI();
-
-    if (typeof BroadcastChannel !== 'undefined') {
-      try {
-        pvp.channel = new BroadcastChannel('soulslike_ik_pvp_' + code);
-        pvp.channel.onmessage = (ev) => handlePvpMessage(ev.data);
-      } catch (_) {}
-    }
-
-    sendPvpMessage({ type: 'hello' });
-    pvp.heartbeatTimer = setInterval(() => {
-      if (pvp.mode === 'searching' || pvp.mode === 'hosting') {
-        sendPvpMessage({ type: 'hello' });
-      } else if (pvp.mode === 'connected') {
-        pvp.lastPingSent = performance.now();
-        sendPvpMessage({ type: 'ping', pingId: pvp.lastPingSent });
-      }
-    }, 1200);
-
-    // If no peer answers after 4.5s on static GitHub Pages, switch to Hosting (waiting for invite link)
-    pvp.searchTimer = setTimeout(() => {
-      if (pvp.mode === 'searching') {
-        pvp.mode = 'hosting';
-        updatePvpUI();
-        showToast(`Hosting room ${code} — share invite link or open another tab`);
-      }
-    }, 4500);
-  }
-
-  function disconnectPvp(quiet = false) {
-    if (!quiet && (pvp.mode === 'connected' || pvp.mode === 'hosting' || pvp.mode === 'searching')) {
-      sendPvpMessage({ type: 'bye' });
-    }
-    clearTimeout(pvp.searchTimer);
-    clearInterval(pvp.heartbeatTimer);
-    pvp.searchTimer = null;
-    pvp.heartbeatTimer = null;
-    if (pvp.dc) { try { pvp.dc.close(); } catch (_) {} pvp.dc = null; }
-    if (pvp.pc) { try { pvp.pc.close(); } catch (_) {} pvp.pc = null; }
-    if (pvp.channel) { try { pvp.channel.close(); } catch (_) {} pvp.channel = null; }
-    remotePlayer.active = false;
-    pvp.mode = 'idle';
-    pvp.rttMs = null;
-    updatePvpUI();
-  }
-
-  pvpMatchBtn.addEventListener('click', () => {
-    if (pvp.mode === 'idle') startPvpMatchmaking();
-    else disconnectPvp(false);
-  });
-
-  pvpCopyInviteBtn.addEventListener('click', () => {
-    const code = (pvpRoomInput.value || pvp.roomCode || genRoomCode()).trim().toUpperCase();
-    pvpRoomInput.value = code;
-    const url = new URL(window.location.href);
-    url.searchParams.set('room', code);
-    const invite = url.toString();
-    const tmp = document.createElement('textarea');
-    tmp.value = invite;
-    tmp.style.position = 'fixed';
-    tmp.style.opacity = '0';
-    document.body.appendChild(tmp);
-    tmp.select();
-    let copied = false;
-    try { copied = document.execCommand('copy'); } catch (_) {}
-    document.body.removeChild(tmp);
-    showToast(copied ? `Invite link copied (${code})` : `Room ${code} ready to share`);
-  });
-
-  // Pre-fill room code from ?room= query param on GitHub Pages
-  const urlRoom = new URLSearchParams(window.location.search).get('room');
-  if (urlRoom) {
-    pvpRoomInput.value = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
-  }
-  updatePvpUI();
-
-  // =========================================================================
-  // 8. COMBAT, STAMINA LOCKOUT & GAME LOOP
-  // =========================================================================
-  function spawnParticles(x, y, color, count, speed = 180) {
+  const spawnParticles = (x, y, color, count, speed = 180) => {
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = (0.3 + Math.random() * 0.7) * speed;
-      particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
-        life: 0.25 + Math.random() * 0.35, maxLife: 0.6,
-        size: 2 + Math.random() * 3, color
-      });
+      const a = Math.random() * Math.PI * 2, sp = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.25 + Math.random() * 0.35, maxLife: 0.6, size: 2 + Math.random() * 3, color });
     }
-  }
-
-  function startAction(ch, state) {
-    ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false;
-    if (state === 'jump_heavy') ch.slamLanded = false;
-  }
-
-  function isCrouchingInput() { return Boolean(keys['KeyS'] || keys['ArrowDown']); }
+  };
+  const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false; if (state === 'jump_heavy') ch.slamLanded = false; };
+  const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 
   function killPlayer() {
     if (player.state === 'death') return;
-    player.hp = 0;
-    startAction(player, 'death');
-    player.vx = -player.facing * 120;
-    hitstop = 0.08; shake = 12;
-    spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
+    player.hp = 0; startAction(player, 'death'); player.vx = -player.facing * 120;
+    hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
     deathOverlay.classList.add('show');
   }
-
   function respawnPlayer() {
-    player.hp = player.maxHp;
-    player.stamina = player.maxStamina;
-    player.flasks = 5;
-    player.exhausted = false;
-    player.sprintLocked = false;
-    player.x = 340; player.y = groundY; player.vx = 0; player.vy = 0;
-    player.onGround = true; player.state = 'idle'; player.stateTime = 0;
+    player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5;
+    player.exhausted = false; player.sprintLocked = false; player.x = pvp.role === 'p2' ? W * 0.72 : 340;
+    player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
-    spawnParticles(player.x, player.y - 80, '#f0c46c', 22, 160);
   }
 
   const STAMINA_RECOVERY_RATIO = 0.20;
-  let stamDenyTimer = 0;
+  let stamDenyTimer = 0, timeScale = 1.0, debugMode = false, inspectAnim = null, inspectPaused = false, inspectTime = 0, hitstop = 0, shake = 0;
+  const particles = [];
 
   function flashStaminaDenied() {
     stamDenyTimer = 0.24;
     const wrap = document.getElementById('stamWrap');
-    if (wrap) {
-      wrap.classList.remove('denied');
-      void wrap.offsetWidth;
-      wrap.classList.add('denied');
-    }
+    wrap.classList.remove('denied'); void wrap.offsetWidth; wrap.classList.add('denied');
   }
-
-  function canSpendStamina(cost) {
-    if (player.exhausted || player.stamina < cost) {
-      flashStaminaDenied();
-      return false;
-    }
-    return true;
-  }
+  const canSpendStamina = cost => { if (player.exhausted || player.stamina < cost) { flashStaminaDenied(); return false; } return true; };
+  const getRollDuration = w => w === 'light' ? 0.44 : (w === 'heavy' ? 0.68 : 0.54);
 
   function triggerRoll() {
-    if (player.state === 'death' || !player.onGround) return;
-    if (['roll', 'hurt_heavy', 'heal'].includes(player.state)) return;
-    if (!canSpendStamina(18)) return;
-    player.stamina -= 18;
-    startAction(player, 'roll');
+    if (player.state === 'death' || !player.onGround || ['roll', 'hurt_heavy', 'heal'].includes(player.state) || !canSpendStamina(18)) return;
+    player.stamina -= 18; startAction(player, 'roll');
     const dir = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : player.facing;
-    player.facing = dir;
-    const speedMap = { light: 410, medium: 335, heavy: 245 };
-    player.vx = dir * speedMap[player.gear.weight];
+    player.facing = dir; player.vx = dir * ({ light: 410, medium: 335, heavy: 245 }[player.gear.weight]);
   }
-
   function triggerLightAttack() {
     if (player.state === 'death') return;
-    if (!player.onGround) {
-      if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(14)) {
-        player.stamina -= 14; startAction(player, 'jump_light');
-      }
-      return;
-    }
-    if (player.state === 'light1' || player.state === 'light2') {
-      if (player.stateTime > 0.16) player.comboQueued = true;
-      return;
-    }
-    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (!canSpendStamina(14)) return;
+    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(14)) { player.stamina -= 14; startAction(player, 'jump_light'); } return; }
+    if (player.state === 'light1' || player.state === 'light2') { if (player.stateTime > 0.16) player.comboQueued = true; return; }
+    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) || !canSpendStamina(14)) return;
     player.stamina -= 14;
     if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) startAction(player, 'sprint_heavy');
     else if (player.state === 'crouch' || isCrouchingInput()) startAction(player, 'crouch_light');
     else startAction(player, 'light1');
   }
-
   function triggerHeavyAttack() {
     if (player.state === 'death') return;
-    if (!player.onGround) {
-      if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) {
-        player.stamina -= 24; startAction(player, 'jump_heavy');
-      }
-      return;
-    }
-    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (!canSpendStamina(24)) return;
+    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) { player.stamina -= 24; startAction(player, 'jump_heavy'); } return; }
+    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) || !canSpendStamina(24)) return;
     player.stamina -= 24;
     if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) startAction(player, 'sprint_attack');
     else if (player.state === 'crouch' || isCrouchingInput()) startAction(player, 'crouch_heavy');
     else startAction(player, 'heavy');
   }
-
-  function triggerUniqueAttack() {
-    if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (!canSpendStamina(28)) return;
-    player.stamina -= 28; startAction(player, 'special');
-  }
-
-  function triggerParry() {
-    if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'block'].includes(player.state)) return;
-    if (player.exhausted) { flashStaminaDenied(); return; }
-    startAction(player, 'parry');
-  }
-
-  function triggerHeal() {
-    if (player.state === 'death' || !player.onGround || player.flasks <= 0) return;
-    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    player.flasks--; startAction(player, 'heal');
-  }
+  function triggerUniqueAttack() { if (player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) && canSpendStamina(28)) { player.stamina -= 28; startAction(player, 'special'); } }
+  function triggerParry() { if (player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); } }
+  function triggerHeal() { if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); } }
 
   window.addEventListener('keydown', e => {
-    if (document.activeElement === pvpRoomInput) return;
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
-    if (e.repeat) return;
-    keys[e.code] = true;
-    if (inspectAnim) return;
+    if (e.repeat) return; keys[e.code] = true; if (inspectAnim) return;
     if (e.code === 'KeyR' && player.state === 'death') { respawnPlayer(); return; }
     if (player.state === 'death') return;
-
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') triggerRoll();
     else if (e.code === 'KeyQ') triggerUniqueAttack();
     else if (e.code === 'KeyR') triggerParry();
     else if (e.code === 'KeyE') triggerHeal();
     else if (e.code === 'KeyJ') triggerLightAttack();
     else if (e.code === 'KeyK') triggerHeavyAttack();
-    else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
-      player.vy = -560; player.onGround = false; player.state = 'jump';
-    }
+    else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) { player.vy = -560; player.onGround = false; player.state = 'jump'; }
     else if (e.code === 'Digit1') { startAction(player, 'hurt_light'); spawnParticles(player.x, player.y - 100, '#c92a2a', 10); }
-    else if (e.code === 'Digit2') { startAction(player, 'hurt_heavy'); player.vx = -player.facing * 220; spawnParticles(player.x, player.y - 100, '#d92626', 18); shake = 8; }
-    else if (e.code === 'Digit3') { killPlayer(); }
+    else if (e.code === 'Digit2') { startAction(player, 'hurt_heavy'); player.vx = -player.facing * 220; shake = 8; }
+    else if (e.code === 'Digit3') killPlayer();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-
-  canvas.addEventListener('mousedown', e => {
-    if (inspectAnim || player.state === 'death') return;
-    if (e.button === 0) triggerLightAttack();
-    else if (e.button === 2) triggerHeavyAttack();
-  });
+  canvas.addEventListener('mousedown', e => { if (inspectAnim || player.state === 'death') return; if (e.button === 0) triggerLightAttack(); else if (e.button === 2) triggerHeavyAttack(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  function getRollDuration(w) { return w === 'light' ? 0.44 : (w === 'heavy' ? 0.68 : 0.54); }
-
   function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
-    const st = forcedAnim || ch.state;
-    const t = forcedAnim ? forcedTime : ch.stateTime;
-    if (st === 'walk') return makeWalkPose(forcedAnim ? (t * 1.15) : ch.gaitPhase);
-    if (st === 'run') return makeRunPose(forcedAnim ? (t * 1.75) : ch.gaitPhase);
+    const st = forcedAnim || ch.state, t = forcedAnim ? forcedTime : ch.stateTime;
+    if (st === 'walk') return makeWalkPose(forcedAnim ? t * 1.15 : ch.gaitPhase);
+    if (st === 'run') return makeRunPose(forcedAnim ? t * 1.75 : ch.gaitPhase);
     if (st === 'block') return makeBlockPose(t);
     if (st === 'crouch') return makeCrouchPose(t);
     if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
-    if (st === 'roll') {
-      const dur = getRollDuration(ch.gear.weight);
-      return makeRollPose((t % dur) / dur, ch.gear.weight);
-    }
+    if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
     if (ANIMS[st]) {
-      const a = ANIMS[st];
-      const cycle = st === 'death' ? (a.dur + 1.2) : a.dur;
-      const u = forcedAnim ? clamp((t % cycle) / a.dur, 0, 1) : clamp(t / a.dur, 0, 1);
-      return evalKeyframes(a.frames, u);
+      const a = ANIMS[st], cycle = forcedAnim && st === 'death' ? a.dur + 1.2 : a.dur;
+      return evalKeyframes(a.frames, clamp((forcedAnim ? t % cycle : t) / a.dur, 0, 1));
     }
     return makeNeutralCombatPose(t);
   }
@@ -1951,37 +1464,19 @@
   function updatePlayer(dt) {
     player.stateTime += dt;
     if (player.invuln > 0) player.invuln -= dt;
-
-    if (player.state === 'death') {
-      player.vx *= Math.pow(0.002, dt);
-      player.x = clamp(player.x + player.vx * dt, 70, W - 70);
-      player.y = groundY;
-      return;
-    }
-
+    if (player.state === 'death') { player.vx *= Math.pow(0.002, dt); player.x = clamp(player.x + player.vx * dt, 70, W - 70); player.y = groundY; return; }
     if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; }
-    if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) {
-      player.exhausted = false; player.sprintLocked = false;
-    }
-
+    if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) { player.exhausted = false; player.sprintLocked = false; }
     const shiftHeld = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
-    if (!shiftHeld && !player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) {
-      player.sprintLocked = false;
-    }
-
-    if (['idle', 'walk', 'crouch'].includes(player.state)) {
-      player.stamina = Math.min(player.maxStamina, player.stamina + (player.exhausted ? 22 : 34) * dt);
-    } else if (player.state === 'block') {
-      player.stamina = Math.min(player.maxStamina, player.stamina + 10 * dt);
-    }
+    if (!shiftHeld && !player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) player.sprintLocked = false;
+    if (['idle', 'walk', 'crouch'].includes(player.state)) player.stamina = Math.min(player.maxStamina, player.stamina + (player.exhausted ? 22 : 34) * dt);
+    else if (player.state === 'block') player.stamina = Math.min(player.maxStamina, player.stamina + 10 * dt);
 
     const moveDir = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
     const sprinting = shiftHeld && !player.sprintLocked && !player.exhausted && player.stamina > 0.01;
 
-    if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'parry', 'heal', 'hurt_light', 'hurt_heavy'].includes(player.state)) {
-      const a = ANIMS[player.state];
-      const u = player.stateTime / a.dur;
-
+    if (ANIMS[player.state]) {
+      const a = ANIMS[player.state], u = player.stateTime / a.dur;
       if (player.state === 'light1' && u > 0.30 && u < 0.52) player.vx = player.facing * 125;
       else if (player.state === 'light2' && u > 0.28 && u < 0.50) player.vx = player.facing * 115;
       else if (player.state === 'light3' && u > 0.30 && u < 0.50) player.vx = player.facing * 190;
@@ -1989,405 +1484,350 @@
       else if (player.state === 'crouch_light' && u > 0.30 && u < 0.56) player.vx = player.facing * 190;
       else if (player.state === 'crouch_heavy' && u > 0.54 && u < 0.80) player.vx = player.facing * 140;
       else if (player.state === 'jump_light' && u > 0.26 && u < 0.58) player.vx = lerp(player.vx, player.facing * 295, dt * 7);
-      else if (player.state === 'jump_heavy' && !player.slamLanded) {
-        player.vx = lerp(player.vx, player.facing * 110, dt * 5);
-        if (u > 0.24) player.vy = Math.max(player.vy, 860);
-      }
+      else if (player.state === 'jump_heavy' && !player.slamLanded) { player.vx = lerp(player.vx, player.facing * 110, dt * 5); if (u > 0.24) player.vy = Math.max(player.vy, 860); }
       else if (player.state === 'sprint_attack' && u > 0.22 && u < 0.58) player.vx = player.facing * 390;
       else if (player.state === 'sprint_heavy' && u > 0.44 && u < 0.78) player.vx = player.facing * 540;
       else if (player.state === 'special' && u > 0.28 && u < 0.56) player.vx = player.facing * 320;
       else if (player.onGround) player.vx *= Math.pow(0.001, dt);
 
-      if (player.state === 'heal' && u > 0.45 && !player.hitApplied) {
-        player.hitApplied = true;
-        player.hp = Math.min(player.maxHp, player.hp + 45);
-        spawnParticles(player.x, player.y - 105, '#f5c242', 20, 140);
-      }
-
+      if (player.state === 'heal' && u > 0.45 && !player.hitApplied) { player.hitApplied = true; player.hp = Math.min(player.maxHp, player.hp + 45); spawnParticles(player.x, player.y - 105, '#f5c242', 20, 140); }
       if (player.comboQueued && u > 0.60 && !player.exhausted) {
         if (player.state === 'light1' && player.stamina >= 14) { player.stamina -= 14; startAction(player, 'light2'); return; }
         if (player.state === 'light2' && player.stamina >= 16) { player.stamina -= 16; startAction(player, 'light3'); return; }
       }
-
-      if (player.stateTime >= a.dur) {
-        player.state = !player.onGround ? 'jump' : (isCrouchingInput() ? 'crouch' : 'idle');
-        player.stateTime = 0;
-      }
+      if (player.stateTime >= a.dur) { player.state = !player.onGround ? 'jump' : (isCrouchingInput() ? 'crouch' : 'idle'); player.stateTime = 0; }
     } else if (player.state === 'roll') {
-      const dur = getRollDuration(player.gear.weight);
-      player.invuln = 0.05;
-      player.vx *= Math.pow(0.28, dt);
-      if (player.stateTime >= dur) { player.state = 'idle'; player.stateTime = 0; }
+      player.invuln = 0.05; player.vx *= Math.pow(0.28, dt);
+      if (player.stateTime >= getRollDuration(player.gear.weight)) { player.state = 'idle'; player.stateTime = 0; }
     } else if (!player.onGround) {
-      player.state = 'jump';
-      if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); }
-    } else {
-      if (keys['KeyF'] && !player.exhausted) {
-        player.state = 'block'; player.vx *= Math.pow(0.001, dt);
-        if (moveDir !== 0) player.facing = moveDir;
-      } else if (isCrouchingInput()) {
-        player.state = 'crouch'; player.vx *= Math.pow(0.001, dt);
-        if (moveDir !== 0) player.facing = moveDir;
-      } else if (moveDir !== 0) {
-        player.facing = moveDir;
-        if (sprinting) {
-          player.state = 'run'; player.vx = moveDir * 295;
-          player.stamina = Math.max(0, player.stamina - 16 * dt);
-          if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; flashStaminaDenied(); }
-          player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 155) % 1;
-        } else {
-          player.state = 'walk'; player.vx = moveDir * 142;
-          player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 107) % 1;
-        }
+      player.state = 'jump'; if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); }
+    } else if (keys['KeyF'] && !player.exhausted) {
+      player.state = 'block'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir;
+    } else if (isCrouchingInput()) {
+      player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir;
+    } else if (moveDir !== 0) {
+      player.facing = moveDir;
+      if (sprinting) {
+        player.state = 'run'; player.vx = moveDir * 295; player.stamina = Math.max(0, player.stamina - 16 * dt);
+        player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 155) % 1;
       } else {
-        player.state = 'idle'; player.vx *= Math.pow(0.0005, dt);
+        player.state = 'walk'; player.vx = moveDir * 142;
+        player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 107) % 1;
       }
-    }
+    } else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
 
     player.x = clamp(player.x + player.vx * dt, 70, W - 70);
-
     if (!player.onGround || player.vy < 0) {
-      player.onGround = false;
-      player.vy += 1450 * dt;
-      player.y += player.vy * dt;
+      player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
       if (player.y >= groundY) {
         const wasJumpHeavy = player.state === 'jump_heavy';
         player.y = groundY; player.vy = 0; player.onGround = true;
-        if (wasJumpHeavy) {
-          player.slamLanded = true; player.vx = player.facing * 90;
-          if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
-          spawnParticles(player.x, groundY, '#8f8376', 32, 260); shake = Math.max(shake, 16);
-        } else {
-          player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
-          spawnParticles(player.x, groundY, '#6e655c', 6, 80);
-        }
+        if (wasJumpHeavy) { player.slamLanded = true; player.vx = player.facing * 90; if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48; shake = Math.max(shake, 16); }
+        else { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
       }
-    } else {
-      player.y = groundY;
-    }
-
-    if (pvp.mode === 'connected' && performance.now() - pvp.lastSyncSent > 50) {
-      pvp.lastSyncSent = performance.now();
-      sendPvpMessage({
-        type: 'state',
-        x: player.x, y: player.y, vx: player.vx, vy: player.vy,
-        facing: player.facing, onGround: player.onGround,
-        hp: player.hp, stamina: player.stamina,
-        state: player.state, stateTime: player.stateTime,
-        gear: player.gear
-      });
-    }
+    } else player.y = groundY;
   }
 
   function updateEnemy(dt) {
-    if (!dummyEnabled || pvp.mode === 'connected') return;
+    if (!enemy.enabled) return;
     enemy.stateTime += dt;
-    const dx = player.x - enemy.x;
-    const dist = Math.abs(dx);
-
+    const dx = player.x - enemy.x, dist = Math.abs(dx);
     if (enemy.state === 'death') {
-      enemy.vx *= Math.pow(0.002, dt);
-      enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
-      enemy.y = groundY; enemy.vy = 0; enemy.onGround = true;
-      if (enemy.stateTime > 3.2) {
-        enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0;
-        spawnParticles(enemy.x, enemy.y - 90, '#e8b954', 24, 200);
-      }
+      enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY;
+      if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; }
       return;
     }
-
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) {
-      const a = ANIMS[enemy.state];
       enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt);
-      if (enemy.stateTime >= a.dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; }
-    } else if (player.state === 'death') {
-      enemy.vx *= Math.pow(0.002, dt); enemy.state = enemy.onGround ? 'idle' : 'jump';
-    } else if (enemy.onGround) {
-      enemy.facing = dx >= 0 ? 1 : -1;
-      enemy.aiTimer -= dt;
-      if (dist > 145) {
-        enemy.state = 'walk'; enemy.vx = enemy.facing * 102;
-        enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1;
-      } else {
-        enemy.vx *= Math.pow(0.002, dt);
-        if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); enemy.aiTimer = 1.9 + Math.random() * 1.1; }
-        else enemy.state = 'idle';
-      }
+      if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; }
+    } else if (player.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
+    else if (enemy.onGround) {
+      enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt;
+      if (dist > 145) { enemy.state = 'walk'; enemy.vx = enemy.facing * 102; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; }
+      else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; }
     }
-
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
     if (!enemy.onGround || enemy.vy < 0) {
       enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt;
-      if (enemy.y >= groundY) {
-        enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; enemy.vx *= 0.25;
-        spawnParticles(enemy.x, groundY, '#6e655c', 10, 120);
-      }
-    } else {
-      enemy.y = groundY;
-    }
+      if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; }
+    } else enemy.y = groundY;
   }
 
-  function checkCombatHits(pPose, ePose, rPose) {
-    const isHeavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3'].includes(player.state);
-
-    // Live PvP remote combat hit detection
-    if (pvp.mode === 'connected' && remotePlayer.active) {
-      const distR = Math.abs(player.x - remotePlayer.x);
-      if (pPose.hitbox && !player.hitApplied && distR < 165 && Math.sign(remotePlayer.x - player.x) === player.facing) {
+  function checkCombatHits(pPose, ePose) {
+    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback';
+    if (inPvp) {
+      const dist = Math.abs(player.x - pvp.remote.x);
+      if (pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(pvp.remote.x - player.x) === player.facing) {
         player.hitApplied = true;
-        sendPvpMessage({
-          type: 'hit',
-          damage: isHeavy ? 34 : 18,
-          heavy: isHeavy,
-          dir: player.facing
-        });
-        spawnParticles(remotePlayer.x, remotePlayer.y - 100, '#ffd466', 14, 200);
+        const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3'].includes(player.state);
+        sendPvpPacket({ type: 'event', matchId: pvp.matchId, event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: heavy ? 36 : 18, heavy } });
       }
       return;
     }
-
-    // Dummy combat hit detection
-    if (!dummyEnabled || !ePose) return;
+    if (!enemy.enabled) return;
     const dist = Math.abs(player.x - enemy.x);
-
     if (enemy.state !== 'death' && pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(enemy.x - player.x) === player.facing) {
       player.hitApplied = true;
-      const isJumpHeavy = player.state === 'jump_heavy';
-      const isCrouchHeavy = player.state === 'crouch_heavy';
-      enemy.hp = Math.max(0, enemy.hp - (isHeavy ? 42 : 20));
-      if (enemy.hp <= 0) {
-        startAction(enemy, 'death'); enemy.vx = player.facing * (isJumpHeavy ? 360 : 160);
-        hitstop = 0.09; shake = 14; spawnParticles(enemy.x, enemy.y - 100, '#a81414', 32, 260);
-      } else if (isCrouchHeavy) {
-        startAction(enemy, 'hurt_heavy'); enemy.vx = player.facing * 95; enemy.vy = -590; enemy.onGround = false;
-        hitstop = 0.08; shake = 11; spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', 24, 260);
-      } else if (player.state === 'sprint_heavy') {
-        startAction(enemy, 'hurt_heavy'); enemy.vx = player.facing * 880; enemy.vy = -260; enemy.onGround = false;
-        hitstop = 0.13; shake = 20; spawnParticles(enemy.x, enemy.y - 100, '#e03131', 36, 360);
-      } else if (isJumpHeavy) {
-        startAction(enemy, 'hurt_heavy'); enemy.vx = player.facing * 640; enemy.vy = -340; enemy.onGround = false;
-        hitstop = 0.12; shake = 18; spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', 34, 340);
-      } else {
-        startAction(enemy, isHeavy ? 'hurt_heavy' : 'hurt_light'); enemy.vx = player.facing * (isHeavy ? 260 : 120);
-        hitstop = isHeavy ? 0.065 : 0.035; shake = isHeavy ? 10 : 4; spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', isHeavy ? 22 : 12, 180);
-      }
+      const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3'].includes(player.state);
+      enemy.hp = Math.max(0, enemy.hp - (heavy ? 42 : 20));
+      if (enemy.hp <= 0) { startAction(enemy, 'death'); enemy.vx = player.facing * 180; hitstop = 0.09; shake = 14; spawnParticles(enemy.x, enemy.y - 100, '#a81414', 32, 260); }
+      else { startAction(enemy, heavy ? 'hurt_heavy' : 'hurt_light'); enemy.vx = player.facing * (heavy ? 260 : 120); hitstop = heavy ? 0.065 : 0.035; shake = heavy ? 10 : 4; spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', 14, 180); }
     }
-
-    if (player.state !== 'death' && enemy.state !== 'death' && ePose.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
+    if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
       enemy.hitApplied = true;
       if (player.invuln > 0) return;
-      if (player.state === 'parry') {
-        hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); enemy.vx = -enemy.facing * 240;
-        spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 28, 280);
-      } else if (player.state === 'block' && player.facing !== enemy.facing) {
-        player.stamina = Math.max(0, player.stamina - 22); player.vx = enemy.facing * 120;
-        hitstop = 0.04; shake = 4; spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 14, 180);
-      } else {
-        player.hp = Math.max(0, player.hp - 20);
-        if (player.hp <= 0) killPlayer();
-        else {
-          startAction(player, 'hurt_light'); player.vx = enemy.facing * 140;
-          hitstop = 0.04; shake = 5; spawnParticles(player.x, player.y - 100, '#c92a2a', 14, 170);
-        }
-      }
+      if (player.state === 'parry') { hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
+      else if (player.state === 'block' && player.facing !== enemy.facing) { player.stamina = Math.max(0, player.stamina - 22); }
+      else { player.hp = Math.max(0, player.hp - 20); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_light'); shake = 5; } }
     }
   }
 
   function drawBackdrop() {
     const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-    sky.addColorStop(0, '#131624'); sky.addColorStop(0.45, '#2b2434');
-    sky.addColorStop(0.78, '#7a3b34'); sky.addColorStop(1, '#c45e3e');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, groundY);
+    sky.addColorStop(0, '#0d101c');
+    sky.addColorStop(0.38, '#261e33');
+    sky.addColorStop(0.74, '#6e322e');
+    sky.addColorStop(1, '#c95c39');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, groundY);
 
-    ctx.fillStyle = '#11131b';
-    const cx = W * 0.52;
+    // Pale moon + atmospheric halo
+    const moonX = W * 0.76, moonY = groundY * 0.25;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 130);
+    moonGlow.addColorStop(0, 'rgba(255, 224, 185, 0.42)');
+    moonGlow.addColorStop(0.45, 'rgba(220, 120, 90, 0.14)');
+    moonGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath(); ctx.arc(moonX, moonY, 130, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2dcc0';
+    ctx.beginPath(); ctx.arc(moonX, moonY, 26, 0, Math.PI * 2); ctx.fill();
+
+    // Distant mountain ridge
+    ctx.fillStyle = '#181624';
     ctx.beginPath();
-    ctx.moveTo(cx - 260, groundY); ctx.lineTo(cx - 210, groundY - 190); ctx.lineTo(cx - 170, groundY - 190);
-    ctx.lineTo(cx - 170, groundY - 260); ctx.lineTo(cx - 145, groundY - 310); ctx.lineTo(cx - 120, groundY - 260);
-    ctx.lineTo(cx - 120, groundY - 210); ctx.lineTo(cx - 45, groundY - 210); ctx.lineTo(cx - 45, groundY - 350);
-    ctx.lineTo(cx - 15, groundY - 420); ctx.lineTo(cx + 15, groundY - 350); ctx.lineTo(cx + 15, groundY - 240);
-    ctx.lineTo(cx + 90, groundY - 240); ctx.lineTo(cx + 115, groundY - 295); ctx.lineTo(cx + 140, groundY - 240);
-    ctx.lineTo(cx + 210, groundY - 170); ctx.lineTo(cx + 270, groundY);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(0, groundY - 125);
+    ctx.lineTo(W * 0.18, groundY - 190);
+    ctx.lineTo(W * 0.36, groundY - 135);
+    ctx.lineTo(W * 0.62, groundY - 225);
+    ctx.lineTo(W * 0.85, groundY - 155);
+    ctx.lineTo(W, groundY - 185);
+    ctx.lineTo(W, groundY);
+    ctx.closePath();
+    ctx.fill();
 
-    ctx.fillStyle = '#1d1e26'; ctx.fillRect(0, groundY - 26, W, 26);
-    ctx.fillStyle = '#2b2c36';
-    for (let x = 0; x < W; x += 64) ctx.fillRect(x, groundY - 38, 36, 14);
+    // Gothic cathedral silhouette, spires & flying buttresses
+    const cx = W * 0.52;
+    ctx.fillStyle = '#10121a';
+    ctx.beginPath();
+    ctx.moveTo(cx - 310, groundY);
+    ctx.lineTo(cx - 265, groundY - 155);
+    ctx.lineTo(cx - 225, groundY - 155);
+    ctx.lineTo(cx - 225, groundY - 235);
+    ctx.lineTo(cx - 195, groundY - 325);
+    ctx.lineTo(cx - 165, groundY - 235);
+    ctx.lineTo(cx - 165, groundY - 195);
+    ctx.lineTo(cx - 88, groundY - 195);
+    ctx.lineTo(cx - 88, groundY - 340);
+    ctx.lineTo(cx - 56, groundY - 430);
+    ctx.lineTo(cx - 28, groundY - 340);
+    ctx.lineTo(cx - 28, groundY - 390);
+    ctx.lineTo(cx, groundY - 505);
+    ctx.lineTo(cx + 28, groundY - 390);
+    ctx.lineTo(cx + 28, groundY - 340);
+    ctx.lineTo(cx + 56, groundY - 430);
+    ctx.lineTo(cx + 88, groundY - 340);
+    ctx.lineTo(cx + 88, groundY - 220);
+    ctx.lineTo(cx + 165, groundY - 220);
+    ctx.lineTo(cx + 195, groundY - 315);
+    ctx.lineTo(cx + 225, groundY - 220);
+    ctx.lineTo(cx + 265, groundY - 165);
+    ctx.lineTo(cx + 320, groundY);
+    ctx.closePath();
+    ctx.fill();
 
+    // Buttress arches & glowing stained-glass lancet windows
+    ctx.strokeStyle = '#10121a';
+    ctx.lineWidth = 7;
+    for (const bx of [-145, -105, 105, 145]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + bx, groundY - 36);
+      ctx.quadraticCurveTo(cx + bx * 0.72, groundY - 150, cx + bx * 0.55, groundY - 185);
+      ctx.stroke();
+    }
+    const winPulse = 0.78 + Math.sin(performance.now() * 0.0022) * 0.14;
+    for (const wx of [-56, 0, 56]) {
+      const wy = groundY - 225;
+      const wg = ctx.createLinearGradient(0, wy - 70, 0, wy + 25);
+      wg.addColorStop(0, `rgba(255, 175, 95, ${0.42 * winPulse})`);
+      wg.addColorStop(1, `rgba(165, 42, 34, ${0.22 * winPulse})`);
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.moveTo(cx + wx - 14, wy + 25);
+      ctx.lineTo(cx + wx - 14, wy - 44);
+      ctx.quadraticCurveTo(cx + wx, wy - 78, cx + wx + 14, wy - 44);
+      ctx.lineTo(cx + wx + 14, wy + 25);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Crenelated parapet wall
+    ctx.fillStyle = '#1a1b24';
+    ctx.fillRect(0, groundY - 32, W, 32);
+    ctx.fillStyle = '#292a36';
+    for (let x = 0; x < W; x += 68) ctx.fillRect(x, groundY - 46, 38, 16);
+
+    // Flickering gothic braziers
+    const tSec = performance.now() * 0.001;
+    for (const bx of [W * 0.14, W * 0.86]) {
+      const flicker = 0.85 + Math.sin(tSec * 11 + bx) * 0.15;
+      const glow = ctx.createRadialGradient(bx, groundY - 56, 4, bx, groundY - 56, 95 * flicker);
+      glow.addColorStop(0, 'rgba(255, 185, 85, 0.55)');
+      glow.addColorStop(0.5, 'rgba(215, 75, 35, 0.18)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(bx, groundY - 56, 95 * flicker, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#26242c';
+      ctx.fillRect(bx - 12, groundY - 42, 24, 42);
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.moveTo(bx - 10, groundY - 42);
+      ctx.quadraticCurveTo(bx, groundY - 76 * flicker, bx + 10, groundY - 42);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Weathered stone arena floor
     const floorGrad = ctx.createLinearGradient(0, groundY, 0, H);
-    floorGrad.addColorStop(0, '#333038'); floorGrad.addColorStop(0.12, '#222026'); floorGrad.addColorStop(1, '#0d0d12');
-    ctx.fillStyle = floorGrad; ctx.fillRect(0, groundY, W, H - groundY);
+    floorGrad.addColorStop(0, '#36323b');
+    floorGrad.addColorStop(0.14, '#222028');
+    floorGrad.addColorStop(1, '#0c0c11');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, groundY, W, H - groundY);
 
-    ctx.fillStyle = '#5a514c'; ctx.fillRect(0, groundY - 1, W, 2);
+    ctx.fillStyle = '#6b5e55';
+    ctx.fillRect(0, groundY - 1, W, 2);
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.48)';
+    ctx.lineWidth = 1.2;
+    for (let x = 0; x < W; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(x, groundY);
+      ctx.lineTo(x - 22, groundY + 52);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 220, 190, 0.06)';
+    for (let y = groundY + 26; y < H; y += 28) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
   }
 
-  // UI controls
   const INSPECT_LIST = [
-    ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'],
-    ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'],
-    ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'],
-    ['heavy', 'Heavy Cleave'], ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'],
-    ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
+    ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'],
+    ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
+    ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
     ['special', 'Unique Art'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Heavy Dash Thrust'], ['roll', 'Dodge Roll'],
-    ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'],
-    ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
+    ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
   ];
   const animButtonsEl = document.getElementById('animButtons');
   INSPECT_LIST.forEach(([id, label]) => {
-    const b = document.createElement('button');
-    b.className = 'btn'; b.textContent = label; b.dataset.anim = id;
-    b.addEventListener('click', () => {
-      inspectAnim = id; inspectTime = 0; inspectPaused = false;
-      deathOverlay.classList.remove('show');
-      document.getElementById('btnPlayPause').textContent = 'Pause';
-      updateAnimBtnHighlights();
-    });
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.dataset.anim = id;
+    b.addEventListener('click', () => { inspectAnim = id; inspectTime = 0; inspectPaused = false; deathOverlay.classList.remove('show'); document.getElementById('btnPlayPause').textContent = 'Pause'; updateAnimBtnHighlights(); });
     animButtonsEl.appendChild(b);
   });
-  function updateAnimBtnHighlights() {
-    animButtonsEl.querySelectorAll('.btn').forEach(b => b.classList.toggle('active', b.dataset.anim === inspectAnim));
-  }
+  const updateAnimBtnHighlights = () => animButtonsEl.querySelectorAll('.btn').forEach(b => b.classList.toggle('active', b.dataset.anim === inspectAnim));
   document.getElementById('btnFreePlay').addEventListener('click', () => { inspectAnim = null; inspectPaused = false; updateAnimBtnHighlights(); });
-  document.getElementById('btnPlayPause').addEventListener('click', () => {
-    inspectPaused = !inspectPaused;
-    document.getElementById('btnPlayPause').textContent = inspectPaused ? 'Resume' : 'Pause';
-  });
-  document.getElementById('btnStepFwd').addEventListener('click', () => {
-    if (!inspectAnim) inspectAnim = 'death';
-    inspectPaused = true; document.getElementById('btnPlayPause').textContent = 'Resume';
-    inspectTime += 1 / 60; updateAnimBtnHighlights();
-  });
-  document.getElementById('btnStepBack').addEventListener('click', () => {
-    if (!inspectAnim) inspectAnim = 'death';
-    inspectPaused = true; document.getElementById('btnPlayPause').textContent = 'Resume';
-    inspectTime = Math.max(0, inspectTime - 1 / 60); updateAnimBtnHighlights();
-  });
-  document.getElementById('btnHead').addEventListener('click', e => {
-    player.gear.head = player.gear.head === 'hood' ? 'bandana' : 'hood';
-    e.target.textContent = 'Head: ' + (player.gear.head === 'hood' ? 'Hood' : 'Bandana');
-  });
-  document.getElementById('btnShield').addEventListener('click', e => {
-    const order = ['kite', 'buckler', 'none'];
-    player.gear.shield = order[(order.indexOf(player.gear.shield) + 1) % order.length];
-    e.target.textContent = 'Shield: ' + player.gear.shield[0].toUpperCase() + player.gear.shield.slice(1);
-  });
-  document.getElementById('btnWeight').addEventListener('click', e => {
-    const order = ['light', 'medium', 'heavy'];
-    player.gear.weight = order[(order.indexOf(player.gear.weight) + 1) % order.length];
-    e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1);
-  });
+  document.getElementById('btnPlayPause').addEventListener('click', e => { inspectPaused = !inspectPaused; e.target.textContent = inspectPaused ? 'Resume' : 'Pause'; });
+  document.getElementById('btnStepFwd').addEventListener('click', () => { if (!inspectAnim) inspectAnim = 'death'; inspectPaused = true; inspectTime += 1 / 60; updateAnimBtnHighlights(); });
+  document.getElementById('btnStepBack').addEventListener('click', () => { if (!inspectAnim) inspectAnim = 'death'; inspectPaused = true; inspectTime = Math.max(0, inspectTime - 1 / 60); updateAnimBtnHighlights(); });
+  document.getElementById('btnHead').addEventListener('click', e => { player.gear.head = player.gear.head === 'hood' ? 'bandana' : 'hood'; e.target.textContent = 'Head: ' + (player.gear.head === 'hood' ? 'Hood' : 'Bandana'); });
+  document.getElementById('btnShield').addEventListener('click', e => { const o = ['kite', 'buckler', 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; e.target.textContent = 'Shield: ' + player.gear.shield[0].toUpperCase() + player.gear.shield.slice(1); });
+  document.getElementById('btnWeight').addEventListener('click', e => { const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
   const speeds = [1.0, 0.5, 0.25, 0.1];
-  let timeScale = 1.0, debugMode = false, inspectAnim = null, inspectPaused = false, inspectTime = 0, hitstop = 0, shake = 0;
-  const particles = [];
-  document.getElementById('btnSpeed').addEventListener('click', e => {
-    timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length];
-    e.target.textContent = `Speed: ${timeScale}x`;
-  });
-  document.getElementById('btnDebug').addEventListener('click', e => {
-    debugMode = !debugMode; e.target.classList.toggle('active', debugMode);
-  });
-  document.getElementById('btnInspector').addEventListener('click', e => {
-    const p = document.getElementById('inspectorPanel');
-    p.classList.toggle('open'); e.target.classList.toggle('active', p.classList.contains('open'));
-  });
+  document.getElementById('btnSpeed').addEventListener('click', e => { timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length]; e.target.textContent = `Speed: ${timeScale}x`; });
+  document.getElementById('btnDebug').addEventListener('click', e => { debugMode = !debugMode; e.target.classList.toggle('active', debugMode); });
+  document.getElementById('btnInspector').addEventListener('click', e => { const p = document.getElementById('inspectorPanel'); p.classList.toggle('open'); e.target.classList.toggle('active', p.classList.contains('open')); });
 
   const stamBarEl = document.getElementById('stamBar');
   const stamThresholdEl = document.getElementById('stamThreshold');
   const stamRechargeBadgeEl = document.getElementById('stamRechargeBadge');
 
-  let lastT = performance.now(), rafId = null;
+  let lastT = performance.now();
   function tick(now) {
-    rafId = requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
     const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
 
-    let pPose, ePose, rPose = null;
+    let pPose, ePose = null;
+    const inPvp = pvp.mode === 'matched' || pvp.mode === 'fallback';
     if (hitstop > 0) {
       hitstop -= rawDt;
       pPose = computePoseForCharacter(player, 0, inspectAnim, inspectTime);
-      ePose = (!inspectAnim && dummyEnabled && pvp.mode !== 'connected') ? computePoseForCharacter(enemy, 0) : null;
-      rPose = (!inspectAnim && pvp.mode === 'connected' && remotePlayer.active) ? computePoseForCharacter(remotePlayer, 0) : null;
     } else {
       const dt = rawDt * timeScale;
       if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
-
       if (inspectAnim) {
         if (!inspectPaused) inspectTime += dt;
         player.x = W * 0.44; player.y = groundY; player.facing = 1;
         pPose = computePoseForCharacter(player, dt, inspectAnim, inspectTime);
       } else {
         updatePlayer(dt);
-        updateEnemy(dt);
+        if (inPvp) {
+          pvp.remote.x = lerp(pvp.remote.x, pvp.remote.tx, Math.min(1, rawDt * 16));
+          pvp.remote.y = lerp(pvp.remote.y, pvp.remote.ty, Math.min(1, rawDt * 16));
+          pvp.remote.stateTime += dt;
+          ePose = computePoseForCharacter(pvp.remote, dt);
+          if (now - pvp.lastSyncSend > 45) {
+            pvp.lastSyncSend = now;
+            sendPvpPacket({ type: 'state', matchId: pvp.matchId, state: { x: player.x, y: player.y, facing: player.facing, hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear } });
+          }
+        } else if (enemy.enabled) {
+          updateEnemy(dt);
+          ePose = computePoseForCharacter(enemy, dt);
+        }
         pPose = computePoseForCharacter(player, dt);
-        ePose = (dummyEnabled && pvp.mode !== 'connected') ? computePoseForCharacter(enemy, dt) : null;
-        rPose = (pvp.mode === 'connected' && remotePlayer.active) ? computePoseForCharacter(remotePlayer, dt) : null;
-        checkCombatHits(pPose, ePose, rPose);
+        checkCombatHits(pPose, ePose);
       }
-
       for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 520 * dt; pt.life -= dt;
+        const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 520 * dt; pt.life -= dt;
         if (pt.life <= 0) particles.splice(i, 1);
       }
     }
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
     if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     drawBackdrop();
 
-    if (!inspectAnim && pvp.mode === 'connected' && remotePlayer.active && rPose) {
-      renderCharacter(remotePlayer, rPose, debugMode, 'RIVAL');
-      if (remotePlayer.state !== 'death') {
-        ctx.fillStyle = 'rgba(0,0,0,0.75)';
-        ctx.fillRect(remotePlayer.x - 36, remotePlayer.y - 182, 72, 7);
-        ctx.fillStyle = '#38d97c';
-        ctx.fillRect(remotePlayer.x - 35, remotePlayer.y - 181, 70 * (remotePlayer.hp / remotePlayer.maxHp), 5);
-      }
-    } else if (!inspectAnim && dummyEnabled && ePose) {
-      renderCharacter(enemy, ePose, debugMode);
-      if (enemy.state !== 'death') {
-        ctx.fillStyle = 'rgba(0,0,0,0.75)';
-        ctx.fillRect(enemy.x - 36, enemy.y - 182, 72, 7);
-        ctx.fillStyle = '#b52828';
-        ctx.fillRect(enemy.x - 35, enemy.y - 181, 70 * (enemy.hp / enemy.maxHp), 5);
+    if (!inspectAnim && ePose) {
+      const opp = inPvp ? pvp.remote : enemy;
+      renderCharacter(opp, ePose, debugMode);
+      if (opp.hp > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7);
+        ctx.fillStyle = inPvp ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5);
       }
     }
+    renderCharacter(player, pPose, debugMode);
 
-    renderCharacter(player, pPose, debugMode, pvp.mode === 'connected' ? 'YOU' : null);
-
-    particles.forEach(pt => {
-      ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
-    });
-    ctx.globalAlpha = 1;
-    ctx.restore();
+    particles.forEach(pt => { ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size); });
+    ctx.globalAlpha = 1; ctx.restore();
 
     const stamPct = clamp((player.stamina / player.maxStamina) * 100, 0, 100);
-    if (stamDenyTimer > 0) {
-      stamDenyTimer -= rawDt;
-      if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied');
-    }
+    if (stamDenyTimer > 0) { stamDenyTimer -= rawDt; if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied'); }
     document.getElementById('hpBar').style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
     stamBarEl.style.width = `${stamPct}%`;
     stamBarEl.classList.toggle('exhausted', player.exhausted);
     stamThresholdEl.classList.toggle('show', player.exhausted);
     stamRechargeBadgeEl.classList.toggle('show', player.exhausted);
-    document.getElementById('stamPctLabel').textContent =
-      player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`;
-    document.getElementById('stateReadout').textContent =
-      `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}`;
+    document.getElementById('stamPctLabel').textContent = player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`;
+    document.getElementById('stateReadout').textContent = `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}`;
   }
 
   window.addEventListener('resize', resize);
   resize();
   autoLoadAll();
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(tick);
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
