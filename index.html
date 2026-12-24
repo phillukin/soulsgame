@@ -36,13 +36,83 @@
     border: 1px solid #4a4339;
     box-shadow: 0 2px 8px rgba(0,0,0,0.7);
     position: relative;
+    overflow: visible;
   }
   .bar-fill {
     height: 100%;
-    transition: width 0.1s ease-out;
+    transition: none;
   }
   .hp-fill { background: linear-gradient(90deg, #6e1414, #b82525); }
   .stamina-fill { background: linear-gradient(90deg, #1d5c2b, #3da352); }
+  .stamina-fill.exhausted {
+    background: linear-gradient(90deg, #7a4b14, #d4882a);
+    animation: stamPulse 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes stamPulse {
+    from { filter: brightness(0.85); }
+    to { filter: brightness(1.25); }
+  }
+  .stam-threshold-mark {
+    position: absolute;
+    left: 20%;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    background: #ffd166;
+    box-shadow: 0 0 6px rgba(255, 209, 102, 0.9);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+  }
+  .stam-threshold-mark.show { opacity: 1; }
+  .stam-recharge-badge {
+    position: absolute;
+    top: 50%;
+    right: -116px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #ffd166;
+    background: rgba(28, 20, 10, 0.92);
+    border: 1px solid rgba(255, 209, 102, 0.65);
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+  }
+  .stam-recharge-badge.show {
+    opacity: 1;
+    animation: badgeBlink 0.8s ease-in-out infinite alternate;
+  }
+  .stam-pct-label {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+    pointer-events: none;
+  }
+  .bar-wrap.denied {
+    border-color: #ff595e;
+    animation: stamDeny 0.22s ease-out;
+  }
+  @keyframes stamDeny {
+    0% { transform: translateX(0); box-shadow: 0 0 10px rgba(255, 89, 94, 0.95); }
+    35% { transform: translateX(-4px); }
+    70% { transform: translateX(4px); }
+    100% { transform: translateX(0); box-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+  }
+  @keyframes badgeBlink {
+    from { opacity: 0.65; }
+    to { opacity: 1; }
+  }
   .hud-meta {
     font-size: 12px;
     color: #b8aa96;
@@ -229,7 +299,12 @@
 
 <div class="hud-top-left">
   <div class="bar-wrap"><div id="hpBar" class="bar-fill hp-fill" style="width:100%"></div></div>
-  <div class="bar-wrap" style="width:190px; height:9px;"><div id="stamBar" class="bar-fill stamina-fill" style="width:100%"></div></div>
+  <div id="stamWrap" class="bar-wrap" style="width:210px; height:14px;">
+    <div id="stamBar" class="bar-fill stamina-fill" style="width:100%"></div>
+    <div id="stamThreshold" class="stam-threshold-mark" title="20% recharge threshold"></div>
+    <span id="stamPctLabel" class="stam-pct-label">100%</span>
+    <div id="stamRechargeBadge" class="stam-recharge-badge">RECHARGING &lt;20%</div>
+  </div>
   <div class="hud-meta" id="stateReadout">STATE: IDLE | ROLL: MEDIUM | FLASKS: 5</div>
 </div>
 
@@ -293,13 +368,13 @@
   <span><kbd>Shift</kbd> Run</span>
   <span><kbd>Space</kbd> Jump</span>
   <span><kbd>S</kbd> Crouch</span>
-  <span><kbd>Q</kbd> Roll</span>
-  <span><kbd>J</kbd>/LMB Light Combo</span>
+  <span><kbd>Ctrl</kbd> Roll</span>
+  <span><kbd>J</kbd>/LMB Light</span>
   <span><kbd>K</kbd>/RMB Heavy</span>
-  <span><kbd>U</kbd> Special</span>
-  <span><kbd>L</kbd> Block</span>
-  <span><kbd>P</kbd> Parry</span>
-  <span><kbd>H</kbd> Heal</span>
+  <span><kbd>Q</kbd> Unique</span>
+  <span><kbd>F</kbd> Block</span>
+  <span><kbd>R</kbd> Parry</span>
+  <span><kbd>E</kbd> Heal</span>
   <span><kbd>1</kbd>/<kbd>2</kbd> Hurt</span>
   <span><kbd>3</kbd> Die / <kbd>R</kbd> Respawn</span>
 </div>
@@ -314,12 +389,6 @@
   // =========================================================================
   // 1. DEFAULT_ANIM.PNG AUTO-LOADER & PIXEL-ACCURATE CONNECTED-COMPONENT SLICER
   // =========================================================================
-  // 4-row modular layout of default_anim.png (cape removed, modular death heads & blood decals included):
-  // Row 1: head_hood, head_bandana, torso, hips
-  // Row 2: upper_arm_fg, forearm_fg, hand_fg_1..3, forearm_block_palm, upper_arm_bg, forearm_bg, hand_bg_1..3
-  // Row 3: thigh_fg, shin_fg, boot_fg, thigh_bg, shin_bg, boot_bg, sword
-  // Row 4: shield_kite_inside, shield_buckler_inside, shield_kite, shield_buckler,
-  //        head_hood_dead, head_bandana_dead, blood_puddle, blood_splatter_1, blood_splatter_2, blood_stain
   const EXPECTED_PARTS = [
     // Row 1
     { key: 'head_hood',             cx: 0.230, cy: 0.145, box: [0.165, 0.050, 0.130, 0.190] },
@@ -349,7 +418,7 @@
     { key: 'boot_bg',               cx: 0.598, cy: 0.660, box: [0.555, 0.605, 0.085, 0.115] },
     { key: 'sword',                 cx: 0.800, cy: 0.562, box: [0.625, 0.510, 0.350, 0.105] },
 
-    // Row 4 (Shields on left, Modular Death Heads & Blood Decals on right)
+    // Row 4
     { key: 'shield_kite_inside',    cx: 0.090, cy: 0.855, box: [0.015, 0.720, 0.155, 0.270] },
     { key: 'shield_buckler_inside', cx: 0.248, cy: 0.862, box: [0.180, 0.770, 0.140, 0.185] },
     { key: 'shield_kite',           cx: 0.390, cy: 0.865, box: [0.340, 0.780, 0.100, 0.175] },
@@ -922,6 +991,22 @@
     smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
   };
 
+  const CROUCH_KF = {
+    hipX: -2, hipY: -64, torsoLean: 0.32, headPitch: -0.26, bodyRoll: 0,
+    fgFootX: -22, fgFootY: GROUND, fgFootAng: 0.24, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0.0,
+    fgHandX: 12, fgHandY: -72, swordAng: -0.48,
+    bgHandX: 48, bgHandY: -90, shieldAng: 0.12, shieldScaleX: 0.84,
+    smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+  };
+
+  const JUMP_KF = {
+    hipX: 0, hipY: -100, torsoLean: 0.14, headPitch: -0.08, bodyRoll: 0,
+    fgFootX: -18, fgFootY: -30, fgFootAng: 0.30, bgFootX: 20, bgFootY: -40, bgFootAng: 0.18,
+    fgHandX: 12, fgHandY: -106, swordAng: IDLE_SWORD_ANG - 0.14,
+    bgHandX: 48, bgHandY: -124, shieldAng: 0.08, shieldScaleX: 0.84,
+    smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+  };
+
   const ANIMS = {
     light1: {
       dur: 0.44,
@@ -978,6 +1063,69 @@
           fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.32, bgFootX: 42, fgHandX: 54, fgHandY: -82, swordAng: 0.65, bgHandX: 24, bgHandY: -102, shieldAng: -0.32, shieldScaleX: 0.70, smear: 1.4, hitbox: true },
         { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20,
           fgFootX: -28, fgFootAng: 0.16, bgFootX: 40, fgHandX: 48, fgHandY: -74, swordAng: 0.80, bgHandX: 30, bgHandY: -106, shieldAng: -0.22, shieldScaleX: 0.76, smear: 0.2 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+      ]
+    },
+
+    crouch_light: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...CROUCH_KF },
+        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -62, torsoLean: 0.22, headPitch: -0.14,
+          fgFootX: -26, bgFootX: 22, fgHandX: -16, fgHandY: -86, swordAng: -0.06, bgHandX: 42, bgHandY: -88, shieldAng: -0.06, shieldScaleX: 0.80 },
+        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -58, torsoLean: 0.44, headPitch: -0.30,
+          fgFootX: -28, bgFootX: 38, fgHandX: 74, fgHandY: -88, swordAng: 0.0, bgHandX: 26, bgHandY: -84, shieldAng: -0.24, shieldScaleX: 0.72, smear: 0.55, hitbox: true },
+        { t: 0.74, ease: easeOutCubic, ...CROUCH_KF, hipX: 12, hipY: -61, torsoLean: 0.36,
+          fgHandX: 52, fgHandY: -86, swordAng: -0.04, smear: 0.15 },
+        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
+      ]
+    },
+
+    crouch_heavy: {
+      dur: 0.94,
+      frames: [
+        { t: 0.00, ...CROUCH_KF },
+        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -52, torsoLean: 0.50, headPitch: -0.14,
+          fgFootX: -26, bgFootX: 24, fgHandX: -18, fgHandY: -34, swordAng: 1.38, bgHandX: 32, bgHandY: -76, shieldAng: -0.22, shieldScaleX: 0.76 },
+        { t: 0.46, ease: easeInOutQuad, ...CROUCH_KF, hipX: -16, hipY: -50, torsoLean: 0.54, headPitch: -0.10,
+          fgFootX: -28, bgFootX: 26, fgHandX: -22, fgHandY: -30, swordAng: 1.46, bgHandX: 30, bgHandY: -74, shieldAng: -0.26, shieldScaleX: 0.74 },
+        { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 16, hipY: -98, torsoLean: -0.22, headPitch: 0.14, bodyRoll: 0.46,
+          fgFootX: -20, fgFootY: GROUND - 10, bgFootX: 30, fgHandX: 56, fgHandY: -128, swordAng: -0.55, bgHandX: 26, bgHandY: -118, shieldAng: -0.30, shieldScaleX: 0.72, smear: -1.55, hitbox: true },
+        { t: 0.78, ease: easeOutCubic, ...IDLE_KF, hipX: 20, hipY: -114, torsoLean: -0.36, headPitch: 0.26, bodyRoll: 0.76,
+          fgFootX: -18, fgFootY: GROUND - 14, bgFootX: 32, fgHandX: 46, fgHandY: -182, swordAng: -1.62, bgHandX: 30, bgHandY: -132, smear: -0.95, hitbox: true },
+        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
+      ]
+    },
+
+    jump_light: {
+      dur: 0.44,
+      frames: [
+        { t: 0.00, ...JUMP_KF },
+        { t: 0.26, ease: easeOutCubic, ...JUMP_KF, hipX: -12, torsoLean: 0.04, headPitch: -0.02,
+          fgHandX: -16, fgHandY: -114, swordAng: -0.08, bgHandX: 40, bgHandY: -124 },
+        { t: 0.50, ease: easeInCubic, ...JUMP_KF, hipX: 20, torsoLean: 0.30, headPitch: -0.22,
+          fgFootX: -24, fgFootY: -22, bgFootX: 28, fgHandX: 78, fgHandY: -116, swordAng: 0.0, bgHandX: 28, bgHandY: -114, shieldAng: -0.24, smear: 0.65, hitbox: true },
+        { t: 0.76, ease: easeOutCubic, ...JUMP_KF, hipX: 12, torsoLean: 0.20,
+          fgHandX: 54, fgHandY: -112, swordAng: -0.05, smear: 0.15 },
+        { t: 1.00, ease: easeInOutQuad, ...JUMP_KF }
+      ]
+    },
+
+    jump_heavy: {
+      dur: 0.84,
+      frames: [
+        { t: 0.00, ...JUMP_KF, hipX: -4, hipY: -106, torsoLean: -0.18, headPitch: 0.14,
+          fgHandX: -10, fgHandY: -188, swordAng: -1.65, bgHandX: 30, bgHandY: -146, shieldAng: -0.26, shieldScaleX: 0.74 },
+        { t: 0.24, ease: easeOutCubic, ...JUMP_KF, hipX: -10, hipY: -110, torsoLean: -0.28, headPitch: 0.20,
+          fgHandX: -18, fgHandY: -194, swordAng: -1.85, bgHandX: 26, bgHandY: -148, shieldAng: -0.32, shieldScaleX: 0.72 },
+        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -62, torsoLean: 0.52, headPitch: -0.32,
+          fgFootX: -30, fgFootY: GROUND, fgFootAng: 0.40, bgFootX: 38, bgFootY: GROUND,
+          fgHandX: 72, fgHandY: -78, swordAng: 0.62, bgHandX: 22, bgHandY: -92, shieldAng: -0.34, shieldScaleX: 0.70, smear: 1.65, hitbox: true },
+        { t: 0.70, ease: easeOutCubic, ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.42, headPitch: -0.24,
+          fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.30, bgFootX: 36, bgFootY: GROUND,
+          fgHandX: 84, fgHandY: -96, swordAng: 0.02, bgHandX: 26, bgHandY: -98, smear: 0.55, hitbox: true },
+        { t: 0.86, ease: easeInOutQuad, ...CROUCH_KF, hipX: 16, hipY: -68, torsoLean: 0.26, headPitch: -0.14,
+          fgHandX: 66, fgHandY: -98, swordAng: -0.06, smear: 0.15 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
@@ -1083,11 +1231,8 @@
   function makeCrouchPose(t) {
     const breath = Math.sin(t * 2.0);
     return {
-      hipX: -2, hipY: -64 + breath * 1.0, torsoLean: 0.32, headPitch: -0.26, bodyRoll: 0,
-      fgFootX: -22, fgFootY: GROUND, fgFootAng: 0.24, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0.0,
-      fgHandX: 12, fgHandY: -72, swordAng: -0.48,
-      bgHandX: 48, bgHandY: -90, shieldAng: 0.12, shieldScaleX: 0.84,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      ...CROUCH_KF,
+      hipY: -64 + breath * 1.0
     };
   }
 
@@ -1135,7 +1280,7 @@
   }
 
   // =========================================================================
-  // 5. SKELETAL RENDERER (NO CAPE + MODULAR DEATH HEAD + BLOOD PUDDLE)
+  // 5. SKELETAL RENDERER
   // =========================================================================
   function drawPart(key, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
     const img = spriteParts[key];
@@ -1200,9 +1345,6 @@
     const bgArm = solve2BoneIK(bgShX, bgShY, pose.bgHandX, pose.bgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
     const fgArm = solve2BoneIK(fgShX, fgShY, pose.fgHandX, pose.fgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
 
-    // --- LAYERED DRAW ORDER ---
-
-    // 1. SHIELD (outside of left arm, inside straps facing camera, behind left arm & behind chest)
     if (ch.gear.shield !== 'none') {
       const isKite = ch.gear.shield === 'kite';
       const insideKey = isKite ? 'shield_kite_inside' : 'shield_buckler_inside';
@@ -1218,17 +1360,14 @@
       }
     }
 
-    // 2. BLOCKING ARM
     drawPart('upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
     const bgForearmKey = spriteParts['forearm_block_palm'] ? 'forearm_block_palm' : 'forearm_bg';
     drawPart(bgForearmKey, bgArm.jx, bgArm.jy, bgArm.lowerAngle);
 
-    // 3. Background Leg
     drawPart('thigh_bg', bgHipX, bgHipY, bgLeg.upperAngle);
     drawPart('boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
     drawPart('shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
 
-    // 4. Hips & Torso (+ modular blood stain overlay when dying/dead)
     drawPart('hips', hipX, hipY - 4, pose.torsoLean * 0.35);
     drawPart('torso', hipX, hipY - 2, pose.torsoLean);
     if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
@@ -1237,7 +1376,6 @@
       drawPart('blood_stain', stainX, stainY, pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
     }
 
-    // 5. Head
     let headKey = ch.gear.head === 'hood' ? 'head_hood' : 'head_bandana';
     if (pose.deadLevel > 0.35) {
       const deadKey = ch.gear.head === 'hood' ? 'head_hood_dead' : 'head_bandana_dead';
@@ -1245,12 +1383,10 @@
     }
     drawPart(headKey, headX, headY, pose.torsoLean * 0.55 + pose.headPitch);
 
-    // 6. Foreground Leg
     drawPart('thigh_fg', fgHipX, fgHipY, fgLeg.upperAngle);
     drawPart('boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
     drawPart('shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
-    // 7. Sword Smear Arc
     if (Math.abs(pose.smear) > 0.15) {
       ctx.save();
       ctx.translate(fgArm.ex, fgArm.ey);
@@ -1271,12 +1407,10 @@
       ctx.restore();
     }
 
-    // 8. Foreground Arm + Sword
     drawPart('upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
     drawPart('sword', fgArm.ex, fgArm.ey, pose.swordAng);
     drawPart('forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
-    // 9. Debug Overlay
     if (debugMode) {
       ctx.strokeStyle = '#38d97c';
       ctx.lineWidth = 1.5;
@@ -1306,6 +1440,7 @@
       }
     }
 
+    ctx.globalAlpha = 1;
     ctx.restore();
   }
 
@@ -1315,9 +1450,12 @@
   let W = window.innerWidth, H = window.innerHeight;
   let groundY = Math.round(H * 0.78);
 
+  let dpr = 1;
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
-    canvas.width = W; canvas.height = H;
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
     groundY = Math.round(H * 0.78);
     if (player.onGround) player.y = groundY;
     if (enemy.onGround) enemy.y = groundY;
@@ -1335,6 +1473,9 @@
     gaitPhase: 0,
     comboQueued: false,
     hitApplied: false,
+    slamLanded: false,
+    exhausted: false,
+    sprintLocked: false,
     invuln: 0,
     gear: { head: 'hood', shield: 'kite', weight: 'medium' }
   };
@@ -1375,6 +1516,11 @@
 
   function startAction(ch, state) {
     ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false;
+    if (state === 'jump_heavy') ch.slamLanded = false;
+  }
+
+  function isCrouchingInput() {
+    return Boolean(keys['KeyS'] || keys['ArrowDown']);
   }
 
   function killPlayer() {
@@ -1392,6 +1538,8 @@
     player.hp = player.maxHp;
     player.stamina = player.maxStamina;
     player.flasks = 5;
+    player.exhausted = false;
+    player.sprintLocked = false;
     player.x = 340;
     player.y = groundY;
     player.vx = 0;
@@ -1403,9 +1551,31 @@
     spawnParticles(player.x, player.y - 80, '#f0c46c', 22, 160);
   }
 
+  const STAMINA_RECOVERY_RATIO = 0.20;
+  let stamDenyTimer = 0;
+
+  function flashStaminaDenied() {
+    stamDenyTimer = 0.24;
+    const wrap = document.getElementById('stamWrap');
+    if (wrap) {
+      wrap.classList.remove('denied');
+      void wrap.offsetWidth;
+      wrap.classList.add('denied');
+    }
+  }
+
+  function canSpendStamina(cost) {
+    if (player.exhausted || player.stamina < cost) {
+      flashStaminaDenied();
+      return false;
+    }
+    return true;
+  }
+
   function triggerRoll() {
-    if (player.state === 'death' || player.stamina < 18 || !player.onGround) return;
+    if (player.state === 'death' || !player.onGround) return;
     if (['roll', 'hurt_heavy', 'heal'].includes(player.state)) return;
+    if (!canSpendStamina(18)) return;
     player.stamina -= 18;
     startAction(player, 'roll');
     const dir = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : player.facing;
@@ -1415,33 +1585,63 @@
   }
 
   function triggerLightAttack() {
-    if (player.state === 'death' || !player.onGround) return;
+    if (player.state === 'death') return;
+
+    if (!player.onGround) {
+      if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(14)) {
+        player.stamina -= 14;
+        startAction(player, 'jump_light');
+      }
+      return;
+    }
+
     if (player.state === 'light1' || player.state === 'light2') {
       if (player.stateTime > 0.16) player.comboQueued = true;
       return;
     }
     if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (player.stamina < 14) return;
+    if (!canSpendStamina(14)) return;
     player.stamina -= 14;
-    startAction(player, 'light1');
+
+    if (player.state === 'crouch' || isCrouchingInput()) {
+      startAction(player, 'crouch_light');
+    } else {
+      startAction(player, 'light1');
+    }
   }
 
   function triggerHeavyAttack() {
-    if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (player.stamina < 24) return;
+    if (player.state === 'death') return;
+
+    if (!player.onGround) {
+      if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) {
+        player.stamina -= 24;
+        startAction(player, 'jump_heavy');
+      }
+      return;
+    }
+
+    if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
+    if (!canSpendStamina(24)) return;
     player.stamina -= 24;
-    startAction(player, 'heavy');
+
+    if (player.state === 'crouch' || isCrouchingInput()) {
+      startAction(player, 'crouch_heavy');
+    } else {
+      startAction(player, 'heavy');
+    }
   }
 
-  function triggerSpecial() {
+  function triggerUniqueAttack() {
     if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-    if (player.stamina < 28) return;
+    if (!canSpendStamina(28)) return;
     player.stamina -= 28;
     startAction(player, 'special');
   }
 
   function triggerParry() {
     if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'block'].includes(player.state)) return;
+    if (player.exhausted) { flashStaminaDenied(); return; }
     startAction(player, 'parry');
   }
 
@@ -1453,18 +1653,19 @@
   }
 
   window.addEventListener('keydown', e => {
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
     if (e.repeat) return;
     keys[e.code] = true;
     if (inspectAnim) return;
     if (e.code === 'KeyR' && player.state === 'death') { respawnPlayer(); return; }
     if (player.state === 'death') return;
 
-    if (e.code === 'KeyQ' || e.code === 'AltLeft') triggerRoll();
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') triggerRoll();
+    else if (e.code === 'KeyQ') triggerUniqueAttack();
+    else if (e.code === 'KeyR') triggerParry();
+    else if (e.code === 'KeyE') triggerHeal();
     else if (e.code === 'KeyJ') triggerLightAttack();
     else if (e.code === 'KeyK') triggerHeavyAttack();
-    else if (e.code === 'KeyU') triggerSpecial();
-    else if (e.code === 'KeyP') triggerParry();
-    else if (e.code === 'KeyH') triggerHeal();
     else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
       player.vy = -560; player.onGround = false; player.state = 'jump';
     }
@@ -1521,16 +1722,27 @@
       return;
     }
 
+    if (player.stamina <= 0.01) {
+      player.stamina = 0;
+      player.exhausted = true;
+      player.sprintLocked = true;
+    }
+    if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) {
+      player.exhausted = false;
+      player.sprintLocked = false;
+    }
+
     if (['idle', 'walk', 'crouch'].includes(player.state)) {
-      player.stamina = Math.min(player.maxStamina, player.stamina + 34 * dt);
+      const regenRate = player.exhausted ? 22 : 34;
+      player.stamina = Math.min(player.maxStamina, player.stamina + regenRate * dt);
     } else if (player.state === 'block') {
       player.stamina = Math.min(player.maxStamina, player.stamina + 10 * dt);
     }
 
     const moveDir = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
-    const sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && player.stamina > 2;
+    const sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && !player.sprintLocked && !player.exhausted && player.stamina > 2;
 
-    if (['light1', 'light2', 'light3', 'heavy', 'special', 'parry', 'heal', 'hurt_light', 'hurt_heavy'].includes(player.state)) {
+    if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'special', 'parry', 'heal', 'hurt_light', 'hurt_heavy'].includes(player.state)) {
       const a = ANIMS[player.state];
       const u = player.stateTime / a.dur;
 
@@ -1538,8 +1750,17 @@
       else if (player.state === 'light2' && u > 0.28 && u < 0.50) player.vx = player.facing * 115;
       else if (player.state === 'light3' && u > 0.30 && u < 0.50) player.vx = player.facing * 190;
       else if (player.state === 'heavy' && u > 0.44 && u < 0.60) player.vx = player.facing * 175;
+      else if (player.state === 'crouch_light' && u > 0.30 && u < 0.56) player.vx = player.facing * 190;
+      else if (player.state === 'crouch_heavy' && u > 0.54 && u < 0.80) {
+        player.vx = player.facing * 140;
+      }
+      else if (player.state === 'jump_light' && u > 0.26 && u < 0.58) player.vx = lerp(player.vx, player.facing * 295, dt * 7);
+      else if (player.state === 'jump_heavy' && !player.slamLanded) {
+        player.vx = lerp(player.vx, player.facing * 110, dt * 5);
+        if (u > 0.24) player.vy = Math.max(player.vy, 860);
+      }
       else if (player.state === 'special' && u > 0.28 && u < 0.56) player.vx = player.facing * 320;
-      else player.vx *= Math.pow(0.001, dt);
+      else if (player.onGround) player.vx *= Math.pow(0.001, dt);
 
       if (player.state === 'heal' && u > 0.45 && !player.hitApplied) {
         player.hitApplied = true;
@@ -1547,12 +1768,21 @@
         spawnParticles(player.x, player.y - 105, '#f5c242', 20, 140);
       }
 
-      if (player.comboQueued && u > 0.60) {
+      if (player.comboQueued && u > 0.60 && !player.exhausted) {
         if (player.state === 'light1' && player.stamina >= 14) { player.stamina -= 14; startAction(player, 'light2'); return; }
         if (player.state === 'light2' && player.stamina >= 16) { player.stamina -= 16; startAction(player, 'light3'); return; }
       }
 
-      if (player.stateTime >= a.dur) { player.state = 'idle'; player.stateTime = 0; }
+      if (player.stateTime >= a.dur) {
+        if (!player.onGround) {
+          player.state = 'jump';
+        } else if (isCrouchingInput()) {
+          player.state = 'crouch';
+        } else {
+          player.state = 'idle';
+        }
+        player.stateTime = 0;
+      }
     } else if (player.state === 'roll') {
       const dur = getRollDuration(player.gear.weight);
       player.invuln = 0.05;
@@ -1562,10 +1792,10 @@
       player.state = 'jump';
       if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); }
     } else {
-      if (keys['KeyL']) {
+      if (keys['KeyF'] && !player.exhausted) {
         player.state = 'block'; player.vx *= Math.pow(0.001, dt);
         if (moveDir !== 0) player.facing = moveDir;
-      } else if (keys['KeyS'] || keys['ArrowDown']) {
+      } else if (isCrouchingInput()) {
         player.state = 'crouch'; player.vx *= Math.pow(0.001, dt);
         if (moveDir !== 0) player.facing = moveDir;
       } else if (moveDir !== 0) {
@@ -1585,12 +1815,26 @@
 
     player.x = clamp(player.x + player.vx * dt, 70, W - 70);
 
-    if (!player.onGround) {
+    if (!player.onGround || player.vy < 0) {
+      player.onGround = false;
       player.vy += 1450 * dt;
       player.y += player.vy * dt;
       if (player.y >= groundY) {
-        player.y = groundY; player.vy = 0; player.onGround = true; player.state = 'idle';
-        spawnParticles(player.x, groundY, '#6e655c', 6, 80);
+        const wasJumpHeavy = player.state === 'jump_heavy';
+        player.y = groundY; player.vy = 0; player.onGround = true;
+        if (wasJumpHeavy) {
+          player.slamLanded = true;
+          player.vx = player.facing * 90;
+          if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) {
+            player.stateTime = ANIMS.jump_heavy.dur * 0.48;
+          }
+          spawnParticles(player.x, groundY, '#8f8376', 32, 260);
+          shake = Math.max(shake, 16);
+        } else {
+          player.state = isCrouchingInput() ? 'crouch' : 'idle';
+          player.stateTime = 0;
+          spawnParticles(player.x, groundY, '#6e655c', 6, 80);
+        }
       }
     } else {
       player.y = groundY;
@@ -1606,6 +1850,8 @@
       enemy.vx *= Math.pow(0.002, dt);
       enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
       enemy.y = groundY;
+      enemy.vy = 0;
+      enemy.onGround = true;
       if (enemy.stateTime > 3.2) {
         enemy.hp = enemy.maxHp;
         enemy.state = 'idle';
@@ -1617,12 +1863,12 @@
 
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) {
       const a = ANIMS[enemy.state];
-      enemy.vx *= Math.pow(0.002, dt);
-      if (enemy.stateTime >= a.dur) { enemy.state = 'idle'; enemy.stateTime = 0; }
+      enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt);
+      if (enemy.stateTime >= a.dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; }
     } else if (player.state === 'death') {
       enemy.vx *= Math.pow(0.002, dt);
-      enemy.state = 'idle';
-    } else {
+      enemy.state = enemy.onGround ? 'idle' : 'jump';
+    } else if (enemy.onGround) {
       enemy.facing = dx >= 0 ? 1 : -1;
       enemy.aiTimer -= dt;
       if (dist > 145) {
@@ -1641,7 +1887,25 @@
     }
 
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
-    enemy.y = groundY;
+
+    if (!enemy.onGround || enemy.vy < 0) {
+      enemy.onGround = false;
+      enemy.vy += 1380 * dt;
+      enemy.y += enemy.vy * dt;
+      if (enemy.y >= groundY) {
+        enemy.y = groundY;
+        enemy.vy = 0;
+        enemy.onGround = true;
+        enemy.vx *= 0.25;
+        spawnParticles(enemy.x, groundY, '#6e655c', 10, 120);
+        if (enemy.hp > 0 && ['hurt_light', 'hurt_heavy'].includes(enemy.state) && enemy.stateTime >= ANIMS[enemy.state].dur * 0.6) {
+          enemy.state = 'idle';
+          enemy.stateTime = 0;
+        }
+      }
+    } else {
+      enemy.y = groundY;
+    }
   }
 
   function checkCombatHits(pPose, ePose) {
@@ -1649,14 +1913,33 @@
 
     if (enemy.state !== 'death' && pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(enemy.x - player.x) === player.facing) {
       player.hitApplied = true;
-      const isHeavy = ['heavy', 'special', 'light3'].includes(player.state);
+      const isJumpHeavy = player.state === 'jump_heavy';
+      const isCrouchHeavy = player.state === 'crouch_heavy';
+      const isHeavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'special', 'light3'].includes(player.state);
       enemy.hp = Math.max(0, enemy.hp - (isHeavy ? 42 : 20));
       if (enemy.hp <= 0) {
         startAction(enemy, 'death');
-        enemy.vx = player.facing * 160;
-        hitstop = 0.08;
-        shake = 12;
+        enemy.vx = player.facing * (isJumpHeavy ? 360 : 160);
+        hitstop = 0.09;
+        shake = 14;
         spawnParticles(enemy.x, enemy.y - 100, '#a81414', 32, 260);
+      } else if (isCrouchHeavy) {
+        startAction(enemy, 'hurt_heavy');
+        enemy.vx = player.facing * 95;
+        enemy.vy = -590;
+        enemy.onGround = false;
+        hitstop = 0.08;
+        shake = 11;
+        spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', 24, 260);
+      } else if (isJumpHeavy) {
+        startAction(enemy, 'hurt_heavy');
+        enemy.vx = player.facing * 640;
+        enemy.vy = -340;
+        enemy.onGround = false;
+        hitstop = 0.12;
+        shake = 18;
+        spawnParticles(enemy.x, enemy.y - 100, '#c92a2a', 34, 340);
+        spawnParticles(enemy.x, groundY, '#8f8376', 18, 260);
       } else {
         startAction(enemy, isHeavy ? 'hurt_heavy' : 'hurt_light');
         enemy.vx = player.facing * (isHeavy ? 260 : 120);
@@ -1754,7 +2037,9 @@
     ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'],
     ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'],
     ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'],
-    ['heavy', 'Heavy Cleave'], ['special', 'Special Art'], ['roll', 'Dodge Roll'],
+    ['heavy', 'Heavy Cleave'], ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'],
+    ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
+    ['special', 'Unique Art'], ['roll', 'Dodge Roll'],
     ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'],
     ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'],
     ['death', 'Death Collapse']
@@ -1820,35 +2105,50 @@
     p.classList.toggle('open'); e.target.classList.toggle('active', p.classList.contains('open'));
   });
 
+  const stamBarEl = document.getElementById('stamBar');
+  const stamThresholdEl = document.getElementById('stamThreshold');
+  const stamRechargeBadgeEl = document.getElementById('stamRechargeBadge');
+
   let lastT = performance.now();
+  let rafId = null;
   function tick(now) {
-    requestAnimationFrame(tick);
-    const rawDt = Math.min(0.05, (now - lastT) / 1000);
+    rafId = requestAnimationFrame(tick);
+    const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
 
-    if (hitstop > 0) { hitstop -= rawDt; return; }
-    const dt = rawDt * timeScale;
-    if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
-
     let pPose, ePose;
-    if (inspectAnim) {
-      if (!inspectPaused) inspectTime += dt;
-      player.x = W * 0.44; player.y = groundY; player.facing = 1;
-      pPose = computePoseForCharacter(player, dt, inspectAnim, inspectTime);
+    if (hitstop > 0) {
+      hitstop -= rawDt;
+      pPose = computePoseForCharacter(player, 0, inspectAnim, inspectTime);
+      ePose = inspectAnim ? null : computePoseForCharacter(enemy, 0);
     } else {
-      updatePlayer(dt);
-      updateEnemy(dt);
-      pPose = computePoseForCharacter(player, dt);
-      ePose = computePoseForCharacter(enemy, dt);
-      checkCombatHits(pPose, ePose);
+      const dt = rawDt * timeScale;
+      if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
+
+      if (inspectAnim) {
+        if (!inspectPaused) inspectTime += dt;
+        player.x = W * 0.44; player.y = groundY; player.facing = 1;
+        pPose = computePoseForCharacter(player, dt, inspectAnim, inspectTime);
+      } else {
+        updatePlayer(dt);
+        updateEnemy(dt);
+        pPose = computePoseForCharacter(player, dt);
+        ePose = computePoseForCharacter(enemy, dt);
+        checkCombatHits(pPose, ePose);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 520 * dt; pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
     }
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i];
-      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 520 * dt; pt.life -= dt;
-      if (pt.life <= 0) particles.splice(i, 1);
-    }
-
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
     if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     drawBackdrop();
@@ -1873,16 +2173,27 @@
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
-    document.getElementById('stamBar').style.width = `${(player.stamina / player.maxStamina) * 100}%`;
+    const stamPct = clamp((player.stamina / player.maxStamina) * 100, 0, 100);
+    if (stamDenyTimer > 0) {
+      stamDenyTimer -= rawDt;
+      if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied');
+    }
+    document.getElementById('hpBar').style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
+    stamBarEl.style.width = `${stamPct}%`;
+    stamBarEl.classList.toggle('exhausted', player.exhausted);
+    stamThresholdEl.classList.toggle('show', player.exhausted);
+    stamRechargeBadgeEl.classList.toggle('show', player.exhausted);
+    document.getElementById('stamPctLabel').textContent =
+      player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`;
     document.getElementById('stateReadout').textContent =
-      `STATE: ${(inspectAnim || player.state).toUpperCase()} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}`;
+      `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}`;
   }
 
   window.addEventListener('resize', resize);
   resize();
   autoLoadAll();
-  requestAnimationFrame(tick);
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(tick);
 })();
 </script>
 </body>
