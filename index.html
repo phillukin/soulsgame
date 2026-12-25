@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>default_anim.png — 2D Soulslike 1v1 Fighter + P2P Matchmaking (v3.1)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + Inventory + P2P (v3.2)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -218,7 +218,7 @@
     gap: 8px;
     z-index: 20;
     justify-content: flex-end;
-    max-width: 580px;
+    max-width: 640px;
   }
   .btn {
     background: rgba(20, 19, 24, 0.88);
@@ -284,7 +284,7 @@
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 12px;
-    max-width: 400px;
+    max-width: 420px;
     z-index: 30;
     display: none;
   }
@@ -417,6 +417,8 @@
     align-items: baseline;
     border-bottom: 1px solid #352f29;
     padding-bottom: 10px;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .char-create-header h2 {
     font-family: Georgia, 'Times New Roman', serif;
@@ -466,6 +468,165 @@
     flex-wrap: wrap;
   }
   .char-create-selected { font-size: 12px; color: #e5b567; font-family: monospace; }
+
+  /* Inventory Modal */
+  .inv-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 9, 14, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .inv-backdrop.hidden { display: none; }
+  .inv-modal {
+    width: min(940px, 96vw);
+    max-height: 88vh;
+    background: #12131b;
+    border: 1px solid #6b5a46;
+    border-radius: 6px;
+    padding: 18px 20px;
+    box-shadow: 0 22px 64px rgba(0, 0, 0, 0.88);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #352f29;
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+  .inv-header h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: #e8cfa6;
+    font-weight: normal;
+  }
+  .inv-equipped-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .inv-slot-card {
+    background: #191b24;
+    border: 1px solid #3e372f;
+    border-radius: 4px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .inv-slot-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .inv-slot-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: #9e8f7b;
+  }
+  .inv-slot-val {
+    font-size: 12px;
+    color: #f0dfc4;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inv-unequip-btn {
+    background: #3d1c18;
+    border: 1px solid #9e473b;
+    color: #ffd5cf;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .inv-unequip-btn:hover { background: #5a2620; }
+  .inv-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #2e2924;
+    padding-bottom: 8px;
+  }
+  .inv-tab {
+    background: #1b1d26;
+    border: 1px solid #443c33;
+    color: #cfc3b0;
+    padding: 6px 14px;
+    font-size: 12px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .inv-tab:hover { border-color: #9e8462; color: #fff; }
+  .inv-tab.active {
+    background: #3d2b1f;
+    border-color: #e5b567;
+    color: #ffe6b8;
+    font-weight: 600;
+  }
+  .inv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 8px;
+    overflow-y: auto;
+    max-height: 50vh;
+    padding-right: 4px;
+  }
+  .inv-item {
+    background: #1a1c26;
+    border: 1px solid #3c362f;
+    border-radius: 4px;
+    padding: 8px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 0.12s, background 0.12s, transform 0.12s;
+  }
+  .inv-item:hover { border-color: #a68558; background: #232634; transform: translateY(-1px); }
+  .inv-item.equipped {
+    border-color: #e5b567;
+    background: #33271d;
+    box-shadow: 0 0 0 1px rgba(229, 181, 103, 0.45);
+  }
+  .inv-item canvas {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    background: repeating-conic-gradient(#24242c 0% 25%, #1c1c23 0% 50%) 50% / 10px 10px;
+    border-radius: 3px;
+  }
+  .inv-item-name {
+    font-size: 10.5px;
+    color: #e2d7c5;
+    text-align: center;
+    line-height: 1.15;
+  }
+  .inv-item-tag {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: #252734;
+    color: #9fb0c9;
+  }
+  .inv-item-tag.light { color: #8ce99a; background: rgba(34, 82, 46, 0.45); }
+  .inv-item-tag.medium { color: #ffd166; background: rgba(94, 70, 20, 0.45); }
+  .inv-item-tag.heavy { color: #ff8787; background: rgba(102, 28, 28, 0.45); }
 </style>
 </head>
 <body>
@@ -487,6 +648,27 @@
     </div>
   </div>
 </div>
+
+<div class="inv-backdrop hidden" id="invModal">
+  <div class="inv-modal">
+    <div class="inv-header">
+      <h2>ARMOR INVENTORY</h2>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="char-create-sub">Press [I] or [Esc] to close • Combat paused while open</span>
+        <button class="btn" id="btnCloseInv">Close</button>
+      </div>
+    </div>
+    <div class="inv-equipped-bar" id="invEquippedBar"></div>
+    <div class="inv-tabs" id="invTabs">
+      <button class="inv-tab active" data-tab="helmet">Helmets (30)</button>
+      <button class="inv-tab" data-tab="chest">Chest (30)</button>
+      <button class="inv-tab" data-tab="arms">Arms (30)</button>
+      <button class="inv-tab" data-tab="legs">Legs (30)</button>
+    </div>
+    <div class="inv-grid" id="invGrid"></div>
+  </div>
+</div>
+
 <input type="file" id="fileInput" class="hidden-input" accept="image/png,image/webp,image/jpeg" multiple>
 
 <div class="hud-top-left">
@@ -508,7 +690,7 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.1-1V1</span>
+  <span class="build-tag" id="buildTag">v3.2-1V1</span>
   <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
   <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
@@ -523,13 +705,14 @@
 </div>
 
 <div class="status-banner" id="statusBanner">
-  <div id="statusText">Loading head.png, death.png, chest.png, arms.png, legs.png, shields.png, blood.png, swords.png...</div>
+  <div id="statusText">Loading sprite sheets...</div>
   <div>
-    <button class="btn" id="pickSpriteBtn">Select Sprite Sheet</button>
+    <button class="btn" id="pickSpriteBtn">Select Sprite Sheets</button>
   </div>
 </div>
 
 <div class="hud-top-right">
+  <button class="btn" id="btnInventory">Inventory [I]</button>
   <button class="btn" id="btnDummy">Remove Dummy</button>
   <button class="btn" id="btnHead">Head: Nosferatu</button>
   <button class="btn" id="btnShield">Shield: Kite</button>
@@ -542,9 +725,9 @@
 
 <div class="panel" id="inspectorPanel">
   <div class="panel-section">
-    <h3>Sprite Auto-Loader (8 Sheets)</h3>
+    <h3>Sprite Auto-Loader (17 Sheets)</h3>
     <div class="panel-row">
-      <span id="spriteStatusLabel" style="color:#a99e8e;">Checking head/death/chest/arms/legs/shields/blood/swords...</span>
+      <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
       <button class="btn" id="reloadBtn">Reload</button>
     </div>
     <div class="panel-row">
@@ -552,7 +735,7 @@
       <input type="range" id="bgTolSlider" min="15" max="90" value="42">
       <span id="bgTolVal">42</span>
     </div>
-    <button class="btn" style="width:100%;" id="uploadAltBtn">Load Sprite Sheet Manually</button>
+    <button class="btn" style="width:100%;" id="uploadAltBtn">Load Sprite Sheets Manually</button>
   </div>
 
   <div class="panel-section">
@@ -567,12 +750,13 @@
   </div>
 
   <div class="panel-section">
-    <h3>Sliced Parts (<span id="sliceCount">0</span>)</h3>
+    <h3>Equipped &amp; Core Parts (<span id="sliceCount">0</span> total)</h3>
     <div class="slice-preview-grid" id="sliceGrid"></div>
   </div>
 </div>
 
 <div class="hud-bottom">
+  <span><kbd>I</kbd> Inventory</span>
   <span><kbd>A</kbd><kbd>D</kbd> Walk</span>
   <span><kbd>Shift</kbd> Run</span>
   <span><kbd>Space</kbd> Jump</span>
@@ -600,25 +784,34 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.1-1V1';
+  const BUILD_VERSION = 'v3.2-1V1';
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
   // =========================================================================
-  // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER
+  // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
   // =========================================================================
   const SHEET_FILES = {
     head: 'head.png',
     death: 'death.png',
-    chest: 'chest.png',
-    arms: 'arms.png',
-    legs: 'legs.png',
     shields: 'shields.png',
     blood: 'blood.png',
-    swords: 'swords.png'
+    swords: 'swords.png',
+    helmets1: 'helmets1.png',
+    chest1: 'chest1.png',
+    arms1: 'arms1.png',
+    arms2: 'arms2.png',
+    arms3: 'arms3.png',
+    arms4: 'arms4.png',
+    arms5: 'arms5.png',
+    legs1: 'legs1.png',
+    legs2: 'legs2.png',
+    legs3: 'legs3.png',
+    legs4: 'legs4.png',
+    legs5: 'legs5.png'
   };
 
-  // Exact 6x3 grid order matching head.png and death.png (18 unique heads, no duplicates)
+  // Exact 6x3 grid order matching head.png and death.png (18 unique heads)
   const HEAD_ROSTER = [
     { id: 'nosferatu',    label: 'Nosferatu' },
     { id: 'orc',          label: 'Orc' },
@@ -640,13 +833,48 @@ if (typeof Peer === 'undefined') {
     { id: 'elder_alt',    label: 'Iron-Jaw Elder' }
   ];
 
-  // Uniform orc-matched head scale (px/py/w/h)
+  // 30 Armor Sets (Sets 1–10 Light, 11–20 Medium, 21–30 Heavy)
+  const ARMOR_SETS = [
+    { id: 1,  name: 'Starter Brigandine', weight: 'light' },
+    { id: 2,  name: 'Rogue Leather',      weight: 'light' },
+    { id: 3,  name: 'Wanderer Wraps',     weight: 'light' },
+    { id: 4,  name: 'Brigand Studded',    weight: 'light' },
+    { id: 5,  name: 'Cultist Rags',       weight: 'light' },
+    { id: 6,  name: 'Shadow Assassin',    weight: 'light' },
+    { id: 7,  name: 'Forest Ranger',      weight: 'light' },
+    { id: 8,  name: 'Desert Nomad',       weight: 'light' },
+    { id: 9,  name: 'Beast Hunter',       weight: 'light' },
+    { id: 10, name: 'Silent Monk',        weight: 'light' },
+    { id: 11, name: 'Knight Errant',      weight: 'medium' },
+    { id: 12, name: 'Elite Mercenary',    weight: 'medium' },
+    { id: 13, name: 'Centurion',          weight: 'medium' },
+    { id: 14, name: 'Vanguard Mail',      weight: 'medium' },
+    { id: 15, name: 'Templar',            weight: 'medium' },
+    { id: 16, name: 'Barbarian',          weight: 'medium' },
+    { id: 17, name: 'Viking Raider',      weight: 'medium' },
+    { id: 18, name: 'Eastern Lamellar',   weight: 'medium' },
+    { id: 19, name: 'Scale Mail',         weight: 'medium' },
+    { id: 20, name: 'Dark Paladin',       weight: 'medium' },
+    { id: 21, name: 'Gothic Fluted',      weight: 'heavy' },
+    { id: 22, name: 'Iron Juggernaut',    weight: 'heavy' },
+    { id: 23, name: 'Crusader Heavy',     weight: 'heavy' },
+    { id: 24, name: 'Executioner',        weight: 'heavy' },
+    { id: 25, name: 'Black Iron Abyss',   weight: 'heavy' },
+    { id: 26, name: 'Dragon Slayer',      weight: 'heavy' },
+    { id: 27, name: 'Dwarven Forge',      weight: 'heavy' },
+    { id: 28, name: 'Stone Guardian',     weight: 'heavy' },
+    { id: 29, name: 'Lich Champion',      weight: 'heavy' },
+    { id: 30, name: 'Demonic Knight',     weight: 'heavy' }
+  ];
+
+  // Uniform orc-matched head & helmet scale
   const ORC_HEAD_FIT = { w: 53, h: 56, px: 0.50, py: 0.94, rotOff: 0, preserveAspect: false };
   const ORC_DEAD_HEAD_FIT = { w: 58, h: 43, px: 0.50, py: 0.72, rotOff: 0.35, preserveAspect: false };
 
   const spriteParts = {};
   const sourceSheetImgs = {};
   let bgTolerance = 42;
+  let uiRefreshTimer = null;
 
   const statusBanner = document.getElementById('statusBanner');
   const statusText = document.getElementById('statusText');
@@ -690,15 +918,18 @@ if (typeof Peer === 'undefined') {
     }
   }
 
-  function extractBlobs(prep, minArea = 35) {
-    const { off, data, W, H } = prep;
+  function extractBlobsFromRegion(prep, rx0, ry0, rw, rh, minArea = 28) {
+    const { off, data, W } = prep;
     if (!data) return [];
-    const ds = Math.max(1, Math.round(W / 480));
-    const dw = Math.ceil(W / ds), dh = Math.ceil(H / ds);
+    const ds = Math.max(1, Math.round(rw / 440));
+    const dw = Math.ceil(rw / ds), dh = Math.ceil(rh / ds);
     const mask = new Uint8Array(dw * dh);
-    for (let y = 0; y < H; y++) {
+    for (let y = 0; y < rh; y++) {
       const dy = (y / ds) | 0;
-      for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 28) mask[dy * dw + ((x / ds) | 0)] = 1;
+      const sy = ry0 + y;
+      for (let x = 0; x < rw; x++) {
+        if (data[(sy * W + (rx0 + x)) * 4 + 3] > 28) mask[dy * dw + ((x / ds) | 0)] = 1;
+      }
     }
     const dil = new Uint8Array(dw * dh);
     for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) if (mask[y * dw + x]) {
@@ -723,8 +954,8 @@ if (typeof Peer === 'undefined') {
         for (let i = 0; i < 4; i++) if (nbs[i] >= 0 && !visited[nbs[i]] && dil[nbs[i]]) { visited[nbs[i]] = 1; bq[tail++] = nbs[i]; }
       }
       if (area < minArea) continue;
-      const fx0 = Math.max(0, minX * ds), fy0 = Math.max(0, minY * ds);
-      const fx1 = Math.min(W - 1, (maxX + 1) * ds), fy1 = Math.min(H - 1, (maxY + 1) * ds);
+      const fx0 = rx0 + Math.max(0, minX * ds), fy0 = ry0 + Math.max(0, minY * ds);
+      const fx1 = rx0 + Math.min(rw - 1, (maxX + 1) * ds), fy1 = ry0 + Math.min(rh - 1, (maxY + 1) * ds);
       let tMinX = fx1, tMaxX = fx0, tMinY = fy1, tMaxY = fy0;
       for (let py = fy0; py <= fy1; py++) for (let px = fx0; px <= fx1; px++) {
         if (data[(py * W + px) * 4 + 3] > 25) {
@@ -737,10 +968,20 @@ if (typeof Peer === 'undefined') {
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         c.getContext('2d').drawImage(off, tMinX, tMinY, w, h, 0, 0, w, h);
-        blobs.push({ canvas: c, x: tMinX, y: tMinY, w, h, cx: (tMinX + tMaxX) * 0.5, cy: (tMinY + tMaxY) * 0.5, ncx: ((tMinX + tMaxX) * 0.5) / W, ncy: ((tMinY + tMaxY) * 0.5) / H, area: w * h });
+        blobs.push({
+          canvas: c, x: tMinX, y: tMinY, w, h,
+          cx: (tMinX + tMaxX) * 0.5, cy: (tMinY + tMaxY) * 0.5,
+          ncx: ((tMinX + tMaxX) * 0.5 - rx0) / rw,
+          ncy: ((tMinY + tMaxY) * 0.5 - ry0) / rh,
+          area: w * h
+        });
       }
     }
     return blobs;
+  }
+
+  function extractBlobs(prep, minArea = 35) {
+    return extractBlobsFromRegion(prep, 0, 0, prep.W, prep.H, minArea);
   }
 
   function trimWholeSheet(prep) {
@@ -777,6 +1018,109 @@ if (typeof Peer === 'undefined') {
     return normCanvas;
   }
 
+  function clusterBlobsByX(blobs, gapThreshold) {
+    if (!blobs.length) return [];
+    const sorted = [...blobs].sort((a, b) => a.cx - b.cx);
+    const cols = [[sorted[0]]];
+    for (let i = 1; i < sorted.length; i++) {
+      const lastCol = cols[cols.length - 1];
+      const avgX = lastCol.reduce((s, b) => s + b.cx, 0) / lastCol.length;
+      if (Math.abs(sorted[i].cx - avgX) <= gapThreshold) lastCol.push(sorted[i]);
+      else cols.push([sorted[i]]);
+    }
+    return cols;
+  }
+
+  function sliceArmsBand(prep, setNum, ry0, rh) {
+    // Skip left margin where "SET X" text is drawn
+    const skipX = Math.floor(prep.W * 0.14);
+    const rw = prep.W - skipX;
+    const blobs = extractBlobsFromRegion(prep, skipX, ry0, rw, rh, 18);
+    if (!blobs.length) return 0;
+
+    // Group into vertical columns by X proximity
+    const cols = clusterBlobsByX(blobs, rw * 0.068);
+    const prefix = `arms_${setNum}_`;
+
+    const assignPair = (col, fgKey, bgKey) => {
+      if (!col || !col.length) return;
+      const byY = [...col].sort((a, b) => a.cy - b.cy);
+      spriteParts[prefix + fgKey] = byY[0].canvas;
+      spriteParts[prefix + bgKey] = (byY[1] || byY[0]).canvas;
+    };
+
+    if (cols.length >= 6) {
+      assignPair(cols[0], 'upper_arm_fg', 'upper_arm_bg');
+      assignPair(cols[1], 'forearm_fg', 'forearm_bg');
+      assignPair(cols[2], 'hand_fg_fist', 'hand_bg_fist');
+      assignPair(cols[3], 'hand_fg_open', 'hand_bg_open');
+      assignPair(cols[4], 'hand_fg_grip', 'hand_bg_grip');
+      const rightCol = cols[cols.length - 1].sort((a, b) => a.cy - b.cy);
+      spriteParts[prefix + 'forearm_block_palm'] = rightCol[0].canvas;
+    } else {
+      // Fallback: sort left-to-right and assign safely
+      const byX = [...blobs].sort((a, b) => a.cx - b.cx);
+      if (byX[0]) {
+        spriteParts[prefix + 'upper_arm_fg'] = byX[0].canvas;
+        spriteParts[prefix + 'upper_arm_bg'] = byX[0].canvas;
+      }
+      if (byX[1]) {
+        spriteParts[prefix + 'forearm_fg'] = byX[1].canvas;
+        spriteParts[prefix + 'forearm_bg'] = byX[1].canvas;
+      }
+      if (byX.length >= 3) {
+        spriteParts[prefix + 'forearm_block_palm'] = byX[byX.length - 1].canvas;
+      }
+    }
+    return blobs.length;
+  }
+
+  function sliceLegsBand(prep, setNum, ry0, rh) {
+    // Skip left margin where "SET 25"–"SET 30" text is drawn
+    const skipX = Math.floor(prep.W * 0.19);
+    const rw = prep.W - skipX;
+    let blobs = extractBlobsFromRegion(prep, skipX, ry0, rw, rh, 28);
+    if (!blobs.length) return 0;
+
+    // Keep only the 7 largest armor blobs (drops any stray text fragments or specks)
+    if (blobs.length > 7) {
+      blobs = [...blobs].sort((a, b) => b.area - a.area).slice(0, 7);
+    }
+
+    const prefix = `legs_${setNum}_`;
+    // Leftmost armor piece is always hips
+    const byX = [...blobs].sort((a, b) => a.cx - b.cx);
+    const hipsBlob = byX[0];
+    spriteParts[prefix + 'hips'] = hipsBlob.canvas;
+
+    const rest = byX.slice(1);
+    if (rest.length >= 6) {
+      // Group into 3 columns (thigh, shin, boot) by X, then top = fg, bottom = bg
+      const cols = clusterBlobsByX(rest, rw * 0.10);
+      if (cols.length === 3 && cols.every(c => c.length === 2)) {
+        const names = [['thigh_fg', 'thigh_bg'], ['shin_fg', 'shin_bg'], ['boot_fg', 'boot_bg']];
+        cols.forEach((col, i) => {
+          const byY = [...col].sort((a, b) => a.cy - b.cy);
+          spriteParts[prefix + names[i][0]] = byY[0].canvas;
+          spriteParts[prefix + names[i][1]] = byY[1].canvas;
+        });
+      } else {
+        const byY = [...rest].sort((a, b) => a.cy - b.cy);
+        const top3 = byY.slice(0, 3).sort((a, b) => a.cx - b.cx);
+        const bot3 = byY.slice(3, 6).sort((a, b) => a.cx - b.cx);
+        ['thigh_fg', 'shin_fg', 'boot_fg'].forEach((k, i) => { if (top3[i]) spriteParts[prefix + k] = top3[i].canvas; });
+        ['thigh_bg', 'shin_bg', 'boot_bg'].forEach((k, i) => { if (bot3[i]) spriteParts[prefix + k] = bot3[i].canvas; });
+      }
+    } else if (rest.length > 0) {
+      const midY = rest.reduce((s, b) => s + b.cy, 0) / rest.length;
+      const top = rest.filter(b => b.cy <= midY).sort((a, b) => a.cx - b.cx);
+      const bot = rest.filter(b => b.cy > midY).sort((a, b) => a.cx - b.cx);
+      ['thigh_fg', 'shin_fg', 'boot_fg'].forEach((k, i) => { if (top[i]) spriteParts[prefix + k] = top[i].canvas; });
+      ['thigh_bg', 'shin_bg', 'boot_bg'].forEach((k, i) => { if (bot[i]) spriteParts[prefix + k] = bot[i].canvas; });
+    }
+    return blobs.length;
+  }
+
   function fallbackDirectSheet(sheetKey, img) {
     const W = img.naturalWidth || img.width || 1, H = img.naturalHeight || img.height || 1;
     const makeCrop = (nx, ny, nw, nh) => {
@@ -786,8 +1130,7 @@ if (typeof Peer === 'undefined') {
       c.getContext('2d').drawImage(img, nx * W, ny * H, c.width, c.height, 0, 0, c.width, c.height);
       return c;
     };
-    if (sheetKey === 'chest') spriteParts['torso'] = makeCrop(0, 0, 1, 1);
-    else if (sheetKey === 'swords') spriteParts['sword'] = makeCrop(0, 0, 1, 1);
+    if (sheetKey === 'swords') spriteParts['sword'] = makeCrop(0, 0, 1, 1);
     else if (sheetKey === 'head' || sheetKey === 'death') {
       const isDead = sheetKey === 'death';
       const cols = 6, rows = 3;
@@ -796,21 +1139,49 @@ if (typeof Peer === 'undefined') {
         const raw = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
         spriteParts['head_' + h.id + (isDead ? '_dead' : '')] = normalizeHeadCanvas(raw, isDead);
       });
+    } else if (sheetKey === 'helmets1') {
+      const cols = 6, rows = 5;
+      for (let idx = 0; idx < 30; idx++) {
+        const r = Math.floor(idx / cols), c = idx % cols;
+        spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(makeCrop(c / cols, r / rows, 1 / cols, 1 / rows), false);
+      }
+    } else if (sheetKey === 'chest1') {
+      const cols = 6, rows = 5;
+      for (let idx = 0; idx < 30; idx++) {
+        const r = Math.floor(idx / cols), c = idx % cols;
+        spriteParts['chest_' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
+      }
+    } else if (sheetKey.startsWith('arms')) {
+      const sheetNum = parseInt(sheetKey.replace('arms', ''), 10) || 1;
+      const startSet = (sheetNum - 1) * 6 + 1;
+      for (let row = 0; row < 6; row++) {
+        const s = startSet + row;
+        const y0 = row / 6, h = 1 / 6;
+        spriteParts[`arms_${s}_upper_arm_fg`] = makeCrop(0.15, y0, 0.14, h);
+        spriteParts[`arms_${s}_upper_arm_bg`] = spriteParts[`arms_${s}_upper_arm_fg`];
+        spriteParts[`arms_${s}_forearm_fg`] = makeCrop(0.29, y0, 0.12, h);
+        spriteParts[`arms_${s}_forearm_bg`] = spriteParts[`arms_${s}_forearm_fg`];
+        spriteParts[`arms_${s}_forearm_block_palm`] = makeCrop(0.75, y0, 0.22, h * 0.55);
+      }
+    } else if (sheetKey.startsWith('legs')) {
+      const sheetNum = parseInt(sheetKey.replace('legs', ''), 10) || 1;
+      const startSet = (sheetNum - 1) * 6 + 1;
+      for (let row = 0; row < 6; row++) {
+        const s = startSet + row;
+        const y0 = row / 6, h = 1 / 6;
+        spriteParts[`legs_${s}_hips`] = makeCrop(0.16, y0, 0.18, h);
+        spriteParts[`legs_${s}_thigh_fg`] = makeCrop(0.36, y0, 0.14, h * 0.52);
+        spriteParts[`legs_${s}_shin_fg`] = makeCrop(0.54, y0, 0.14, h * 0.52);
+        spriteParts[`legs_${s}_boot_fg`] = makeCrop(0.72, y0, 0.14, h * 0.52);
+        spriteParts[`legs_${s}_thigh_bg`] = makeCrop(0.42, y0 + h * 0.48, 0.14, h * 0.52);
+        spriteParts[`legs_${s}_shin_bg`] = makeCrop(0.60, y0 + h * 0.48, 0.14, h * 0.52);
+        spriteParts[`legs_${s}_boot_bg`] = makeCrop(0.78, y0 + h * 0.48, 0.16, h * 0.52);
+      }
     } else if (sheetKey === 'shields') {
       spriteParts['shield_kite_inside'] = makeCrop(0, 0, 0.25, 1);
       spriteParts['shield_buckler_inside'] = makeCrop(0.25, 0, 0.25, 1);
       spriteParts['shield_kite'] = makeCrop(0.5, 0, 0.25, 1);
       spriteParts['shield_buckler'] = makeCrop(0.75, 0, 0.25, 1);
-    } else if (sheetKey === 'arms') {
-      const fgKeys = ['upper_arm_fg', 'forearm_fg', 'hand_fg_fist', 'hand_fg_open', 'hand_fg_grip', 'forearm_block_palm'];
-      const bgKeys = ['upper_arm_bg', 'forearm_bg', 'hand_bg_fist', 'hand_bg_open', 'hand_bg_grip'];
-      fgKeys.forEach((k, i) => spriteParts[k] = makeCrop(i / fgKeys.length, 0, 1 / fgKeys.length, 0.5));
-      bgKeys.forEach((k, i) => spriteParts[k] = makeCrop(i / bgKeys.length, 0.5, 1 / bgKeys.length, 0.5));
-    } else if (sheetKey === 'legs') {
-      const topKeys = ['hips', 'thigh_fg', 'shin_fg', 'boot_fg'];
-      const botKeys = ['thigh_bg', 'shin_bg', 'boot_bg'];
-      topKeys.forEach((k, i) => spriteParts[k] = makeCrop(i / topKeys.length, 0, 1 / topKeys.length, 0.5));
-      botKeys.forEach((k, i) => spriteParts[k] = makeCrop(i / botKeys.length, 0.5, 1 / botKeys.length, 0.5));
     } else if (sheetKey === 'blood') {
       spriteParts['blood_puddle'] = makeCrop(0, 0, 1, 0.5);
       spriteParts['blood_splatter_1'] = makeCrop(0, 0.5, 0.33, 0.5);
@@ -824,10 +1195,6 @@ if (typeof Peer === 'undefined') {
     if (!prep.clean) {
       fallbackDirectSheet(sheetKey, img);
       return { clean: false, count: 0 };
-    }
-    if (sheetKey === 'chest') {
-      spriteParts['torso'] = trimWholeSheet(prep);
-      return { clean: true, count: 1 };
     }
     if (sheetKey === 'swords') {
       spriteParts['sword'] = trimWholeSheet(prep);
@@ -851,6 +1218,78 @@ if (typeof Peer === 'undefined') {
       });
       return { clean: true, count: HEAD_ROSTER.length };
     }
+    if (sheetKey === 'helmets1' || sheetKey === 'chest1') {
+      const isHelmet = sheetKey === 'helmets1';
+      const cols = 6, rows = 5;
+      // Extract blobs directly so outer white margins never misalign the 6x5 grid
+      const allBlobs = extractBlobs(prep, 45);
+      if (allBlobs.length >= 30) {
+        // Keep the 30 largest blobs (drops any tiny stray specks)
+        const top30 = [...allBlobs].sort((a, b) => b.area - a.area).slice(0, 30);
+        // Sort into 5 rows of 6 by Y, then left-to-right by X within each row
+        top30.sort((a, b) => a.cy - b.cy);
+        const ordered = [];
+        for (let r = 0; r < rows; r++) {
+          const rowBlobs = top30.slice(r * cols, (r + 1) * cols).sort((a, b) => a.cx - b.cx);
+          ordered.push(...rowBlobs);
+        }
+        ordered.forEach((b, idx) => {
+          if (isHelmet) {
+            spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(b.canvas, false);
+          } else {
+            spriteParts['chest_' + (idx + 1)] = b.canvas;
+          }
+        });
+        return { clean: true, count: ordered.length };
+      }
+      // Fallback: trim outer sheet margins first, then slice 6x5 grid
+      const trimmedSheet = trimWholeSheet(prep);
+      const tW = trimmedSheet.width, tH = trimmedSheet.height;
+      const cellW = tW / cols, cellH = tH / rows;
+      for (let idx = 0; idx < 30; idx++) {
+        const r = Math.floor(idx / cols), c = idx % cols;
+        const x0 = Math.floor(c * cellW), y0 = Math.floor(r * cellH);
+        const w = Math.min(tW - x0, Math.ceil(cellW));
+        const hPx = Math.min(tH - y0, Math.ceil(cellH));
+        const cellCanvas = document.createElement('canvas');
+        cellCanvas.width = w; cellCanvas.height = hPx;
+        const cctx = cellCanvas.getContext('2d', { willReadFrequently: true });
+        cctx.drawImage(trimmedSheet, x0, y0, w, hPx, 0, 0, w, hPx);
+        const cellData = cctx.getImageData(0, 0, w, hPx).data;
+        const trimmed = trimWholeSheet({ off: cellCanvas, data: cellData, W: w, H: hPx });
+        if (isHelmet) {
+          spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(trimmed, false);
+        } else {
+          spriteParts['chest_' + (idx + 1)] = trimmed;
+        }
+      }
+      return { clean: true, count: 30 };
+    }
+    if (sheetKey.startsWith('arms')) {
+      const sheetNum = parseInt(sheetKey.replace('arms', ''), 10) || 1;
+      const startSet = (sheetNum - 1) * 6 + 1;
+      const bandH = prep.H / 6;
+      let total = 0;
+      for (let row = 0; row < 6; row++) {
+        const ry0 = Math.floor(row * bandH);
+        const rh = Math.min(prep.H - ry0, Math.ceil(bandH));
+        total += sliceArmsBand(prep, startSet + row, ry0, rh);
+      }
+      return { clean: true, count: total };
+    }
+    if (sheetKey.startsWith('legs')) {
+      const sheetNum = parseInt(sheetKey.replace('legs', ''), 10) || 1;
+      const startSet = (sheetNum - 1) * 6 + 1;
+      const bandH = prep.H / 6;
+      let total = 0;
+      for (let row = 0; row < 6; row++) {
+        const ry0 = Math.floor(row * bandH);
+        const rh = Math.min(prep.H - ry0, Math.ceil(bandH));
+        total += sliceLegsBand(prep, startSet + row, ry0, rh);
+      }
+      return { clean: true, count: total };
+    }
+
     const blobs = extractBlobs(prep, sheetKey === 'blood' ? 12 : 28);
     if (!blobs.length) {
       fallbackDirectSheet(sheetKey, img);
@@ -860,30 +1299,6 @@ if (typeof Peer === 'undefined') {
       blobs.sort((a, b) => a.cx - b.cx);
       ['shield_kite_inside', 'shield_buckler_inside', 'shield_kite', 'shield_buckler'].forEach((k, i) => {
         if (blobs[i]) spriteParts[k] = blobs[i].canvas;
-      });
-    } else if (sheetKey === 'arms') {
-      const sortedY = [...blobs].sort((a, b) => a.cy - b.cy);
-      const midY = (sortedY[0].cy + sortedY[sortedY.length - 1].cy) * 0.5;
-      let top = blobs.filter(b => b.cy <= midY).sort((a, b) => a.cx - b.cx);
-      let bot = blobs.filter(b => b.cy > midY).sort((a, b) => a.cx - b.cx);
-      if (!bot.length && blobs.length > 1) { top = blobs.slice(0, 6); bot = blobs.slice(6); }
-      ['upper_arm_fg', 'forearm_fg', 'hand_fg_fist', 'hand_fg_open', 'hand_fg_grip', 'forearm_block_palm'].forEach((k, i) => {
-        if (top[i]) spriteParts[k] = top[i].canvas;
-      });
-      ['upper_arm_bg', 'forearm_bg', 'hand_bg_fist', 'hand_bg_open', 'hand_bg_grip'].forEach((k, i) => {
-        if (bot[i]) spriteParts[k] = bot[i].canvas;
-      });
-    } else if (sheetKey === 'legs') {
-      const sortedY = [...blobs].sort((a, b) => a.cy - b.cy);
-      const midY = (sortedY[0].cy + sortedY[sortedY.length - 1].cy) * 0.5;
-      let top = blobs.filter(b => b.cy <= midY).sort((a, b) => a.cx - b.cx);
-      let bot = blobs.filter(b => b.cy > midY).sort((a, b) => a.cx - b.cx);
-      if (!bot.length && blobs.length > 1) { top = blobs.slice(0, 4); bot = blobs.slice(4); }
-      ['hips', 'thigh_fg', 'shin_fg', 'boot_fg'].forEach((k, i) => {
-        if (top[i]) spriteParts[k] = top[i].canvas;
-      });
-      ['thigh_bg', 'shin_bg', 'boot_bg'].forEach((k, i) => {
-        if (bot[i]) spriteParts[k] = bot[i].canvas;
       });
     } else if (sheetKey === 'blood') {
       const sortedByArea = [...blobs].sort((a, b) => b.area - a.area);
@@ -896,27 +1311,46 @@ if (typeof Peer === 'undefined') {
     return { clean: true, count: blobs.length };
   }
 
+  function scheduleUiRefresh() {
+    if (uiRefreshTimer) clearTimeout(uiRefreshTimer);
+    uiRefreshTimer = setTimeout(() => {
+      uiRefreshTimer = null;
+      rebuildSliceGrid();
+      renderCharacterCreationGrid();
+      if (inventoryOpen) renderInventoryModal();
+    }, 60);
+  }
+
   function processSheet(sheetKey, img) {
     sourceSheetImgs[sheetKey] = img;
     const res = sliceModularSheet(sheetKey, img);
-    const loadedNames = Object.keys(sourceSheetImgs);
-    const missingNames = Object.keys(SHEET_FILES).filter(k => !sourceSheetImgs[k]);
-    spriteStatusLabel.textContent = `Sheets: ${loadedNames.map(k => SHEET_FILES[k]).join(', ')}`;
+    const loadedCount = Object.keys(sourceSheetImgs).length;
+    const totalCount = Object.keys(SHEET_FILES).length;
+    const missingNames = Object.keys(SHEET_FILES).filter(k => !sourceSheetImgs[k]).map(k => SHEET_FILES[k]);
+    spriteStatusLabel.textContent = `Loaded ${loadedCount}/${totalCount} sheets`;
     if (!res.clean) {
       showStatus(`Browser file:// security blocked slicing ${SHEET_FILES[sheetKey]}. Run via local server or re-select.`);
     } else if (missingNames.length === 0) {
       hideStatus();
     }
-    rebuildSliceGrid();
-    renderCharacterCreationGrid();
+    scheduleUiRefresh();
   }
 
   function rebuildSliceGrid() {
     const grid = document.getElementById('sliceGrid');
     grid.innerHTML = '';
-    const keys = Object.keys(spriteParts);
-    document.getElementById('sliceCount').textContent = keys.length;
-    keys.forEach(k => {
+    const allKeys = Object.keys(spriteParts);
+    document.getElementById('sliceCount').textContent = allKeys.length;
+    const cId = player.gear.chest || 1, aId = player.gear.arms || 1, lId = player.gear.legs || 1;
+    const previewKeys = [
+      player.gear.helmet ? `helmet_${player.gear.helmet}` : `head_${player.gear.head}`,
+      `chest_${cId}`,
+      `arms_${aId}_upper_arm_fg`, `arms_${aId}_forearm_fg`, `arms_${aId}_forearm_block_palm`,
+      `legs_${lId}_hips`, `legs_${lId}_thigh_fg`, `legs_${lId}_shin_fg`, `legs_${lId}_boot_fg`,
+      `legs_${lId}_thigh_bg`, `legs_${lId}_shin_bg`, `legs_${lId}_boot_bg`,
+      'sword', 'shield_kite_inside', 'shield_buckler_inside'
+    ].filter(k => spriteParts[k]);
+    previewKeys.forEach(k => {
       const card = document.createElement('div'); card.className = 'slice-card';
       const c = document.createElement('canvas'); const src = spriteParts[k];
       c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
@@ -933,18 +1367,29 @@ if (typeof Peer === 'undefined') {
       img.onload = () => {
         processSheet(sheetKey, img);
         if (--pending === 0 && missing.length > 0) {
-          showStatus(`Missing sheets: ${missing.join(', ')}. Place them next to index.html or pick them.`);
+          showStatus(`Missing sheets (${missing.length}): ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
         }
       };
       img.onerror = () => {
         missing.push(fileName);
-        spriteStatusLabel.textContent = `Missing: ${missing.join(', ')}`;
+        spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`;
         if (--pending === 0) {
-          showStatus(`Could not auto-load: ${missing.join(', ')}. Place them next to index.html or pick them.`);
+          showStatus(`Could not auto-load: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
         }
       };
       img.src = `${fileName}?t=${Date.now()}`;
     });
+  }
+
+  function matchSheetKeyFromFilename(fileName) {
+    const lower = fileName.toLowerCase();
+    const base = lower.replace(/\.(png|webp|jpg|jpeg)$/, '');
+    const entries = Object.entries(SHEET_FILES);
+    const exact = entries.find(([k, fn]) => lower === fn.toLowerCase() || base === k.toLowerCase());
+    if (exact) return exact[0];
+    // Sort by longest key first so arms1 matches before arms
+    const sorted = [...entries].sort((a, b) => b[0].length - a[0].length);
+    return sorted.find(([k]) => base.includes(k.toLowerCase()))?.[0] || null;
   }
 
   function loadFileAsImage(file, cb) {
@@ -957,8 +1402,7 @@ if (typeof Peer === 'undefined') {
   document.getElementById('fileInput').addEventListener('change', e => {
     const files = Array.from(e.target.files || []);
     files.forEach(file => {
-      const lower = file.name.toLowerCase();
-      const matchedKey = Object.entries(SHEET_FILES).find(([, fn]) => lower.includes(fn.replace('.png', '')))?.[0];
+      const matchedKey = matchSheetKeyFromFilename(file.name);
       if (matchedKey) loadFileAsImage(file, img => processSheet(matchedKey, img));
     });
   });
@@ -975,8 +1419,7 @@ if (typeof Peer === 'undefined') {
     e.preventDefault();
     const files = Array.from(e.dataTransfer.files || []);
     files.forEach(file => {
-      const lower = file.name.toLowerCase();
-      const matchedKey = Object.entries(SHEET_FILES).find(([, fn]) => lower.includes(fn.replace('.png', '')))?.[0];
+      const matchedKey = matchSheetKeyFromFilename(file.name);
       if (matchedKey) loadFileAsImage(file, img => processSheet(matchedKey, img));
     });
   });
@@ -1005,12 +1448,15 @@ if (typeof Peer === 'undefined') {
   const RIG = {
     ankleHeight: 15, shinLen: 43, thighLen: 44, standHipY: -101,
     torsoLen: 52, neckAttachLen: 49, upperArmLen: 36, forearmLen: 34,
-    fgHipX: -5, bgHipX: 6, fgShoulderX: -19, fgShoulderY: -51, bgShoulderX: 13, bgShoulderY: -44
+    fgHipX: -5, bgHipX: 6, fgShoulderX: -19, fgShoulderY: -51, bgShoulderX: 13, bgShoulderY: -51
   };
 
   const PART_FIT = {
     torso: { w: 60, h: 68, px: 0.48, py: 0.84, rotOff: 0 },
     hips: { w: 66, h: 48, px: 0.49, py: 0.24, rotOff: 0 },
+    head: { ...ORC_HEAD_FIT },
+    head_dead: { ...ORC_DEAD_HEAD_FIT },
+    helmet: { ...ORC_HEAD_FIT },
     upper_arm_fg: { w: 34, h: 52, px: 0.55, py: 0.20, rotOff: -Math.PI / 2 - 0.16 },
     forearm_fg: { w: 28, h: 48, px: 0.48, py: 0.16, rotOff: -Math.PI / 2 + 0.05 },
     upper_arm_bg: { w: 34, h: 52, px: 0.46, py: 0.20, rotOff: -Math.PI / 2 + 0.14 },
@@ -1030,11 +1476,6 @@ if (typeof Peer === 'undefined') {
     blood_puddle: { w: 145, h: 36, px: 0.50, py: 0.55, rotOff: 0, preserveAspect: true },
     blood_stain: { w: 46, h: 46, px: 0.50, py: 0.50, rotOff: 0, preserveAspect: true }
   };
-
-  HEAD_ROSTER.forEach(h => {
-    PART_FIT['head_' + h.id] = { ...ORC_HEAD_FIT };
-    PART_FIT['head_' + h.id + '_dead'] = { ...ORC_DEAD_HEAD_FIT };
-  });
 
   const GROUND = -RIG.ankleHeight;
   const IDLE_SWORD_ANG = -0.68;
@@ -1351,10 +1792,10 @@ if (typeof Peer === 'undefined') {
   }
 
   // =========================================================================
-  // 3. SKELETAL RENDERER
+  // 3. SKELETAL RENDERER (MODULAR 30-SET ARMOR)
   // =========================================================================
-  function drawPart(key, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
-    const img = spriteParts[key], fit = PART_FIT[key];
+  function drawPartWithFit(spriteKey, fitKey, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
+    const img = spriteParts[spriteKey], fit = PART_FIT[fitKey];
     if (!img || !fit) return;
     const drawW = fit.w;
     const drawH = fit.preserveAspect ? drawW * (img.height / Math.max(1, img.width)) : fit.h;
@@ -1365,11 +1806,21 @@ if (typeof Peer === 'undefined') {
     ctx.restore();
   }
 
+  function resolveArmorKey(prefix, setNum, suffix = '') {
+    const k = suffix ? `${prefix}_${setNum}_${suffix}` : `${prefix}_${setNum}`;
+    if (spriteParts[k]) return k;
+    return suffix ? `${prefix}_1_${suffix}` : `${prefix}_1`;
+  }
+
   function renderCharacter(ch, pose, debugMode, floorY) {
     const baseFloor = typeof floorY === 'number' ? floorY : groundY;
+    const chestSet = ch.gear.chest || 1;
+    const armsSet = ch.gear.arms || 1;
+    const legsSet = ch.gear.legs || 1;
+
     ctx.save(); ctx.translate(ch.x, ch.y); ctx.scale(ch.facing, 1);
     if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) {
-      drawPart('blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2));
+      drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2));
     }
     const airHeight = Math.max(0, baseFloor - ch.y), shadowScale = clamp(1 - airHeight / 260, 0.35, 1);
     ctx.fillStyle = `rgba(0, 0, 0, ${0.52 * shadowScale})`;
@@ -1392,31 +1843,35 @@ if (typeof Peer === 'undefined') {
     const bgArm = solve2BoneIK(bgShX, bgShY, pose.bgHandX, pose.bgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
     const fgArm = solve2BoneIK(fgShX, fgShY, pose.fgHandX, pose.fgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
 
-
-
     if (ch.gear.shield !== 'none') {
       const isKite = ch.gear.shield === 'kite';
       const insideKey = isKite ? 'shield_kite_inside' : 'shield_buckler_inside';
       const shieldKey = spriteParts[insideKey] ? insideKey : (isKite ? 'shield_kite' : 'shield_buckler');
-      if (isKite) drawPart(shieldKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
-      else drawPart(shieldKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
+      if (isKite) drawPartWithFit(shieldKey, shieldKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
+      else drawPartWithFit(shieldKey, shieldKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
     }
 
-    drawPart('upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
-    drawPart(spriteParts['forearm_block_palm'] ? 'forearm_block_palm' : 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
-    drawPart('thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
-    drawPart('boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
-    drawPart('shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
+    drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
+    const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
+    if (spriteParts[bgForearmBlock]) {
+      drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
+    } else {
+      drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
+    }
 
-    drawPart('hips', hipX, hipY - 4, pose.torsoLean * 0.35);
-    drawPart('torso', hipX, hipY - 2, pose.torsoLean);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
+
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX, hipY - 4, pose.torsoLean * 0.35);
+    drawPartWithFit(resolveArmorKey('chest', chestSet), 'torso', hipX, hipY - 2, pose.torsoLean);
     if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
-      drawPart('blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
+      drawPartWithFit('blood_stain', 'blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
     }
 
-    drawPart('thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
-    drawPart('boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
-    drawPart('shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_fg'), 'thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
+    drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
     if (Math.abs(pose.smear) > 0.15) {
       ctx.save(); ctx.translate(fgArm.ex, fgArm.ey);
@@ -1432,18 +1887,23 @@ if (typeof Peer === 'undefined') {
       ctx.closePath(); ctx.fill(); ctx.restore();
     }
 
-    // Head above torso and shields, with foreground arm rendered on top
-    let headKey = 'head_' + (ch.gear.head || 'nosferatu');
-    if (!spriteParts[headKey]) headKey = 'head_nosferatu';
+    // Head or Helmet above torso and shields, with foreground arm rendered on top
+    // On death, always use the death.png face for now
     if (pose.deadLevel > 0.35) {
-      const deadKey = headKey + '_dead';
-      headKey = spriteParts[deadKey] ? deadKey : (spriteParts['head_nosferatu_dead'] ? 'head_nosferatu_dead' : headKey);
+      let deadKey = 'head_' + (ch.gear.head || 'nosferatu') + '_dead';
+      if (!spriteParts[deadKey]) deadKey = 'head_nosferatu_dead';
+      drawPartWithFit(deadKey, 'head_dead', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    } else if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
+      drawPartWithFit('helmet_' + ch.gear.helmet, 'helmet', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    } else {
+      let headKey = 'head_' + (ch.gear.head || 'nosferatu');
+      if (!spriteParts[headKey]) headKey = 'head_nosferatu';
+      drawPartWithFit(headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
     }
-    drawPart(headKey, headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
 
-    drawPart('sword', fgArm.ex, fgArm.ey, pose.swordAng);
-    drawPart('upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
-    drawPart('forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
+    drawPartWithFit('sword', 'sword', fgArm.ex, fgArm.ey, pose.swordAng);
+    drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
+    drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
     if (debugMode) {
       ctx.strokeStyle = '#ff5f5f'; ctx.lineWidth = 2;
@@ -1453,9 +1913,11 @@ if (typeof Peer === 'undefined') {
   }
 
   // =========================================================================
-  // 4. 1V1 ARENA, DUMMY TOGGLE & P2P MATCHMAKING + TELEMETRY
+  // 4. 1V1 ARENA, INVENTORY, DUMMY TOGGLE & P2P MATCHMAKING
   // =========================================================================
   let W = window.innerWidth, H = window.innerHeight, groundY = Math.round(H * 0.78), dpr = 1;
+  let inventoryOpen = false;
+  let activeInvTab = 'helmet';
 
   const keys = {};
   const player = {
@@ -1463,7 +1925,7 @@ if (typeof Peer === 'undefined') {
     hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, flasks: 5,
     state: 'idle', stateTime: 0, gaitPhase: 0, comboQueued: false,
     hitApplied: false, slamLanded: false, exhausted: false, sprintLocked: false, invuln: 0,
-    gear: { head: 'nosferatu', shield: 'kite', weight: 'medium' }
+    gear: { head: 'nosferatu', helmet: null, chest: 1, arms: 1, legs: 1, shield: 'kite', weight: 'medium' }
   };
   player.y = groundY;
 
@@ -1471,7 +1933,7 @@ if (typeof Peer === 'undefined') {
     x: 780, y: groundY, vx: 0, vy: 0, facing: -1, onGround: true,
     hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0,
     aiTimer: 1.2, hitApplied: false, enabled: true,
-    gear: { head: 'orc', shield: 'buckler', weight: 'medium' }
+    gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, shield: 'buckler', weight: 'medium' }
   };
 
   const localHistory = [];
@@ -1484,7 +1946,7 @@ if (typeof Peer === 'undefined') {
     remote: {
       x: 780, y: groundY, tx: 780, ty: groundY, vx: 0, vy: 0,
       facing: -1, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0,
-      gear: { head: 'orc', shield: 'buckler', weight: 'medium' }
+      gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, shield: 'buckler', weight: 'medium' }
     }
   };
 
@@ -1497,6 +1959,157 @@ if (typeof Peer === 'undefined') {
       ]
     }
   };
+
+  const btnInventory = document.getElementById('btnInventory');
+  const invModal = document.getElementById('invModal');
+  const invEquippedBar = document.getElementById('invEquippedBar');
+  const invTabs = document.getElementById('invTabs');
+  const invGrid = document.getElementById('invGrid');
+  const btnCloseInv = document.getElementById('btnCloseInv');
+
+  function getArmorSetMeta(id) {
+    return ARMOR_SETS.find(s => s.id === id) || ARMOR_SETS[0];
+  }
+
+  function drawThumbnailToCanvas(c, img) {
+    const cx = c.getContext('2d');
+    cx.clearRect(0, 0, c.width, c.height);
+    if (!img) return;
+    const pad = 6;
+    const scale = Math.min((c.width - pad * 2) / Math.max(1, img.width), (c.height - pad * 2) / Math.max(1, img.height));
+    const dw = img.width * scale, dh = img.height * scale;
+    cx.drawImage(img, (c.width - dw) * 0.5, (c.height - dh) * 0.5, dw, dh);
+  }
+
+  function drawCompositeThumb(c, imgA, imgB) {
+    const cx = c.getContext('2d');
+    cx.clearRect(0, 0, c.width, c.height);
+    if (imgA && imgB) {
+      const half = c.width * 0.5;
+      const drawHalf = (img, ox) => {
+        const s = Math.min((half - 4) / Math.max(1, img.width), (c.height - 10) / Math.max(1, img.height));
+        const dw = img.width * s, dh = img.height * s;
+        cx.drawImage(img, ox + (half - dw) * 0.5, (c.height - dh) * 0.5, dw, dh);
+      };
+      drawHalf(imgA, 0);
+      drawHalf(imgB, half);
+    } else {
+      drawThumbnailToCanvas(c, imgA || imgB);
+    }
+  }
+
+  function renderInventoryModal() {
+    const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
+    const chestMeta = getArmorSetMeta(player.gear.chest);
+    const armsMeta = getArmorSetMeta(player.gear.arms);
+    const legsMeta = getArmorSetMeta(player.gear.legs);
+
+    invEquippedBar.innerHTML = `
+      <div class="inv-slot-card">
+        <div class="inv-slot-top">
+          <span class="inv-slot-title">Helmet (Optional)</span>
+          ${helmetMeta ? '<button class="inv-unequip-btn" id="btnUnequipHelmet">Unequip</button>' : ''}
+        </div>
+        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${helmetMeta.name}` : 'None (Showing Head)'}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Chest (Required)</span></div>
+        <div class="inv-slot-val">#${chestMeta.id} ${chestMeta.name}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Arms (Required)</span></div>
+        <div class="inv-slot-val">#${armsMeta.id} ${armsMeta.name}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Legs (Required)</span></div>
+        <div class="inv-slot-val">#${legsMeta.id} ${legsMeta.name}</div>
+      </div>
+    `;
+
+    const unequipBtn = document.getElementById('btnUnequipHelmet');
+    if (unequipBtn) {
+      unequipBtn.addEventListener('click', () => {
+        player.gear.helmet = null;
+        renderInventoryModal();
+        rebuildSliceGrid();
+      });
+    }
+
+    invTabs.querySelectorAll('.inv-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
+    });
+
+    invGrid.innerHTML = '';
+
+    if (activeInvTab === 'helmet') {
+      const noneBtn = document.createElement('button');
+      noneBtn.type = 'button';
+      noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+      drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
+      const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
+      noneBtn.appendChild(c); noneBtn.appendChild(name); noneBtn.appendChild(tag);
+      noneBtn.addEventListener('click', () => {
+        player.gear.helmet = null;
+        renderInventoryModal();
+        rebuildSliceGrid();
+      });
+      invGrid.appendChild(noneBtn);
+    }
+
+    ARMOR_SETS.forEach(set => {
+      const isEquipped = player.gear[activeInvTab] === set.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+
+      if (activeInvTab === 'helmet') {
+        drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
+      } else if (activeInvTab === 'chest') {
+        drawThumbnailToCanvas(c, spriteParts['chest_' + set.id]);
+      } else if (activeInvTab === 'arms') {
+        drawCompositeThumb(c, spriteParts[`arms_${set.id}_upper_arm_fg`], spriteParts[`arms_${set.id}_forearm_fg`]);
+      } else if (activeInvTab === 'legs') {
+        drawCompositeThumb(c, spriteParts[`legs_${set.id}_hips`], spriteParts[`legs_${set.id}_shin_fg`]);
+      }
+
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
+      const tag = document.createElement('span'); tag.className = `inv-item-tag ${set.weight}`; tag.textContent = set.weight;
+      btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+
+      btn.addEventListener('click', () => {
+        if (activeInvTab === 'helmet') {
+          player.gear.helmet = (player.gear.helmet === set.id) ? null : set.id;
+        } else {
+          player.gear[activeInvTab] = set.id;
+        }
+        renderInventoryModal();
+        rebuildSliceGrid();
+      });
+      invGrid.appendChild(btn);
+    });
+  }
+
+  function setInventoryOpen(open) {
+    inventoryOpen = open;
+    invModal.classList.toggle('hidden', !open);
+    btnInventory.classList.toggle('active', open);
+    if (open) {
+      for (const k in keys) keys[k] = false;
+      renderInventoryModal();
+    }
+  }
+
+  btnInventory.addEventListener('click', () => setInventoryOpen(!inventoryOpen));
+  btnCloseInv.addEventListener('click', () => setInventoryOpen(false));
+  invTabs.addEventListener('click', e => {
+    const tab = e.target.closest('.inv-tab');
+    if (!tab) return;
+    activeInvTab = tab.dataset.tab;
+    renderInventoryModal();
+  });
 
   const btnDummy = document.getElementById('btnDummy');
   const btnPvpMatch = document.getElementById('btnPvpMatch');
@@ -1601,7 +2214,7 @@ if (typeof Peer === 'undefined') {
     if (typeof s.state === 'string') r.state = s.state;
     if (typeof s.stateTime === 'number') r.stateTime = s.stateTime;
     if (typeof s.gaitPhase === 'number') r.gaitPhase = s.gaitPhase;
-    if (s.gear) r.gear = s.gear;
+    if (s.gear) r.gear = { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, shield: 'buckler', weight: 'medium', ...s.gear };
   }
 
   function handlePvpPacket(msg) {
@@ -1740,6 +2353,7 @@ if (typeof Peer === 'undefined') {
   };
   const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false; if (state === 'jump_heavy') ch.slamLanded = false; };
   const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
+  const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden');
 
   function killPlayer() {
     if (player.state === 'death') return; player.hp = 0; startAction(player, 'death'); player.vx = -player.facing * 120;
@@ -1792,6 +2406,19 @@ if (typeof Peer === 'undefined') {
 
   window.addEventListener('keydown', e => {
     if (document.activeElement === pvpCodeInput) return;
+    if (e.code === 'KeyI' && !e.repeat) {
+      if (document.getElementById('charCreateModal').classList.contains('hidden')) {
+        e.preventDefault();
+        setInventoryOpen(!inventoryOpen);
+      }
+      return;
+    }
+    if (e.code === 'Escape' && inventoryOpen) {
+      e.preventDefault();
+      setInventoryOpen(false);
+      return;
+    }
+    if (isModalBlockingInput()) return;
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
     if (e.repeat) return; keys[e.code] = true; if (inspectAnim) return;
     if (e.code === 'KeyR' && player.state === 'death') { respawnPlayer(); return; }
@@ -1808,7 +2435,7 @@ if (typeof Peer === 'undefined') {
     else if (e.code === 'Digit3') killPlayer();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-  canvas.addEventListener('mousedown', e => { if (inspectAnim || player.state === 'death') return; if (e.button === 0) triggerLightAttack(); else if (e.button === 2) triggerHeavyAttack(); });
+  canvas.addEventListener('mousedown', e => { if (isModalBlockingInput() || inspectAnim || player.state === 'death') return; if (e.button === 0) triggerLightAttack(); else if (e.button === 2) triggerHeavyAttack(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
@@ -1828,11 +2455,11 @@ if (typeof Peer === 'undefined') {
     if (player.state === 'death') { player.vx *= Math.pow(0.002, dt); player.x = clamp(player.x + player.vx * dt, 70, W - 70); player.y = groundY; return; }
     if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; }
     if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) { player.exhausted = false; player.sprintLocked = false; }
-    const shiftHeld = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+    const shiftHeld = !isModalBlockingInput() && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
     if (!shiftHeld && !player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) player.sprintLocked = false;
     if (['idle', 'walk', 'crouch'].includes(player.state)) player.stamina = Math.min(player.maxStamina, player.stamina + (player.exhausted ? 22 : 34) * dt);
     else if (player.state === 'block') player.stamina = Math.min(player.maxStamina, player.stamina + 10 * dt);
-    const moveDir = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+    const moveDir = isModalBlockingInput() ? 0 : ((keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0));
     const sprinting = shiftHeld && !player.sprintLocked && !player.exhausted && player.stamina > 0.01;
     if (ANIMS[player.state]) {
       const a = ANIMS[player.state], u = player.stateTime / a.dur;
@@ -1856,8 +2483,8 @@ if (typeof Peer === 'undefined') {
       if (player.stateTime >= a.dur) { player.state = !player.onGround ? 'jump' : (isCrouchingInput() ? 'crouch' : 'idle'); player.stateTime = 0; }
     } else if (player.state === 'roll') { player.invuln = 0.05; player.vx *= Math.pow(0.28, dt); if (player.stateTime >= getRollDuration(player.gear.weight)) { player.state = 'idle'; player.stateTime = 0; } }
     else if (!player.onGround) { player.state = 'jump'; if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); } }
-    else if (keys['KeyF'] && !player.exhausted) { player.state = 'block'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
-    else if (isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
+    else if (!isModalBlockingInput() && keys['KeyF'] && !player.exhausted) { player.state = 'block'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
+    else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
     else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 295; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 155) % 1; } else { player.state = 'walk'; player.vx = moveDir * 142; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 107) % 1; } }
     else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
     player.x = clamp(player.x + player.vx * dt, 70, W - 70);
@@ -1875,7 +2502,7 @@ if (typeof Peer === 'undefined') {
     if (!enemy.enabled) return; enemy.stateTime += dt; const dx = player.x - enemy.x, dist = Math.abs(dx);
     if (enemy.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY; if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; } return; }
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) { enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt); if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; } }
-    else if (player.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
+    else if (player.state === 'death' || inventoryOpen) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
     else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (dist > 145) { enemy.state = 'walk'; enemy.vx = enemy.facing * 102; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
     if (!enemy.onGround || enemy.vy < 0) { enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt; if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; } } else enemy.y = groundY;
@@ -1890,7 +2517,7 @@ if (typeof Peer === 'undefined') {
       }
       return;
     }
-    if (!enemy.enabled) return; const dist = Math.abs(player.x - enemy.x);
+    if (!enemy.enabled || inventoryOpen) return; const dist = Math.abs(player.x - enemy.x);
     if (enemy.state !== 'death' && pPose.hitbox && !player.hitApplied && dist < 165 && Math.sign(enemy.x - player.x) === player.facing) {
       player.hitApplied = true; const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3'].includes(player.state);
       enemy.hp = Math.max(0, enemy.hp - (heavy ? 42 : 20));
@@ -1980,6 +2607,7 @@ if (typeof Peer === 'undefined') {
     document.getElementById('charCreateModal').classList.add('hidden');
   });
   document.getElementById('btnNewCharacter').addEventListener('click', () => {
+    setInventoryOpen(false);
     renderCharacterCreationGrid();
     document.getElementById('charCreateModal').classList.remove('hidden');
   });
