@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.16)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.25-FOLLOWTHROUGH-FIX)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -858,7 +858,7 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.16-BGM</span>
+  <span class="build-tag" id="buildTag">v3.25-FOLLOWTHROUGH-FIX</span>
   <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
   <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
@@ -954,7 +954,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.16-BGM';
+  const BUILD_VERSION = 'v3.25-FOLLOWTHROUGH-FIX';
 
   // =========================================================================
   // 0. WEB AUDIO ENGINE — SIMON'S THEME-INSPIRED GOTHIC BGM & COMBAT SFX
@@ -1286,8 +1286,8 @@ if (typeof Peer === 'undefined') {
   ];
 
   // Uniform orc-matched head & helmet scale
-  const ORC_HEAD_FIT = { w: 52.2, h: 55.16, px: 0.50, py: 0.94, rotOff: 0, preserveAspect: false };
-  const ORC_DEAD_HEAD_FIT = { w: 57.13, h: 42.36, px: 0.50, py: 0.72, rotOff: 0.35, preserveAspect: false };
+  const ORC_HEAD_FIT = { w: 49.59, h: 52.40, px: 0.50, py: 0.94, rotOff: 0, preserveAspect: false };
+  const ORC_DEAD_HEAD_FIT = { w: 54.27, h: 40.24, px: 0.50, py: 0.72, rotOff: 0.35, preserveAspect: false };
 
   const spriteParts = {};
   const vfxFrames = {};
@@ -2016,7 +2016,7 @@ if (typeof Peer === 'undefined') {
   }
 
   const RIG = {
-    ankleHeight: 15, shinLen: 43, thighLen: 44, standHipY: -101,
+    ankleHeight: 15, shinLen: 43, thighLen: 44, standHipY: -99.5,
     torsoLen: 52, neckAttachLen: 49, upperArmLen: 36, forearmLen: 34,
     fgHipX: -5, bgHipX: 6, fgShoulderX: -19, fgShoulderY: -46, bgShoulderX: 13, bgShoulderY: -46
   };
@@ -2038,7 +2038,7 @@ if (typeof Peer === 'undefined') {
     thigh_bg: { w: 33, h: 56, px: 0.48, py: 0.14, rotOff: -Math.PI / 2 + 0.08 },
     shin_bg: { w: 28, h: 58, px: 0.50, py: 0.24, rotOff: -Math.PI / 2 + 0.03 },
     boot_bg: { w: 40, h: 31, px: 0.34, py: 0.44, rotOff: 0 },
-    sword: { w: 146, h: 34, px: 0.21, py: 0.50, rotOff: 0 },
+    sword: { w: 146, h: 34, px: 0.16, py: 0.50, rotOff: 0 },
     shield_kite_inside: { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
     shield_buckler_inside: { w: 44, h: 44, px: 0.50, py: 0.50, rotOff: 0 },
     shield_kite: { w: 54, h: 70, px: 0.50, py: 0.46, rotOff: 0 },
@@ -2051,81 +2051,135 @@ if (typeof Peer === 'undefined') {
   const IDLE_SWORD_ANG = -0.68;
 
   function makeNeutralCombatPose(t) {
-    const breath = Math.sin(t * 2.4);
+    const breath = Math.sin(t * 2.2);
     return {
-      hipX: 0, hipY: RIG.standHipY + breath * 1.2, torsoLean: 0.08 + breath * 0.010, headPitch: -0.04 - breath * 0.012, bodyRoll: 0,
-      fgFootX: -15, fgFootY: GROUND, fgFootAng: 0.0, bgFootX: 17, bgFootY: GROUND, bgFootAng: 0.0,
-      fgHandX: 16, fgHandY: -100 + breath * 1.4, swordAng: IDLE_SWORD_ANG + breath * 0.025,
-      bgHandX: 50, bgHandY: -118 + breath * 1.2, shieldAng: 0.08, shieldScaleX: 0.84,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      hipX: 0, hipY: -98.5 + breath * 1.1, torsoLean: 0.10 + breath * 0.010, headPitch: -0.05 - breath * 0.012, bodyRoll: 0,
+      // Wide, planted knight stance (58px apart, braced rear leg, poised front knee)
+      fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.0, bgFootX: 30, bgFootY: GROUND, bgFootAng: 0.0,
+      // Badass Duelist Idle: elbow pulled back, hand low at front hip/belt, blade angled diagonal-up (-47 deg)
+      fgHandX: 8, fgHandY: -92 + breath * 1.2, swordAng: -0.82 + breath * 0.022,
+      bgHandX: 56, bgHandY: -128 + breath * 1.1, shieldAng: 0.04, shieldScaleX: 0.82,
+      usePolarArm: 0, armAng: 1.18, armReach: 58, wristOff: -2.00,
+      twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
 
-  function evalLegWalk(phase, strideHalf, swingLift) {
+  // Symmetrical, zero-skate walk with low-skimming grounded footsteps (9px lift)
+  function evalLegWalk(phase, hipCenterX) {
     const p = ((phase % 1) + 1) % 1;
-    if (p < 0.58) {
-      const s = p / 0.58, x = lerp(strideHalf, -strideHalf, s);
+    const strideHalf = 34, swingLift = 9;
+    if (p < 0.56) {
+      const s = p / 0.56;
+      const x = hipCenterX + lerp(strideHalf, -strideHalf, s);
       let ang = 0, yLift = 0;
-      if (s < 0.15) { const k = 1 - s / 0.15; ang = -0.24 * k; yLift = 2.0 * k; }
-      else if (s > 0.76) { const k = (s - 0.76) / 0.24; ang = 0.36 * k; yLift = 5.0 * k; }
+      if (s < 0.14) { const k = 1 - s / 0.14; ang = -0.20 * k; yLift = 1.2 * k; }
+      else if (s > 0.78) { const k = (s - 0.78) / 0.22; ang = 0.32 * k; yLift = 3.0 * k; }
       return { x, y: GROUND - yLift, ang, grounded: true };
     }
-    const s = (p - 0.58) / 0.42;
+    const s = (p - 0.56) / 0.44;
     return {
-      x: lerp(-strideHalf, strideHalf, easeInOutQuad(s)),
-      y: GROUND - Math.max(0, Math.sin(s * Math.PI) * swingLift * (1 + 0.18 * Math.sin(s * Math.PI * 2))),
-      ang: lerp(0.36, -0.24, smoothstep(s)), grounded: false
+      x: hipCenterX + lerp(-strideHalf, strideHalf, easeInOutQuad(s)),
+      y: GROUND - Math.max(0, Math.sin(s * Math.PI) * swingLift),
+      ang: lerp(0.32, -0.20, smoothstep(s)),
+      grounded: false
     };
   }
 
   function makeWalkPose(phase) {
-    const fg = evalLegWalk(phase, 31, 16), bg = evalLegWalk(phase + 0.5, 31, 16);
-    const pendulum = Math.cos((phase - 0.29) * Math.PI * 4);
-    let hipY = -100.5 - pendulum * 3.2;
-    const stanceFoot = fg.grounded ? fg : bg, stanceHipX = fg.grounded ? RIG.fgHipX : RIG.bgHipX;
-    const dx = stanceFoot.x - stanceHipX, maxR = (RIG.thighLen + RIG.shinLen) * 0.992;
-    const highestAllowed = stanceFoot.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
-    if (hipY < highestAllowed) hipY = highestAllowed;
+    const hipX = 2;
+    const fg = evalLegWalk(phase, hipX + RIG.fgHipX);
+    const bg = evalLegWalk(phase + 0.5, hipX + RIG.bgHipX);
+    const passing = Math.cos((phase - 0.30) * Math.PI * 4);
+    let hipY = -100.5 - passing * 3.3;
+    const maxR = (RIG.thighLen + RIG.shinLen) * 0.996;
+    if (fg.grounded) {
+      const dx = fg.x - (hipX + RIG.fgHipX);
+      const hi = fg.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
+      if (hipY < hi) hipY = hi;
+    }
+    if (bg.grounded) {
+      const dx = bg.x - (hipX + RIG.bgHipX);
+      const hi = bg.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
+      if (hipY < hi) hipY = hi;
+    }
     const swing = Math.sin(phase * Math.PI * 2);
     return {
-      hipX: 0, hipY, torsoLean: 0.10 + (1 - pendulum) * 0.012, headPitch: -0.05, bodyRoll: 0,
-      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang, bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
-      fgHandX: 15 - swing * 10, fgHandY: hipY + 1 + Math.abs(swing) * 2.5, swordAng: IDLE_SWORD_ANG + 0.08 - swing * 0.10,
-      bgHandX: 48 + swing * 7, bgHandY: hipY - 17 - pendulum * 1.5, shieldAng: 0.08 + swing * 0.04, shieldScaleX: 0.84,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      hipX, hipY,
+      torsoLean: 0.16 + (1 - passing) * 0.015,
+      headPitch: -0.10,
+      bodyRoll: 0,
+      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang,
+      bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
+      // Sword arm pulled back behind the hip with blade angled diagonal-up in a tight duelist grip
+      fgHandX: 2 - swing * 6,
+      fgHandY: hipY + 7 + Math.abs(swing) * 2.0,
+      swordAng: -0.72 - swing * 0.06,
+      bgHandX: 54 + swing * 5,
+      bgHandY: hipY - 19 - passing * 1.4,
+      shieldAng: 0.06 + swing * 0.02,
+      shieldScaleX: 0.78,
+      usePolarArm: 0, armAng: 1.75, armReach: 56, wristOff: -1.27,
+      twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
 
-  function evalLegRun(phase) {
-    const p = ((phase % 1) + 1) % 1, stride = 41;
-    if (p < 0.42) {
-      const s = p / 0.42, x = lerp(stride * 0.78, -stride * 1.05, s);
+  // Symmetrical, zero-skate athletic sprint with low grounded foot clearance (19px lift)
+  function evalLegRun(phase, hipCenterX) {
+    const p = ((phase % 1) + 1) % 1;
+    const fX = 36, bX = -44;
+    if (p < 0.40) {
+      const s = p / 0.40;
+      const x = hipCenterX + lerp(fX, bX, s);
       let ang = 0, yLift = 0;
-      if (s < 0.2) { ang = -0.18 * (1 - s / 0.2); yLift = 2 * (1 - s / 0.2); }
-      else if (s > 0.7) { const k = (s - 0.7) / 0.3; ang = 0.45 * k; yLift = 6 * k; }
+      if (s < 0.16) { const k = 1 - s / 0.16; ang = -0.18 * k; yLift = 1.5 * k; }
+      else if (s > 0.72) { const k = (s - 0.72) / 0.28; ang = 0.42 * k; yLift = 4.0 * k; }
       return { x, y: GROUND - yLift, ang, grounded: true };
     }
-    const s = (p - 0.42) / 0.58;
-    return { x: lerp(-stride * 1.05, stride * 0.78, easeInOutQuad(s)), y: GROUND - Math.sin(s * Math.PI) * 30, ang: lerp(0.45, -0.18, smoothstep(s)), grounded: false };
+    const s = (p - 0.40) / 0.60;
+    return {
+      x: hipCenterX + lerp(bX, fX, easeInOutQuad(s)),
+      y: GROUND - Math.sin(s * Math.PI) * 19,
+      ang: lerp(0.42, -0.18, smoothstep(s)),
+      grounded: false
+    };
   }
 
   function makeRunPose(phase) {
-    const fg = evalLegRun(phase), bg = evalLegRun(phase + 0.5);
-    const bob = -Math.cos((phase - 0.18) * Math.PI * 4) * 7.0;
-    let hipY = -94 + bob;
-    const stanceFoot = fg.grounded ? fg : (bg.grounded ? bg : null);
-    if (stanceFoot) {
-      const maxR = (RIG.thighLen + RIG.shinLen) * 0.985;
-      const highestAllowed = stanceFoot.y - Math.sqrt(Math.max(100, maxR * maxR - stanceFoot.x * stanceFoot.x)) - 2;
-      if (hipY < highestAllowed) hipY = highestAllowed;
+    const hipX = 6;
+    const fg = evalLegRun(phase, hipX + RIG.fgHipX);
+    const bg = evalLegRun(phase + 0.5, hipX + RIG.bgHipX);
+    const flight = -Math.cos((phase - 0.20) * Math.PI * 4);
+    let hipY = -99.5 - flight * 4.2;
+    const maxR = (RIG.thighLen + RIG.shinLen) * 0.996;
+    if (fg.grounded) {
+      const dx = fg.x - (hipX + RIG.fgHipX);
+      const hi = fg.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
+      if (hipY < hi) hipY = hi;
+    }
+    if (bg.grounded) {
+      const dx = bg.x - (hipX + RIG.bgHipX);
+      const hi = bg.y - Math.sqrt(Math.max(100, maxR * maxR - dx * dx)) - 2;
+      if (hipY < hi) hipY = hi;
     }
     const swing = Math.sin(phase * Math.PI * 2);
     return {
-      hipX: 2, hipY, torsoLean: 0.28 + bob * 0.005, headPitch: -0.18, bodyRoll: 0,
-      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang, bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
-      fgHandX: -10 - swing * 12, fgHandY: hipY - 4 + Math.abs(swing) * 4, swordAng: 0.45 - swing * 0.10,
-      bgHandX: 46 + swing * 10, bgHandY: hipY - 17 + bob * 0.4, shieldAng: 0.14, shieldScaleX: 0.80,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      hipX, hipY,
+      // Heavy ~26 deg forward charge lean with chest and head driving into the sprint
+      torsoLean: 0.46 - flight * 0.025,
+      headPitch: -0.06,
+      bodyRoll: 0,
+      fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang,
+      bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
+      // Extended trailing sword arm behind the forward-leaning torso
+      fgHandX: -24 - swing * 8,
+      fgHandY: hipY + 9 + Math.abs(swing) * 3,
+      swordAng: 0.54 - swing * 0.06,
+      bgHandX: 58 + swing * 6,
+      bgHandY: hipY - 14 - flight * 1.5,
+      shieldAng: 0.14,
+      shieldScaleX: 0.76,
+      usePolarArm: 0, armAng: 1.95, armReach: 66, wristOff: -1.40,
+      twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
 
@@ -2150,152 +2204,246 @@ if (typeof Peer === 'undefined') {
   }
 
   const IDLE_KF = makeNeutralCombatPose(0);
-  const CROUCH_KF = { ...IDLE_KF, hipX: -2, hipY: -64, torsoLean: 0.32, headPitch: -0.26, fgFootX: -22, fgFootAng: 0.24, bgFootX: 24, fgHandX: 12, fgHandY: -72, swordAng: -0.48, bgHandX: 48, bgHandY: -90 };
-  const JUMP_KF = { ...IDLE_KF, hipY: -100, torsoLean: 0.14, fgFootY: -30, bgFootY: -40 };
+  const CROUCH_KF = { ...IDLE_KF, hipX: -2, hipY: -66, torsoLean: 0.30, headPitch: -0.24, fgFootX: -28, fgFootAng: 0.24, bgFootX: 28, fgHandX: 26, fgHandY: -72, swordAng: -0.35, bgHandX: 50, bgHandY: -88, usePolarArm: 0, armAng: 0.65, armReach: 62, wristOff: -1.00, twoHand: 0 };
+  const JUMP_KF = { ...IDLE_KF, hipY: -101, torsoLean: 0.14, fgFootX: -22, fgFootY: -34, bgFootX: 24, bgFootY: -46, usePolarArm: 0, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 };
 
   const ANIMS = {
+    // LIGHT 1: 1H Full-Arm Overhead-to-Mid Diagonal Slash (hilt locked in fist, stops cleanly at waist level)
     light1: {
-      dur: 0.44,
+      dur: 0.48,
       frames: [
-        { t: 0.00, ...IDLE_KF },
-        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -94, torsoLean: -0.14, headPitch: 0.08, fgFootX: -23, bgFootX: 15, fgHandX: -26, fgHandY: -154, swordAng: -2.30, bgHandX: 44, bgHandY: -118, shieldAng: -0.06, shieldScaleX: 0.80 },
-        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -88, torsoLean: 0.28, headPitch: -0.15, fgFootX: -22, fgFootY: GROUND - 3, fgFootAng: 0.28, bgFootX: 36, fgHandX: 54, fgHandY: -110, swordAng: 0.10, bgHandX: 28, bgHandY: -110, shieldAng: -0.22, shieldScaleX: 0.74, smear: 1, hitbox: true },
-        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 12, hipY: -90, torsoLean: 0.22, headPitch: -0.12, fgFootX: -20, fgFootAng: 0.12, bgFootX: 33, fgHandX: 42, fgHandY: -82, swordAng: 0.85, bgHandX: 36, bgHandY: -112, shieldAng: -0.10, shieldScaleX: 0.78, smear: 0.3 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 },
+        { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -12, hipY: -98, torsoLean: -0.20, headPitch: 0.12, fgFootX: -28, bgFootX: 22, bgHandX: 50, bgHandY: -120, shieldAng: -0.04, shieldScaleX: 0.80, usePolarArm: 1, armAng: -2.10, armReach: 64, wristOff: -1.90 },
+        { t: 0.46, ease: easeInCubic,  ...IDLE_KF, hipX: 18,  hipY: -90, torsoLean: 0.28,  headPitch: -0.16, fgFootX: -34, fgFootY: GROUND - 3, fgFootAng: 0.30, bgFootX: 40, bgHandX: 24, bgHandY: -112, shieldAng: -0.24, shieldScaleX: 0.72, usePolarArm: 1, armAng: 0.26, armReach: 68, wristOff: 0.06, smear: 1.25, hitbox: true },
+        { t: 0.64, ease: easeOutCubic, ...IDLE_KF, hipX: 15,  hipY: -92, torsoLean: 0.22,  headPitch: -0.12, fgFootX: -30, fgFootAng: 0.14, bgFootX: 36, bgHandX: 36, bgHandY: -114, shieldAng: -0.10, shieldScaleX: 0.78, usePolarArm: 1, armAng: 0.44, armReach: 65, wristOff: -1.39, smear: 0.16 },
+        { t: 0.83, ease: easeInOutQuad, ...IDLE_KF, hipX: 6,  hipY: -96, torsoLean: 0.14,  headPitch: -0.08, fgFootX: -28, bgFootX: 32, bgHandX: 46, bgHandY: -118, usePolarArm: 1, armAng: -0.18, armReach: 56, wristOff: -0.77 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
       ]
     },
+    // LIGHT 2: 1H Deep Pullback Behind Hip (blade forward +20 deg) -> Low Diagonal Thrust -> Drag Upward Uppercut!
     light2: {
-      dur: 0.44,
+      dur: 0.62,
       frames: [
-        { t: 0.00, ...IDLE_KF, hipX: 10, hipY: -90, torsoLean: 0.20, headPitch: -0.10, fgFootX: -20, fgFootAng: 0.10, bgFootX: 30, fgHandX: 34, fgHandY: -82, swordAng: 0.88, bgHandX: 38, bgHandY: -112, shieldAng: -0.08, shieldScaleX: 0.78 },
-        { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -86, torsoLean: 0.24, headPitch: -0.14, fgFootX: -24, bgFootX: 22, fgHandX: -16, fgHandY: -78, swordAng: 2.30, bgHandX: 42, bgHandY: -108, shieldAng: 0.05, shieldScaleX: 0.82 },
-        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -100, torsoLean: -0.04, headPitch: 0.02, fgFootX: -19, fgFootY: GROUND - 3, fgFootAng: 0.22, bgFootX: 34, fgHandX: 50, fgHandY: -150, swordAng: -0.82, bgHandX: 32, bgHandY: -116, shieldAng: -0.18, shieldScaleX: 0.74, smear: -1, hitbox: true },
-        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 10, hipY: -99, torsoLean: 0.04, headPitch: -0.02, fgFootX: -17, fgFootAng: 0.05, bgFootX: 28, fgHandX: 38, fgHandY: -140, swordAng: -0.92, bgHandX: 40, bgHandY: -118, shieldAng: -0.04, shieldScaleX: 0.80, smear: 0.2 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, hipX: 10, hipY: -94, torsoLean: 0.20, headPitch: -0.10, fgFootX: -28, bgFootX: 34, bgHandX: 40, bgHandY: -118, usePolarArm: 1, armAng: 0.44, armReach: 60, wristOff: 0.05 },
+        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -88, torsoLean: 0.22, headPitch: -0.12, fgFootX: -32, bgFootX: 22, bgHandX: 48, bgHandY: -116, shieldAng: 0.06, shieldScaleX: 0.80, usePolarArm: 1, armAng: 2.28, armReach: 62, wristOff: -1.94 },
+        { t: 0.38, ease: easeInCubic,  ...IDLE_KF, hipX: 18,  hipY: -82, torsoLean: 0.36, headPitch: -0.24, fgFootX: -34, bgFootX: 42, bgHandX: 32, bgHandY: -108, shieldAng: -0.12, shieldScaleX: 0.76, usePolarArm: 1, armAng: 0.72, armReach: 69, wristOff: -0.36, hitbox: true },
+        { t: 0.56, ease: easeInCubic,  ...IDLE_KF, hipX: 16,  hipY: -94, torsoLean: 0.04, headPitch: -0.02, fgFootX: -30, bgFootX: 38, bgHandX: 28, bgHandY: -116, shieldAng: -0.20, shieldScaleX: 0.74, usePolarArm: 1, armAng: 0.02, armReach: 69, wristOff: 0.14, smear: -1.25, hitbox: true },
+        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 12,  hipY: -101, torsoLean: -0.14, headPitch: 0.08, fgFootX: -28, fgFootY: GROUND - 3, fgFootAng: 0.20, bgFootX: 34, bgHandX: 26, bgHandY: -122, shieldAng: -0.24, shieldScaleX: 0.72, usePolarArm: 1, armAng: -1.06, armReach: 67, wristOff: -0.14, smear: -1.35, hitbox: true },
+        { t: 0.88, ease: easeInOutQuad, ...IDLE_KF, hipX: 4,  hipY: -99, torsoLean: 0.06, headPitch: -0.04, fgFootX: -28, bgFootX: 32, bgHandX: 48, bgHandY: -124, usePolarArm: 1, armAng: 0.35, armReach: 56, wristOff: -1.25 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
       ]
     },
+    // LIGHT 3: 1H Explosive Extended Lunging Thrust Finisher (arm drives thrust & clean retraction)
     light3: {
-      dur: 0.50,
+      dur: 0.54,
       frames: [
-        { t: 0.00, ...IDLE_KF, hipX: 6, hipY: -99, fgFootX: -17, bgFootX: 22, fgHandX: 24, fgHandY: -118, swordAng: -0.45, bgHandX: 44, bgHandY: -118, shieldAng: 0.0, shieldScaleX: 0.80 },
-        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -12, hipY: -90, torsoLean: 0.04, headPitch: -0.02, fgFootX: -26, bgFootX: 16, fgHandX: -22, fgHandY: -112, swordAng: -0.04, bgHandX: 46, bgHandY: -118, shieldAng: 0.08, shieldScaleX: 0.82 },
-        { t: 0.48, ease: easeInCubic, ...IDLE_KF, hipX: 20, hipY: -84, torsoLean: 0.30, headPitch: -0.20, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.34, bgFootX: 42, fgHandX: 66, fgHandY: -116, swordAng: 0.0, bgHandX: 24, bgHandY: -110, shieldAng: -0.26, shieldScaleX: 0.72, smear: 0.7, hitbox: true },
-        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -88, torsoLean: 0.22, headPitch: -0.14, fgFootX: -26, fgFootAng: 0.14, bgFootX: 38, fgHandX: 54, fgHandY: -114, swordAng: -0.06, bgHandX: 34, bgHandY: -112, shieldAng: -0.14, shieldScaleX: 0.76 },
+        { t: 0.00, ...IDLE_KF, hipX: 8, hipY: -99, fgFootX: -26, bgFootX: 30, fgHandX: 30, fgHandY: -114, swordAng: -0.38, bgHandX: 46, bgHandY: -118, shieldAng: 0.0, shieldScaleX: 0.80 },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -16, hipY: -92, torsoLean: 0.04, headPitch: -0.02, fgFootX: -32, bgFootX: 20, fgHandX: -26, fgHandY: -112, swordAng: 0.02, bgHandX: 50, bgHandY: -120, shieldAng: 0.08, shieldScaleX: 0.82 },
+        { t: 0.48, ease: easeInCubic,  ...IDLE_KF, hipX: 24,  hipY: -86, torsoLean: 0.32, headPitch: -0.22, fgFootX: -40, fgFootY: GROUND - 4, fgFootAng: 0.42, bgFootX: 46, fgHandX: 78, fgHandY: -114, swordAng: 0.0, bgHandX: 20, bgHandY: -112, shieldAng: -0.28, shieldScaleX: 0.70, smear: 0.90, hitbox: true },
+        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 18,  hipY: -90, torsoLean: 0.22, headPitch: -0.14, fgFootX: -34, fgFootAng: 0.16, bgFootX: 40, fgHandX: 52, fgHandY: -112, swordAng: -0.88, bgHandX: 34, bgHandY: -114, shieldAng: -0.14, shieldScaleX: 0.76 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
+    // HEAVY: 2H Overhead Cleave — sword angles cleanly behind character's back in the grip!
     heavy: {
-      dur: 0.78,
+      dur: 0.86,
       frames: [
-        { t: 0.00, ...IDLE_KF },
-        { t: 0.36, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -92, torsoLean: -0.22, headPitch: 0.15, fgFootX: -28, bgFootX: 15, bgFootY: GROUND - 3, bgFootAng: -0.14, fgHandX: -22, fgHandY: -174, swordAng: -2.42, bgHandX: 36, bgHandY: -130, shieldAng: -0.20, shieldScaleX: 0.76 },
-        { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -12, hipY: -93, torsoLean: -0.18, headPitch: 0.12, fgFootX: -28, bgFootX: 17, fgHandX: -16, fgHandY: -176, swordAng: -2.32, bgHandX: 38, bgHandY: -128, shieldAng: -0.18, shieldScaleX: 0.78 },
-        { t: 0.58, ease: easeInCubic, ...IDLE_KF, hipX: 18, hipY: -80, torsoLean: 0.38, headPitch: -0.24, fgFootX: -30, fgFootY: GROUND - 4, fgFootAng: 0.32, bgFootX: 42, fgHandX: 54, fgHandY: -82, swordAng: 0.65, bgHandX: 24, bgHandY: -102, shieldAng: -0.32, shieldScaleX: 0.70, smear: 1.4, hitbox: true },
-        { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20, fgFootX: -28, fgFootAng: 0.16, bgFootX: 40, fgHandX: 48, fgHandY: -74, swordAng: 0.80, bgHandX: 30, bgHandY: -106, shieldAng: -0.22, shieldScaleX: 0.76, smear: 0.2 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 },
+        { t: 0.18, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -96, torsoLean: -0.10, headPitch: 0.08, fgFootX: -28, bgFootX: 24, usePolarArm: 1, armAng: -1.45, armReach: 60, wristOff: -1.55, twoHand: 1 },
+        { t: 0.38, ease: easeOutCubic, ...IDLE_KF, hipX: -20, hipY: -93, torsoLean: -0.34, headPitch: 0.22, fgFootX: -36, bgFootX: 18, bgFootY: GROUND - 3, bgFootAng: -0.14, usePolarArm: 1, armAng: -2.28, armReach: 64, wristOff: -1.85, twoHand: 1 },
+        { t: 0.46, ease: easeInOutQuad, ...IDLE_KF, hipX: -18, hipY: -94, torsoLean: -0.30, headPitch: 0.18, fgFootX: -36, bgFootX: 20, usePolarArm: 1, armAng: -2.22, armReach: 64, wristOff: -1.82, twoHand: 1 },
+        { t: 0.60, ease: easeInCubic,  ...IDLE_KF, hipX: 24,  hipY: -80, torsoLean: 0.44,  headPitch: -0.28, fgFootX: -40, fgFootY: GROUND - 4, fgFootAng: 0.40, bgFootX: 48, usePolarArm: 1, armAng: 0.46, armReach: 69, wristOff: 0.06, twoHand: 1, smear: 1.60, hitbox: true },
+        { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 20,  hipY: -83, torsoLean: 0.36,  headPitch: -0.22, fgFootX: -34, fgFootAng: 0.18, bgFootX: 44, usePolarArm: 1, armAng: 0.62, armReach: 65, wristOff: -1.57, twoHand: 0.9, smear: 0.16 },
+        { t: 0.87, ease: easeInOutQuad, ...IDLE_KF, hipX: 8,  hipY: -94, torsoLean: 0.20,  headPitch: -0.10, fgFootX: -30, bgFootX: 34, usePolarArm: 1, armAng: -0.14, armReach: 56, wristOff: -0.81, twoHand: 0.45 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
       ]
     },
+    // CROUCH LIGHT: 1H Extended Low Guard-Break Thrust
     crouch_light: {
       dur: 0.44,
       frames: [
         { t: 0.00, ...CROUCH_KF },
-        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -14, hipY: -62, torsoLean: 0.22, headPitch: -0.14, fgHandX: -16, fgHandY: -86, swordAng: -0.06, bgHandX: 42, bgHandY: -88, shieldAng: -0.06, shieldScaleX: 0.80 },
-        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -58, torsoLean: 0.44, headPitch: -0.30, fgFootX: -28, bgFootX: 38, fgHandX: 74, fgHandY: -88, swordAng: 0.0, bgHandX: 26, bgHandY: -84, shieldAng: -0.24, shieldScaleX: 0.72, smear: 0.55, hitbox: true },
-        { t: 0.74, ease: easeOutCubic, ...CROUCH_KF, hipX: 12, hipY: -61, torsoLean: 0.36, fgHandX: 52, fgHandY: -86, swordAng: -0.04, smear: 0.15 },
+        { t: 0.26, ease: easeOutCubic, ...CROUCH_KF, hipX: -16, hipY: -64, torsoLean: 0.22, headPitch: -0.14, fgHandX: -24, fgHandY: -84, swordAng: -0.02, bgHandX: 44, bgHandY: -88, shieldAng: -0.06, shieldScaleX: 0.80 },
+        { t: 0.48, ease: easeInCubic,  ...CROUCH_KF, hipX: 22,  hipY: -60, torsoLean: 0.44, headPitch: -0.30, fgFootX: -36, bgFootX: 40, fgHandX: 78, fgHandY: -86, swordAng: 0.0, bgHandX: 24, bgHandY: -84, shieldAng: -0.24, shieldScaleX: 0.72, smear: 0.70, hitbox: true },
+        { t: 0.72, ease: easeOutCubic, ...CROUCH_KF, hipX: 12,  hipY: -63, torsoLean: 0.36, fgHandX: 48, fgHandY: -82, swordAng: -0.78, smear: 0.15 },
         { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
       ]
     },
+    // CROUCH HEAVY: 2H Deep Pullback Behind Hip (blade forward +20 deg) -> Low Diagonal Thrust -> Heavy Upward Drag Uppercut!
     crouch_heavy: {
-      dur: 0.94,
+      dur: 0.96,
       frames: [
-        { t: 0.00, ...CROUCH_KF },
-        { t: 0.28, ease: easeOutCubic, ...CROUCH_KF, hipX: -12, hipY: -54, torsoLean: 0.48, headPitch: -0.14, fgFootX: -24, fgFootY: GROUND, fgFootAng: 0.22, bgFootX: 26, bgFootY: GROUND, bgFootAng: 0.0, fgHandX: -18, fgHandY: -38, swordAng: 1.38, bgHandX: 32, bgHandY: -78, shieldAng: -0.22, shieldScaleX: 0.76 },
-        { t: 0.46, ease: easeInOutQuad, ...CROUCH_KF, hipX: -14, hipY: -52, torsoLean: 0.52, headPitch: -0.10, fgFootX: -26, fgFootY: GROUND, fgFootAng: 0.24, bgFootX: 26, bgFootY: GROUND, bgFootAng: 0.0, fgHandX: -22, fgHandY: -34, swordAng: 1.46, bgHandX: 30, bgHandY: -76, shieldAng: -0.26, shieldScaleX: 0.74 },
-        { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -96, torsoLean: -0.06, headPitch: 0.04, bodyRoll: 0, fgFootX: -24, fgFootY: GROUND, fgFootAng: 0.12, bgFootX: 32, bgFootY: GROUND, bgFootAng: 0.0, fgHandX: 54, fgHandY: -134, swordAng: -0.58, bgHandX: 26, bgHandY: -116, shieldAng: -0.28, shieldScaleX: 0.72, smear: -1.55, hitbox: true },
-        { t: 0.78, ease: easeOutCubic, ...IDLE_KF, hipX: 16, hipY: -100, torsoLean: -0.14, headPitch: 0.08, bodyRoll: 0, fgFootX: -22, fgFootY: GROUND, fgFootAng: 0.08, bgFootX: 34, bgFootY: GROUND, bgFootAng: 0.0, fgHandX: 42, fgHandY: -176, swordAng: -1.55, bgHandX: 30, bgHandY: -126, smear: -0.95, hitbox: true },
-        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF }
+        { t: 0.00, ...CROUCH_KF, usePolarArm: 1, armAng: 0.65, armReach: 62, wristOff: -1.00, twoHand: 0 },
+        { t: 0.24, ease: easeOutCubic, ...CROUCH_KF, hipX: -16, hipY: -64, torsoLean: 0.34, headPitch: -0.18, fgFootX: -32, fgFootY: GROUND, fgFootAng: 0.22, bgFootX: 26, bgFootY: GROUND, bgFootAng: 0.0, usePolarArm: 1, armAng: 2.28, armReach: 62, wristOff: -1.94, twoHand: 1 },
+        { t: 0.40, ease: easeInCubic,  ...CROUCH_KF, hipX: 18,  hipY: -56, torsoLean: 0.48, headPitch: -0.28, fgFootX: -34, fgFootY: GROUND, fgFootAng: 0.28, bgFootX: 40, bgFootY: GROUND, bgFootAng: 0.0, usePolarArm: 1, armAng: 0.72, armReach: 69, wristOff: -0.36, twoHand: 1, hitbox: true },
+        { t: 0.56, ease: easeInCubic,  ...IDLE_KF,   hipX: 18,  hipY: -86, torsoLean: 0.12, headPitch: -0.04, fgFootX: -32, fgFootY: GROUND, fgFootAng: 0.18, bgFootX: 38, bgFootY: GROUND, bgFootAng: 0.0, usePolarArm: 1, armAng: 0.02, armReach: 69, wristOff: 0.16, twoHand: 1, smear: -1.45, hitbox: true },
+        { t: 0.72, ease: easeOutCubic, ...IDLE_KF,   hipX: 18,  hipY: -102, torsoLean: -0.18, headPitch: 0.10, fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.08, bgFootX: 36, bgFootY: GROUND, bgFootAng: 0.0, usePolarArm: 1, armAng: -1.12, armReach: 68, wristOff: -0.16, twoHand: 1, smear: -1.65, hitbox: true },
+        { t: 0.84, ease: easeOutCubic, ...IDLE_KF,   hipX: 14,  hipY: -102, torsoLean: -0.16, headPitch: 0.08, fgFootX: -26, fgFootY: GROUND, fgFootAng: 0.06, bgFootX: 34, bgFootY: GROUND, bgFootAng: 0.0, usePolarArm: 1, armAng: -1.32, armReach: 64, wristOff: -0.22, twoHand: 0.8, smear: -0.22 },
+        { t: 0.93, ease: easeInOutQuad, ...CROUCH_KF, hipX: 6,  hipY: -80, torsoLean: 0.14, headPitch: -0.10, usePolarArm: 1, armAng: 0.25, armReach: 58, wristOff: -0.95, twoHand: 0.4 },
+        { t: 1.00, ease: easeInOutQuad, ...CROUCH_KF, usePolarArm: 1, armAng: 0.65, armReach: 62, wristOff: -1.00, twoHand: 0 }
       ]
     },
+    // JUMP LIGHT: 1H Full-Arm Aerial Diagonal Slash (arm lifts sword cleanly back to air guard)
     jump_light: {
       dur: 0.44,
       frames: [
-        { t: 0.00, ...JUMP_KF },
-        { t: 0.26, ease: easeOutCubic, ...JUMP_KF, hipX: -12, torsoLean: 0.04, headPitch: -0.02, fgHandX: -16, fgHandY: -114, swordAng: -0.08, bgHandX: 40, bgHandY: -124 },
-        { t: 0.50, ease: easeInCubic, ...JUMP_KF, hipX: 20, torsoLean: 0.30, headPitch: -0.22, fgFootX: -24, fgFootY: -22, bgFootX: 28, fgHandX: 78, fgHandY: -116, swordAng: 0.0, bgHandX: 28, bgHandY: -114, shieldAng: -0.24, smear: 0.65, hitbox: true },
-        { t: 0.76, ease: easeOutCubic, ...JUMP_KF, hipX: 12, torsoLean: 0.20, fgHandX: 54, fgHandY: -112, swordAng: -0.05, smear: 0.15 },
-        { t: 1.00, ease: easeInOutQuad, ...JUMP_KF }
+        { t: 0.00, ...JUMP_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 },
+        { t: 0.24, ease: easeOutCubic, ...JUMP_KF, hipX: -10, torsoLean: -0.08, headPitch: 0.04, fgFootX: -24, fgFootY: -40, bgFootX: 22, bgFootY: -48, bgHandX: 44, bgHandY: -124, usePolarArm: 1, armAng: -2.05, armReach: 64, wristOff: -1.90 },
+        { t: 0.46, ease: easeInCubic,  ...JUMP_KF, hipX: 16,  torsoLean: 0.28,  headPitch: -0.18, fgFootX: -28, fgFootY: -26, bgFootX: 30, bgFootY: -36, bgHandX: 24, bgHandY: -116, shieldAng: -0.22, usePolarArm: 1, armAng: 0.60, armReach: 69, wristOff: 0.12, smear: 1.15, hitbox: true },
+        { t: 0.66, ease: easeOutCubic, ...JUMP_KF, hipX: 12,  torsoLean: 0.22, usePolarArm: 1, armAng: 0.82, armReach: 66, wristOff: -1.77, smear: 0.20 },
+        { t: 0.84, ease: easeInOutQuad, ...JUMP_KF, hipX: 6,  torsoLean: 0.16, usePolarArm: 1, armAng: -0.05, armReach: 56, wristOff: -0.90 },
+        { t: 1.00, ease: easeInOutQuad, ...JUMP_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
       ]
     },
+    // JUMP HEAVY: 2H Airborne Pullback (blade angled behind character in grip) + Heavy Impact Crunch
     jump_heavy: {
-      dur: 0.84,
+      dur: 0.88,
       frames: [
-        { t: 0.00, ...JUMP_KF, hipX: -4, hipY: -106, torsoLean: -0.18, headPitch: 0.14, fgHandX: -10, fgHandY: -188, swordAng: -1.65, bgHandX: 30, bgHandY: -146, shieldAng: -0.26, shieldScaleX: 0.74 },
-        { t: 0.24, ease: easeOutCubic, ...JUMP_KF, hipX: -10, hipY: -110, torsoLean: -0.28, headPitch: 0.20, fgHandX: -18, fgHandY: -194, swordAng: -1.85, bgHandX: 26, bgHandY: -148, shieldAng: -0.32, shieldScaleX: 0.72 },
-        { t: 0.50, ease: easeInCubic, ...CROUCH_KF, hipX: 20, hipY: -62, torsoLean: 0.52, headPitch: -0.32, fgFootX: -30, fgFootY: GROUND, fgFootAng: 0.40, bgFootX: 38, bgFootY: GROUND, fgHandX: 72, fgHandY: -78, swordAng: 0.62, bgHandX: 22, bgHandY: -92, shieldAng: -0.34, shieldScaleX: 0.70, smear: 1.65, hitbox: true },
-        { t: 0.70, ease: easeOutCubic, ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.42, headPitch: -0.24, fgFootX: -28, fgFootY: GROUND, fgFootAng: 0.30, bgFootX: 36, bgFootY: GROUND, fgHandX: 84, fgHandY: -96, swordAng: 0.02, bgHandX: 26, bgHandY: -98, smear: 0.55, hitbox: true },
-        { t: 0.86, ease: easeInOutQuad, ...CROUCH_KF, hipX: 16, hipY: -68, torsoLean: 0.26, headPitch: -0.14, fgHandX: 66, fgHandY: -98, swordAng: -0.06, smear: 0.15 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...JUMP_KF, hipX: -6, hipY: -106, torsoLean: -0.22, headPitch: 0.14, fgFootX: -24, fgFootY: -46, bgFootX: 22, bgFootY: -56, usePolarArm: 1, armAng: -1.85, armReach: 62, wristOff: -1.65, twoHand: 1 },
+        { t: 0.22, ease: easeOutCubic, ...JUMP_KF, hipX: -14, hipY: -110, torsoLean: -0.34, headPitch: 0.22, fgFootX: -28, fgFootY: -50, bgFootX: 20, bgFootY: -60, usePolarArm: 1, armAng: -2.26, armReach: 64, wristOff: -1.85, twoHand: 1 },
+        { t: 0.38, ease: easeInCubic,  ...JUMP_KF, hipX: 14,  hipY: -94,  torsoLean: 0.24,  headPitch: -0.14, fgFootX: -32, fgFootY: -22, bgFootX: 34, bgFootY: -20, usePolarArm: 1, armAng: -0.58, armReach: 69, wristOff: -0.14, twoHand: 1, smear: 1.50, hitbox: true },
+        { t: 0.50, ease: easeInCubic,  ...CROUCH_KF, hipX: 26, hipY: -52,  torsoLean: 0.58,  headPitch: -0.36, fgFootX: -38, fgFootY: GROUND, fgFootAng: 0.44, bgFootX: 44, bgFootY: GROUND, usePolarArm: 1, armAng: 0.54, armReach: 69, wristOff: 0.08, twoHand: 1, smear: 1.75, hitbox: true },
+        { t: 0.70, ease: easeInOutQuad, ...CROUCH_KF, hipX: 24, hipY: -56, torsoLean: 0.52,  headPitch: -0.30, fgFootX: -36, fgFootY: GROUND, fgFootAng: 0.36, bgFootX: 42, bgFootY: GROUND, usePolarArm: 1, armAng: 0.60, armReach: 66, wristOff: -1.55, twoHand: 0.95, smear: 0.12 },
+        { t: 0.86, ease: easeInOutQuad, ...IDLE_KF, hipX: 10, hipY: -86,  torsoLean: 0.26,  headPitch: -0.14, fgFootX: -30, bgFootX: 34, usePolarArm: 1, armAng: -0.14, armReach: 56, wristOff: -0.81, twoHand: 0.45 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
       ]
     },
+    // SPRINT ATTACK: 1H High-Speed Extended Running Lunge Thrust
     sprint_attack: {
       dur: 0.56,
       frames: [
-        { t: 0.00, ...IDLE_KF, hipX: 4, hipY: -94, torsoLean: 0.30, headPitch: -0.18, fgHandX: -12, fgHandY: -96, swordAng: -0.22, bgHandX: 44, bgHandY: -112 },
-        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -8, hipY: -88, torsoLean: 0.14, headPitch: -0.06, fgHandX: -24, fgHandY: -122, swordAng: -0.08, bgHandX: 40, bgHandY: -116 },
-        { t: 0.46, ease: easeInCubic, ...IDLE_KF, hipX: 26, hipY: -82, torsoLean: 0.46, headPitch: -0.32, fgFootX: -32, fgFootY: GROUND - 4, fgFootAng: 0.38, bgFootX: 46, fgHandX: 88, fgHandY: -102, swordAng: 0.02, bgHandX: 22, bgHandY: -104, smear: 1.15, hitbox: true },
-        { t: 0.70, ease: easeOutCubic, ...IDLE_KF, hipX: 18, hipY: -88, torsoLean: 0.28, headPitch: -0.18, fgHandX: 56, fgHandY: -98, swordAng: -0.10, smear: 0.25 },
+        { t: 0.00, ...IDLE_KF, hipX: 4, hipY: -96, torsoLean: 0.38, headPitch: -0.12, fgHandX: -20, fgHandY: -94, swordAng: 0.36, bgHandX: 52, bgHandY: -114 },
+        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -90, torsoLean: 0.18, headPitch: -0.08, fgHandX: -30, fgHandY: -114, swordAng: 0.0, bgHandX: 44, bgHandY: -116 },
+        { t: 0.44, ease: easeInCubic,  ...IDLE_KF, hipX: 28,  hipY: -86, torsoLean: 0.44, headPitch: -0.30, fgFootX: -40, fgFootY: GROUND - 4, fgFootAng: 0.44, bgFootX: 48, fgHandX: 86, fgHandY: -106, swordAng: 0.0, bgHandX: 20, bgHandY: -108, smear: 1.20, hitbox: true },
+        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 18,  hipY: -92, torsoLean: 0.28, headPitch: -0.18, fgHandX: 50, fgHandY: -108, swordAng: -0.88, smear: 0.25 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
+    // SPRINT HEAVY: 2H Charging Overhead Greatsword Cleave (arm lifts sword cleanly back to guard)
     sprint_heavy: {
       dur: 0.86,
       frames: [
-        { t: 0.00, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.18, headPitch: -0.10, fgHandX: -14, fgHandY: -106, swordAng: -0.35 },
-        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -18, hipY: -86, torsoLean: -0.12, headPitch: 0.08, fgHandX: -36, fgHandY: -146, swordAng: -1.55 },
-        { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -22, hipY: -83, torsoLean: -0.18, headPitch: 0.12, fgHandX: -42, fgHandY: -154, swordAng: -1.78 },
-        { t: 0.62, ease: easeInCubic, ...IDLE_KF, hipX: 32, hipY: -78, torsoLean: 0.54, headPitch: -0.38, fgFootX: -36, fgFootY: GROUND - 5, fgFootAng: 0.44, bgFootX: 52, fgHandX: 102, fgHandY: -100, swordAng: 0.02, smear: 1.65, hitbox: true },
-        { t: 0.80, ease: easeOutCubic, ...IDLE_KF, hipX: 24, hipY: -84, torsoLean: 0.34, headPitch: -0.22, fgHandX: 68, fgHandY: -96, swordAng: -0.08, smear: 0.45 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, hipX: 2, hipY: -96, torsoLean: 0.36, headPitch: -0.10, usePolarArm: 1, armAng: 1.55, armReach: 64, wristOff: -0.35, twoHand: 0.6 },
+        { t: 0.30, ease: easeOutCubic, ...IDLE_KF, hipX: -20, hipY: -90, torsoLean: -0.22, headPitch: 0.14, fgFootX: -34, bgFootX: 20, usePolarArm: 1, armAng: -2.36, armReach: 66, wristOff: -1.80, twoHand: 1 },
+        { t: 0.44, ease: easeInOutQuad, ...IDLE_KF, hipX: -22, hipY: -88, torsoLean: -0.26, headPitch: 0.16, fgFootX: -36, bgFootX: 20, usePolarArm: 1, armAng: -2.32, armReach: 66, wristOff: -1.78, twoHand: 1 },
+        { t: 0.62, ease: easeInCubic,  ...IDLE_KF, hipX: 30,  hipY: -80, torsoLean: 0.48,  headPitch: -0.32, fgFootX: -42, fgFootY: GROUND - 4, fgFootAng: 0.46, bgFootX: 52, usePolarArm: 1, armAng: 0.58, armReach: 69, wristOff: 0.14, twoHand: 1, smear: 1.65, hitbox: true },
+        { t: 0.76, ease: easeOutCubic, ...IDLE_KF, hipX: 22,  hipY: -86, torsoLean: 0.32,  headPitch: -0.20, usePolarArm: 1, armAng: 0.78, armReach: 66, wristOff: -1.73, twoHand: 0.8, smear: 0.18 },
+        { t: 0.88, ease: easeInOutQuad, ...IDLE_KF, hipX: 10, hipY: -94, torsoLean: 0.18,  headPitch: -0.10, usePolarArm: 1, armAng: -0.05, armReach: 56, wristOff: -0.90, twoHand: 0.4 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
       ]
     },
+    // Q1 & Q9: 2H Piercing Lunge Thrust (Green Spark Thrust / Vampire Thrust)
+    q_thrust: {
+      dur: 0.58,
+      frames: [
+        { t: 0.00, ...IDLE_KF, twoHand: 0 },
+        { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -18, hipY: -90, torsoLean: 0.08, headPitch: -0.04, fgFootX: -34, bgFootX: 18, fgHandX: -28, fgHandY: -108, swordAng: 0.02, twoHand: 1 },
+        { t: 0.46, ease: easeInCubic,  ...IDLE_KF, hipX: 28,  hipY: -84, torsoLean: 0.36, headPitch: -0.24, fgFootX: -42, fgFootY: GROUND - 4, fgFootAng: 0.46, bgFootX: 50, fgHandX: 86, fgHandY: -110, swordAng: 0.0, twoHand: 1, smear: 1.35, hitbox: true },
+        { t: 0.68, ease: easeOutCubic, ...IDLE_KF, hipX: 22,  hipY: -88, torsoLean: 0.26, headPitch: -0.18, fgFootX: -36, fgFootAng: 0.20, bgFootX: 44, fgHandX: 54, fgHandY: -110, swordAng: -0.88, twoHand: 0.9, smear: 0.25 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, twoHand: 0 }
+      ]
+    },
+    // Q2 & Q6: 2H Weapon Enchantment Channel (Red Lightning / Fire Blade)
+    q_buff: {
+      dur: 0.68,
+      frames: [
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -97, torsoLean: -0.08, headPitch: -0.12, fgFootX: -26, bgFootX: 26, usePolarArm: 1, armAng: -0.78, armReach: 62, wristOff: -0.52, twoHand: 1 },
+        { t: 0.56, ease: easeInOutQuad, ...IDLE_KF, hipX: 2, hipY: -101, torsoLean: -0.14, headPitch: -0.18, fgFootX: -26, bgFootX: 28, usePolarArm: 1, armAng: -1.12, armReach: 66, wristOff: -0.36, twoHand: 1 },
+        { t: 0.78, ease: easeOutCubic, ...IDLE_KF, hipX: 4, hipY: -98, torsoLean: 0.04, headPitch: -0.04, usePolarArm: 1, armAng: -0.22, armReach: 60, wristOff: -0.58, twoHand: 0.55 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
+      ]
+    },
+    // Q3: 2H Braced Holy Laser Beam Thrust
+    q_laser: {
+      dur: 0.64,
+      frames: [
+        { t: 0.00, ...IDLE_KF, twoHand: 0 },
+        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -92, torsoLean: -0.08, headPitch: 0.04, fgFootX: -32, bgFootX: 24, fgHandX: -12, fgHandY: -114, swordAng: 0.0, twoHand: 1 },
+        { t: 0.36, ease: easeInCubic,  ...IDLE_KF, hipX: 16,  hipY: -88, torsoLean: 0.24,  headPitch: -0.16, fgFootX: -36, bgFootX: 40, fgHandX: 68, fgHandY: -112, swordAng: 0.0, twoHand: 1, smear: 0.8 },
+        { t: 0.70, ease: easeInOutQuad, ...IDLE_KF, hipX: 10, hipY: -90, torsoLean: 0.16,  headPitch: -0.10, fgFootX: -34, bgFootX: 38, fgHandX: 60, fgHandY: -112, swordAng: 0.0, twoHand: 1 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, twoHand: 0 }
+      ]
+    },
+    // Q4: 5-Slice Fury Combo (full extended polar-arc alternating slashes with clean arm recovery)
     fury_combo: {
-      dur: 0.78,
+      dur: 0.84,
       frames: [
-        { t: 0.00, ...IDLE_KF },
-        { t: 0.14, ease: easeInCubic, ...IDLE_KF, hipX: 14, hipY: -90, torsoLean: 0.24, fgHandX: 58, fgHandY: -116, swordAng: 0.15, smear: 1.1, hitbox: true },
-        { t: 0.28, ease: easeInCubic, ...IDLE_KF, hipX: 16, hipY: -98, torsoLean: -0.05, fgHandX: 54, fgHandY: -152, swordAng: -0.90, smear: -1.1, hitbox: true },
-        { t: 0.44, ease: easeInCubic, ...IDLE_KF, hipX: 18, hipY: -86, torsoLean: 0.30, fgHandX: 62, fgHandY: -102, swordAng: 0.40, smear: 1.2, hitbox: true },
-        { t: 0.60, ease: easeInCubic, ...IDLE_KF, hipX: 20, hipY: -100, torsoLean: -0.08, fgHandX: 56, fgHandY: -156, swordAng: -0.95, smear: -1.2, hitbox: true },
-        { t: 0.78, ease: easeInCubic, ...IDLE_KF, hipX: 26, hipY: -84, torsoLean: 0.36, fgHandX: 74, fgHandY: -114, swordAng: 0.02, smear: 1.5, hitbox: true },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: -1.85, armReach: 64, wristOff: -0.22 },
+        { t: 0.14, ease: easeInCubic,  ...IDLE_KF, hipX: 14, hipY: -92, torsoLean: 0.24, fgFootX: -30, bgFootX: 36, bgHandX: 26, bgHandY: -114, usePolarArm: 1, armAng: 0.68, armReach: 69, wristOff: 0.12, smear: 1.2, hitbox: true },
+        { t: 0.29, ease: easeInCubic,  ...IDLE_KF, hipX: 16, hipY: -99, torsoLean: -0.08, fgFootX: -28, bgFootX: 38, bgHandX: 28, bgHandY: -118, usePolarArm: 1, armAng: -0.88, armReach: 69, wristOff: -0.14, smear: -1.2, hitbox: true },
+        { t: 0.45, ease: easeInCubic,  ...IDLE_KF, hipX: 18, hipY: -90, torsoLean: 0.28, fgFootX: -32, bgFootX: 40, bgHandX: 24, bgHandY: -110, usePolarArm: 1, armAng: 0.72, armReach: 69, wristOff: 0.14, smear: 1.25, hitbox: true },
+        { t: 0.61, ease: easeInCubic,  ...IDLE_KF, hipX: 20, hipY: -100, torsoLean: -0.10, fgFootX: -28, bgFootX: 40, bgHandX: 26, bgHandY: -120, usePolarArm: 1, armAng: -0.96, armReach: 69, wristOff: -0.16, smear: -1.25, hitbox: true },
+        { t: 0.78, ease: easeInCubic,  ...IDLE_KF, hipX: 26, hipY: -86, torsoLean: 0.36, fgFootX: -38, bgFootX: 48, bgHandX: 20, bgHandY: -110, usePolarArm: 1, armAng: 0.18, armReach: 69, wristOff: 0.04, smear: 1.5, hitbox: true },
+        { t: 0.90, ease: easeInOutQuad, ...IDLE_KF, hipX: 10, hipY: -94, torsoLean: 0.20, usePolarArm: 1, armAng: -0.08, armReach: 56, wristOff: -0.45 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
       ]
     },
-    vine_stab: {
-      dur: 0.62,
-      frames: [
-        { t: 0.00, ...IDLE_KF },
-        { t: 0.20, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -98, torsoLean: -0.06, headPitch: 0.04, fgHandX: 16, fgHandY: -158, swordAng: 1.50, bgHandX: 44, bgHandY: -116 },
-        { t: 0.38, ease: easeInCubic, ...CROUCH_KF, hipX: 12, hipY: -66, torsoLean: 0.42, headPitch: -0.24, fgFootX: -24, bgFootX: 30, fgHandX: 42, fgHandY: -64, swordAng: 1.56, bgHandX: 28, bgHandY: -96 },
-        { t: 0.68, ease: easeInOutQuad, ...CROUCH_KF, hipX: 12, hipY: -66, torsoLean: 0.42, headPitch: -0.24, fgFootX: -24, bgFootX: 30, fgHandX: 42, fgHandY: -62, swordAng: 1.56, bgHandX: 28, bgHandY: -96 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
-      ]
-    },
-    special: {
+    // Q5 & Q11: 2H Ground-Shattering Shockwave / Stalagmite Slam (arm lifts sword cleanly back to guard)
+    q_cleave: {
       dur: 0.76,
       frames: [
-        { t: 0.00, ...IDLE_KF },
-        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -74, torsoLean: 0.34, headPitch: -0.26, fgFootX: -30, fgFootAng: 0.18, bgFootX: 26, fgHandX: -24, fgHandY: -74, swordAng: 2.65, bgHandX: 44, bgHandY: -94 },
-        { t: 0.50, ease: easeInCubic, ...IDLE_KF, hipX: 22, hipY: -108, torsoLean: -0.10, headPitch: 0.04, fgFootX: -17, fgFootY: GROUND - 15, fgFootAng: 0.42, bgFootX: 32, bgFootY: GROUND - 9, fgHandX: 58, fgHandY: -164, swordAng: -0.95, bgHandX: 24, bgHandY: -118, smear: -1.5, hitbox: true },
-        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 14, hipY: -86, torsoLean: 0.22, headPitch: -0.16, fgHandX: 44, fgHandY: -116, swordAng: -0.35, smear: 0.2 },
-        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 },
+        { t: 0.30, ease: easeOutCubic, ...IDLE_KF, hipX: -16, hipY: -95, torsoLean: -0.28, headPitch: 0.18, fgFootX: -32, bgFootX: 20, usePolarArm: 1, armAng: -2.35, armReach: 66, wristOff: -1.80, twoHand: 1 },
+        { t: 0.54, ease: easeInCubic,  ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.50, headPitch: -0.32, fgFootX: -36, bgFootX: 44, usePolarArm: 1, armAng: 0.60, armReach: 69, wristOff: 0.14, twoHand: 1, smear: 1.65, hitbox: true },
+        { t: 0.72, ease: easeInOutQuad, ...CROUCH_KF, hipX: 20, hipY: -68, torsoLean: 0.42, headPitch: -0.24, usePolarArm: 1, armAng: 0.68, armReach: 66, wristOff: -1.63, twoHand: 0.85 },
+        { t: 0.86, ease: easeInOutQuad, ...IDLE_KF, hipX: 8, hipY: -90, torsoLean: 0.22, headPitch: -0.12, usePolarArm: 1, armAng: -0.06, armReach: 56, wristOff: -0.89, twoHand: 0.4 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
+      ]
+    },
+    // Q7: 1H Athletic Boomerang Throw
+    q_throw: {
+      dur: 0.50,
+      frames: [
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -95, torsoLean: -0.24, headPitch: 0.12, fgFootX: -30, bgFootX: 18, bgHandX: 50, bgHandY: -120, usePolarArm: 1, armAng: -2.42, armReach: 65, wristOff: -0.22 },
+        { t: 0.48, ease: easeInCubic,  ...IDLE_KF, hipX: 18,  hipY: -90, torsoLean: 0.34, headPitch: -0.18, fgFootX: -34, bgFootX: 40, bgHandX: 24, bgHandY: -112, usePolarArm: 1, armAng: -0.08, armReach: 69, wristOff: 0.06, smear: 0.95 },
+        { t: 0.72, ease: easeOutCubic, ...IDLE_KF, hipX: 12,  hipY: -95, torsoLean: 0.20, bgHandX: 40, bgHandY: -116, usePolarArm: 1, armAng: 0.12, armReach: 60, wristOff: -0.32 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
+      ]
+    },
+    // Q12: 2H Vertical Floor Plunge (Vine Snare)
+    vine_stab: {
+      dur: 0.68,
+      frames: [
+        { t: 0.00, ...IDLE_KF, twoHand: 0 },
+        { t: 0.22, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -99, torsoLean: -0.06, headPitch: 0.04, fgFootX: -26, bgFootX: 26, fgHandX: 26, fgHandY: -164, swordAng: 1.54, twoHand: 1 },
+        { t: 0.38, ease: easeInCubic,  ...CROUCH_KF, hipX: 14, hipY: -64, torsoLean: 0.42, headPitch: -0.26, fgFootX: -30, bgFootX: 34, fgHandX: 44, fgHandY: -76, swordAng: 1.57, twoHand: 1 },
+        { t: 0.70, ease: easeInOutQuad, ...CROUCH_KF, hipX: 14, hipY: -64, torsoLean: 0.42, headPitch: -0.26, fgFootX: -30, bgFootX: 34, fgHandX: 44, fgHandY: -74, swordAng: 1.57, twoHand: 1 },
+        { t: 0.86, ease: easeInOutQuad, ...IDLE_KF, hipX: 6, hipY: -92, torsoLean: 0.18, headPitch: -0.10, fgHandX: 38, fgHandY: -118, swordAng: 0.32, twoHand: 0.5 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, twoHand: 0 }
+      ]
+    },
+    // Q10, Q13, Q14, Q15: Battlemage Arcane Cast / Projectile Sweep
+    q_cast: {
+      dur: 0.56,
+      frames: [
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 },
+        { t: 0.26, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -96, torsoLean: -0.16, headPitch: -0.06, fgFootX: -28, bgFootX: 22, bgHandX: 48, bgHandY: -124, usePolarArm: 1, armAng: -1.92, armReach: 65, wristOff: -0.20 },
+        { t: 0.48, ease: easeInCubic,  ...IDLE_KF, hipX: 14,  hipY: -92, torsoLean: 0.24,  headPitch: -0.12, fgFootX: -32, bgFootX: 36, bgHandX: 28, bgHandY: -116, usePolarArm: 1, armAng: -0.12, armReach: 69, wristOff: 0.04, smear: 0.9 },
+        { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 10,  hipY: -96, torsoLean: 0.14, usePolarArm: 1, armAng: 0.08, armReach: 60, wristOff: -0.35 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
+      ]
+    },
+    // SPECIAL: 2H Deep Pullback (blade forward +20 deg) -> Low Thrust -> Rising Unique Art!
+    special: {
+      dur: 0.80,
+      frames: [
+        { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -78, torsoLean: 0.32, headPitch: -0.20, fgFootX: -32, fgFootAng: 0.18, bgFootX: 26, usePolarArm: 1, armAng: 2.28, armReach: 62, wristOff: -1.94, twoHand: 1 },
+        { t: 0.38, ease: easeInCubic,  ...IDLE_KF, hipX: 16,  hipY: -82, torsoLean: 0.34, headPitch: -0.22, fgFootX: -32, fgFootAng: 0.24, bgFootX: 38, usePolarArm: 1, armAng: 0.68, armReach: 69, wristOff: -0.34, twoHand: 1, hitbox: true },
+        { t: 0.56, ease: easeInCubic,  ...IDLE_KF, hipX: 22,  hipY: -104, torsoLean: -0.14, headPitch: 0.06, fgFootX: -24, fgFootY: GROUND - 10, fgFootAng: 0.36, bgFootX: 36, bgFootY: GROUND - 5, usePolarArm: 1, armAng: -1.04, armReach: 69, wristOff: -0.16, twoHand: 1, smear: -1.55, hitbox: true },
+        { t: 0.74, ease: easeOutCubic, ...IDLE_KF, hipX: 14,  hipY: -94, torsoLean: 0.14, headPitch: -0.10, usePolarArm: 1, armAng: -1.28, armReach: 64, wristOff: -0.20, twoHand: 0.75, smear: 0.18 },
+        { t: 0.87, ease: easeInOutQuad, ...IDLE_KF, hipX: 6,  hipY: -98, torsoLean: 0.12, headPitch: -0.06, usePolarArm: 1, armAng: 0.32, armReach: 58, wristOff: -1.20, twoHand: 0.35 },
+        { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
       ]
     },
     parry: {
       dur: 0.44,
       frames: [
         { t: 0.00, ...IDLE_KF },
-        { t: 0.20, ease: easeOutCubic, ...IDLE_KF, hipX: -4, hipY: -94, torsoLean: 0.16, fgHandX: 4, fgHandY: -98, swordAng: -0.50, bgHandX: 38, bgHandY: -118, shieldAng: -0.22, shieldScaleX: 0.72 },
-        { t: 0.42, ease: easeInCubic, ...IDLE_KF, hipX: 8, hipY: -100, torsoLean: 0.04, fgHandX: -4, fgHandY: -100, swordAng: -0.35, bgHandX: 66, bgHandY: -142, shieldAng: 0.45, shieldScaleX: 0.94, hitbox: true },
+        { t: 0.18, ease: easeOutCubic, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.16, fgHandX: 16, fgHandY: -104, swordAng: -0.42, bgHandX: 34, bgHandY: -116, shieldAng: -0.26, shieldScaleX: 0.70 },
+        { t: 0.40, ease: easeInCubic,  ...IDLE_KF, hipX: 10, hipY: -100, torsoLean: 0.02, fgHandX: 8, fgHandY: -104, swordAng: -0.32, bgHandX: 68, bgHandY: -144, shieldAng: 0.48, shieldScaleX: 0.96, hitbox: true },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
@@ -2303,7 +2451,7 @@ if (typeof Peer === 'undefined') {
       dur: 0.34,
       frames: [
         { t: 0.00, ...IDLE_KF },
-        { t: 0.25, ease: easeOutCubic, ...IDLE_KF, hipX: -10, hipY: -95, torsoLean: -0.22, headPitch: -0.26, bgFootY: GROUND - 3, fgHandX: 6, fgHandY: -92, swordAng: -0.20, bgHandX: 42, bgHandY: -128, shieldAng: -0.22 },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -11, hipY: -95, torsoLean: -0.22, headPitch: -0.26, bgFootY: GROUND - 3, fgHandX: 16, fgHandY: -100, swordAng: -0.20, bgHandX: 44, bgHandY: -130, shieldAng: -0.22 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
@@ -2311,8 +2459,8 @@ if (typeof Peer === 'undefined') {
       dur: 0.68,
       frames: [
         { t: 0.00, ...IDLE_KF },
-        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -22, hipY: -88, torsoLean: -0.48, headPitch: -0.40, fgFootX: -34, bgFootX: 10, bgFootY: GROUND - 10, fgHandX: -18, fgHandY: -92, swordAng: 0.95, bgHandX: 34, bgHandY: -142, shieldAng: -0.48 },
-        { t: 0.56, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -86, torsoLean: -0.20, headPitch: -0.14, fgFootX: -28, fgHandX: 0, fgHandY: -88, swordAng: 0.25 },
+        { t: 0.24, ease: easeOutCubic, ...IDLE_KF, hipX: -22, hipY: -88, torsoLean: -0.48, headPitch: -0.40, fgFootX: -36, bgFootX: 12, bgFootY: GROUND - 10, fgHandX: -18, fgHandY: -92, swordAng: 0.75, bgHandX: 34, bgHandY: -142, shieldAng: -0.48 },
+        { t: 0.56, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -88, torsoLean: -0.20, headPitch: -0.14, fgFootX: -30, fgHandX: 10, fgHandY: -96, swordAng: 0.15 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
@@ -2320,8 +2468,8 @@ if (typeof Peer === 'undefined') {
       dur: 0.92,
       frames: [
         { t: 0.00, ...IDLE_KF },
-        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, torsoLean: -0.05, headPitch: -0.20, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -146, shieldAng: -0.42, shieldScaleX: 0.65 },
-        { t: 0.72, ease: easeInOutQuad, ...IDLE_KF, torsoLean: -0.07, headPitch: -0.24, fgHandX: 12, fgHandY: -94, swordAng: -0.45, bgHandX: 34, bgHandY: -148, shieldAng: -0.45, shieldScaleX: 0.65 },
+        { t: 0.28, ease: easeOutCubic, ...IDLE_KF, hipY: -99, torsoLean: -0.05, headPitch: -0.22, fgHandX: 14, fgHandY: -90, swordAng: 0.22, bgHandX: 32, bgHandY: -146, shieldAng: -0.42, shieldScaleX: 0.62 },
+        { t: 0.72, ease: easeInOutQuad, ...IDLE_KF, hipY: -99, torsoLean: -0.08, headPitch: -0.26, fgHandX: 14, fgHandY: -90, swordAng: 0.26, bgHandX: 32, bgHandY: -148, shieldAng: -0.45, shieldScaleX: 0.62 },
         { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
       ]
     },
@@ -2329,7 +2477,7 @@ if (typeof Peer === 'undefined') {
       dur: 1.25,
       frames: [
         { t: 0.00, ...IDLE_KF, deadLevel: 0, puddleScale: 0 },
-        { t: 0.16, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -94, torsoLean: -0.34, headPitch: -0.30, fgFootX: -24, bgFootX: 14, fgHandX: -10, fgHandY: -92, swordAng: 0.45, bgHandX: 34, bgHandY: -130, shieldAng: -0.30, deadLevel: 0.4, puddleScale: 0 },
+        { t: 0.16, ease: easeOutCubic, ...IDLE_KF, hipX: -14, hipY: -94, torsoLean: -0.34, headPitch: -0.30, fgFootX: -26, bgFootX: 16, fgHandX: -10, fgHandY: -92, swordAng: 0.45, bgHandX: 34, bgHandY: -130, shieldAng: -0.30, deadLevel: 0.4, puddleScale: 0 },
         { t: 0.42, ease: easeInOutQuad, ...IDLE_KF, hipX: -18, hipY: -54, torsoLean: -0.42, headPitch: -0.20, bodyRoll: -0.15, fgFootX: -32, bgFootX: 16, fgHandX: -14, fgHandY: -54, swordAng: 1.15, bgHandX: 24, bgHandY: -78, shieldAng: -0.45, deadLevel: 1.0, puddleScale: 0.18 },
         { t: 0.74, ease: easeInCubic, ...IDLE_KF, hipX: -26, hipY: -18, torsoLean: -1.48, headPitch: 0.05, fgFootX: 48, fgFootY: GROUND - 2, fgFootAng: -0.95, bgFootX: 56, bgFootY: GROUND, bgFootAng: -1.15, fgHandX: -36, fgHandY: -12, swordAng: 0.15, bgHandX: -22, bgHandY: -16, shieldAng: -1.35, deadLevel: 1.0, puddleScale: 0.65 },
         { t: 1.00, ease: easeOutCubic, ...IDLE_KF, hipX: -26, hipY: -15, torsoLean: -1.52, headPitch: 0.10, fgFootX: 50, fgFootY: GROUND + 2, fgFootAng: -1.05, bgFootX: 58, bgFootY: GROUND + 2, bgFootAng: -1.25, fgHandX: -34, fgHandY: -10, swordAng: 0.08, bgHandX: -18, bgHandY: -14, shieldAng: -1.45, deadLevel: 1.0, puddleScale: 1.0 }
@@ -2339,31 +2487,33 @@ if (typeof Peer === 'undefined') {
 
   function makeBlockPose(t) {
     const p = makeNeutralCombatPose(t);
-    p.hipY = -92; p.torsoLean = 0.14; p.fgFootX = -22; p.bgFootX = 24;
-    p.bgHandX = 56; p.bgHandY = -128; p.shieldAng = 0.02; p.shieldScaleX = 0.68;
-    p.fgHandX = 2; p.fgHandY = -102; p.swordAng = -0.88;
+    p.hipY = -94; p.torsoLean = 0.16; p.fgFootX = -28; p.bgFootX = 30;
+    p.bgHandX = 58; p.bgHandY = -126; p.shieldAng = 0.02; p.shieldScaleX = 0.66;
+    p.fgHandX = 12; p.fgHandY = -102; p.swordAng = -0.82;
     return p;
   }
-  function makeCrouchPose(t) { return { ...CROUCH_KF, hipY: -64 + Math.sin(t * 2.0) }; }
+  function makeCrouchPose(t) { return { ...CROUCH_KF, hipY: -66 + Math.sin(t * 2.0) }; }
   function makeJumpPose(vy) {
-    const rising = vy < 0, t = clamp(vy / 520, -1, 1);
+    const rising = vy < 0, t = clamp(vy / 540, -1, 1);
     return {
-      hipX: 0, hipY: -100, torsoLean: rising ? 0.16 : 0.08, headPitch: rising ? -0.10 : 0.08, bodyRoll: 0,
-      fgFootX: lerp(-20, -13, (t + 1) * 0.5), fgFootY: lerp(-36, -17, (t + 1) * 0.5), fgFootAng: lerp(0.40, 0.18, (t + 1) * 0.5),
-      bgFootX: lerp(24, 15, (t + 1) * 0.5), bgFootY: lerp(-50, -15, (t + 1) * 0.5), bgFootAng: lerp(0.28, 0.08, (t + 1) * 0.5),
-      fgHandX: 12, fgHandY: -104 - t * 14, swordAng: IDLE_SWORD_ANG - t * 0.22,
-      bgHandX: 48, bgHandY: -124 - t * 12, shieldAng: 0.08, shieldScaleX: 0.84,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      hipX: 0, hipY: -101, torsoLean: rising ? 0.18 : 0.08, headPitch: rising ? -0.10 : 0.08, bodyRoll: 0,
+      fgFootX: lerp(-24, -16, (t + 1) * 0.5), fgFootY: lerp(-42, -16, (t + 1) * 0.5), fgFootAng: lerp(0.44, 0.16, (t + 1) * 0.5),
+      bgFootX: lerp(28, 18, (t + 1) * 0.5), bgFootY: lerp(-56, -14, (t + 1) * 0.5), bgFootAng: lerp(0.30, 0.08, (t + 1) * 0.5),
+      fgHandX: 24, fgHandY: -106 - t * 14, swordAng: -0.48 - t * 0.22,
+      bgHandX: 50, bgHandY: -124 - t * 12, shieldAng: 0.08, shieldScaleX: 0.82,
+      usePolarArm: 0, armAng: 1.18, armReach: 58, wristOff: -2.00,
+      twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     };
   }
   function makeRollPose(u, weight) {
     const uncurlStart = weight === 'heavy' ? 0.70 : 0.76;
     if (u < 0.16) {
       return blendPose(makeNeutralCombatPose(0), {
-        hipX: 8, hipY: -60, torsoLean: 0.72, headPitch: 0.35, bodyRoll: 0.35,
-        fgFootX: -20, fgFootY: GROUND, fgFootAng: 0.35, bgFootX: 18, bgFootY: GROUND, bgFootAng: 0.15,
-        fgHandX: 16, fgHandY: -68, swordAng: 0.8, bgHandX: 40, bgHandY: -80, shieldAng: 0.25, shieldScaleX: 0.80,
-        smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+        hipX: 8, hipY: -62, torsoLean: 0.72, headPitch: 0.35, bodyRoll: 0.35,
+        fgFootX: -22, fgFootY: GROUND, fgFootAng: 0.35, bgFootX: 20, bgFootY: GROUND, bgFootAng: 0.15,
+        fgHandX: 18, fgHandY: -68, swordAng: 0.8, bgHandX: 40, bgHandY: -80, shieldAng: 0.25, shieldScaleX: 0.80,
+        usePolarArm: 0, armAng: 1.0, armReach: 62, wristOff: -0.2,
+        twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
       }, u / 0.16);
     } else if (u < uncurlStart) {
       const k = (u - 0.16) / (uncurlStart - 0.16), groundH = weight === 'heavy' ? -42 : -46;
@@ -2371,15 +2521,17 @@ if (typeof Peer === 'undefined') {
         hipX: 0, hipY: groundH, torsoLean: 0.55, headPitch: 0.45, bodyRoll: lerp(0.35, Math.PI * 2 - 0.25, easeInOutQuad(k)),
         fgFootX: -14, fgFootY: groundH + 32, fgFootAng: 0.5, bgFootX: 10, bgFootY: groundH + 30, bgFootAng: 0.4,
         fgHandX: 14, fgHandY: groundH - 10, swordAng: 1.2, bgHandX: 30, bgHandY: groundH - 14, shieldAng: 0.2, shieldScaleX: 0.80,
-        smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+        usePolarArm: 0, armAng: 1.0, armReach: 55, wristOff: 0.2,
+        twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
       };
     }
     const k = (u - uncurlStart) / (1 - uncurlStart);
     return blendPose({
-      hipX: 4, hipY: weight === 'heavy' ? -60 : -72, torsoLean: 0.40, headPitch: -0.22, bodyRoll: 0,
-      fgFootX: -20, fgFootY: GROUND, fgFootAng: 0.18, bgFootX: 24, bgFootY: GROUND, bgFootAng: 0,
-      fgHandX: 14, fgHandY: -78, swordAng: -0.35, bgHandX: 46, bgHandY: -96, shieldAng: 0.12, shieldScaleX: 0.84,
-      smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
+      hipX: 4, hipY: weight === 'heavy' ? -62 : -74, torsoLean: 0.38, headPitch: -0.20, bodyRoll: 0,
+      fgFootX: -24, fgFootY: GROUND, fgFootAng: 0.18, bgFootX: 26, bgFootY: GROUND, bgFootAng: 0,
+      fgHandX: 20, fgHandY: -78, swordAng: -0.35, bgHandX: 48, bgHandY: -98, shieldAng: 0.10, shieldScaleX: 0.82,
+      usePolarArm: 0, armAng: 0.9, armReach: 62, wristOff: -1.25,
+      twoHand: 0, smear: 0, hitbox: false, deadLevel: 0, puddleScale: 0
     }, makeNeutralCombatPose(0), k);
   }
 
@@ -2428,15 +2580,42 @@ if (typeof Peer === 'undefined') {
     const hipX = pose.hipX, hipY = pose.hipY;
     const spineSin = Math.sin(pose.torsoLean), spineCos = Math.cos(pose.torsoLean);
     const headX = hipX + spineSin * RIG.neckAttachLen, headY = hipY - spineCos * RIG.neckAttachLen;
-    const fgShX = hipX + (RIG.fgShoulderX * spineCos - RIG.fgShoulderY * spineSin);
-    const fgShY = hipY + (RIG.fgShoulderX * spineSin + RIG.fgShoulderY * spineCos);
-    const bgShX = hipX + (RIG.bgShoulderX * spineCos - RIG.bgShoulderY * spineSin);
-    const bgShY = hipY + (RIG.bgShoulderX * spineSin + RIG.bgShoulderY * spineCos);
+    const twoHand = clamp(pose.twoHand || 0, 0, 1);
+    // Natural chest turn during 2H swings brings shoulders closer in side-profile so both arms reach the hilt cleanly
+    const effFgShOffX = lerp(RIG.fgShoulderX, -11, twoHand);
+    const effBgShOffX = lerp(RIG.bgShoulderX, 3, twoHand);
+    const fgShX = hipX + (effFgShOffX * spineCos - RIG.fgShoulderY * spineSin);
+    const fgShY = hipY + (effFgShOffX * spineSin + RIG.fgShoulderY * spineCos);
+    const bgShX = hipX + (effBgShOffX * spineCos - RIG.bgShoulderY * spineSin);
+    const bgShY = hipY + (effBgShOffX * spineSin + RIG.bgShoulderY * spineCos);
 
     const bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
     const fgLeg = solve2BoneIK(hipX + RIG.fgHipX, hipY + 2, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
-    const bgArm = solve2BoneIK(bgShX, bgShY, pose.bgHandX, pose.bgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
-    const fgArm = solve2BoneIK(fgShX, fgShY, pose.fgHandX, pose.fgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
+
+    // Polar-Arc Shoulder-Driven Arm: sweeps hand on a true circular arc at full extension & locks sword to arm
+    const usePolar = clamp(pose.usePolarArm || 0, 0, 1);
+    let effFgHandX = pose.fgHandX, effFgHandY = pose.fgHandY, effSwordAng = pose.swordAng;
+    if (usePolar > 0.001) {
+      const reach = pose.armReach || 66;
+      const px = fgShX + Math.cos(pose.armAng) * reach;
+      const py = fgShY + Math.sin(pose.armAng) * reach;
+      effFgHandX = lerp(pose.fgHandX, px, usePolar);
+      effFgHandY = lerp(pose.fgHandY, py, usePolar);
+      effSwordAng = lerp(pose.swordAng, pose.armAng + (pose.wristOff || 0), usePolar);
+    }
+    const fgArm = solve2BoneIK(fgShX, fgShY, effFgHandX, effFgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
+
+    // 2-Handed Grip Support: off-hand locks onto sword pommel/hilt while shield stays strapped to off-hand forearm
+    // Exact palm hollow center (29.5px from elbow along forearm_fg) so the leather grip sits deep inside the fist
+    const fistAng = fgArm.lowerAngle + 0.05;
+    const fistX = fgArm.jx + Math.cos(fistAng) * 29.5;
+    const fistY = fgArm.jy + Math.sin(fistAng) * 29.5;
+    // Off-hand 2H grip sits right below the main hand on the pommel
+    const hiltGripX = fistX + Math.cos(effSwordAng) * (-11);
+    const hiltGripY = fistY + Math.sin(effSwordAng) * (-11);
+    const effBgHandX = twoHand > 0.001 ? lerp(pose.bgHandX, hiltGripX, twoHand) : pose.bgHandX;
+    const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
+    const bgArm = solve2BoneIK(bgShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
 
     if (ch.gear.shield && ch.gear.shield !== 'none') {
       const shId = ch.gear.shield;
@@ -2445,8 +2624,9 @@ if (typeof Peer === 'undefined') {
       let shieldKey = 'shield_' + shId;
       if (!spriteParts[shieldKey]) shieldKey = isRound ? (spriteParts['shield_s4'] ? 'shield_s4' : 'shield_buckler') : (spriteParts['shield_s1'] ? 'shield_s1' : 'shield_kite');
       const fitKey = isRound ? 'shield_buckler' : 'shield_kite';
-      if (!isRound) drawPartWithFit(shieldKey, fitKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
-      else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
+      const shAng = twoHand > 0.001 ? lerp(pose.shieldAng, bgArm.lowerAngle + 0.35, twoHand) : pose.shieldAng;
+      if (!isRound) drawPartWithFit(shieldKey, fitKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, shAng, pose.shieldScaleX, 1);
+      else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
     }
 
     drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
@@ -2479,7 +2659,7 @@ if (typeof Peer === 'undefined') {
       grad.addColorStop(0.7, `rgba(235, 225, 210, ${alpha * 0.7})`);
       grad.addColorStop(1, `rgba(255, 160, 110, ${alpha})`);
       ctx.fillStyle = grad; ctx.beginPath();
-      const a0 = pose.swordAng - dir * 1.15, a1 = pose.swordAng + dir * 0.08;
+      const a0 = effSwordAng - dir * 1.15, a1 = effSwordAng + dir * 0.08;
       ctx.arc(0, 0, 120, Math.min(a0, a1), Math.max(a0, a1));
       ctx.arc(0, 0, 48, Math.max(a0, a1), Math.min(a0, a1), true);
       ctx.closePath(); ctx.fill(); ctx.restore();
@@ -2513,12 +2693,12 @@ if (typeof Peer === 'undefined') {
       const hasFireSprite = Boolean(ch.buffs && ch.buffs.fire > 0 && vfxFrames[6] && vfxFrames[6].length >= 6);
       const nowSec = performance.now() * 0.001;
 
-      drawPartWithFit(swordKey, 'sword', fgArm.ex, fgArm.ey, pose.swordAng);
+      drawPartWithFit(swordKey, 'sword', fistX, fistY, effSwordAng);
 
       if (ch.buffs && (ch.buffs.redLightning > 0 || ch.buffs.fire > 0)) {
         ctx.save();
-        ctx.translate(fgArm.ex, fgArm.ey);
-        ctx.rotate(pose.swordAng);
+        ctx.translate(fistX, fistY);
+        ctx.rotate(effSwordAng);
         const buffSize = 158;
         if (hasRedSprite) {
           const redSeq = [1, 2, 3, 4, 3, 2];
@@ -3476,7 +3656,7 @@ if (typeof Peer === 'undefined') {
 
     // Sword 1 (or 0): Thrusting strike with green sparks
     if (sw === 0 || sw === 1) {
-      startAction(player, 'light3');
+      startAction(player, 'q_thrust');
       player.lungeBoost = 10.5;
       player.specialTag = 'green_thrust';
       spawnVfx(1, player.x + player.facing * 75, player.y - 105, player.facing, 0.46, 175, 130, true, 75, -105);
@@ -3485,14 +3665,14 @@ if (typeof Peer === 'undefined') {
     // Sword 2: Buffs weapon with red lightning for 30 seconds
     else if (sw === 2) {
       player.buffs.redLightning = 30;
-      startAction(player, 'parry');
+      startAction(player, 'q_buff');
       spawnVfx(2, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
       shake = 6;
       spawnParticles(player.x + player.facing * 25, player.y - 110, '#ff2424', 30, 260);
     }
     // Sword 3: Shoot yellow holy laser
     else if (sw === 3) {
-      startAction(player, 'light3');
+      startAction(player, 'q_laser');
       const sx = player.x + player.facing * 52, sy = player.y - 108;
       activeLaser = { x: sx, y: sy, dir: player.facing, life: 0.42, maxLife: 0.42, hit: false };
       shake = 8;
@@ -3506,13 +3686,13 @@ if (typeof Peer === 'undefined') {
     }
     // Sword 5: Shockwave Cleave
     else if (sw === 5) {
-      startAction(player, 'heavy');
+      startAction(player, 'q_cleave');
       projectiles.push({ kind: 'wave', x: player.x + player.facing * 45, y: groundY - 24, vx: player.facing * 520, vy: 0, life: 0.9, r: 28, dmg: 26, color: '#f5c242' });
     }
     // Sword 6: Lights the sword on fire for 30 seconds
     else if (sw === 6) {
       player.buffs.fire = 30;
-      startAction(player, 'parry');
+      startAction(player, 'q_buff');
       spawnVfx(6, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
       shake = 5;
       spawnParticles(player.x + player.facing * 25, player.y - 110, '#ff7b00', 30, 240);
@@ -3520,7 +3700,7 @@ if (typeof Peer === 'undefined') {
     // Sword 7: Throw the sword and then it comes back with gravity
     else if (sw === 7) {
       if (activeBoomerang) { player.stamina += 28; return; }
-      startAction(player, 'light1');
+      startAction(player, 'q_throw');
       activeBoomerang = {
         x: player.x + player.facing * 40, y: player.y - 112,
         vx: player.facing * 640, vy: -240,
@@ -3540,7 +3720,7 @@ if (typeof Peer === 'undefined') {
     }
     // Sword 9: Vampire thrust that steals health
     else if (sw === 9) {
-      startAction(player, 'light3');
+      startAction(player, 'q_thrust');
       player.lungeBoost = 10.5;
       player.specialTag = 'vampire_thrust';
       spawnVfx(9, player.x + player.facing * 75, player.y - 105, player.facing, 0.50, 185, 130, true, 75, -105);
@@ -3549,12 +3729,13 @@ if (typeof Peer === 'undefined') {
     // Sword 10: Invisible for 15s; next attack does double damage and breaks invisibility
     else if (sw === 10) {
       player.buffs.invisible = 15;
+      startAction(player, 'q_cast');
       spawnVfx(10, player.x, player.y - 90, player.facing, 0.65, 165, 165, true, 0, -90);
       spawnParticles(player.x, player.y - 90, '#b197fc', 28, 220);
     }
     // Sword 11: Shoots stalagmites (from the bottom) at enemy
     else if (sw === 11) {
-      startAction(player, 'heavy');
+      startAction(player, 'q_cleave');
       for (let i = 0; i < 4; i++) {
         projectiles.push({
           kind: 'stalagmite', x: player.x + player.facing * (95 + i * 75), y: groundY,
@@ -3570,7 +3751,7 @@ if (typeof Peer === 'undefined') {
     }
     // Sword 13: Summons a skeleton
     else if (sw === 13) {
-      startAction(player, 'special');
+      startAction(player, 'q_cast');
       if (allies.length >= 2) allies.shift();
       allies.push({
         x: player.x + player.facing * 55, y: groundY, vx: 0, facing: player.facing,
@@ -3580,7 +3761,7 @@ if (typeof Peer === 'undefined') {
     }
     // Sword 14: Shoots large molten lava fireballs at enemy
     else if (sw === 14) {
-      startAction(player, 'light1');
+      startAction(player, 'q_cast');
       for (let i = 0; i < 3; i++) {
         projectiles.push({
           kind: 'lava', x: player.x + player.facing * 50, y: player.y - 120,
@@ -3591,7 +3772,7 @@ if (typeof Peer === 'undefined') {
     }
     // Sword 15: Shoots ice at enemy
     else if (sw === 15) {
-      startAction(player, 'light3');
+      startAction(player, 'q_cast');
       for (let i = 0; i < 3; i++) {
         projectiles.push({
           kind: 'ice', x: player.x + player.facing * (45 + i * 18), y: player.y - 118 + (i - 1) * 14,
@@ -3963,9 +4144,11 @@ if (typeof Peer === 'undefined') {
       else if (player.state === 'crouch_light' && u > 0.30 && u < 0.56) player.vx = player.facing * 190;
       else if (player.state === 'crouch_heavy' && u > 0.54 && u < 0.80) player.vx = player.facing * 140;
       else if (player.state === 'jump_light' && u > 0.26 && u < 0.58) player.vx = lerp(player.vx, player.facing * 295, dt * 7);
-      else if (player.state === 'jump_heavy' && !player.slamLanded) { player.vx = lerp(player.vx, player.facing * 110 * (player.lungeBoost || 1), dt * 5); if (u > 0.24) player.vy = Math.max(player.vy, 860); }
+      else if (player.state === 'jump_heavy' && !player.slamLanded) { player.vx = lerp(player.vx, player.facing * 110 * (player.lungeBoost || 1), dt * 5); if (u > 0.22) player.vy = Math.max(player.vy, 1020); }
       else if (player.state === 'sprint_attack' && u > 0.22 && u < 0.58) player.vx = player.facing * 390;
       else if (player.state === 'sprint_heavy' && u > 0.44 && u < 0.78) player.vx = player.facing * 540;
+      else if (player.state === 'q_thrust' && u > 0.26 && u < 0.50) player.vx = player.facing * 200 * (player.lungeBoost || 1);
+      else if (player.state === 'q_cleave' && u > 0.34 && u < 0.58) player.vx = player.facing * 185;
       else if (player.state === 'special' && u > 0.28 && u < 0.56) player.vx = player.facing * 320;
       else if (player.onGround) player.vx *= Math.pow(0.001, dt);
       if (player.state === 'heal' && u > 0.45 && !player.hitApplied) { player.hitApplied = true; player.hp = Math.min(player.maxHp, player.hp + 45); spawnParticles(player.x, player.y - 105, '#f5c242', 20, 140); }
@@ -3989,7 +4172,7 @@ if (typeof Peer === 'undefined') {
     else if (!player.onGround) { player.state = 'jump'; if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); } }
     else if (!isModalBlockingInput() && keys['KeyF'] && !player.exhausted) { player.state = 'block'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
     else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
-    else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 295; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 155) % 1; } else { player.state = 'walk'; player.vx = moveDir * 142; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 107) % 1; } }
+    else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 354; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 170; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
     else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
     player.x = clamp(player.x + player.vx * dt, 70, W - 70);
     if (!player.onGround || player.vy < 0) {
@@ -4020,7 +4203,7 @@ if (typeof Peer === 'undefined') {
     if (enemy.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY; if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; enemy.exploded = false; } return; }
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) { enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt); if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; } }
     else if (player.state === 'death' || isModalBlockingInput()) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
-    else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 48 : 102; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); AUDIO.playAttack('enemy_swing'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
+    else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 58 : 122; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 121.43) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); AUDIO.playAttack('enemy_swing'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
     if (!enemy.onGround || enemy.vy < 0) { enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt; if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; } } else enemy.y = groundY;
   }
@@ -4040,7 +4223,7 @@ if (typeof Peer === 'undefined') {
       const t = getOpponentTarget(hasPvpConn);
       if (t && t.hp > 0 && Math.abs(player.x - t.x) < 165 && Math.sign(t.x - player.x) === player.facing) {
         player.hitApplied = true;
-        const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3'].includes(player.state);
+        const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3', 'q_thrust', 'q_cleave'].includes(player.state);
         const isGreen = player.specialTag === 'green_thrust';
         const isVamp = player.specialTag === 'vampire_thrust';
         player.specialTag = null;
@@ -4083,7 +4266,7 @@ if (typeof Peer === 'undefined') {
     ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'],
     ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
     ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-    ['special', 'Unique Art'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Heavy Dash Thrust'], ['roll', 'Dodge Roll'],
+    ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ['roll', 'Dodge Roll'],
     ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
   ];
   const animButtonsEl = document.getElementById('animButtons');
