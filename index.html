@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 13 Shields + P2P (v3.13)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.14)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -786,7 +786,7 @@
   <div class="loading-bar-outer">
     <div class="loading-bar-inner" id="loadingBarFill"></div>
   </div>
-  <div class="loading-meta" id="loadingMeta">Loading assets... 0% (0 / 22)</div>
+  <div class="loading-meta" id="loadingMeta">Loading assets... 0% (0 / 21)</div>
 </div>
 
 <div class="main-menu hidden" id="mainMenu">
@@ -858,7 +858,7 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.13-MENU</span>
+  <span class="build-tag" id="buildTag">v3.14-SHIELDS</span>
   <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
   <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
@@ -883,7 +883,7 @@
   <button class="btn" id="btnInventory">Inventory [I]</button>
   <button class="btn" id="btnDummy">Remove Dummy</button>
   <button class="btn" id="btnHead">Head: Nosferatu</button>
-  <button class="btn" id="btnShield">Shield: Kite</button>
+  <button class="btn" id="btnShield">Shield: Kite Shield</button>
   <button class="btn" id="btnWeight">Roll: Med</button>
   <button class="btn" id="btnSpeed">Speed: 1.0x</button>
   <button class="btn" id="btnDebug">IK / Floor Debug</button>
@@ -893,7 +893,7 @@
 
 <div class="panel" id="inspectorPanel">
   <div class="panel-section">
-    <h3>Sprite Auto-Loader (20 Sheets)</h3>
+    <h3>Sprite Auto-Loader (19 Sheets)</h3>
     <div class="panel-row">
       <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
       <button class="btn" id="reloadBtn">Reload</button>
@@ -952,7 +952,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.13-MENU';
+  const BUILD_VERSION = 'v3.14-SHIELDS';
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
@@ -963,7 +963,6 @@ if (typeof Peer === 'undefined') {
     head: 'head.png',
     death: 'death.png',
     shields: 'shields.png',
-    shields1: 'shields1.png',
     blood: 'blood.png',
     swords: 'swords.png',
     swords1: 'swords1.png',
@@ -1058,19 +1057,21 @@ if (typeof Peer === 'undefined') {
   ];
 
   const SHIELD_ROSTER = [
-    { id: 'kite',    name: 'Starter Kite',        round: false },
-    { id: 'buckler', name: 'Starter Buckler',     round: true  },
-    { id: 's1',      name: 'Templar Cross',       round: false },
-    { id: 's2',      name: 'Royal Paladin',       round: false },
-    { id: 's3',      name: 'Viking Round',        round: true  },
-    { id: 's4',      name: 'Executioner Spiked',  round: false },
-    { id: 's5',      name: 'Gothic Fluted',       round: false },
-    { id: 's6',      name: 'Dwarven Rune',        round: false },
-    { id: 's7',      name: 'Stone Tower',         round: false },
-    { id: 's8',      name: 'Dragonscale Shield',  round: false },
-    { id: 's9',      name: 'Lich Skull Shield',   round: false },
-    { id: 's10',     name: 'Demonic Magma',       round: false },
-    { id: 's11',     name: 'Frost Runic Buckler', round: true  }
+    { id: 's1',  name: 'Kite Shield',        round: false },
+    { id: 's2',  name: 'Round Shield',       round: true  },
+    { id: 's3',  name: 'Heater Shield',      round: false },
+    { id: 's4',  name: 'Buckler',            round: true  },
+    { id: 's5',  name: 'Tower Shield',       round: false },
+    { id: 's6',  name: 'Oval Shield',        round: false },
+    { id: 's7',  name: 'Triangle Heater',    round: false },
+    { id: 's8',  name: 'Spiked Kite',        round: false },
+    { id: 's9',  name: 'Large Round Shield', round: true  },
+    { id: 's10', name: 'Leaf Kite',          round: false },
+    { id: 's11', name: 'Coffin Shield',      round: false },
+    { id: 's12', name: 'Fluted Heater',      round: false },
+    { id: 's13', name: 'Hexagonal Shield',   round: false },
+    { id: 's14', name: 'Teardrop Shield',    round: false },
+    { id: 's15', name: 'Spiked Buckler',     round: true  }
   ];
 
   // Uniform orc-matched head & helmet scale
@@ -1365,17 +1366,7 @@ if (typeof Peer === 'undefined') {
         const r = Math.floor(idx / cols), c = idx % cols;
         spriteParts['sword_' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
       }
-    } else if (sheetKey === 'shields1') {
-      const rowCounts = [4, 4, 3];
-      let idx = 1;
-      for (let r = 0; r < 3; r++) {
-        const cols = rowCounts[r];
-        const mx = cols === 3 ? 0.12 : 0;
-        const uw = 1 - mx * 2;
-        for (let c = 0; c < cols; c++) {
-          spriteParts['shield_s' + idx++] = makeCrop(mx + (c / cols) * uw, r / 3, uw / cols, 1 / 3);
-        }
-      }
+
     } else if (sheetKey === 'swordeffects') {
       const rows = 15, cols = 7, sx = 0.145, uw = 1 - sx;
       for (let r = 0; r < rows; r++) {
@@ -1434,10 +1425,13 @@ if (typeof Peer === 'undefined') {
         spriteParts[`legs_${s}_boot_bg`] = makeCrop(0.78, y0 + h * 0.48, 0.16, h * 0.52);
       }
     } else if (sheetKey === 'shields') {
-      spriteParts['shield_kite_inside'] = makeCrop(0, 0, 0.25, 1);
-      spriteParts['shield_buckler_inside'] = makeCrop(0.25, 0, 0.25, 1);
-      spriteParts['shield_kite'] = makeCrop(0.5, 0, 0.25, 1);
-      spriteParts['shield_buckler'] = makeCrop(0.75, 0, 0.25, 1);
+      const cols = 5, rows = 3;
+      for (let idx = 0; idx < 15; idx++) {
+        const r = Math.floor(idx / cols), c = idx % cols;
+        spriteParts['shield_s' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
+      }
+      spriteParts['shield_kite'] = spriteParts['shield_s1'];
+      spriteParts['shield_buckler'] = spriteParts['shield_s4'];
     } else if (sheetKey === 'blood') {
       spriteParts['blood_puddle'] = makeCrop(0, 0, 1, 0.5);
       spriteParts['blood_splatter_1'] = makeCrop(0, 0.5, 0.33, 0.5);
@@ -1491,35 +1485,32 @@ if (typeof Peer === 'undefined') {
       }
       return { clean: true, count: 15 };
     }
-    if (sheetKey === 'shields1') {
-      // Slice in 3 horizontal row bands (4, 4, 3 shields) so all 11 shields always isolate cleanly
-      const rowCounts = [4, 4, 3];
-      const bandH = prep.H / 3;
-      let idx = 1;
-      for (let r = 0; r < 3; r++) {
-        const ry0 = Math.floor(r * bandH);
-        const rh = Math.min(prep.H - ry0, Math.ceil(bandH));
-        const expected = rowCounts[r];
-        let rowBlobs = extractBlobsFromRegion(prep, 0, ry0, prep.W, rh, 30);
-        if (rowBlobs.length >= expected) {
-          rowBlobs = [...rowBlobs].sort((a, b) => b.area - a.area).slice(0, expected).sort((a, b) => a.cx - b.cx);
-          rowBlobs.forEach(b => { spriteParts['shield_s' + (idx++)] = b.canvas; });
-        } else {
-          // Centered grid fallback for this row
-          const marginX = expected === 3 ? prep.W * 0.12 : 0;
-          const usableW = prep.W - marginX * 2;
-          const cellW = usableW / expected;
-          for (let c = 0; c < expected; c++) {
-            const x0 = Math.floor(marginX + c * cellW);
-            const w = Math.min(prep.W - x0, Math.ceil(cellW));
-            const cc = document.createElement('canvas'); cc.width = w; cc.height = rh;
-            const cctx = cc.getContext('2d', { willReadFrequently: true });
-            cctx.drawImage(prep.off, x0, ry0, w, rh, 0, 0, w, rh);
-            spriteParts['shield_s' + (idx++)] = trimWholeSheet({ off: cc, data: cctx.getImageData(0, 0, w, rh).data, W: w, H: rh });
-          }
-        }
+    if (sheetKey === 'shields') {
+      const allBlobs = extractBlobs(prep, 30);
+      if (allBlobs.length >= 15) {
+        const top15 = [...allBlobs].sort((a, b) => b.area - a.area).slice(0, 15);
+        top15.sort((a, b) => a.cy - b.cy);
+        const ordered = [];
+        for (let r = 0; r < 3; r++) ordered.push(...top15.slice(r * 5, (r + 1) * 5).sort((a, b) => a.cx - b.cx));
+        ordered.forEach((b, i) => { spriteParts['shield_s' + (i + 1)] = b.canvas; });
+        spriteParts['shield_kite'] = ordered[0].canvas;
+        spriteParts['shield_buckler'] = ordered[3].canvas;
+        return { clean: true, count: ordered.length };
       }
-      return { clean: true, count: idx - 1 };
+      const trimmedSheet = trimWholeSheet(prep);
+      const tW = trimmedSheet.width, tH = trimmedSheet.height, cellW = tW / 5, cellH = tH / 3;
+      for (let idx = 0; idx < 15; idx++) {
+        const r = Math.floor(idx / 5), c = idx % 5;
+        const x0 = Math.floor(c * cellW), y0 = Math.floor(r * cellH);
+        const w = Math.min(tW - x0, Math.ceil(cellW)), hPx = Math.min(tH - y0, Math.ceil(cellH));
+        const cc = document.createElement('canvas'); cc.width = w; cc.height = hPx;
+        const cctx = cc.getContext('2d', { willReadFrequently: true });
+        cctx.drawImage(trimmedSheet, x0, y0, w, hPx, 0, 0, w, hPx);
+        spriteParts['shield_s' + (idx + 1)] = trimWholeSheet({ off: cc, data: cctx.getImageData(0, 0, w, hPx).data, W: w, H: hPx });
+      }
+      spriteParts['shield_kite'] = spriteParts['shield_s1'];
+      spriteParts['shield_buckler'] = spriteParts['shield_s4'];
+      return { clean: true, count: 15 };
     }
     if (sheetKey === 'swordeffects') {
       // 15 rows (Q1..Q15) x 7 frames each, skipping the left text label column (~14.5%)
@@ -1641,12 +1632,7 @@ if (typeof Peer === 'undefined') {
       fallbackDirectSheet(sheetKey, img);
       return { clean: true, count: 0 };
     }
-    if (sheetKey === 'shields') {
-      blobs.sort((a, b) => a.cx - b.cx);
-      ['shield_kite_inside', 'shield_buckler_inside', 'shield_kite', 'shield_buckler'].forEach((k, i) => {
-        if (blobs[i]) spriteParts[k] = blobs[i].canvas;
-      });
-    } else if (sheetKey === 'blood') {
+    if (sheetKey === 'blood') {
       const sortedByArea = [...blobs].sort((a, b) => b.area - a.area);
       spriteParts['blood_puddle'] = sortedByArea[0].canvas;
       const rest = blobs.filter(b => b !== sortedByArea[0]).sort((a, b) => a.cx - b.cx);
@@ -1694,7 +1680,7 @@ if (typeof Peer === 'undefined') {
       `arms_${aId}_upper_arm_fg`, `arms_${aId}_forearm_fg`, `arms_${aId}_forearm_block_palm`,
       `legs_${lId}_hips`, `legs_${lId}_thigh_fg`, `legs_${lId}_shin_fg`, `legs_${lId}_boot_fg`,
       `legs_${lId}_thigh_bg`, `legs_${lId}_shin_bg`, `legs_${lId}_boot_bg`,
-      'sword', 'shield_kite_inside', 'shield_buckler_inside'
+      'sword', 'shield_s1', 'shield_s2'
     ].filter(k => spriteParts[k]);
     previewKeys.forEach(k => {
       const card = document.createElement('div'); card.className = 'slice-card';
@@ -2244,9 +2230,7 @@ if (typeof Peer === 'undefined') {
       const shMeta = SHIELD_ROSTER.find(s => s.id === shId);
       const isRound = shMeta ? shMeta.round : (shId === 'buckler');
       let shieldKey = 'shield_' + shId;
-      if (shId === 'kite') shieldKey = spriteParts['shield_kite_inside'] ? 'shield_kite_inside' : 'shield_kite';
-      else if (shId === 'buckler') shieldKey = spriteParts['shield_buckler_inside'] ? 'shield_buckler_inside' : 'shield_buckler';
-      else if (!spriteParts[shieldKey]) shieldKey = isRound ? 'shield_buckler' : 'shield_kite';
+      if (!spriteParts[shieldKey]) shieldKey = isRound ? (spriteParts['shield_s4'] ? 'shield_s4' : 'shield_buckler') : (spriteParts['shield_s1'] ? 'shield_s1' : 'shield_kite');
       const fitKey = isRound ? 'shield_buckler' : 'shield_kite';
       if (!isRound) drawPartWithFit(shieldKey, fitKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, pose.shieldAng, pose.shieldScaleX, 1);
       else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, pose.shieldAng, pose.shieldScaleX, 1);
@@ -2416,7 +2400,7 @@ if (typeof Peer === 'undefined') {
     hitApplied: false, slamLanded: false, exhausted: false, sprintLocked: false, invuln: 0,
     furyHitStep: 0, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
-    gear: { head: 'nosferatu', helmet: null, chest: 2, arms: 1, legs: 1, sword: 1, shield: 'kite', weight: 'medium' }
+    gear: { head: 'nosferatu', helmet: null, chest: 2, arms: 1, legs: 1, sword: 1, shield: 's1', weight: 'medium' }
   };
   player.y = groundY;
 
@@ -2425,7 +2409,7 @@ if (typeof Peer === 'undefined') {
     hp: 160, maxHp: 160, state: 'idle', stateTime: 0, gaitPhase: 0,
     aiTimer: 1.2, hitApplied: false, enabled: true, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
-    gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 'buckler', weight: 'medium' }
+    gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's2', weight: 'medium' }
   };
 
   const localHistory = [];
@@ -2438,7 +2422,7 @@ if (typeof Peer === 'undefined') {
     remote: {
       x: 2180, y: groundY, tx: 2180, ty: groundY, vx: 0, vy: 0,
       facing: -1, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0, exploded: false,
-      gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 'buckler', weight: 'medium' }
+      gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 's2', weight: 'medium' }
     }
   };
 
@@ -2590,7 +2574,7 @@ if (typeof Peer === 'undefined') {
 
       const shHeader = document.createElement('div');
       shHeader.className = 'inv-section-header';
-      shHeader.textContent = 'Shields (13)';
+      shHeader.textContent = 'Shields (15)';
       invGrid.appendChild(shHeader);
 
       const noShBtn = document.createElement('button');
@@ -2614,7 +2598,7 @@ if (typeof Peer === 'undefined') {
         btn.type = 'button';
         btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
         const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-        const src = spriteParts['shield_' + sh.id] || (sh.id === 'kite' ? spriteParts['shield_kite'] : spriteParts['shield_buckler']);
+        const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
         drawThumbnailToCanvas(c, src);
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
         const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
@@ -2803,7 +2787,7 @@ if (typeof Peer === 'undefined') {
     if (typeof s.state === 'string') r.state = s.state;
     if (typeof s.stateTime === 'number') r.stateTime = s.stateTime;
     if (typeof s.gaitPhase === 'number') r.gaitPhase = s.gaitPhase;
-    if (s.gear) r.gear = { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 'buckler', weight: 'medium', ...s.gear };
+    if (s.gear) r.gear = { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 's2', weight: 'medium', ...s.gear };
   }
 
   function handlePvpPacket(msg) {
