@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.14)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.16)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -858,7 +858,7 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.14-SHIELDS</span>
+  <span class="build-tag" id="buildTag">v3.16-BGM</span>
   <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
   <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
@@ -888,6 +888,8 @@
   <button class="btn" id="btnSpeed">Speed: 1.0x</button>
   <button class="btn" id="btnDebug">IK / Floor Debug</button>
   <button class="btn" id="btnInspector">Inspector &amp; Anims</button>
+  <button class="btn active" id="btnMusic">Music: ON</button>
+  <button class="btn active" id="btnSfx">SFX: ON</button>
   <button class="btn" id="btnNewCharacter">New Character</button>
 </div>
 
@@ -952,7 +954,215 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.14-SHIELDS';
+  const BUILD_VERSION = 'v3.16-BGM';
+
+  // =========================================================================
+  // 0. WEB AUDIO ENGINE — SIMON'S THEME-INSPIRED GOTHIC BGM & COMBAT SFX
+  // =========================================================================
+  const AUDIO = (() => {
+    let musicOn = true;
+    let sfxOn = true;
+    let bgmAudio = null;
+
+    const SFX_BASE = 'sfx/';
+    const sfxPool = Object.create(null);
+
+    const SFX_FILES = {
+      block: 'sfx_block.mp3',
+      explode: 'sfx_explode.mp3',
+      heal: 'sfx_heal.mp3',
+      heavy: 'sfx_heavy.mp3',
+      hit_heavy: 'sfx_hit_heavy.mp3',
+      hit_light: 'sfx_hit_light.mp3',
+      jump: 'sfx_jump.mp3',
+      light1: 'sfx_light1.mp3',
+      light2: 'sfx_light2.mp3',
+      light3: 'sfx_light3.mp3',
+      parry_success: 'sfx_parry_success.mp3',
+      roll: 'sfx_roll.mp3',
+      q1: 'sfx_q1_green_thrust.mp3',
+      q2: 'sfx_q2_red_lightning.mp3',
+      q3: 'sfx_q3_holy_laser.mp3',
+      q4: 'sfx_q4_fury_combo.mp3',
+      q5: 'sfx_q5_shockwave_cleave.mp3',
+      q6: 'sfx_q6_fire_blade.mp3',
+      q7: 'sfx_q7_boomerang.mp3',
+      q8: 'sfx_q8_ice_slash.mp3',
+      q9: 'sfx_q9_void_burst.mp3',
+      q10: 'sfx_q10_venom_burst.mp3',
+      q11: 'sfx_q11_cryo_nova.mp3',
+      q12: 'sfx_q12_blood_slash.mp3',
+      q13: 'sfx_q13_thunder_strike.mp3',
+      q14: 'sfx_q14_astral_nova.mp3',
+      q15: 'sfx_q15_eclipse_cataclysm.mp3'
+    };
+
+    function getTemplate(key) {
+      const file = SFX_FILES[key];
+      if (!file) return null;
+      if (!sfxPool[key]) {
+        const el = new Audio(SFX_BASE + file);
+        el.preload = 'auto';
+        sfxPool[key] = el;
+      }
+      return sfxPool[key];
+    }
+
+    function playMp3(key, volume = 0.9, rate = 1.0) {
+      if (!sfxOn) return;
+      const tpl = getTemplate(key);
+      if (!tpl) return;
+      try {
+        const node = tpl.cloneNode(true);
+        node.volume = Math.max(0, Math.min(1, volume));
+        node.playbackRate = rate;
+        const p = node.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
+    }
+
+    function ensureBgmAudio() {
+      if (!bgmAudio) {
+        bgmAudio = new Audio('Siege_of_the_Iron_Saint.mp3');
+        bgmAudio.loop = true;
+        bgmAudio.volume = 0.45;
+        bgmAudio.preload = 'auto';
+      }
+      return bgmAudio;
+    }
+
+    function startBgm() {
+      const a = ensureBgmAudio();
+      if (!musicOn) return;
+      a.play().catch(() => {});
+    }
+
+    function unlock() {
+      Object.keys(SFX_FILES).forEach(k => getTemplate(k));
+      if (musicOn) startBgm();
+    }
+
+    function setMusic(on) {
+      musicOn = on;
+      const a = ensureBgmAudio();
+      if (musicOn) a.play().catch(() => {});
+      else a.pause();
+      return musicOn;
+    }
+
+    function setSfx(on) {
+      sfxOn = on;
+      return sfxOn;
+    }
+
+    function playAttack(kind) {
+      if (!sfxOn) return;
+      switch (kind) {
+        case 'light1':
+          playMp3('light1', 0.92, 1.0);
+          break;
+        case 'light2':
+          playMp3('light2', 0.92, 1.0);
+          break;
+        case 'light3':
+        case 'sprint_attack':
+        case 'crouch_light':
+        case 'jump_light':
+          playMp3('light3', 0.95, kind === 'sprint_attack' ? 1.08 : 1.0);
+          break;
+        case 'heavy':
+        case 'crouch_heavy':
+        case 'jump_heavy':
+        case 'sprint_heavy':
+        case 'special':
+        case 'enemy_swing':
+          playMp3('heavy', 0.96, kind === 'sprint_heavy' ? 1.06 : 1.0);
+          break;
+        case 'jump_heavy_land':
+        case 'quake_slam_land':
+          playMp3('hit_heavy', 0.95, 0.92);
+          break;
+        case 'lava_explode':
+          playMp3('q10', 0.90, 0.94);
+          break;
+        case 'fury_slice':
+          playMp3('light1', 0.85, 1.05 + Math.random() * 0.14);
+          break;
+        case 'vine_stab':
+          playMp3('light3', 0.88, 0.95);
+          break;
+        case 'vine_erupt':
+          playMp3('q10', 0.90, 1.05);
+          break;
+        case 'roll':
+          playMp3('roll', 0.92, 0.97 + Math.random() * 0.06);
+          break;
+        case 'jump':
+          playMp3('jump', 0.92, 0.98 + Math.random() * 0.04);
+          break;
+        case 'parry':
+          playMp3('block', 0.85, 1.22);
+          break;
+        case 'parry_success':
+          playMp3('parry_success', 1.0, 1.0);
+          break;
+        case 'block':
+          playMp3('block', 0.95, 1.0);
+          break;
+        case 'heal':
+          playMp3('heal', 0.95, 1.0);
+          break;
+        case 'death':
+          playMp3('hit_heavy', 0.95, 0.78);
+          break;
+        case 'explode':
+          playMp3('explode', 1.0, 1.0);
+          break;
+      }
+    }
+
+    function playUnique(sw) {
+      if (!sfxOn) return;
+      const map = {
+        0: 'q1',
+        1: 'q1',
+        2: 'q2',
+        3: 'q3',
+        4: 'q4',
+        5: 'q5',
+        6: 'q6',
+        7: 'q7',
+        8: 'q8',
+        9: 'q12',
+        10: 'q9',
+        11: 'q11',
+        12: 'q10',
+        13: 'q14',
+        14: 'q6',
+        15: 'q13'
+      };
+      const key = map[sw];
+      if (key) playMp3(key, 0.98, 1.0);
+    }
+
+    function playHit(hitKind = 'light1', opts = {}) {
+      if (!sfxOn) return;
+      const heavyKinds = new Set([
+        'heavy', 'crouch_heavy', 'jump_heavy', 'sprint_heavy',
+        'wave', 'quake', 'stalagmite', 'lava', 'laser'
+      ]);
+      if (heavyKinds.has(hitKind)) {
+        playMp3('hit_heavy', 0.98, 1.0);
+      } else {
+        playMp3('hit_light', 0.95, hitKind === 'fury' ? (0.98 + (opts.step || 1) * 0.05) : 1.0);
+      }
+      if (opts.redLightning) playMp3('q2', 0.55, 1.15);
+      if (opts.fire) playMp3('q6', 0.50, 1.12);
+    }
+
+    return { unlock, startBgm, setMusic, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn };
+  })();
+
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
@@ -2808,15 +3018,15 @@ if (typeof Peer === 'undefined') {
         const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
         const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
         if (player.state === 'parry') {
-          hitstop = 0.10; shake = 8; spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260);
+          AUDIO.playAttack('parry_success'); hitstop = 0.10; shake = 8; spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260);
           sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'parried' } });
         } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== pvp.remote.facing) {
           player.stamina = Math.max(0, player.stamina - Math.round(dmg * 0.8)); player.vx = pvp.remote.facing * 120;
-          hitstop = 0.04; shake = 4; spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 14, 180);
+          AUDIO.playAttack('block'); hitstop = 0.04; shake = 4; spawnParticles(player.x + player.facing * 36, player.y - 115, '#a8c8ff', 14, 180);
         } else {
           player.hp = Math.max(0, player.hp - dmg);
           if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, pvp.remote.facing); if (exp) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'exploded', dir: pvp.remote.facing } }); }
-          else { startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; spawnParticles(player.x, player.y - 100, '#c92a2a', ev.heavy ? 22 : 12, 200); }
+          else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; spawnParticles(player.x, player.y - 100, '#c92a2a', ev.heavy ? 22 : 12, 200); }
         }
       } else if (ev.kind === 'parried') {
         startAction(player, 'hurt_heavy'); player.vx = -player.facing * 200; hitstop = 0.08; shake = 7; spawnParticles(player.x + player.facing * 45, player.y - 115, '#ffd466', 18, 220);
@@ -2945,7 +3155,7 @@ if (typeof Peer === 'undefined') {
     if (explode) {
       explodeCharacter(player, blastDir);
     } else {
-      hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
+      AUDIO.playAttack('death'); hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
     }
     deathOverlay.classList.add('show');
     if (pvp.conn?.open) sendPvpPacket(buildStatePacket());
@@ -3062,6 +3272,7 @@ if (typeof Peer === 'undefined') {
       });
     });
 
+    AUDIO.playAttack('explode');
     spawnBloodBurst(cx, cy, dir, 120);
     hitstop = Math.max(hitstop, 0.11);
     shake = Math.max(shake, 22);
@@ -3151,28 +3362,28 @@ if (typeof Peer === 'undefined') {
 
   function triggerRoll() {
     if (player.state === 'death' || !player.onGround || ['roll', 'hurt_heavy', 'heal'].includes(player.state) || !canSpendStamina(18)) return;
-    player.stamina -= 18; startAction(player, 'roll');
+    player.stamina -= 18; startAction(player, 'roll'); AUDIO.playAttack('roll');
     const dir = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : player.facing;
     player.facing = dir; player.vx = dir * ({ light: 410, medium: 335, heavy: 245 }[player.gear.weight]);
   }
   function triggerLightAttack() {
     if (player.state === 'death') return;
-    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(14)) { player.stamina -= 14; startAction(player, 'jump_light'); } return; }
+    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(14)) { player.stamina -= 14; startAction(player, 'jump_light'); AUDIO.playAttack('jump_light'); } return; }
     if (player.state === 'light1' || player.state === 'light2') { if (player.stateTime > 0.16) player.comboQueued = true; return; }
     if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) || !canSpendStamina(14)) return;
     player.stamina -= 14;
-    if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) startAction(player, 'sprint_heavy');
-    else if (player.state === 'crouch' || isCrouchingInput()) startAction(player, 'crouch_light');
-    else startAction(player, 'light1');
+    if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) { startAction(player, 'sprint_heavy'); AUDIO.playAttack('sprint_heavy'); }
+    else if (player.state === 'crouch' || isCrouchingInput()) { startAction(player, 'crouch_light'); AUDIO.playAttack('crouch_light'); }
+    else { startAction(player, 'light1'); AUDIO.playAttack('light1'); }
   }
   function triggerHeavyAttack() {
     if (player.state === 'death') return;
-    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) { player.stamina -= 24; startAction(player, 'jump_heavy'); } return; }
+    if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) { player.stamina -= 24; startAction(player, 'jump_heavy'); AUDIO.playAttack('jump_heavy'); } return; }
     if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) || !canSpendStamina(24)) return;
     player.stamina -= 24;
-    if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) startAction(player, 'sprint_attack');
-    else if (player.state === 'crouch' || isCrouchingInput()) startAction(player, 'crouch_heavy');
-    else startAction(player, 'heavy');
+    if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) { startAction(player, 'sprint_attack'); AUDIO.playAttack('sprint_attack'); }
+    else if (player.state === 'crouch' || isCrouchingInput()) { startAction(player, 'crouch_heavy'); AUDIO.playAttack('crouch_heavy'); }
+    else { startAction(player, 'heavy'); AUDIO.playAttack('heavy'); }
   }
   const projectiles = [];
   const allies = [];
@@ -3192,22 +3403,29 @@ if (typeof Peer === 'undefined') {
 
   function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     let finalDmg = dmg;
-    if (player.buffs.redLightning > 0) finalDmg += 10;
-    if (player.buffs.fire > 0) finalDmg += 10;
+    const hadRed = player.buffs.redLightning > 0;
+    const hadFire = player.buffs.fire > 0;
+    let wasCrit = false;
+    if (hadRed) finalDmg += 10;
+    if (hadFire) finalDmg += 10;
     if (player.buffs.invisible > 0) {
       finalDmg = Math.round(finalDmg * 2);
       player.buffs.invisible = 0;
+      wasCrit = true;
       spawnParticles(player.x, player.y - 90, '#c084fc', 24, 220);
     }
+    const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
     if (hasPvpConn) {
       if (pvp.remote.hp <= 0) return;
-      sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0 } });
+      AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+      sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1') } });
       spawnParticles(pvp.remote.x, pvp.remote.y - 100, opts.color || '#ffd466', 14, 180);
       if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65));
       return;
     }
     if (!enemy.enabled || enemy.state === 'death') return;
+    AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
     enemy.hp = Math.max(0, enemy.hp - finalDmg);
     if (opts.lifesteal) {
       player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.7));
@@ -3224,7 +3442,7 @@ if (typeof Peer === 'undefined') {
       if (heavy || opts.special) {
         explodeCharacter(enemy, player.facing);
       } else {
-        hitstop = 0.09; shake = 14;
+        AUDIO.playAttack('death'); hitstop = 0.09; shake = 14;
         spawnParticles(enemy.x, enemy.y - 100, '#a81414', 32, 260);
       }
     } else {
@@ -3245,6 +3463,7 @@ if (typeof Peer === 'undefined') {
     if (!canSpendStamina(28)) return;
     const sw = player.gear.sword || 0;
     player.stamina -= 28;
+    if (!(sw === 7 && activeBoomerang)) AUDIO.playUnique(sw);
 
     // Sword 1 (or 0): Thrusting strike with green sparks
     if (sw === 0 || sw === 1) {
@@ -3389,7 +3608,7 @@ if (typeof Peer === 'undefined') {
         const ahead = Math.sign(target.x - activeLaser.x) === activeLaser.dir;
         if (ahead && Math.abs(target.y - 95 - activeLaser.y) < 95) {
           activeLaser.hit = true;
-          applyDamageToOpponent(34, true, hasPvpConn, { color: '#ffe066', special: true });
+          applyDamageToOpponent(34, true, hasPvpConn, { color: '#ffe066', special: true, hitKind: 'laser' });
         }
       }
       if (activeLaser.life <= 0) activeLaser = null;
@@ -3406,7 +3625,7 @@ if (typeof Peer === 'undefined') {
         if (b.age > 0.45 || b.x < 60 || b.x > W - 60) b.returning = true;
         if (!b.hitOut && target && target.hp > 0 && Math.hypot(b.x - target.x, b.y - (target.y - 90)) < 68) {
           b.hitOut = true;
-          applyDamageToOpponent(22, false, hasPvpConn, { color: '#ffd466', special: true });
+          applyDamageToOpponent(22, false, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: false });
         }
       } else {
         const tx = player.x, ty = player.y - 105;
@@ -3416,7 +3635,7 @@ if (typeof Peer === 'undefined') {
         b.x += b.vx * dt; b.y += b.vy * dt;
         if (!b.hitBack && target && target.hp > 0 && Math.hypot(b.x - target.x, b.y - (target.y - 90)) < 68) {
           b.hitBack = true;
-          applyDamageToOpponent(22, true, hasPvpConn, { color: '#ffd466', special: true });
+          applyDamageToOpponent(22, true, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: true });
         }
         if (dist < 42 || b.age > 2.2) activeBoomerang = null;
       }
@@ -3431,10 +3650,11 @@ if (typeof Peer === 'undefined') {
 
       if (p.kind === 'lava' && p.y >= groundY) {
         shake = Math.max(shake, 8);
+        AUDIO.playAttack('lava_explode');
         spawnVfx(14, p.x, groundY - 62, player.facing, 0.45, 165, 155, false, 0, 0, 4, 6);
         spawnParticles(p.x, groundY - 6, '#ff5500', 26, 250);
         if (target && target.hp > 0 && Math.abs(p.x - target.x) < 96) {
-          applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true });
+          applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true, hitKind: 'lava' });
         }
         projectiles.splice(i, 1); continue;
       }
@@ -3448,7 +3668,8 @@ if (typeof Peer === 'undefined') {
             color: p.color,
             vine: p.kind === 'vine',
             chill: p.kind === 'ice',
-            special: true
+            special: true,
+            hitKind: p.kind
           });
           if (p.kind !== 'stalagmite') { projectiles.splice(i, 1); continue; }
         }
@@ -3462,7 +3683,7 @@ if (typeof Peer === 'undefined') {
       q.radius += 520 * dt;
       if (!q.hit && target && target.hp > 0 && Math.abs(target.x - q.x) <= q.radius && target.y >= groundY - 45) {
         q.hit = true;
-        applyDamageToOpponent(46, true, hasPvpConn, { color: '#e0a96d', special: true });
+        applyDamageToOpponent(46, true, hasPvpConn, { color: '#e0a96d', special: true, hitKind: 'quake' });
       }
       if (q.life <= 0) quakeWaves.splice(i, 1);
     }
@@ -3479,7 +3700,7 @@ if (typeof Peer === 'undefined') {
         else if (a.attackCd <= 0) {
           a.attackCd = 1.15;
           a.swingTimer = 0.28;
-          applyDamageToOpponent(14, false, hasPvpConn, { color: '#d8f5a2', special: true });
+          applyDamageToOpponent(14, false, hasPvpConn, { color: '#d8f5a2', special: true, hitKind: 'skeleton' });
         }
       }
       if (a.life <= 0) {
@@ -3664,8 +3885,8 @@ if (typeof Peer === 'undefined') {
       ctx.restore();
     });
   }
-  function triggerParry() { if (player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); } }
-  function triggerHeal() { if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); } }
+  function triggerParry() { if (player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); AUDIO.playAttack('parry'); } }
+  function triggerHeal() { if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); AUDIO.playAttack('heal'); } }
 
   window.addEventListener('keydown', e => {
     if (document.activeElement === pvpCodeInput) return;
@@ -3692,13 +3913,13 @@ if (typeof Peer === 'undefined') {
     else if (e.code === 'KeyE') triggerHeal();
     else if (e.code === 'KeyJ') triggerLightAttack();
     else if (e.code === 'KeyK') triggerHeavyAttack();
-    else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) { player.vy = -560; player.onGround = false; player.state = 'jump'; }
+    else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) { player.vy = -560; player.onGround = false; player.state = 'jump'; AUDIO.playAttack('jump'); }
     else if (e.code === 'Digit1') { startAction(player, 'hurt_light'); spawnParticles(player.x, player.y - 100, '#c92a2a', 10); }
     else if (e.code === 'Digit2') { startAction(player, 'hurt_heavy'); player.vx = -player.facing * 220; shake = 8; }
     else if (e.code === 'Digit3') killPlayer();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-  canvas.addEventListener('mousedown', e => { if (isModalBlockingInput() || inspectAnim || player.state === 'death') return; if (e.button === 0) triggerLightAttack(); else if (e.button === 2) triggerHeavyAttack(); });
+  canvas.addEventListener('mousedown', e => { if (isModalBlockingInput() || inspectAnim || player.state === 'death') return; AUDIO.unlock(); if (e.button === 0) triggerLightAttack(); else if (e.button === 2) triggerHeavyAttack(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
@@ -3743,6 +3964,7 @@ if (typeof Peer === 'undefined') {
         player.vineSpawned = true;
         const stabX = player.x + player.facing * 52;
         shake = Math.max(shake, 7);
+        AUDIO.playAttack('vine_erupt');
         spawnParticles(stabX, groundY - 6, '#37b24d', 18, 200);
         projectiles.push({
           kind: 'vine', x: stabX, y: groundY - 26,
@@ -3750,8 +3972,8 @@ if (typeof Peer === 'undefined') {
         });
       }
       if (player.comboQueued && u > 0.60 && !player.exhausted) {
-        if (player.state === 'light1' && player.stamina >= 14) { player.stamina -= 14; startAction(player, 'light2'); return; }
-        if (player.state === 'light2' && player.stamina >= 16) { player.stamina -= 16; startAction(player, 'light3'); return; }
+        if (player.state === 'light1' && player.stamina >= 14) { player.stamina -= 14; startAction(player, 'light2'); AUDIO.playAttack('light2'); return; }
+        if (player.state === 'light2' && player.stamina >= 16) { player.stamina -= 16; startAction(player, 'light3'); AUDIO.playAttack('light3'); return; }
       }
       if (player.stateTime >= a.dur) { player.state = !player.onGround ? 'jump' : (isCrouchingInput() ? 'crouch' : 'idle'); player.stateTime = 0; }
     } else if (player.state === 'roll') { player.invuln = 0.05; player.vx *= Math.pow(0.28, dt); if (player.stateTime >= getRollDuration(player.gear.weight)) { player.state = 'idle'; player.stateTime = 0; } }
@@ -3766,12 +3988,14 @@ if (typeof Peer === 'undefined') {
       if (player.y >= groundY) {
         const wasJumpHeavy = player.state === 'jump_heavy'; player.y = groundY; player.vy = 0; player.onGround = true;
         if (wasJumpHeavy) {
+          if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
           player.slamLanded = true; player.vx = player.facing * 90;
           if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
           shake = Math.max(shake, 16);
           if (player.specialTag === 'quake_slam') {
             player.specialTag = null;
             shake = 24;
+            AUDIO.playAttack('quake_slam_land');
             quakeWaves.push({ x: player.x, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
             spawnVfx(8, player.x, groundY - 68, player.facing, 0.62, 260, 170);
             spawnParticles(player.x, groundY - 6, '#d4a373', 36, 320);
@@ -3787,7 +4011,7 @@ if (typeof Peer === 'undefined') {
     if (enemy.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY; if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; enemy.exploded = false; } return; }
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) { enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt); if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; } }
     else if (player.state === 'death' || isModalBlockingInput()) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
-    else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 48 : 102; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
+    else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 48 : 102; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); AUDIO.playAttack('enemy_swing'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
     if (!enemy.onGround || enemy.vy < 0) { enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt; if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; } } else enemy.y = groundY;
   }
@@ -3800,7 +4024,7 @@ if (typeof Peer === 'undefined') {
         player.furyHitStep++;
         const t = getOpponentTarget(hasPvpConn);
         if (t && t.hp > 0 && Math.abs(player.x - t.x) < 175 && Math.sign(t.x - player.x) === player.facing) {
-          applyDamageToOpponent(11, player.furyHitStep === 5, hasPvpConn, { color: '#ffd466', special: true });
+          applyDamageToOpponent(11, player.furyHitStep === 5, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'fury', step: player.furyHitStep });
         }
       }
     } else if (pPose.hitbox && !player.hitApplied) {
@@ -3818,7 +4042,8 @@ if (typeof Peer === 'undefined') {
           lifesteal: isVamp,
           special: isGreen || isVamp || player.state === 'special',
           kbMult: isHighKb ? 3 : 1,
-          kbUp
+          kbUp,
+          hitKind: isGreen ? 'green_thrust' : (isVamp ? 'vampire' : player.state)
         });
       }
     }
@@ -3826,9 +4051,9 @@ if (typeof Peer === 'undefined') {
     if (!enemy.enabled || isModalBlockingInput()) return; const dist = Math.abs(player.x - enemy.x);
     if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
       enemy.hitApplied = true; if (player.invuln > 0) return;
-      if (player.state === 'parry') { hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
-      else if (player.state === 'block' && player.facing !== enemy.facing) player.stamina = Math.max(0, player.stamina - 22);
-      else { player.hp = Math.max(0, player.hp - 20); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_light'); shake = 5; } }
+      if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
+      else if (player.state === 'block' && player.facing !== enemy.facing) { player.stamina = Math.max(0, player.stamina - 22); AUDIO.playAttack('block'); }
+      else { player.hp = Math.max(0, player.hp - 20); AUDIO.playHit('light1'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_light'); shake = 5; } }
     }
   }
 
@@ -3904,12 +4129,24 @@ if (typeof Peer === 'undefined') {
     syncHeadButtonLabel();
   });
   document.getElementById('btnMenuStart').addEventListener('click', () => {
+    AUDIO.unlock();
     mainMenuEl.classList.add('hidden');
   });
   document.getElementById('btnMenuCreate').addEventListener('click', () => {
+    AUDIO.unlock();
     mainMenuEl.classList.add('hidden');
     renderCharacterCreationGrid();
     document.getElementById('charCreateModal').classList.remove('hidden');
+  });
+  document.getElementById('btnMusic').addEventListener('click', e => {
+    const on = AUDIO.setMusic(!AUDIO.isMusicOn());
+    e.target.textContent = 'Music: ' + (on ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', on);
+  });
+  document.getElementById('btnSfx').addEventListener('click', e => {
+    const on = AUDIO.setSfx(!AUDIO.isSfxOn());
+    e.target.textContent = 'SFX: ' + (on ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', on);
   });
   document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     document.getElementById('charCreateModal').classList.add('hidden');
