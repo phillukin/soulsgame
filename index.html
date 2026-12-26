@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 13 Shields + P2P (v3.12)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 13 Shields + P2P (v3.13)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -644,13 +644,163 @@
   .inv-item-tag.light { color: #8ce99a; background: rgba(34, 82, 46, 0.45); }
   .inv-item-tag.medium { color: #ffd166; background: rgba(94, 70, 20, 0.45); }
   .inv-item-tag.heavy { color: #ff8787; background: rgba(102, 28, 28, 0.45); }
+
+  /* Loading Screen */
+  .loading-screen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, #191622 0%, #0b0c10 72%, #060609 100%);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    transition: opacity 0.45s ease;
+  }
+  .loading-screen.fade-out { opacity: 0; pointer-events: none; }
+  .loading-screen.hidden { display: none; }
+  .loading-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(28px, 4.5vw, 48px);
+    letter-spacing: 8px;
+    color: #e8cfa6;
+    text-shadow: 0 0 28px rgba(212, 163, 89, 0.35), 0 4px 14px #000;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .loading-sub {
+    font-size: 12px;
+    letter-spacing: 2.5px;
+    color: #9e8f7b;
+    text-transform: uppercase;
+  }
+  .loading-bar-outer {
+    width: min(460px, 84vw);
+    height: 14px;
+    background: rgba(14, 14, 20, 0.92);
+    border: 1px solid #5c5042;
+    border-radius: 3px;
+    padding: 2px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+  }
+  .loading-bar-inner {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #7a1c1c, #c95c39, #e5b567);
+    border-radius: 2px;
+    transition: width 0.14s ease-out;
+    box-shadow: 0 0 12px rgba(229, 181, 103, 0.45);
+  }
+  .loading-meta {
+    font-family: monospace;
+    font-size: 12px;
+    color: #cfc3b0;
+    letter-spacing: 0.6px;
+  }
+
+  /* Main Menu */
+  .main-menu {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(12, 12, 18, 0.42) 0%, rgba(8, 8, 12, 0.86) 100%);
+    backdrop-filter: blur(2px);
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    padding: 24px;
+    transition: opacity 0.35s ease;
+  }
+  .main-menu.hidden { display: none; }
+  .menu-title-wrap {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .menu-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(36px, 6vw, 68px);
+    letter-spacing: 10px;
+    color: #e8cfa6;
+    text-shadow: 0 0 32px rgba(201, 92, 57, 0.45), 0 6px 18px #000;
+    font-weight: normal;
+    text-transform: uppercase;
+  }
+  .menu-tagline {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: #bfb2a0;
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px #000;
+  }
+  .menu-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(280px, 80vw);
+  }
+  .menu-btn {
+    background: rgba(20, 18, 24, 0.9);
+    color: #f0dfc4;
+    border: 1px solid #6b5a46;
+    padding: 13px 22px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 16px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.16s, border-color 0.16s, transform 0.14s, box-shadow 0.16s;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  }
+  .menu-btn:hover {
+    background: rgba(54, 34, 26, 0.96);
+    border-color: #e5b567;
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(201, 92, 57, 0.28);
+  }
+  .menu-btn.primary {
+    background: linear-gradient(180deg, rgba(96, 34, 28, 0.94), rgba(62, 20, 18, 0.96));
+    border-color: #d4884a;
+    color: #fff3dc;
+  }
+  .menu-btn.primary:hover {
+    background: linear-gradient(180deg, rgba(126, 44, 34, 0.98), rgba(84, 26, 22, 0.98));
+    border-color: #ffd166;
+  }
 </style>
 </head>
 <body>
 
 <canvas id="game"></canvas>
 
-<div class="char-create-backdrop" id="charCreateModal">
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-title">ASHEN DUEL</div>
+  <div class="loading-sub">Forging Arena &amp; Armory</div>
+  <div class="loading-bar-outer">
+    <div class="loading-bar-inner" id="loadingBarFill"></div>
+  </div>
+  <div class="loading-meta" id="loadingMeta">Loading assets... 0% (0 / 22)</div>
+</div>
+
+<div class="main-menu hidden" id="mainMenu">
+  <div class="menu-title-wrap">
+    <h1 class="menu-title">ASHEN DUEL</h1>
+    <div class="menu-tagline">2D Soulslike 1v1 Arena</div>
+  </div>
+  <div class="menu-actions">
+    <button class="menu-btn primary" id="btnMenuStart">Start</button>
+    <button class="menu-btn" id="btnMenuCreate">Character Creation</button>
+  </div>
+</div>
+
+<div class="char-create-backdrop hidden" id="charCreateModal">
   <div class="char-create-modal">
     <div class="char-create-header">
       <h2>CHARACTER CREATION</h2>
@@ -708,7 +858,7 @@
 </div>
 
 <div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.12-ARENA</span>
+  <span class="build-tag" id="buildTag">v3.13-MENU</span>
   <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
   <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
   <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
@@ -802,7 +952,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.12-ARENA';
+  const BUILD_VERSION = 'v3.13-MENU';
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
@@ -932,15 +1082,21 @@ if (typeof Peer === 'undefined') {
   const sourceSheetImgs = {};
   const arenaLayers = { fg: null, bg: null, fgReady: false, bgReady: false };
 
-  function loadArenaLayers() {
+  const loadingScreenEl = document.getElementById('loadingScreen');
+  const loadingBarFillEl = document.getElementById('loadingBarFill');
+  const loadingMetaEl = document.getElementById('loadingMeta');
+  const mainMenuEl = document.getElementById('mainMenu');
+  let initialLoadDone = false;
+
+  function loadArenaLayers(onItemSettled) {
     const bgImg = new Image();
-    bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; };
-    bgImg.onerror = () => { arenaLayers.bgReady = false; };
+    bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; if (onItemSettled) onItemSettled('1-1.webp'); };
+    bgImg.onerror = () => { arenaLayers.bgReady = false; if (onItemSettled) onItemSettled('1-1.webp'); };
     bgImg.src = `1-1.webp?t=${Date.now()}`;
 
     const fgImg = new Image();
-    fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; };
-    fgImg.onerror = () => { arenaLayers.fgReady = false; };
+    fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; if (onItemSettled) onItemSettled('1-0.webp'); };
+    fgImg.onerror = () => { arenaLayers.fgReady = false; if (onItemSettled) onItemSettled('1-0.webp'); };
     fgImg.src = `1-0.webp?t=${Date.now()}`;
   }
   let bgTolerance = 42;
@@ -1550,23 +1706,47 @@ if (typeof Peer === 'undefined') {
   }
 
   function autoLoadAll() {
-    loadArenaLayers();
     const missing = [];
-    let pending = Object.keys(SHEET_FILES).length;
-    Object.entries(SHEET_FILES).forEach(([sheetKey, fileName]) => {
+    const sheetEntries = Object.entries(SHEET_FILES);
+    const totalAssets = sheetEntries.length + 2;
+    let settledAssets = 0;
+    let pendingSheets = sheetEntries.length;
+
+    const onAssetSettled = (label) => {
+      settledAssets++;
+      const pct = Math.min(100, Math.round((settledAssets / totalAssets) * 100));
+      if (loadingBarFillEl) loadingBarFillEl.style.width = pct + '%';
+      if (loadingMetaEl) loadingMetaEl.textContent = `Loaded ${label} — ${pct}% (${settledAssets} / ${totalAssets})`;
+      if (!initialLoadDone && settledAssets >= totalAssets) {
+        initialLoadDone = true;
+        if (loadingMetaEl) loadingMetaEl.textContent = `Ready — 100% (${totalAssets} / ${totalAssets})`;
+        setTimeout(() => {
+          if (loadingScreenEl) {
+            loadingScreenEl.classList.add('fade-out');
+            setTimeout(() => loadingScreenEl.classList.add('hidden'), 450);
+          }
+          if (mainMenuEl) mainMenuEl.classList.remove('hidden');
+        }, 250);
+      }
+    };
+
+    loadArenaLayers(onAssetSettled);
+    sheetEntries.forEach(([sheetKey, fileName]) => {
       const img = new Image();
       img.onload = () => {
         processSheet(sheetKey, img);
-        if (--pending === 0 && missing.length > 0) {
+        if (--pendingSheets === 0 && missing.length > 0) {
           showStatus(`Missing sheets (${missing.length}): ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
         }
+        onAssetSettled(fileName);
       };
       img.onerror = () => {
         missing.push(fileName);
         spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`;
-        if (--pending === 0) {
+        if (--pendingSheets === 0) {
           showStatus(`Could not auto-load: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
         }
+        onAssetSettled(fileName);
       };
       img.src = `${fileName}?t=${Date.now()}`;
     });
@@ -2774,7 +2954,7 @@ if (typeof Peer === 'undefined') {
   };
   const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
   const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
-  const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden');
+  const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden') || !loadingScreenEl.classList.contains('hidden') || !mainMenuEl.classList.contains('hidden');
 
   function killPlayer(explode = false, blastDir = 1) {
     if (player.state === 'death') return; player.hp = 0; startAction(player, 'death'); player.vx = -player.facing * 120;
@@ -3506,7 +3686,7 @@ if (typeof Peer === 'undefined') {
   window.addEventListener('keydown', e => {
     if (document.activeElement === pvpCodeInput) return;
     if (e.code === 'KeyI' && !e.repeat) {
-      if (document.getElementById('charCreateModal').classList.contains('hidden')) {
+      if (document.getElementById('charCreateModal').classList.contains('hidden') && loadingScreenEl.classList.contains('hidden') && mainMenuEl.classList.contains('hidden')) {
         e.preventDefault();
         setInventoryOpen(!inventoryOpen);
       }
@@ -3622,7 +3802,7 @@ if (typeof Peer === 'undefined') {
     if (!enemy.enabled) return; enemy.stateTime += dt; const dx = player.x - enemy.x, dist = Math.abs(dx);
     if (enemy.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY; if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; enemy.exploded = false; } return; }
     if (['hurt_light', 'hurt_heavy', 'light1'].includes(enemy.state)) { enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt); if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; } }
-    else if (player.state === 'death' || inventoryOpen) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
+    else if (player.state === 'death' || isModalBlockingInput()) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
     else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 48 : 102; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 107) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
     enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
     if (!enemy.onGround || enemy.vy < 0) { enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt; if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; } } else enemy.y = groundY;
@@ -3659,7 +3839,7 @@ if (typeof Peer === 'undefined') {
       }
     }
     if (hasPvpConn) return;
-    if (!enemy.enabled || inventoryOpen) return; const dist = Math.abs(player.x - enemy.x);
+    if (!enemy.enabled || isModalBlockingInput()) return; const dist = Math.abs(player.x - enemy.x);
     if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
       enemy.hitApplied = true; if (player.invuln > 0) return;
       if (player.state === 'parry') { hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
@@ -3738,6 +3918,14 @@ if (typeof Peer === 'undefined') {
     const next = HEAD_ROSTER[(idx + 1) % HEAD_ROSTER.length];
     player.gear.head = next.id;
     syncHeadButtonLabel();
+  });
+  document.getElementById('btnMenuStart').addEventListener('click', () => {
+    mainMenuEl.classList.add('hidden');
+  });
+  document.getElementById('btnMenuCreate').addEventListener('click', () => {
+    mainMenuEl.classList.add('hidden');
+    renderCharacterCreationGrid();
+    document.getElementById('charCreateModal').classList.remove('hidden');
   });
   document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     document.getElementById('charCreateModal').classList.add('hidden');
