@@ -26,6 +26,28 @@
     min-height: 100svh;
     touch-action: none;
   }
+  .inv-modal canvas,
+  .inv-item canvas,
+  .slice-card canvas,
+  .head-option canvas {
+    width: 72px !important;
+    height: 72px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: 72px !important;
+    flex: 0 0 auto !important;
+    object-fit: contain !important;
+  }
+  .slice-card canvas {
+    width: 100% !important;
+    height: 48px !important;
+    max-height: 48px !important;
+  }
+  .head-option canvas {
+    width: 64px !important;
+    height: 64px !important;
+    max-height: 64px !important;
+  }
   .hud-top-left {
     position: fixed;
     top: max(18px, env(safe-area-inset-top));
@@ -3411,7 +3433,7 @@ if (typeof Peer === 'undefined') {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-        const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
         const src = spriteParts['sword_' + sw.id] || spriteParts['sword'];
         drawThumbnailToCanvas(c, src);
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
@@ -3454,7 +3476,7 @@ if (typeof Peer === 'undefined') {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-        const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
         const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
         drawThumbnailToCanvas(c, src);
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
@@ -3475,7 +3497,7 @@ if (typeof Peer === 'undefined') {
       const noneBtn = document.createElement('button');
       noneBtn.type = 'button';
       noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
       drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
@@ -3493,7 +3515,7 @@ if (typeof Peer === 'undefined') {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
 
       if (activeInvTab === 'helmet') {
         drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
