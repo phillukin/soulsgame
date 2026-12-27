@@ -336,7 +336,28 @@
     z-index: 18;
     background: radial-gradient(circle, rgba(0,0,0,0.15) 20%, rgba(0,0,0,0.72) 100%);
   }
-  .death-overlay.show { opacity: 1; }
+  .death-overlay.show { pointer-events: auto; }
+  .death-respawn-btn {
+    margin-top: 16px;
+    padding: 12px 28px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 16px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #f5e6c8;
+    background: rgba(96, 24, 22, 0.94);
+    border: 1px solid #d4884a;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.8);
+    touch-action: manipulation;
+  }
+  .death-respawn-btn:hover, .death-respawn-btn:active {
+    background: rgba(138, 34, 30, 0.98);
+    border-color: #ffd166;
+    color: #fff;
+  }
+  .death-overlay.show { opacity: 1; pointer-events: auto; }
   .death-banner {
     width: 100%;
     padding: 26px 0;
@@ -1026,6 +1047,27 @@
   }
   body.mobile-mode .net-console { bottom: 132px; }
 
+  /* Simulated horizontal lock when a mobile device is held in portrait */
+  body.mobile-mode.force-landscape-rotate {
+    transform: rotate(90deg);
+    transform-origin: top left;
+    width: 100vh;
+    height: 100vw;
+    position: fixed;
+    top: 0;
+    left: 100vw;
+    overflow: hidden;
+  }
+  body.mobile-mode.force-landscape-rotate canvas {
+    width: 100vh;
+    height: 100vw;
+  }
+  .mobile-fs-note {
+    font-size: 11px;
+    color: #e6c696;
+    line-height: 1.35;
+  }
+
 </style>
 </head>
 <body>
@@ -1105,7 +1147,8 @@
 <div class="death-overlay" id="deathOverlay">
   <div class="death-banner">
     <div class="death-title">YOU DIED</div>
-    <div class="death-sub">Press [R] to Respawn</div>
+    <div class="death-sub">Press [R] or Tap Respawn</div>
+    <button type="button" class="death-respawn-btn" id="btnRespawn">Respawn</button>
   </div>
 </div>
 
@@ -1157,6 +1200,7 @@
         <button class="btn" id="btnNewCharacter">New Character</button>
         <button class="btn" id="btnDebug">IK / Floor Debug</button>
       </div>
+      <div class="mobile-fs-note" id="mobileFsNote"></div>
     </div>
 
     <div class="options-pane" id="optPaneNetwork">
@@ -3638,11 +3682,21 @@ if (typeof Peer === 'undefined') {
   // =========================================================================
   // 5. 1V1 GAMEPLAY LOOP, COMBAT & UI
   // =========================================================================
+  function getLogicalViewport() {
+    const isPortraitRotated = document.body.classList.contains('mobile-mode') &&
+      document.body.classList.contains('force-landscape-rotate');
+    if (isPortraitRotated) {
+      return { vw: window.innerHeight, vh: window.innerWidth };
+    }
+    return { vw: window.innerWidth, vh: window.innerHeight };
+  }
+
   function resize() {
     dpr = Math.max(1, window.devicePixelRatio || 1);
-    canvas.width = Math.round(window.innerWidth * dpr);
-    canvas.height = Math.round(window.innerHeight * dpr);
-    viewScale = window.innerHeight / VIRTUAL_H;
+    const { vw, vh } = getLogicalViewport();
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    viewScale = vh / VIRTUAL_H;
     viewW = window.innerWidth / viewScale;
     W = WORLD_W;
     H = VIRTUAL_H;
@@ -3675,6 +3729,15 @@ if (typeof Peer === 'undefined') {
     player.x = pvp.role === 'p2' ? Math.round(W * 0.58) : Math.round(W * 0.42); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
     if (pvp.conn?.open) { sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'respawn' } }); sendPvpPacket(buildStatePacket()); }
+  }
+  const btnRespawn = document.getElementById('btnRespawn');
+  if (btnRespawn) {
+    btnRespawn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      AUDIO.unlock();
+      respawnPlayer();
+    });
   }
 
   const STAMINA_RECOVERY_RATIO = 0.20;
@@ -4831,20 +4894,68 @@ if (typeof Peer === 'undefined') {
     btnFullscreen.classList.toggle('active', active);
   }
 
+  const isIosSafari = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const isStandaloneDisplay = () =>
+    Boolean(window.navigator.standalone) ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+  function updateMobileFsNote(msg = '') {
+    const el = document.getElementById('mobileFsNote');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      return;
+    }
+    if (isIosSafari() && !isStandaloneDisplay()) {
+      el.textContent = 'iOS Safari blocks Fullscreen API & hardware rotation lock. Use Share -> Add to Home Screen for fullscreen; portrait mode auto-rotates horizontally.';
+    } else if (isStandaloneDisplay()) {
+      el.textContent = 'Standalone Home Screen mode active.';
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  function applyLandscapeRotationFallback() {
+    const isMobile = document.body.classList.contains('mobile-mode');
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const lockedByOs = screen.orientation && typeof screen.orientation.type === 'string' &&
+      screen.orientation.type.startsWith('landscape');
+    const shouldRotate = isMobile && isPortrait && !lockedByOs;
+    document.body.classList.toggle('force-landscape-rotate', shouldRotate);
+  }
+
   async function toggleFullscreen() {
     try {
       if (!isFullscreenActive()) {
         const el = document.documentElement;
-        if (el.requestFullscreen) await el.requestFullscreen();
-        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        if (el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        } else {
+          throw new Error('Fullscreen API unavailable');
+        }
         if (document.body.classList.contains('mobile-mode') && screen.orientation && screen.orientation.lock) {
-          try { await screen.orientation.lock('landscape'); } catch (_) {}
+          try {
+            await screen.orientation.lock('landscape');
+            logNet('Orientation locked to landscape.');
+          } catch (err) {
+            logNet('Orientation lock skipped: ' + (err && err.message ? err.message : err));
+          }
         }
       } else {
         if (document.exitFullscreen) await document.exitFullscreen();
         else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
       }
-    } catch (_) {}
+    } catch (err) {
+      const reason = err && err.message ? err.message : String(err);
+      logNet('Fullscreen blocked: ' + reason);
+      if (isIosSafari() && !isStandaloneDisplay()) {
+        updateMobileFsNote('iOS Safari does not support Fullscreen API. Tap Share -> Add to Home Screen for true fullscreen.');
+      }
+    }
+    applyLandscapeRotationFallback();
+    resize();
     syncFullscreenButton();
   }
 
@@ -4860,7 +4971,10 @@ if (typeof Peer === 'undefined') {
   }
 
   function applyMobileMode() {
-    document.body.classList.toggle('mobile-mode', isMobileDevice());
+    const mobile = isMobileDevice();
+    document.body.classList.toggle('mobile-mode', mobile);
+    applyLandscapeRotationFallback();
+    updateMobileFsNote();
   }
   applyMobileMode();
 
@@ -4930,6 +5044,7 @@ if (typeof Peer === 'undefined') {
   window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
   window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
   window.addEventListener('resize', () => { applyMobileMode(); resize(); });
+  window.addEventListener('orientationchange', () => { setTimeout(() => { applyMobileMode(); resize(); }, 120); });
   resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
 })();
 </script>
