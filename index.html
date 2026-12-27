@@ -884,6 +884,148 @@
     padding: 0 12px;
     font-size: 10px;
   }
+
+  /* Single Top-Right Options Button & Modal */
+  .options-trigger {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(18px, env(safe-area-inset-right));
+    z-index: 30;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: rgba(20, 19, 28, 0.94);
+    border: 1px solid #d4a359;
+    color: #f5e6c8;
+    border-radius: 5px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+  }
+  .options-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 12, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 58;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .options-backdrop.hidden { display: none; }
+  .options-modal {
+    width: min(760px, 96vw);
+    max-height: 88vh;
+    background: #12131b;
+    border: 1px solid #6b5a46;
+    border-radius: 6px;
+    padding: 18px 20px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.9);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .options-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #352f29;
+    padding-bottom: 10px;
+  }
+  .options-header h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: #e8cfa6;
+    font-weight: normal;
+  }
+  .options-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #2e2924;
+    padding-bottom: 8px;
+  }
+  .options-tab {
+    background: #1b1d26;
+    border: 1px solid #443c33;
+    color: #cfc3b0;
+    padding: 6px 14px;
+    font-size: 12px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .options-tab.active {
+    background: #3d2b1f;
+    border-color: #e5b567;
+    color: #ffe6b8;
+    font-weight: 600;
+  }
+  .options-pane { display: none; flex-direction: column; gap: 12px; }
+  .options-pane.active { display: flex; }
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+  .net-hud-floating {
+    position: fixed;
+    top: max(56px, calc(env(safe-area-inset-top) + 42px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(14, 14, 20, 0.92);
+    border: 1px solid #5c5042;
+    border-radius: 5px;
+    padding: 4px 10px;
+    z-index: 24;
+    font-size: 11px;
+    font-family: monospace;
+    color: #d6c8b2;
+    pointer-events: none;
+  }
+  .net-hud-floating.show { display: flex; }
+  .net-console {
+    position: fixed;
+    left: 16px;
+    bottom: 58px;
+    width: min(560px, calc(100vw - 32px));
+    max-height: 210px;
+    background: rgba(8, 10, 15, 0.94);
+    border: 1px solid #4c648f;
+    border-radius: 5px;
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.85);
+    font-family: monospace;
+    font-size: 11px;
+  }
+  .net-console.open { display: flex; }
+  .net-console-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 10px;
+    background: #141a26;
+    border-bottom: 1px solid #2e3c54;
+    color: #9ec5ff;
+  }
+  .net-console-log {
+    padding: 8px 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: #cfe0f5;
+    user-select: text;
+  }
+  body.mobile-mode .net-console { bottom: 132px; }
+
 </style>
 </head>
 <body>
@@ -967,19 +1109,103 @@
   </div>
 </div>
 
-<div class="pvp-bar" id="pvpBar">
-  <span class="build-tag" id="buildTag">v3.25-FOLLOWTHROUGH-FIX</span>
-  <span class="conn-dot" id="pvpConnDot" title="Connection indicator"></span>
-  <span class="pvp-pill" id="pvpStatusPill">PVP: IDLE</span>
-  <span class="pvp-diag" id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
-  <button class="btn pvp-find" id="btnPvpMatch">Find Match</button>
-  <button class="btn" id="btnPvpHost">Host Match</button>
-  <button class="btn" id="btnPvpJoin">Join Server</button>
-  <div class="pvp-code-box" id="pvpCodeBox">
-    <input class="pvp-code-input" id="pvpCodeInput" maxlength="4" placeholder="CODE">
-    <button class="btn pvp-find" id="btnPvpCodeConfirm">Create</button>
+<button type="button" class="btn options-trigger" id="btnOptions">Options</button>
+
+<div class="net-hud-floating" id="netHudFloating">
+  <span class="conn-dot" id="pvpConnDot"></span>
+  <span id="pvpStatusPill">PVP: IDLE</span>
+  <span id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
+</div>
+
+<div class="net-console" id="netConsole">
+  <div class="net-console-top">
+    <span>NETWORK CONSOLE</span>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="btn" id="btnClearNetLog" style="padding:2px 7px;font-size:10px;">Clear</button>
+      <button type="button" class="btn" id="btnCloseNetLog" style="padding:2px 7px;font-size:10px;">Hide</button>
+    </div>
   </div>
-  <span class="pvp-sub" id="pvpSub">1v1 P2P Arena</span>
+  <div class="net-console-log" id="netConsoleLog"></div>
+</div>
+
+<div class="options-backdrop hidden" id="optionsModal">
+  <div class="options-modal">
+    <div class="options-header">
+      <h2>OPTIONS</h2>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="build-tag" id="buildTag">v3.25-FOLLOWTHROUGH-FIX</span>
+        <button type="button" class="btn" id="btnCloseOptions">Close</button>
+      </div>
+    </div>
+    <div class="options-tabs" id="optionsTabs">
+      <button type="button" class="options-tab active" data-opt="general">General &amp; Gear</button>
+      <button type="button" class="options-tab" data-opt="network">Network Multiplayer</button>
+      <button type="button" class="options-tab" data-opt="inspector">Inspector &amp; Anims</button>
+    </div>
+
+    <div class="options-pane active" id="optPaneGeneral">
+      <div class="options-grid">
+        <button class="btn" id="btnInventory">Inventory [I]</button>
+        <button class="btn" id="btnDummy">Remove Dummy</button>
+        <button class="btn" id="btnHead">Head: Nosferatu</button>
+        <button class="btn" id="btnShield">Shield: Kite Shield</button>
+        <button class="btn" id="btnWeight">Roll: Med</button>
+        <button class="btn" id="btnSpeed">Speed: 1.0x</button>
+        <button class="btn active" id="btnMusic">Music: ON</button>
+        <button class="btn active" id="btnSfx">SFX: ON</button>
+        <button class="btn" id="btnFullscreen">Fullscreen</button>
+        <button class="btn" id="btnNewCharacter">New Character</button>
+        <button class="btn" id="btnDebug">IK / Floor Debug</button>
+      </div>
+    </div>
+
+    <div class="options-pane" id="optPaneNetwork">
+      <div class="panel-row" style="flex-wrap:wrap;">
+        <button class="btn pvp-find" id="btnPvpMatch">Find Match</button>
+        <button class="btn" id="btnPvpHost">Host Match</button>
+        <button class="btn" id="btnPvpJoin">Join Server</button>
+        <div class="pvp-code-box" id="pvpCodeBox">
+          <input class="pvp-code-input" id="pvpCodeInput" maxlength="4" placeholder="CODE">
+          <button class="btn pvp-find" id="btnPvpCodeConfirm">Create</button>
+        </div>
+      </div>
+      <div class="panel-row" style="flex-wrap:wrap;">
+        <button class="btn" id="btnToggleNetHud">Show Network On Screen: OFF</button>
+        <button class="btn" id="btnToggleNetConsole">Network Console: OFF</button>
+        <span class="pvp-sub" id="pvpSub">1v1 P2P Arena</span>
+      </div>
+    </div>
+
+    <div class="options-pane" id="optPaneInspector">
+      <div class="panel-section">
+        <h3>Sprite Auto-Loader (19 Sheets)</h3>
+        <div class="panel-row">
+          <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
+          <button class="btn" id="reloadBtn">Reload</button>
+        </div>
+        <div class="panel-row">
+          <label>BG White Cutoff</label>
+          <input type="range" id="bgTolSlider" min="15" max="90" value="42">
+          <span id="bgTolVal">42</span>
+        </div>
+        <button class="btn" style="width:100%;" id="uploadAltBtn">Load Sprite Sheets Manually</button>
+      </div>
+      <div class="panel-section">
+        <h3>Animation Tester (Lock &amp; Inspect)</h3>
+        <div class="panel-row">
+          <button class="btn" id="btnPlayPause" style="flex:1;">Pause</button>
+          <button class="btn" id="btnStepBack" title="Step Back">-1f</button>
+          <button class="btn" id="btnStepFwd" title="Step Forward">+1f</button>
+          <button class="btn" id="btnFreePlay">Play Mode</button>
+        </div>
+        <div class="anim-grid" id="animButtons"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Equipped &amp; Core Parts (<span id="sliceCount">0</span> total)</h3>
+        <div class="slice-preview-grid" id="sliceGrid"></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="status-banner" id="statusBanner">
@@ -989,52 +1215,9 @@
   </div>
 </div>
 
-<div class="hud-top-right">
-  <button class="btn" id="btnInventory">Inventory [I]</button>
-  <button class="btn" id="btnDummy">Remove Dummy</button>
-  <button class="btn" id="btnHead">Head: Nosferatu</button>
-  <button class="btn" id="btnShield">Shield: Kite Shield</button>
-  <button class="btn" id="btnWeight">Roll: Med</button>
-  <button class="btn" id="btnSpeed">Speed: 1.0x</button>
-  <button class="btn" id="btnDebug">IK / Floor Debug</button>
-  <button class="btn" id="btnInspector">Inspector &amp; Anims</button>
-  <button class="btn active" id="btnMusic">Music: ON</button>
-  <button class="btn active" id="btnSfx">SFX: ON</button>
-  <button class="btn" id="btnFullscreen">Fullscreen</button>
-  <button class="btn" id="btnNewCharacter">New Character</button>
-</div>
 
-<div class="panel" id="inspectorPanel">
-  <div class="panel-section">
-    <h3>Sprite Auto-Loader (19 Sheets)</h3>
-    <div class="panel-row">
-      <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
-      <button class="btn" id="reloadBtn">Reload</button>
-    </div>
-    <div class="panel-row">
-      <label>BG White Cutoff</label>
-      <input type="range" id="bgTolSlider" min="15" max="90" value="42">
-      <span id="bgTolVal">42</span>
-    </div>
-    <button class="btn" style="width:100%;" id="uploadAltBtn">Load Sprite Sheets Manually</button>
-  </div>
 
-  <div class="panel-section">
-    <h3>Animation Tester (Lock &amp; Inspect)</h3>
-    <div class="panel-row">
-      <button class="btn" id="btnPlayPause" style="flex:1;">Pause</button>
-      <button class="btn" id="btnStepBack" title="Step Back">-1f</button>
-      <button class="btn" id="btnStepFwd" title="Step Forward">+1f</button>
-      <button class="btn" id="btnFreePlay">Play Mode</button>
-    </div>
-    <div class="anim-grid" id="animButtons"></div>
-  </div>
 
-  <div class="panel-section">
-    <h3>Equipped &amp; Core Parts (<span id="sliceCount">0</span> total)</h3>
-    <div class="slice-preview-grid" id="sliceGrid"></div>
-  </div>
-</div>
 
 <div class="hud-bottom">
   <span><kbd>I</kbd> Inventory</span>
@@ -3378,12 +3561,12 @@ if (typeof Peer === 'undefined') {
     const sendHello = () => { if (gen === pvp.generation && conn.open) sendPvpPacket({ type: 'hello', role, state: buildStatePacket().state }); };
     conn.on('open', () => {
       if (gen !== pvp.generation) return;
-      pvp.mode = 'matched'; setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub);
+      pvp.mode = 'matched'; setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub); logNet(`Matched as ${role.toUpperCase()} (${labelSub})`);
       sendHello(); setTimeout(sendHello, 250); setTimeout(sendHello, 1000);
       pvp.mmHeartbeat = setInterval(() => { if (gen === pvp.generation && conn.open) { sendPvpPacket({ type: 'ping' }); sendPvpPacket(buildStatePacket()); } }, 1200);
     });
     conn.on('data', msg => { if (gen === pvp.generation) handlePvpPacket(msg); });
-    conn.on('close', () => { if (gen === pvp.generation) { if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; } setPvpUi('error', 'PVP: DISCONNECTED', 'Opponent left the match'); } });
+    conn.on('close', () => { if (gen === pvp.generation) { if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; } setPvpUi('error', 'PVP: DISCONNECTED', 'Opponent left the match'); logNet('Peer connection closed.'); } });
     conn.on('error', () => { if (gen === pvp.generation) setPvpUi('error', 'PVP: CONN ERR', 'Connection interrupted'); });
   }
 
@@ -4460,10 +4643,12 @@ if (typeof Peer === 'undefined') {
   });
   document.getElementById('btnMenuStart').addEventListener('click', () => {
     AUDIO.unlock();
+    if (!isFullscreenActive()) toggleFullscreen();
     mainMenuEl.classList.add('hidden');
   });
   document.getElementById('btnMenuCreate').addEventListener('click', () => {
     AUDIO.unlock();
+    if (!isFullscreenActive()) toggleFullscreen();
     mainMenuEl.classList.add('hidden');
     renderCharacterCreationGrid();
     document.getElementById('charCreateModal').classList.remove('hidden');
@@ -4492,7 +4677,64 @@ if (typeof Peer === 'undefined') {
   const speeds = [1.0, 0.5, 0.25, 0.1];
   document.getElementById('btnSpeed').addEventListener('click', e => { timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length]; e.target.textContent = `Speed: ${timeScale}x`; });
   document.getElementById('btnDebug').addEventListener('click', e => { debugMode = !debugMode; e.target.classList.toggle('active', debugMode); });
-  document.getElementById('btnInspector').addEventListener('click', e => { const p = document.getElementById('inspectorPanel'); p.classList.toggle('open'); e.target.classList.toggle('active', p.classList.contains('open')); });
+  // Options Modal + Tabs + Network HUD Toggle + Network Console
+  const optionsModal = document.getElementById('optionsModal');
+  const btnOptions = document.getElementById('btnOptions');
+  const btnCloseOptions = document.getElementById('btnCloseOptions');
+  const netHudFloating = document.getElementById('netHudFloating');
+  const btnToggleNetHud = document.getElementById('btnToggleNetHud');
+  const netConsole = document.getElementById('netConsole');
+  const netConsoleLog = document.getElementById('netConsoleLog');
+  const btnToggleNetConsole = document.getElementById('btnToggleNetConsole');
+  let showNetHudAlways = false;
+  let netConsoleOpen = false;
+
+  function logNet(msg) {
+    const ts = new Date().toISOString().slice(11, 23);
+    if (netConsoleLog) {
+      const row = document.createElement('div');
+      row.textContent = `[${ts}] ${msg}`;
+      netConsoleLog.appendChild(row);
+      while (netConsoleLog.children.length > 200) netConsoleLog.removeChild(netConsoleLog.firstChild);
+      netConsoleLog.scrollTop = netConsoleLog.scrollHeight;
+    }
+  }
+
+  function setOptionsOpen(open) {
+    optionsModal.classList.toggle('hidden', !open);
+    btnOptions.classList.toggle('active', open);
+    if (open) for (const k in keys) keys[k] = false;
+  }
+  btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
+  btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
+  document.getElementById('optionsTabs').addEventListener('click', e => {
+    const tab = e.target.closest('.options-tab');
+    if (!tab) return;
+    const target = tab.dataset.opt;
+    document.querySelectorAll('.options-tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.getElementById('optPaneGeneral').classList.toggle('active', target === 'general');
+    document.getElementById('optPaneNetwork').classList.toggle('active', target === 'network');
+    document.getElementById('optPaneInspector').classList.toggle('active', target === 'inspector');
+  });
+
+  function syncNetHudVisibility() {
+    netHudFloating.classList.toggle('show', showNetHudAlways);
+    btnToggleNetHud.textContent = `Show Network On Screen: ${showNetHudAlways ? 'ON' : 'OFF'}`;
+    btnToggleNetHud.classList.toggle('active', showNetHudAlways);
+  }
+  btnToggleNetHud.addEventListener('click', () => { showNetHudAlways = !showNetHudAlways; syncNetHudVisibility(); });
+
+  function syncNetConsoleVisibility() {
+    netConsole.classList.toggle('open', netConsoleOpen);
+    btnToggleNetConsole.textContent = `Network Console: ${netConsoleOpen ? 'ON' : 'OFF'}`;
+    btnToggleNetConsole.classList.toggle('active', netConsoleOpen);
+  }
+  btnToggleNetConsole.addEventListener('click', () => { netConsoleOpen = !netConsoleOpen; syncNetConsoleVisibility(); });
+  document.getElementById('btnClearNetLog').addEventListener('click', () => { netConsoleLog.innerHTML = ''; });
+  document.getElementById('btnCloseNetLog').addEventListener('click', () => { netConsoleOpen = false; syncNetConsoleVisibility(); });
+  syncNetHudVisibility();
+  syncNetConsoleVisibility();
+  logNet('Network console ready (PeerJS P2P).');
 
   const stamBarEl = document.getElementById('stamBar'), stamThresholdEl = document.getElementById('stamThreshold'), stamRechargeBadgeEl = document.getElementById('stamRechargeBadge');
   let lastT = performance.now();
@@ -4679,6 +4921,14 @@ if (typeof Peer === 'undefined') {
     }
   });
 
+  let autoFsAttempted = false;
+  const tryAutoFullscreenOnce = () => {
+    if (autoFsAttempted) return;
+    autoFsAttempted = true;
+    if (!isFullscreenActive()) toggleFullscreen();
+  };
+  window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
+  window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
   window.addEventListener('resize', () => { applyMobileMode(); resize(); });
   resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
 })();
