@@ -1482,7 +1482,7 @@ if (typeof Peer === 'undefined') {
 
     function ensureBgmAudio() {
       if (!bgmAudio) {
-        bgmAudio = new Audio('Siege_of_the_Iron_Saint.mp3');
+        bgmAudio = new Audio('sfx/Siege_of_the_Iron_Saint.mp3');
         bgmAudio.loop = true;
         bgmAudio.volume = 0.45;
         bgmAudio.preload = 'auto';
@@ -1629,26 +1629,25 @@ if (typeof Peer === 'undefined') {
   // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
   // =========================================================================
   const SHEET_FILES = {
-    head: 'head.png',
-    sprinthead: 'sprinthead.png',
-    death: 'death.png',
-    shields: 'shields.png',
-    blood: 'blood.png',
-    swords: 'swords.png',
-    swords1: 'swords1.png',
-    swordeffects: 'swordeffects.png',
-    helmets1: 'helmets1.png',
-    chest1: 'chest1.png',
-    arms1: 'arms1.png',
-    arms2: 'arms2.png',
-    arms3: 'arms3.png',
-    arms4: 'arms4.png',
-    arms5: 'arms5.png',
-    legs1: 'legs1.png',
-    legs2: 'legs2.png',
-    legs3: 'legs3.png',
-    legs4: 'legs4.png',
-    legs5: 'legs5.png'
+    head: 'character/head.png',
+    sprinthead: 'character/sprinthead.png',
+    death: 'character/death.png',
+    shields: 'character/shields.png',
+    blood: 'effects/blood.png',
+    swords: 'character/swords.png',
+    swordeffects: 'effects/swordeffects.png',
+    helmets1: 'character/helmets1.png',
+    chest1: 'character/chest1.png',
+    arms1: 'character/arms1.png',
+    arms2: 'character/arms2.png',
+    arms3: 'character/arms3.png',
+    arms4: 'character/arms4.png',
+    arms5: 'character/arms5.png',
+    legs1: 'character/legs1.png',
+    legs2: 'character/legs2.png',
+    legs3: 'character/legs3.png',
+    legs4: 'character/legs4.png',
+    legs5: 'character/legs5.png'
   };
 
   // Exact 6x3 grid order matching head.png and death.png (18 unique heads)
@@ -1763,12 +1762,12 @@ if (typeof Peer === 'undefined') {
     const bgImg = new Image();
     bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; if (onItemSettled) onItemSettled('1-1.webp'); };
     bgImg.onerror = () => { arenaLayers.bgReady = false; if (onItemSettled) onItemSettled('1-1.webp'); };
-    bgImg.src = `1-1.webp?t=${Date.now()}`;
+    bgImg.src = `background/1-1.webp?t=${Date.now()}`;
 
     const fgImg = new Image();
     fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; if (onItemSettled) onItemSettled('1-0.webp'); };
     fgImg.onerror = () => { arenaLayers.fgReady = false; if (onItemSettled) onItemSettled('1-0.webp'); };
-    fgImg.src = `1-0.webp?t=${Date.now()}`;
+    fgImg.src = `background/1-0.webp?t=${Date.now()}`;
   }
   let bgTolerance = 42;
   let uiRefreshTimer = null;
