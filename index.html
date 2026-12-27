@@ -9,23 +9,27 @@
 <title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.25-FOLLOWTHROUGH-FIX)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  body {
+  html, body {
     background: #0b0c10;
     color: #e6dfd3;
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     overflow: hidden;
-    height: 100vh;
+    height: 100dvh;
+    min-height: 100svh;
     width: 100vw;
+    overscroll-behavior: none;
   }
   canvas {
     display: block;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
+    min-height: 100svh;
+    touch-action: none;
   }
   .hud-top-left {
     position: fixed;
-    top: 18px;
-    left: 20px;
+    top: max(18px, env(safe-area-inset-top));
+    left: max(20px, env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -381,7 +385,7 @@
   }
   .hud-bottom {
     position: fixed;
-    bottom: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -1098,11 +1102,68 @@
     line-height: 1.35;
   }
 
+
+  /* Forged Iron & Antique Brass Button Styling */
+  .btn, .options-trigger, .inv-tab, .options-tab {
+    background: linear-gradient(180deg, #2d2624 0%, #17151b 58%, #100f14 100%);
+    color: #efe2cb;
+    border: 1px solid #7d6446;
+    font-family: Georgia, 'Times New Roman', serif;
+    box-shadow: inset 0 1px 0 rgba(255, 224, 175, 0.16), 0 4px 12px rgba(0, 0, 0, 0.72);
+    text-shadow: 0 1px 2px #000;
+  }
+  .btn:hover, .options-trigger:hover, .inv-tab:hover, .options-tab:hover {
+    background: linear-gradient(180deg, #47352b 0%, #241b19 100%);
+    border-color: #d9a75c;
+    color: #fff6e3;
+  }
+  .btn.active, .inv-tab.active, .options-tab.active {
+    background: linear-gradient(180deg, #7c2a20 0%, #3d1512 100%);
+    border-color: #f0be6d;
+    color: #fff7e6;
+    box-shadow: inset 0 1px 0 rgba(255, 215, 140, 0.28), 0 0 14px rgba(212, 110, 58, 0.35);
+  }
+  .btn.pvp-find {
+    background: linear-gradient(180deg, #2b4c35 0%, #16291c 100%);
+    border-color: #67a876;
+    color: #e9f8ed;
+  }
+  .btn.pvp-cancel {
+    background: linear-gradient(180deg, #6b251e 0%, #361210 100%);
+    border-color: #d16856;
+    color: #fff;
+  }
+
+  /* Portrait Rotate Gate for iOS Safari */
+  .portrait-rotate-gate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: radial-gradient(circle at 50% 42%, #1d1724 0%, #090a0f 85%);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 28px;
+    text-align: center;
+  }
+  body.mobile-mode.portrait-blocked .portrait-rotate-gate { display: flex; }
+  .portrait-rotate-icon { font-size: 46px; color: #e5b567; text-shadow: 0 0 22px rgba(229, 181, 103, 0.45); }
+  .portrait-rotate-title { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; letter-spacing: 3px; color: #efe2cb; text-transform: uppercase; }
+  .portrait-rotate-sub { max-width: 340px; font-size: 13px; line-height: 1.5; color: #c2b4a0; }
+
 </style>
 </head>
 <body>
 
 <canvas id="game"></canvas>
+
+<div class="portrait-rotate-gate" id="portraitRotateGate">
+  <div class="portrait-rotate-icon">&#8635;</div>
+  <div class="portrait-rotate-title">Rotate Device</div>
+  <div class="portrait-rotate-sub">ASHEN DUEL is tuned for horizontal widescreen duels. Rotate your iPhone or iPad sideways to enter the arena.</div>
+</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -3716,11 +3777,6 @@ if (typeof Peer === 'undefined') {
   // 5. 1V1 GAMEPLAY LOOP, COMBAT & UI
   // =========================================================================
   function getLogicalViewport() {
-    const isPortraitRotated = document.body.classList.contains('mobile-mode') &&
-      document.body.classList.contains('force-landscape-rotate');
-    if (isPortraitRotated) {
-      return { vw: window.innerHeight, vh: window.innerWidth };
-    }
     return { vw: window.innerWidth, vh: window.innerHeight };
   }
 
@@ -3730,7 +3786,7 @@ if (typeof Peer === 'undefined') {
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
     const isMobile = document.body.classList.contains('mobile-mode');
-    const mobileZoom = isMobile ? 1.32 : 1.0;
+    const mobileZoom = isMobile ? 1.62 : 1.0;
     viewScale = (vh / VIRTUAL_H) * mobileZoom;
     viewW = vw / viewScale;
     W = WORLD_W;
@@ -4976,10 +5032,8 @@ if (typeof Peer === 'undefined') {
   function applyLandscapeRotationFallback() {
     const isMobile = document.body.classList.contains('mobile-mode');
     const isPortrait = window.innerHeight > window.innerWidth;
-    const lockedByOs = screen.orientation && typeof screen.orientation.type === 'string' &&
-      screen.orientation.type.startsWith('landscape');
-    const shouldRotate = isMobile && isPortrait && !lockedByOs;
-    document.body.classList.toggle('force-landscape-rotate', shouldRotate);
+    document.body.classList.toggle('force-landscape-rotate', false);
+    document.body.classList.toggle('portrait-blocked', isMobile && isPortrait);
   }
 
   async function toggleFullscreen() {
@@ -5093,14 +5147,7 @@ if (typeof Peer === 'undefined') {
     }
   });
 
-  let autoFsAttempted = false;
-  const tryAutoFullscreenOnce = () => {
-    if (autoFsAttempted) return;
-    autoFsAttempted = true;
-    if (!isFullscreenActive()) toggleFullscreen();
-  };
-  window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
-  window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
+  // Auto-fullscreen disabled on iOS Safari to avoid noisy rejections
   window.addEventListener('resize', () => { applyMobileMode(); resize(); });
   window.addEventListener('orientationchange', () => { setTimeout(() => { applyMobileMode(); resize(); }, 120); });
   resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
