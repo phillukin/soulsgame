@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.25-FOLLOWTHROUGH-FIX)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -774,6 +777,113 @@
     background: linear-gradient(180deg, rgba(126, 44, 34, 0.98), rgba(84, 26, 22, 0.98));
     border-color: #ffd166;
   }
+
+  /* Mobile Fullscreen & Touch Controls (strictly hidden on desktop) */
+  canvas { touch-action: none; }
+  .mobile-controls {
+    display: none;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 22;
+  }
+  body.mobile-mode .mobile-controls { display: block; }
+  body.mobile-mode .hud-bottom { display: none; }
+  body.mobile-mode .hud-top-left {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+  }
+  body.mobile-mode .hud-top-right {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    max-width: 58vw;
+    gap: 5px;
+  }
+  body.mobile-mode .hud-top-right .btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  body.mobile-mode .pvp-bar {
+    display: none;
+  }
+
+  .mobile-left-pad {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .mobile-dpad-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .mobile-right-pad {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .mobile-action-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .m-btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: rgba(20, 19, 26, 0.72);
+    border: 2px solid rgba(212, 163, 89, 0.55);
+    color: #f0dfc4;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    touch-action: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  .m-btn.active {
+    background: rgba(180, 60, 40, 0.85);
+    border-color: #ffd166;
+    color: #fff;
+    transform: scale(0.94);
+  }
+  .m-btn.primary {
+    width: 68px;
+    height: 68px;
+    background: rgba(120, 28, 24, 0.78);
+    border-color: rgba(255, 160, 110, 0.85);
+    font-size: 12px;
+  }
+  .m-btn.secondary {
+    width: 50px;
+    height: 50px;
+    font-size: 10px;
+    border-color: rgba(160, 175, 200, 0.55);
+  }
+  .m-btn.pill {
+    width: auto;
+    min-width: 64px;
+    height: 36px;
+    border-radius: 18px;
+    padding: 0 12px;
+    font-size: 10px;
+  }
 </style>
 </head>
 <body>
@@ -890,6 +1000,7 @@
   <button class="btn" id="btnInspector">Inspector &amp; Anims</button>
   <button class="btn active" id="btnMusic">Music: ON</button>
   <button class="btn active" id="btnSfx">SFX: ON</button>
+  <button class="btn" id="btnFullscreen">Fullscreen</button>
   <button class="btn" id="btnNewCharacter">New Character</button>
 </div>
 
@@ -940,6 +1051,33 @@
   <span><kbd>E</kbd> Heal</span>
   <span><kbd>1</kbd>/<kbd>2</kbd> Hurt</span>
   <span><kbd>3</kbd> Die / <kbd>R</kbd> Respawn</span>
+</div>
+
+<div class="mobile-controls" id="mobileControls" aria-label="Mobile touch controls">
+  <div class="mobile-left-pad">
+    <div class="mobile-dpad-row">
+      <button type="button" class="m-btn pill" id="mBtnSprint">SPRINT</button>
+      <button type="button" class="m-btn pill" id="mBtnCrouch">CROUCH</button>
+    </div>
+    <div class="mobile-dpad-row">
+      <button type="button" class="m-btn" id="mBtnLeft">◀</button>
+      <button type="button" class="m-btn" id="mBtnRight">▶</button>
+    </div>
+  </div>
+  <div class="mobile-right-pad">
+    <div class="mobile-action-row">
+      <button type="button" class="m-btn secondary" id="mBtnQ">Q<br>SKILL</button>
+      <button type="button" class="m-btn secondary" id="mBtnParry">PARRY</button>
+      <button type="button" class="m-btn secondary" id="mBtnHeal">HEAL</button>
+      <button type="button" class="m-btn secondary" id="mBtnJump">JUMP</button>
+    </div>
+    <div class="mobile-action-row">
+      <button type="button" class="m-btn" id="mBtnBlock">BLOCK</button>
+      <button type="button" class="m-btn" id="mBtnRoll">ROLL</button>
+      <button type="button" class="m-btn" id="mBtnHeavy">HEAVY</button>
+      <button type="button" class="m-btn primary" id="mBtnLight">LIGHT</button>
+    </div>
+  </div>
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -4438,7 +4576,111 @@ if (typeof Peer === 'undefined') {
     if (player.buffs.invisible > 0) buffTags.push(`INVIS ${Math.ceil(player.buffs.invisible)}s (2x)`);
     document.getElementById('stateReadout').textContent = `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`;
   }
-  window.addEventListener('resize', resize); resize(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
+  // =========================================================================
+  // 6. FULLSCREEN (DESKTOP & MOBILE) + GUARDED MOBILE TOUCH CONTROLS
+  // =========================================================================
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  const isFullscreenActive = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+  function syncFullscreenButton() {
+    if (!btnFullscreen) return;
+    const active = isFullscreenActive();
+    btnFullscreen.textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
+    btnFullscreen.classList.toggle('active', active);
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!isFullscreenActive()) {
+        const el = document.documentElement;
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        if (document.body.classList.contains('mobile-mode') && screen.orientation && screen.orientation.lock) {
+          try { await screen.orientation.lock('landscape'); } catch (_) {}
+        }
+      } else {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      }
+    } catch (_) {}
+    syncFullscreenButton();
+  }
+
+  if (btnFullscreen) btnFullscreen.addEventListener('click', () => { AUDIO.unlock(); toggleFullscreen(); });
+  document.addEventListener('fullscreenchange', () => { syncFullscreenButton(); resize(); });
+  document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButton(); resize(); });
+
+  function isMobileDevice() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    return Boolean(mobileUA || (coarse && hasTouch));
+  }
+
+  function applyMobileMode() {
+    document.body.classList.toggle('mobile-mode', isMobileDevice());
+  }
+  applyMobileMode();
+
+  function bindHoldButton(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const start = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      AUDIO.unlock();
+      el.classList.add('active');
+      onDown();
+    };
+    const end = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.remove('active');
+      if (onUp) onUp();
+    };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerleave', end);
+  }
+
+  function bindTapButton(id, onTap) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      AUDIO.unlock();
+      el.classList.add('active');
+      onTap();
+    });
+    const clear = () => el.classList.remove('active');
+    el.addEventListener('pointerup', clear);
+    el.addEventListener('pointercancel', clear);
+    el.addEventListener('pointerleave', clear);
+  }
+
+  bindHoldButton('mBtnLeft',   () => { keys['KeyA'] = true; }, () => { keys['KeyA'] = false; });
+  bindHoldButton('mBtnRight',  () => { keys['KeyD'] = true; }, () => { keys['KeyD'] = false; });
+  bindHoldButton('mBtnSprint', () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
+  bindHoldButton('mBtnCrouch', () => { keys['KeyS'] = true; }, () => { keys['KeyS'] = false; });
+  bindHoldButton('mBtnBlock',  () => { keys['KeyF'] = true; }, () => { keys['KeyF'] = false; });
+
+  bindTapButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerLightAttack(); });
+  bindTapButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeavyAttack(); });
+  bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerRoll(); });
+  bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
+  bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
+  bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
+  bindTapButton('mBtnJump',  () => {
+    if (isModalBlockingInput() || player.state === 'death') return;
+    if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
+      player.vy = -560; player.onGround = false; player.state = 'jump'; AUDIO.playAttack('jump');
+    }
+  });
+
+  window.addEventListener('resize', () => { applyMobileMode(); resize(); });
+  resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
 })();
 </script>
 </body>
