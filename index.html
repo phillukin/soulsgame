@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.30-TRUEHIT-NET)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.31-SHARED-FX)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   body {
@@ -1323,7 +1323,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.30-TRUEHIT-NET</span>
+        <span class="build-tag" id="buildTag">v3.31-SHARED-FX</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -1468,7 +1468,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.30-TRUEHIT-NET';
+  const BUILD_VERSION = 'v3.31-SHARED-FX';
 
   // =========================================================================
   // 0. WEB AUDIO ENGINE — SIMON'S THEME-INSPIRED GOTHIC BGM & COMBAT SFX
@@ -3649,7 +3649,7 @@ if (typeof Peer === 'undefined') {
 
     const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
     const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
-    const swordThrown = (ch === player && activeBoomerang !== null);
+    const swordThrown = (ch === player && activeBoomerang !== null) || (ch === pvp.remote && ghosts.boomerang !== null);
     const drawSword = () => {
       if (swordThrown) return;
       const pw = rig.power || 0;
@@ -4206,6 +4206,7 @@ if (typeof Peer === 'undefined') {
     [pvp.mmTimer, pvp.giveUpTimer].forEach(t => t && clearTimeout(t));
     if (pvp.mmHeartbeat) clearInterval(pvp.mmHeartbeat);
     pvp.mmTimer = pvp.giveUpTimer = pvp.mmHeartbeat = null;
+    clearGhosts(); pvp.remote.buffs = null; pvp.remote.vineTimer = pvp.remote.chillTimer = 0;
     pvp.peers = []; pvp.pending = []; pvp.outbox = []; pvp.peer = pvp.conn = null; pvp.linkDown = false; pvp.redialing = false; pvp.ready = false;
     if (instant === true) endPeers(peers, conns); else setTimeout(() => endPeers(peers, conns), 150); // let "bye" get out first
     pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.hostId = null; pvp.remoteId = null; pvp.rejoinId = null; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
@@ -4413,7 +4414,8 @@ if (typeof Peer === 'undefined') {
       state: {
         nx: clamp((player.x - 70) / Math.max(1, W - 140), 0, 1), gy: Math.min(0, player.y - groundY),
         vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
-        hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear
+        hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear,
+        fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer].map(v => Math.max(0, Math.round((v || 0) * 10) / 10))
       }
     };
   }
@@ -4428,8 +4430,14 @@ if (typeof Peer === 'undefined') {
     if (typeof s.facing === 'number') r.facing = s.facing;
     r.onGround = s.onGround !== false;
     if (typeof s.hp === 'number') r.hp = s.hp;
-    if (typeof s.state === 'string') r.state = s.state;
-    if (typeof s.stateTime === 'number') r.stateTime = s.stateTime;
+    if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2) }; r.vineTimer = v(3); r.chillTimer = v(4); }
+    if (typeof s.state === 'string' && typeof s.stateTime === 'number') {
+      const began = s.state !== r.state || s.stateTime < r.stateTime - 0.2;
+      if (began && !snapNow) remoteActed(s.state, r.vy);
+      // Small clock differences are ignored so the opponent's animation plays smoothly instead of twitching on every update
+      if (began || snapNow || Math.abs(s.stateTime - r.stateTime) > 0.12) r.stateTime = s.stateTime;
+      r.state = s.state;
+    }
     if (typeof s.gaitPhase === 'number') r.gaitPhase = s.gaitPhase;
     if (s.gear) r.gear = { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 's2', weight: 'medium', ...s.gear };
   }
@@ -4445,7 +4453,9 @@ if (typeof Peer === 'undefined') {
     else if (msg.type === 'event' && msg.event) {
       const ev = msg.event;
       if (typeof ev.seq === 'number') { if (ev.seq <= pvp.lastRemoteSeq) return; pvp.lastRemoteSeq = ev.seq; }
+      if (ev.kind === 'fx') { receiveFx(ev.t, ev.d); return; }
       if (ev.kind === 'hit') {
+        ghostImpact(ev.hitKind);
         if (player.invuln > 0) return;
         const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
         const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
@@ -4458,7 +4468,9 @@ if (typeof Peer === 'undefined') {
         } else {
           player.hp = Math.max(0, player.hp - dmg);
           if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, pvp.remote.facing); if (exp) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'exploded', dir: pvp.remote.facing } }); }
-          else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ANIMS[pvp.remote.state] && ANIMS[pvp.remote.state].contact) bladeBite(pvp.remote, player, { x: player.x - pvp.remote.facing * 6, y: player.y - 104, dx: pvp.remote.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; spawnParticles(player.x, player.y - 100, '#c92a2a', ev.heavy ? 22 : 12, 200); } }
+          else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
+            const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
+            if (ev.melee) bladeBite(pvp.remote, player, { x: player.x - pvp.remote.facing * 6, y: player.y - 104, dx: pvp.remote.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, pvp.remote.facing, ev.heavy ? 1.4 : 0.8); } }
         }
       } else if (ev.kind === 'parried') {
         startAction(player, 'hurt_heavy'); player.vx = -player.facing * 200; hitstop = 0.08; shake = 7; spawnParticles(player.x + player.facing * 45, player.y - 115, '#ffd466', 18, 220);
@@ -4780,6 +4792,86 @@ if (typeof Peer === 'undefined') {
   let activeBoomerang = null;
   let activeLaser = null;
 
+  // ---- Shared effects: whatever one player casts is replayed on the other player's screen ----------------
+  // cast*() does the thing locally and tells the opponent. Replayed copies are visual only: damage is always
+  // decided by the caster and arrives separately, so nothing can hit twice.
+  const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
+  const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; };
+  const liveLasers = () => [activeLaser, ghosts.laser].filter(Boolean);
+  const liveBoomerangs = () => [activeBoomerang, ghosts.boomerang].filter(Boolean);
+  function tellFx(t, d) { if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
+  const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
+  const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
+  const castShot = o => { projectiles.push(o); tellFx('shot', o); };
+  const castQuake = o => { quakeWaves.push(o); tellFx('quake', o); };
+  const castAlly = o => { allies.push(o); tellFx('ally', o); };
+  const castLaser = o => { activeLaser = o; tellFx('laser', o); };
+  const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
+  const castSkillSound = sw => { AUDIO.playUnique(sw); tellFx('snd', sw); };
+
+  function receiveFx(t, d) {
+    const N = (v, lo, hi, def = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : def, big = 20000, col = c => /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#ffffff';
+    if (d === null || d === undefined) return;
+    const lag = Math.min(0.12, (pvp.pingMs || 0) / 2000); // start where it already is on the caster's screen
+    const base = o => ({ x: N(o.x, -big, big), y: N(o.y, -big, big), vx: N(o.vx, -3000, 3000), vy: N(o.vy, -3000, 3000) });
+    if (t === 'vfx' && Array.isArray(d) && activeVfx.length < 40) {
+      spawnVfx(N(d[0], 1, 15, 1), N(d[1], -big, big), N(d[2], -big, big), d[3] < 0 ? -1 : 1, N(d[4], 0.05, 3, 0.5), N(d[5], 10, 600, 150), N(d[6], 10, 600, 150), Boolean(d[7]), N(d[8], -400, 400), N(d[9], -400, 400), N(d[10], 0, 6), Number.isFinite(d[11]) ? N(d[11], 0, 6) : null);
+      activeVfx[activeVfx.length - 1].owner = pvp.remote;
+    } else if (t === 'bits' && Array.isArray(d)) spawnParticles(N(d[0], -big, big), N(d[1], -big, big), col(d[2]), N(d[3], 0, 60), N(d[4], 0, 600, 180));
+    else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice'].includes(d.kind)) {
+      const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color) };
+      if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
+    } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playAttack('quake_slam_land'); }
+    else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
+    else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
+    else if (t === 'boom') ghosts.boomerang = { ...base(d), rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
+    else if (t === 'snd') AUDIO.playUnique(N(d, 0, 15));
+  }
+
+  function updateGhosts(dt) {
+    const me = player, r = pvp.remote;
+    if (ghosts.laser && (ghosts.laser.life -= dt) <= 0) ghosts.laser = null;
+    const b = ghosts.boomerang;
+    if (b) {
+      b.age += dt; b.rot += dt * 18 * Math.sign(b.vx || 1);
+      if (!b.returning) {
+        b.vy += 680 * dt; b.x += b.vx * dt; b.y = Math.min(getFloorYAt(b.x, b.y) - 18, b.y + b.vy * dt);
+        if (b.age > 0.45 || b.x < 60 || b.x > getActiveWorldW() - 60) b.returning = true;
+      } else {
+        const dx = r.x - b.x, dy = r.y - 105 - b.y, n = Math.hypot(dx, dy);
+        b.vx = lerp(b.vx, dx / Math.max(1, n) * 760, Math.min(1, dt * 8)); b.vy = lerp(b.vy, dy / Math.max(1, n) * 760, Math.min(1, dt * 8)); b.x += b.vx * dt; b.y += b.vy * dt;
+        if (n < 42 || b.age > 2.2) ghosts.boomerang = null;
+      }
+    }
+    for (let i = ghosts.shots.length - 1; i >= 0; i--) {
+      const p = ghosts.shots[i]; if (p.delay > 0) { p.delay -= dt; continue; }
+      p.life -= dt; p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'lava' && p.y >= getFloorYAt(p.x, p.y)) {
+        const f = getFloorYAt(p.x, p.y); shake = Math.max(shake, 8); AUDIO.playAttack('lava_explode'); spawnVfx(14, p.x, f - 62, r.facing, 0.45, 165, 155, false, 0, 0, 4, 6); spawnParticles(p.x, f - 6, '#ff5500', 26, 250); p.life = 0;
+      }
+      if (p.life <= 0 || p.x < -60 || p.x > getActiveWorldW() + 60) ghosts.shots.splice(i, 1);
+    }
+    for (let i = ghosts.quakes.length - 1; i >= 0; i--) { const q = ghosts.quakes[i]; q.life -= dt; q.radius += 520 * dt; if (q.life <= 0) ghosts.quakes.splice(i, 1); }
+    for (let i = ghosts.allies.length - 1; i >= 0; i--) {
+      const a = ghosts.allies[i]; a.life -= dt; a.attackCd -= dt; a.swingTimer -= dt;
+      if (me.hp > 0) { const dx = me.x - a.x; a.facing = dx >= 0 ? 1 : -1; if (Math.abs(dx) > 78) { a.x += a.facing * 135 * dt; a.y = getFloorYAt(a.x, a.y); } else if (a.attackCd <= 0) { a.attackCd = 1.15; a.swingTimer = 0.28; } }
+      if (a.life <= 0) { spawnParticles(a.x, a.y - 55, '#dee2e6', 14, 150); ghosts.allies.splice(i, 1); }
+    }
+  }
+  // The caster says a shot connected: take that one out of the air here too
+  function ghostImpact(kind) {
+    if (!['wave', 'vine', 'ice'].includes(kind)) return;
+    let best = -1, bd = 420; ghosts.shots.forEach((p, i) => { const d = Math.abs(p.x - player.x); if (p.kind === kind && d < bd) { bd = d; best = i; } });
+    if (best >= 0) ghosts.shots.splice(best, 1);
+  }
+  // Hear and see the opponent's ordinary actions as they start
+  function remoteActed(st, vy) {
+    const r = pvp.remote;
+    if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'roll', 'parry', 'heal'].includes(st)) AUDIO.playAttack(st);
+    else if (st === 'jump') { if (vy < -350) AUDIO.playAttack('jump'); }
+    else if (st === 'death') setTimeout(() => { if (r.state === 'death' && !r.exploded) { AUDIO.playAttack('death'); spawnParticles(r.x, r.y - 100, '#a81414', 32, 240); shake = Math.max(shake, 8); } }, 90);
+  }
+
   function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer = false, ox = 0, oy = 0, fStart = 0, fEnd = null) {
     activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd });
   }
@@ -4815,17 +4907,21 @@ if (typeof Peer === 'undefined') {
       finalDmg = Math.round(finalDmg * 2);
       player.buffs.invisible = 0;
       wasCrit = true;
-      spawnParticles(player.x, player.y - 90, '#c084fc', 24, 220);
+      castParticles(player.x, player.y - 90, '#c084fc', 24, 220);
     }
     const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
     if (hasPvpConn) {
       if (pvp.remote.hp <= 0 || pvp.linkDown) return; // no free hits on someone who is reconnecting
+const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
+      sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill) } });
+      // Show what the other player is actually doing about it: shield up = clash, rolling or parrying = their call
+      if (evading) return;
+      if (guarding) { AUDIO.playAttack('block'); if (opts.contact) bladeClash(player, foe, heavy); else spawnSparks(foe.x + foe.facing * 36, foe.y - 115, foe.facing, -0.4, 14); return; }
       AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
-      sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1') } });
-      if (opts.contact) bladeBite(player, pvp.remote, opts.contact, heavy);
-      else spawnParticles(pvp.remote.x, pvp.remote.y - 100, opts.color || '#ffd466', 14, 180);
-      if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65));
+      if (opts.contact) bladeBite(player, foe, opts.contact, heavy);
+      if (!opts.contact || (opts.color && opts.color !== '#c92a2a')) spawnParticles(foe.x, foe.y - 100, opts.color || '#ffd466', 14, 180);
+      if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65)), castParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
       return;
     }
     if (gameMode === 'story') {
@@ -4930,61 +5026,61 @@ if (typeof Peer === 'undefined') {
     if (!canSpendStamina(28)) return;
     const sw = player.gear.sword || 0;
     player.stamina -= 28;
-    if (!(sw === 7 && activeBoomerang)) AUDIO.playUnique(sw);
+    if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
 
     // Sword 1 (or 0): Thrusting strike with green sparks
     if (sw === 0 || sw === 1) {
       startAction(player, 'q_thrust');
       player.lungeBoost = 10.5;
       player.specialTag = 'green_thrust';
-      spawnVfx(1, player.x + player.facing * 75, player.y - 105, player.facing, 0.46, 175, 130, true, 75, -105);
-      spawnParticles(player.x + player.facing * 45, player.y - 108, '#39ff7a', 26, 280);
+      castVfx(1, player.x + player.facing * 75, player.y - 105, player.facing, 0.46, 175, 130, true, 75, -105);
+      castParticles(player.x + player.facing * 45, player.y - 108, '#39ff7a', 26, 280);
     }
     // Sword 2: Buffs weapon with red lightning for 30 seconds
     else if (sw === 2) {
       player.buffs.redLightning = 30;
       startAction(player, 'q_buff');
-      spawnVfx(2, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
+      castVfx(2, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
       shake = 6;
-      spawnParticles(player.x + player.facing * 25, player.y - 110, '#ff2424', 30, 260);
+      castParticles(player.x + player.facing * 25, player.y - 110, '#ff2424', 30, 260);
     }
     // Sword 3: Shoot yellow holy laser
     else if (sw === 3) {
       startAction(player, 'q_laser');
       const sx = player.x + player.facing * 52, sy = player.y - 108;
-      activeLaser = { x: sx, y: sy, dir: player.facing, life: 0.42, maxLife: 0.42, hit: false };
+      castLaser({ x: sx, y: sy, dir: player.facing, life: 0.42, maxLife: 0.42, hit: false });
       shake = 8;
-      spawnParticles(sx, sy, '#ffe066', 22, 220);
+      castParticles(sx, sy, '#ffe066', 22, 220);
     }
     // Sword 4: 5-slice fury combo
     else if (sw === 4) {
       startAction(player, 'fury_combo');
       player.furyHitStep = 0;
-      spawnVfx(4, player.x + player.facing * 65, player.y - 105, player.facing, 0.78, 195, 165, true, 65, -105);
+      castVfx(4, player.x + player.facing * 65, player.y - 105, player.facing, 0.78, 195, 165, true, 65, -105);
     }
     // Sword 5: Shockwave Cleave
     else if (sw === 5) {
       startAction(player, 'q_cleave');
-      projectiles.push({ kind: 'wave', x: player.x + player.facing * 45, y: player.y - 24, vx: player.facing * 520, vy: 0, life: 0.9, r: 28, dmg: 26, color: '#f5c242' });
+      castShot({ kind: 'wave', x: player.x + player.facing * 45, y: player.y - 24, vx: player.facing * 520, vy: 0, life: 0.9, r: 28, dmg: 26, color: '#f5c242' });
     }
     // Sword 6: Lights the sword on fire for 30 seconds
     else if (sw === 6) {
       player.buffs.fire = 30;
       startAction(player, 'q_buff');
-      spawnVfx(6, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
+      castVfx(6, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
       shake = 5;
-      spawnParticles(player.x + player.facing * 25, player.y - 110, '#ff7b00', 30, 240);
+      castParticles(player.x + player.facing * 25, player.y - 110, '#ff7b00', 30, 240);
     }
     // Sword 7: Throw the sword and then it comes back with gravity
     else if (sw === 7) {
       if (activeBoomerang) { player.stamina += 28; return; }
       startAction(player, 'q_throw');
-      activeBoomerang = {
+      castBoomerang({
         x: player.x + player.facing * 40, y: player.y - 112,
         vx: player.facing * 640, vy: -240,
         rot: 0, returning: false, age: 0, hitOut: false, hitBack: false,
         swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword'
-      };
+      });
     }
     // Sword 8: Jump really high then slam down with an earthquake
     else if (sw === 8) {
@@ -4994,29 +5090,29 @@ if (typeof Peer === 'undefined') {
       startAction(player, 'jump_heavy');
       player.lungeBoost = 10.5;
       player.specialTag = 'quake_slam';
-      spawnParticles(player.x, player.y - 6, '#e0c097', 20, 220);
+      castParticles(player.x, player.y - 6, '#e0c097', 20, 220);
     }
     // Sword 9: Vampire thrust that steals health
     else if (sw === 9) {
       startAction(player, 'q_thrust');
       player.lungeBoost = 10.5;
       player.specialTag = 'vampire_thrust';
-      spawnVfx(9, player.x + player.facing * 75, player.y - 105, player.facing, 0.50, 185, 130, true, 75, -105);
-      spawnParticles(player.x + player.facing * 40, player.y - 108, '#cc1439', 24, 240);
+      castVfx(9, player.x + player.facing * 75, player.y - 105, player.facing, 0.50, 185, 130, true, 75, -105);
+      castParticles(player.x + player.facing * 40, player.y - 108, '#cc1439', 24, 240);
     }
     // Sword 10: Invisible for 15s; next attack does double damage and breaks invisibility
     else if (sw === 10) {
       player.buffs.invisible = 15;
       startAction(player, 'q_cast');
-      spawnVfx(10, player.x, player.y - 90, player.facing, 0.65, 165, 165, true, 0, -90);
-      spawnParticles(player.x, player.y - 90, '#b197fc', 28, 220);
+      castVfx(10, player.x, player.y - 90, player.facing, 0.65, 165, 165, true, 0, -90);
+      castParticles(player.x, player.y - 90, '#b197fc', 28, 220);
     }
     // Sword 11: Shoots stalagmites (from the bottom) at enemy
     else if (sw === 11) {
       startAction(player, 'q_cleave');
       for (let i = 0; i < 4; i++) {
         const sx = player.x + player.facing * (95 + i * 75);
-        projectiles.push({
+        castShot({
           kind: 'stalagmite', x: sx, y: getFloorYAt(sx, player.y),
           vx: 0, vy: 0, delay: i * 0.11, life: 0.65, maxLife: 0.65, r: 30, dmg: 18, hit: false, color: '#9aa0a6'
         });
@@ -5034,17 +5130,17 @@ if (typeof Peer === 'undefined') {
       if (allies.length >= 2) allies.shift();
       const allyX = player.x + player.facing * 55;
       const allyY = getFloorYAt(allyX, player.y);
-      allies.push({
+      castAlly({
         x: allyX, y: allyY, vx: 0, facing: player.facing,
         life: 12.0, attackCd: 0.4, swingTimer: 0
       });
-      spawnParticles(allyX, allyY - 40, '#d8f5a2', 24, 180);
+      castParticles(allyX, allyY - 40, '#d8f5a2', 24, 180);
     }
     // Sword 14: Shoots large molten lava fireballs at enemy
     else if (sw === 14) {
       startAction(player, 'q_cast');
       for (let i = 0; i < 3; i++) {
-        projectiles.push({
+        castShot({
           kind: 'lava', x: player.x + player.facing * 50, y: player.y - 120,
           vx: player.facing * (330 + i * 105), vy: -280 - i * 50, gravity: 960,
           life: 1.7, r: 34, dmg: 20, color: '#ff5500'
@@ -5055,7 +5151,7 @@ if (typeof Peer === 'undefined') {
     else if (sw === 15) {
       startAction(player, 'q_cast');
       for (let i = 0; i < 3; i++) {
-        projectiles.push({
+        castShot({
           kind: 'ice', x: player.x + player.facing * (45 + i * 18), y: player.y - 118 + (i - 1) * 14,
           vx: player.facing * 640, vy: (i - 1) * 28,
           life: 1.1, r: 14, dmg: 13, color: '#74c0fc'
@@ -5065,6 +5161,9 @@ if (typeof Peer === 'undefined') {
   }
 
   function updateSpecialEntities(dt, hasPvpConn) {
+    updateGhosts(dt);
+    if (player.vineTimer > 0) player.vineTimer -= dt;
+    if (player.chillTimer > 0) player.chillTimer -= dt;
     if (player.buffs.redLightning > 0) player.buffs.redLightning = Math.max(0, player.buffs.redLightning - dt);
     if (player.buffs.fire > 0) player.buffs.fire = Math.max(0, player.buffs.fire - dt);
     if (player.buffs.invisible > 0) player.buffs.invisible = Math.max(0, player.buffs.invisible - dt);
@@ -5189,9 +5288,10 @@ if (typeof Peer === 'undefined') {
       const v = activeVfx[i];
       v.t += dt;
       if (v.followPlayer) {
-        v.x = player.x + player.facing * v.ox;
-        v.y = player.y + v.oy;
-        v.facing = player.facing;
+        const o = v.owner || player;
+        v.x = o.x + o.facing * v.ox;
+        v.y = o.y + v.oy;
+        v.facing = o.facing;
       }
       if (v.t >= v.dur) activeVfx.splice(i, 1);
     }
@@ -5215,7 +5315,7 @@ if (typeof Peer === 'undefined') {
     });
 
     // Q3: Yellow Holy Laser
-    if (activeLaser) {
+    for (const activeLaser of liveLasers()) {
       const a = clamp(activeLaser.life / activeLaser.maxLife, 0, 1);
       const endX = activeLaser.dir > 0 ? getActiveWorldW() : 0;
       const frames = vfxFrames[3];
@@ -5243,7 +5343,7 @@ if (typeof Peer === 'undefined') {
     }
 
     // Q7: Boomerang Sword Throw
-    if (activeBoomerang) {
+    for (const activeBoomerang of liveBoomerangs()) {
       const frames = vfxFrames[7];
       if (frames && frames.length) {
         const fi = Math.floor(activeBoomerang.age * 16) % frames.length;
@@ -5256,7 +5356,7 @@ if (typeof Peer === 'undefined') {
     }
 
     // Projectiles (Q5 Wave, Q11 Stalagmites, Q12 Vine, Q14 Lava, Q15 Ice)
-    projectiles.forEach(p => {
+    [...projectiles, ...ghosts.shots].forEach(p => {
       if (p.delay && p.delay > 0) return;
       ctx.save();
       const d = Math.sign(p.vx || player.facing || 1);
@@ -5273,7 +5373,7 @@ if (typeof Peer === 'undefined') {
       } else if (p.kind === 'vine') {
         const frames = vfxFrames[12];
         if (frames && frames.length) {
-          const fi = Math.floor((1.1 - p.life) * 10) % frames.length;
+          const fi = Math.floor(Math.max(0, 1.1 - p.life) * 10) % frames.length;
           ctx.drawImage(frames[fi], p.x - 46, p.y - 68, 92, 92);
         } else {
           ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 6;
@@ -5282,7 +5382,7 @@ if (typeof Peer === 'undefined') {
       } else if (p.kind === 'lava') {
         const frames = vfxFrames[14];
         if (frames && frames.length) {
-          const fi = Math.min(3, Math.floor((1.7 - p.life) * 8) % 4);
+          const fi = Math.min(3, Math.floor(Math.max(0, 1.7 - p.life) * 8) % 4);
           ctx.translate(p.x, p.y); ctx.scale(d, 1);
           ctx.drawImage(frames[fi], -78, -78, 156, 156);
         } else {
@@ -5293,7 +5393,7 @@ if (typeof Peer === 'undefined') {
       } else if (p.kind === 'ice') {
         const frames = vfxFrames[15];
         if (frames && frames.length) {
-          const fi = 1 + (Math.floor((1.1 - p.life) * 12) % 4);
+          const fi = 1 + (Math.floor(Math.max(0, 1.1 - p.life) * 12) % 4);
           ctx.translate(p.x, p.y); ctx.scale(d, 1);
           ctx.drawImage(frames[fi], -48, -42, 96, 84);
         } else {
@@ -5315,7 +5415,7 @@ if (typeof Peer === 'undefined') {
     });
 
     // Q8: Earthquake Waves
-    quakeWaves.forEach(q => {
+    [...quakeWaves, ...ghosts.quakes].forEach(q => {
       const a = clamp(q.life / q.maxLife, 0, 1);
       ctx.save();
       ctx.globalAlpha = a;
@@ -5326,7 +5426,7 @@ if (typeof Peer === 'undefined') {
     });
 
     // Q13: Summoned Skeletons
-    allies.forEach(a => {
+    [...allies, ...ghosts.allies].forEach(a => {
       const frames = vfxFrames[13];
       ctx.save();
       ctx.translate(a.x, a.y);
@@ -5420,7 +5520,7 @@ if (typeof Peer === 'undefined') {
         player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
       } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'death', 'jump_heavy'].includes(player.state)) {
         player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
-        spawnParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
+        castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
       }
     }
     else if (e.code === 'Digit1') { startAction(player, 'hurt_light'); spawnParticles(player.x, player.y - 100, '#c92a2a', 10); }
@@ -5480,14 +5580,14 @@ if (typeof Peer === 'undefined') {
       else if (player.state === 'q_cleave' && u > 0.34 && u < 0.58) player.vx = player.facing * 185;
       else if (player.state === 'special' && u > 0.28 && u < 0.56) player.vx = player.facing * 320;
       else if (player.onGround) player.vx *= Math.pow(0.001, dt);
-      if (player.state === 'heal' && u > 0.45 && !player.hitApplied) { player.hitApplied = true; player.hp = Math.min(player.maxHp, player.hp + 45); spawnParticles(player.x, player.y - 105, '#f5c242', 20, 140); }
+      if (player.state === 'heal' && u > 0.45 && !player.hitApplied) { player.hitApplied = true; player.hp = Math.min(player.maxHp, player.hp + 45); castParticles(player.x, player.y - 105, '#f5c242', 20, 140); }
       if (player.state === 'vine_stab' && u >= 0.36 && !player.vineSpawned) {
         player.vineSpawned = true;
         const stabX = player.x + player.facing * 52;
         shake = Math.max(shake, 7);
         AUDIO.playAttack('vine_erupt');
-        spawnParticles(stabX, player.y - 6, '#37b24d', 18, 200);
-        projectiles.push({
+        castParticles(stabX, player.y - 6, '#37b24d', 18, 200);
+        castShot({
           kind: 'vine', x: stabX, y: player.y - 26,
           vx: player.facing * 560, vy: 0, life: 1.15, r: 30, dmg: 12, color: '#37b24d'
         });
@@ -5576,9 +5676,9 @@ if (typeof Peer === 'undefined') {
               player.specialTag = null;
               shake = 24;
               AUDIO.playAttack('quake_slam_land');
-              quakeWaves.push({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
-              spawnVfx(8, player.x, landY - 68, player.facing, 0.62, 260, 170);
-              spawnParticles(player.x, landY - 6, '#d4a373', 36, 320);
+              castQuake({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
+              castVfx(8, player.x, landY - 68, player.facing, 0.62, 260, 170);
+              castParticles(player.x, landY - 6, '#d4a373', 36, 320);
             }
           } else if (player.state === 'jump') {
             player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
@@ -7145,7 +7245,7 @@ if (typeof Peer === 'undefined') {
       const opp = hasPvpConn ? pvp.remote : enemy;
       const oppSprinting = opp.state === 'run';
       renderCharacter(opp, ePose, debugMode, groundY, oppSprinting);
-      if (opp.hp > 0) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
+      if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
     }
     let playerShadowFloor = groundY;
     if (gameMode === 'story') {
@@ -7401,7 +7501,7 @@ if (typeof Peer === 'undefined') {
       player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
     } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'death', 'jump_heavy'].includes(player.state)) {
       player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
-      spawnParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
+      castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
     }
   });
 
