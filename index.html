@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.26-SWORDFLOW)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.30-TRUEHIT-NET)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   body {
@@ -1323,7 +1323,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.26-SWORDFLOW</span>
+        <span class="build-tag" id="buildTag">v3.30-TRUEHIT-NET</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -1370,7 +1370,7 @@
 
     <div class="options-pane" id="optPaneInspector">
       <div class="panel-section">
-        <h3>Sprite Auto-Loader (19 Sheets)</h3>
+        <h3>Sprite Auto-Loader (20 Sheets)</h3>
         <div class="panel-row">
           <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
           <button class="btn" id="reloadBtn">Reload</button>
@@ -1468,7 +1468,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.26-SWORDFLOW';
+  const BUILD_VERSION = 'v3.30-TRUEHIT-NET';
 
   // =========================================================================
   // 0. WEB AUDIO ENGINE — SIMON'S THEME-INSPIRED GOTHIC BGM & COMBAT SFX
@@ -1693,6 +1693,7 @@ if (typeof Peer === 'undefined') {
     swordeffects: 'effects/swordeffects.png',
     helmets1: 'character/helmets1.png',
     chest1: 'character/chest1.png',
+    chest2: 'character/chest2.png', // side-on torsos, used when the body turns (optional)
     arms1: 'character/arms1.png',
     arms2: 'character/arms2.png',
     arms3: 'character/arms3.png',
@@ -2196,11 +2197,11 @@ if (typeof Peer === 'undefined') {
         const r = Math.floor(idx / cols), c = idx % cols;
         spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(makeCrop(c / cols, r / rows, 1 / cols, 1 / rows), false);
       }
-    } else if (sheetKey === 'chest1') {
+    } else if (sheetKey === 'chest1' || sheetKey === 'chest2') {
       const cols = 6, rows = 5;
       for (let idx = 0; idx < 30; idx++) {
         const r = Math.floor(idx / cols), c = idx % cols;
-        spriteParts['chest_' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
+        spriteParts[(sheetKey === 'chest2' ? 'chestside_' : 'chest_') + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
       }
     } else if (sheetKey.startsWith('arms')) {
       const sheetNum = parseInt(sheetKey.replace('arms', ''), 10) || 1;
@@ -2360,8 +2361,8 @@ if (typeof Peer === 'undefined') {
       });
       return { clean: true, count: HEAD_ROSTER.length };
     }
-    if (sheetKey === 'helmets1' || sheetKey === 'chest1') {
-      const isHelmet = sheetKey === 'helmets1';
+    if (sheetKey === 'helmets1' || sheetKey === 'chest1' || sheetKey === 'chest2') {
+      const isHelmet = sheetKey === 'helmets1', chestPrefix = sheetKey === 'chest2' ? 'chestside_' : 'chest_';
       const cols = 6, rows = 5;
       // Extract blobs directly so outer white margins never misalign the 6x5 grid
       const allBlobs = extractBlobs(prep, 45);
@@ -2379,7 +2380,7 @@ if (typeof Peer === 'undefined') {
           if (isHelmet) {
             spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(b.canvas, false);
           } else {
-            spriteParts['chest_' + (idx + 1)] = b.canvas;
+            spriteParts[chestPrefix + (idx + 1)] = b.canvas;
           }
         });
         return { clean: true, count: ordered.length };
@@ -2402,7 +2403,7 @@ if (typeof Peer === 'undefined') {
         if (isHelmet) {
           spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(trimmed, false);
         } else {
-          spriteParts['chest_' + (idx + 1)] = trimmed;
+          spriteParts[chestPrefix + (idx + 1)] = trimmed;
         }
       }
       return { clean: true, count: 30 };
@@ -2532,9 +2533,8 @@ if (typeof Peer === 'undefined') {
         onAssetSettled(fileName);
       };
       img.onerror = () => {
-        missing.push(fileName);
-        spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`;
-        if (--pendingSheets === 0) {
+        if (sheetKey !== 'chest2') { missing.push(fileName); spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`; }
+        if (--pendingSheets === 0 && missing.length > 0) {
           showStatus(`Could not auto-load: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
         }
         onAssetSettled(fileName);
@@ -3011,7 +3011,7 @@ if (typeof Peer === 'undefined') {
   //   inertial blend -> every state change carries momentum, nothing pops
   //   blade sampling -> trails, motion blur and hit contact use the blade's real path
   // =========================================================================
-  const BLADE_TIP = 129, BLADE_BASE = 34;
+  const BLADE_TIP = 118, BLADE_BASE = 22;
   const CHAIN_LEAD = { // seconds each body group runs ahead (+) or behind (-) of the arm
     hipX: 0.020, hipY: 0.016, fgFootX: 0.020, fgFootY: 0.020, fgFootAng: 0.020, bgFootX: 0.020, bgFootY: 0.020, bgFootAng: 0.020,
     twist: 0.014, torsoLean: 0.008, headPitch: -0.012, swordAng: -0.007, bgHandX: -0.010, bgHandY: -0.010, shieldAng: -0.016
@@ -3025,38 +3025,44 @@ if (typeof Peer === 'undefined') {
   const FWD = { fgFootX: 60, bgFootX: -44 }; // stance while the lunge is planted
 
   Object.assign(ANIMS, {
-    // LIGHT 1: over the shoulder, down through the target, blade carries past the lead hip
-    light1: { dur: 0.54, contact: 0.41, chain: 0.60, step: 0.41, frames: [
+    // LIGHT COMBO: shoulder cut, rising cut, lunge. The lead leg never changes: advance, gather, lunge.
+    // The hand travels and the blade trails it; `tilt` flattens the swing plane (1 = upright, 0.3 = nearly horizontal),
+    // so a level cut sweeps through depth and foreshortens instead of windmilling on screen.
+    // `steps` are real footfalls: a planted boot stays nailed to the ground until its next step.
+    // Hit 1: from the shoulder, arm at full stretch through the target, stopping low with the point still in front.
+    light1: { dur: 0.54, sweep: 0.12, contact: 0.42, chain: 0.60, step: 0.38, edge: 1, feet0: { fg: -28, bg: 30 },
+      steps: [{ f: 'bg', a: 0.12, b: 0.38, to: 54, lift: 9 }], frames: [
       arc(0.00, IDLE_KF, 1.18, 58, -0.82),
-      arc(0.20, IDLE_KF, -2.20, 58, -3.45, { hipX: -13, hipY: -95, torsoLean: -0.19, twist: -1, headPitch: 0.13, fgFootX: -8, fgFootY: GROUND - 13, fgFootAng: 0.26, bgFootX: -30, bgHandX: 54, bgHandY: -124, shieldAng: 0.04 }),
-      arc(0.28, IDLE_KF, -2.28, 58, -3.72, { hipX: -4, hipY: -94, torsoLean: -0.10, twist: -0.85, headPitch: 0.10, fgFootX: 30, fgFootY: GROUND - 15, fgFootAng: -0.12, bgFootX: -38, bgHandX: 52, bgHandY: -122, shieldAng: 0.02 }),
-      arc(0.41, IDLE_KF, -0.20, 69, -0.42, { ...FWD, hipX: 18, hipY: -84, torsoLean: 0.22, twist: 0.45, headPitch: -0.12, bgFootY: GROUND - 3, bgFootAng: 0.28, bgHandX: 28, bgHandY: -112, shieldAng: -0.18, shieldScaleX: 0.74, hitbox: true }),
-      arc(0.58, IDLE_KF, 1.32, 62, 1.62, { ...FWD, hipX: 25, hipY: -79, torsoLean: 0.38, twist: 1, headPitch: -0.22, bgFootY: GROUND - 4, bgFootAng: 0.38, bgHandX: 16, bgHandY: -106, shieldAng: -0.30, shieldScaleX: 0.70, hitbox: true }),
-      arc(0.74, IDLE_KF, 1.40, 60, 1.72, { ...FWD, hipX: 23, hipY: -81, torsoLean: 0.35, twist: 0.9, headPitch: -0.20, bgFootY: GROUND - 3, bgFootAng: 0.30, bgHandX: 22, bgHandY: -108, shieldAng: -0.22, shieldScaleX: 0.72 }),
-      arc(1.00, IDLE_KF, 1.26, 57, 0.30, { fgFootX: 44, bgFootX: -30, hipX: 14, hipY: -90, torsoLean: 0.22, twist: 0.4, headPitch: -0.12, bgHandX: 40, bgHandY: -116 })
+      arc(0.20, IDLE_KF, -2.02, 60, -2.70, { hipX: -10, hipY: -95, torsoLean: -0.10, twist: -1, headPitch: 0.07, bgHandX: 54, bgHandY: -124, shieldAng: 0.04 }),
+      arc(0.29, IDLE_KF, -2.06, 60, -2.98, { hipX: -2, hipY: -93, torsoLean: -0.03, twist: -0.9, headPitch: 0.03, bgHandX: 52, bgHandY: -122, shieldAng: 0.03 }),
+      arc(0.42, IDLE_KF, -0.34, 69, -0.52, { hipX: 20, hipY: -86, torsoLean: 0.24, twist: 0.7, headPitch: -0.14, bgHandX: 26, bgHandY: -112, shieldAng: -0.16, shieldScaleX: 0.76, hitbox: true }),
+      arc(0.54, IDLE_KF, 0.58, 68, 0.50, { hipX: 25, hipY: -82, torsoLean: 0.33, twist: 1, headPitch: -0.20, bgHandX: 16, bgHandY: -108, shieldAng: -0.26, shieldScaleX: 0.72, hitbox: true }),
+      arc(0.70, IDLE_KF, 0.66, 66, 0.58, { hipX: 24, hipY: -83, torsoLean: 0.31, twist: 0.95, headPitch: -0.19, bgHandX: 20, bgHandY: -109, shieldAng: -0.22, shieldScaleX: 0.73 }),
+      arc(1.00, IDLE_KF, 1.00, 60, -0.15, { hipX: 11, hipY: -92, torsoLean: 0.19, twist: 0.3, headPitch: -0.10, bgHandX: 42, bgHandY: -118 })
     ] },
-    // LIGHT 2: picks up where light 1 ends — coil low, rip upward backhand through the body
-    light2: { dur: 0.62, contact: 0.43, chain: 0.60, frames: [
-      arc(0.00, IDLE_KF, 1.40, 60, 1.72, { ...FWD, hipX: 23, hipY: -81, torsoLean: 0.35, twist: 0.9, headPitch: -0.20, bgHandX: 22, bgHandY: -108 }),
-      arc(0.19, IDLE_KF, 2.02, 60, 2.78, { ...FWD, fgFootX: 56, hipX: 2, hipY: -78, torsoLean: 0.40, twist: -0.8, headPitch: -0.26, bgHandX: 50, bgHandY: -112, shieldAng: 0.06 }),
-      arc(0.27, IDLE_KF, 2.00, 60, 2.92, { ...FWD, fgFootX: 58, hipX: 8, hipY: -77, torsoLean: 0.40, twist: -0.6, headPitch: -0.26, bgHandX: 50, bgHandY: -112, shieldAng: 0.04 }),
-      arc(0.40, IDLE_KF, 0.32, 69, 0.42, { ...FWD, fgFootX: 62, hipX: 24, hipY: -86, torsoLean: 0.16, twist: 0.4, headPitch: -0.10, bgFootY: GROUND - 3, bgFootAng: 0.26, bgHandX: 32, bgHandY: -110, shieldAng: -0.14, shieldScaleX: 0.75, hitbox: true }),
-      arc(0.58, IDLE_KF, -1.46, 67, -2.05, { ...FWD, hipX: 21, hipY: -98, torsoLean: -0.15, twist: 0.9, headPitch: 0.09, bgFootY: GROUND - 4, bgFootAng: 0.30, bgHandX: 22, bgHandY: -118, shieldAng: -0.28, shieldScaleX: 0.72, hitbox: true }),
-      arc(0.74, IDLE_KF, -1.60, 63, -2.28, { ...FWD, fgFootX: 56, hipX: 17, hipY: -98, torsoLean: -0.13, twist: 0.7, headPitch: 0.08, bgHandX: 28, bgHandY: -120, shieldAng: -0.20 }),
-      arc(1.00, IDLE_KF, -0.10, 56, -1.45, { fgFootX: 40, bgFootX: -26, hipX: 9, hipY: -97, torsoLean: 0.04, twist: 0.2, bgHandX: 44, bgHandY: -122 })
+    // Hit 2: off-hand joins the hilt as the blade drops past the near hip, then hips and shoulder rip it up across the body on a long arm.
+    light2: { dur: 0.60, contact: 0.43, chain: 0.62, step: 0.40, edge: 1, feet0: { fg: -28, bg: 54 },
+      steps: [{ f: 'fg', a: 0.02, b: 0.22, to: -24, lift: 6 }, { f: 'bg', a: 0.24, b: 0.40, to: 58, lift: 7 }], frames: [
+      arc(0.00, IDLE_KF, 0.66, 66, 0.58, { hipX: 24, hipY: -83, torsoLean: 0.31, twist: 0.95, headPitch: -0.19, bgHandX: 20, bgHandY: -109, shieldAng: -0.22, shieldScaleX: 0.73 }),
+      arc(0.21, IDLE_KF, 1.86, 60, 2.30, { twoHand: 1, hipX: 3, hipY: -84, torsoLean: 0.26, twist: -0.9, headPitch: -0.15, bgHandX: 52, bgHandY: -116, shieldAng: 0.05 }),
+      arc(0.30, IDLE_KF, 1.90, 60, 2.52, { twoHand: 1, hipX: 9, hipY: -83, torsoLean: 0.27, twist: -0.8, headPitch: -0.16, bgHandX: 52, bgHandY: -115, shieldAng: 0.04 }),
+      arc(0.43, IDLE_KF, 0.36, 69, 0.42, { twoHand: 1, hipX: 25, hipY: -85, torsoLean: 0.20, twist: 0.6, headPitch: -0.12, bgHandX: 30, bgHandY: -111, shieldAng: -0.14, shieldScaleX: 0.76, hitbox: true }),
+      arc(0.56, IDLE_KF, -0.66, 68, -0.86, { twoHand: 1, hipX: 26, hipY: -90, torsoLean: 0.04, twist: 1, headPitch: -0.02, bgHandX: 20, bgHandY: -114, shieldAng: -0.24, shieldScaleX: 0.73, hitbox: true }),
+      arc(0.72, IDLE_KF, -0.76, 66, -1.02, { twoHand: 1, hipX: 24, hipY: -91, torsoLean: 0.03, twist: 0.9, headPitch: -0.01, bgHandX: 24, bgHandY: -115, shieldAng: -0.20, shieldScaleX: 0.74 }),
+      arc(1.00, IDLE_KF, 0.40, 58, -0.95, { twoHand: 0.3, hipX: 10, hipY: -95, torsoLean: 0.10, twist: 0.2, headPitch: -0.05, bgHandX: 44, bgHandY: -121 })
     ] },
-    // LIGHT 3: blade drops from overhead to the hip, then the whole body drives a thrust and leans on it
-    light3: { dur: 0.60, contact: 0.43, frames: [
-      line(0.00, IDLE_KF, 16, -196, -2.05, { ...FWD, fgFootX: 56, hipX: 17, hipY: -98, torsoLean: -0.12, twist: 0.6 }),
-      line(0.22, IDLE_KF, -30, -120, -0.12, { ...FWD, fgFootX: 40, fgFootY: GROUND - 8, hipX: -12, hipY: -87, torsoLean: 0.05, twist: -1, headPitch: -0.03, bgHandX: 58, bgHandY: -124, shieldAng: 0.10, shieldScaleX: 0.84 }),
-      line(0.30, IDLE_KF, -34, -117, -0.02, { ...FWD, fgFootX: 48, fgFootY: GROUND - 10, fgFootAng: -0.14, hipX: -8, hipY: -86, torsoLean: 0.09, twist: -1, headPitch: -0.06, bgHandX: 58, bgHandY: -122, shieldAng: 0.10, shieldScaleX: 0.84 }),
-      line(0.43, IDLE_KF, 88, -118, 0.02, { fgFootX: 70, bgFootX: -48, hipX: 26, hipY: -81, torsoLean: 0.34, twist: 0.8, headPitch: -0.22, bgFootY: GROUND - 4, bgFootAng: 0.40, bgHandX: 18, bgHandY: -110, shieldAng: -0.28, shieldScaleX: 0.70, hitbox: true }),
-      line(0.53, IDLE_KF, 104, -116, 0.03, { fgFootX: 72, bgFootX: -46, hipX: 34, hipY: -78, torsoLean: 0.42, twist: 1, headPitch: -0.28, bgFootY: GROUND - 6, bgFootAng: 0.50, bgHandX: 10, bgHandY: -106, shieldAng: -0.34, shieldScaleX: 0.68, hitbox: true }),
-      line(0.68, IDLE_KF, 98, -114, 0.07, { fgFootX: 72, bgFootX: -46, hipX: 32, hipY: -78, torsoLean: 0.40, twist: 0.95, headPitch: -0.27, bgFootY: GROUND - 6, bgFootAng: 0.46, bgHandX: 14, bgHandY: -107, shieldAng: -0.30, shieldScaleX: 0.68 }),
-      line(1.00, IDLE_KF, 40, -106, -0.42, { fgFootX: 52, bgFootX: -34, hipX: 14, hipY: -90, torsoLean: 0.20, twist: 0.2, bgHandX: 42, bgHandY: -116 })
+    light3: { dur: 0.60, contact: 0.42, step: 0.40, edge: 1, feet0: { fg: -24, bg: 58 },
+      steps: [{ f: 'fg', a: 0.00, b: 0.18, to: -20, lift: 6 }, { f: 'bg', a: 0.20, b: 0.40, to: 76, lift: 9 }], frames: [
+      line(0.00, IDLE_KF, 80, -178, -1.02, { twoHand: 1, hipX: 24, hipY: -91, torsoLean: 0.03, twist: 0.9, headPitch: -0.01, bgHandX: 24, bgHandY: -115, tilt: 1 }),
+      line(0.20, IDLE_KF, -16, -114, 0.06, { hipX: 0, hipY: -87, torsoLean: 0.12, twist: -1, headPitch: -0.08, bgHandX: 56, bgHandY: -120, shieldAng: 0.08, tilt: 0.9 }),
+      line(0.29, IDLE_KF, -18, -114, -0.02, { hipX: 7, hipY: -86, torsoLean: 0.15, twist: -1, headPitch: -0.10, bgHandX: 56, bgHandY: -119, shieldAng: 0.08, tilt: 1 }),
+      line(0.42, IDLE_KF, 88, -120, 0.0, { hipX: 28, hipY: -80, torsoLean: 0.31, twist: 0.8, headPitch: -0.20, bgHandX: 22, bgHandY: -110, shieldAng: -0.22, shieldScaleX: 0.72, tilt: 1, hitbox: true }),
+      line(0.51, IDLE_KF, 104, -118, 0.02, { hipX: 35, hipY: -77, torsoLean: 0.37, twist: 1, headPitch: -0.25, bgHandX: 14, bgHandY: -107, shieldAng: -0.28, shieldScaleX: 0.70, tilt: 1, hitbox: true }),
+      line(0.68, IDLE_KF, 99, -116, 0.05, { hipX: 33, hipY: -78, torsoLean: 0.35, twist: 0.95, headPitch: -0.24, bgHandX: 18, bgHandY: -108, shieldAng: -0.25, shieldScaleX: 0.71, tilt: 1 }),
+      line(1.00, IDLE_KF, 38, -104, -0.48, { hipX: 12, hipY: -91, torsoLean: 0.18, twist: 0.1, headPitch: -0.10, bgHandX: 46, bgHandY: -118, tilt: 1 })
     ] },
     // HEAVY: gather, heave it over the shoulder, hang for a beat, bury it in the floor, wrench it free
-    heavy: { dur: 0.94, contact: 0.51, step: 0.50, ground: 0.575, frames: [
+    heavy: { dur: 0.94, sweep: 0.12, contact: 0.51, step: 0.50, ground: 0.575, frames: [
       arc(0.00, IDLE_KF, 1.18, 58, -0.82, { twoHand: 0 }),
       arc(0.14, IDLE_KF, 0.55, 46, -1.15, { hipX: 2, hipY: -91, torsoLean: 0.17, twist: 0.2, twoHand: 0.9 }),
       arc(0.33, IDLE_KF, -2.12, 58, -3.65, { hipX: -19, hipY: -97, torsoLean: -0.32, twist: -1, headPitch: 0.20, fgFootX: -36, bgFootX: 16, bgFootY: GROUND - 10, bgFootAng: -0.18, twoHand: 1 }),
@@ -3087,20 +3093,20 @@ if (typeof Peer === 'undefined') {
       arc(0.78, IDLE_KF, -1.92, 63, -2.74, { hipX: 19, hipY: -101, torsoLean: -0.25, twist: 0.85, headPitch: 0.12, fgFootX: 54, bgFootX: -38, bgFootAng: 0.10, twoHand: 1 }),
       arc(1.00, IDLE_KF, -0.20, 56, -1.45, { hipX: 9, hipY: -97, torsoLean: 0.02, twist: 0.2, fgFootX: 40, bgFootX: -24, twoHand: 0.35 })
     ] },
-    jump_light: { dur: 0.48, contact: 0.42, frames: [
+    jump_light: { dur: 0.48, sweep: 0.12, contact: 0.42, frames: [
       arc(0.00, JUMP_KF, 1.18, 58, -0.82),
       arc(0.22, JUMP_KF, -2.18, 58, -3.60, { hipX: -10, torsoLean: -0.16, twist: -1, headPitch: 0.10, fgFootX: -30, fgFootY: -44, fgFootAng: 0.5, bgFootX: 26, bgFootY: -54, bgHandX: 52, bgHandY: -126 }),
       arc(0.42, JUMP_KF, -0.08, 69, -0.26, { hipX: 14, torsoLean: 0.26, twist: 0.5, headPitch: -0.14, fgFootX: -26, fgFootY: -32, fgFootAng: 0.4, bgFootX: 26, bgFootY: -42, bgHandX: 24, bgHandY: -116, shieldAng: -0.22, hitbox: true }),
       arc(0.60, JUMP_KF, 1.36, 62, 1.70, { hipX: 18, torsoLean: 0.42, twist: 1, headPitch: -0.24, fgFootX: -34, fgFootY: -28, fgFootAng: 0.5, bgFootX: 22, bgFootY: -44, bgHandX: 10, bgHandY: -110, shieldAng: -0.32, hitbox: true }),
-      arc(0.78, JUMP_KF, 1.40, 60, 1.74, { hipX: 15, torsoLean: 0.34, twist: 0.8, headPitch: -0.18, bgHandX: 24, bgHandY: -114 }),
+      arc(0.78, JUMP_KF, 1.40, 60, 1.74, { hipX: 15, torsoLean: 0.34, twist: 0.8, headPitch: -0.18, hitbox: true, bgHandX: 24, bgHandY: -114 }),
       arc(1.00, JUMP_KF, 1.24, 57, 0.10, { hipX: 6, torsoLean: 0.20, twist: 0.2 })
     ] },
-    jump_heavy: { dur: 0.92, contact: 0.44, frames: [
+    jump_heavy: { dur: 0.92, sweep: 0.12, contact: 0.44, frames: [
       arc(0.00, JUMP_KF, -1.70, 58, -3.00, { hipX: -6, hipY: -106, torsoLean: -0.20, twist: -0.6, headPitch: 0.14, fgFootX: -24, fgFootY: -46, bgFootX: 22, bgFootY: -56, twoHand: 1 }),
       arc(0.24, JUMP_KF, -2.26, 60, -3.98, { hipX: -14, hipY: -110, torsoLean: -0.38, twist: -1, headPitch: 0.24, fgFootX: -34, fgFootY: -56, fgFootAng: 0.6, bgFootX: 18, bgFootY: -66, twoHand: 1 }),
       arc(0.40, JUMP_KF, -1.10, 66, -1.70, { hipX: 8, hipY: -98, torsoLean: 0.08, twist: 0, headPitch: -0.04, fgFootX: -32, fgFootY: -28, bgFootX: 32, bgFootY: -26, twoHand: 1, hitbox: true }),
       arc(0.50, CROUCH_KF, 0.76, 69, 0.58, { hard: 1, hipX: 28, hipY: -52, torsoLean: 0.62, twist: 1, headPitch: -0.38, fgFootX: -40, fgFootAng: 0.46, bgFootX: 46, twoHand: 1, hitbox: true }),
-      arc(0.57, CROUCH_KF, 0.62, 67, 0.38, { hipX: 26, hipY: -57, torsoLean: 0.55, twist: 0.95, headPitch: -0.32, fgFootX: -40, fgFootAng: 0.42, bgFootX: 46, twoHand: 1 }),
+      arc(0.57, CROUCH_KF, 0.62, 67, 0.38, { hipX: 26, hipY: -57, torsoLean: 0.55, twist: 0.95, headPitch: -0.32, fgFootX: -40, fgFootAng: 0.42, bgFootX: 46, twoHand: 1, hitbox: true }),
       arc(0.76, CROUCH_KF, 0.70, 66, 0.50, { hipX: 24, hipY: -57, torsoLean: 0.54, twist: 0.9, headPitch: -0.32, fgFootX: -38, fgFootAng: 0.36, bgFootX: 46, twoHand: 1 }),
       arc(1.00, IDLE_KF, 0.95, 54, -0.40, { hipX: 9, hipY: -86, torsoLean: 0.24, twist: 0.2, headPitch: -0.12, bgFootX: 40, twoHand: 0.35 })
     ] },
@@ -3112,7 +3118,7 @@ if (typeof Peer === 'undefined') {
       line(0.70, IDLE_KF, 102, -108, 0.08, { hipX: 35, hipY: -78, torsoLean: 0.46, twist: 0.9, headPitch: -0.30, fgFootX: -38, fgFootY: GROUND - 6, fgFootAng: 0.46, bgFootX: 60, bgHandX: 12, bgHandY: -106, shieldAng: -0.28, shieldScaleX: 0.70 }),
       line(1.00, IDLE_KF, 40, -104, -0.45, { hipX: 14, hipY: -90, torsoLean: 0.24, twist: 0.2, bgFootX: 46, bgHandX: 40, bgHandY: -116 })
     ] },
-    sprint_heavy: { dur: 0.92, contact: 0.50, step: 0.48, ground: 0.57, frames: [
+    sprint_heavy: { dur: 0.92, sweep: 0.12, contact: 0.50, step: 0.48, ground: 0.57, frames: [
       arc(0.00, IDLE_KF, 1.75, 62, 0.50, { hipX: 4, hipY: -95, torsoLean: 0.36, twist: -0.3, headPitch: -0.12, twoHand: 0.4 }),
       arc(0.18, IDLE_KF, 0.10, 54, -1.45, { hipX: -2, hipY: -98, torsoLean: 0.06, twist: -0.4, fgFootX: -10, fgFootY: GROUND - 16, bgFootX: 6, twoHand: 1 }),
       arc(0.34, IDLE_KF, -2.16, 60, -3.80, { hipX: -20, hipY: -97, torsoLean: -0.28, twist: -1, headPitch: 0.18, fgFootX: -30, bgFootX: 14, bgFootY: GROUND - 16, bgFootAng: -0.18, twoHand: 1 }),
@@ -3131,7 +3137,7 @@ if (typeof Peer === 'undefined') {
   // Compile every sword move into monotone cubic curves: velocity is continuous through each key, never overshoots.
   function compileFlow(a) {
     const fr = a.frames, n = fr.length, T = fr.map(f => f.t), ch = {};
-    fr.forEach(f => { if (f.usePolarArm) f.swordAng = f.armAng + f.wristOff; if (typeof f.twist !== 'number') f.twist = 0; });
+    fr.forEach(f => { if (f.usePolarArm) f.swordAng = f.armAng + f.wristOff; if (typeof f.twist !== 'number') f.twist = 0; if (typeof f.tilt !== 'number') f.tilt = 1; });
     for (const k in fr[0]) {
       if (k === 't' || k === 'ease' || k === 'hard' || k === 'wristOff' || k === 'smear' || typeof fr[0][k] !== 'number') continue;
       const v = fr.map(f => f[k]), s = [], mi = [], mo = [];
@@ -3169,11 +3175,12 @@ if (typeof Peer === 'undefined') {
     return out;
   }
 
+  const wrapPi = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
   // Shoulders, sword arm, fist and foreshortened blade for a pose (character-local space)
   function solveSwordArm(p, grounded) {
     const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), th = clamp(p.twoHand || 0, 0, 1), tw = clamp(p.twist || 0, -1.2, 1.2);
     // Chest rotation carries the shoulders: wind-up opens the body, the strike throws the sword shoulder through
-    const fo = lerp(RIG.fgShoulderX + (tw > 0 ? 10 : 5) * tw, -11 + 4 * tw, th), bo = lerp(RIG.bgShoulderX - (tw > 0 ? 9 : 3) * tw, 3 - 3 * tw, th);
+    const fo = lerp(RIG.fgShoulderX + (tw > 0 ? 10 : 5) * tw, -11 + 4 * tw, th), bo = lerp(RIG.bgShoulderX - (tw > 0 ? 9 : 3) * tw, 3 - (tw < 0 ? 3 + 15 * smoothstep(((p.armAng || 0) - 0.3) / 0.6) : 3) * tw, th);
     const fgShX = p.hipX + fo * c - RIG.fgShoulderY * s, fgShY = p.hipY + fo * s + RIG.fgShoulderY * c;
     const bgShX = p.hipX + bo * c - RIG.bgShoulderY * s, bgShY = p.hipY + bo * s + RIG.bgShoulderY * c;
     const up = clamp(p.usePolarArm || 0, 0, 1);
@@ -3184,32 +3191,74 @@ if (typeof Peer === 'undefined') {
       ang = lerp(ang, p.armAng + (p.wristOff || 0), up);
     }
     const arm = solve2BoneIK(fgShX, fgShY, hx, hy, RIG.upperArmLen, RIG.forearmLen, -1);
-    const fa = arm.lowerAngle + 0.05, fistX = arm.jx + Math.cos(fa) * 29.5, fistY = arm.jy + Math.sin(fa) * 29.5;
+    const fa = arm.lowerAngle + 0.05, ga = p.gripA || 33, gl = typeof p.gripL === 'number' ? p.gripL : 3;
+    const fistX = arm.jx + Math.cos(fa) * ga + Math.sin(fa) * gl, fistY = arm.jy + Math.sin(fa) * ga - Math.cos(fa) * gl;
     // A swing plane is tilted in depth: when the blade passes low it foreshortens instead of cutting through the floor
-    let len = 1; const drop = BLADE_TIP * Math.sin(ang), room = 7 - fistY;
-    if (grounded && drop > room && Math.abs(p.bodyRoll || 0) < 0.02) len = clamp(room / drop, 0.34, 1);
-    return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, len };
+    const phi = ang, k = typeof p.tilt === 'number' ? p.tilt : 1; let len = 1;
+    if (k < 0.999) { const vx = Math.cos(phi), vy = Math.sin(phi) * k; ang = phi + wrapPi(Math.atan2(vy, vx) - phi); len = Math.max(0.3, Math.hypot(vx, vy)); }
+    const drop = BLADE_TIP * len * Math.sin(ang), room = 7 - fistY;
+    if (grounded && drop > room && Math.abs(p.bodyRoll || 0) < 0.02) len *= clamp(room / drop, 0.34, 1);
+    return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
   }
 
-  const BLEND_CH = ['hipX', 'hipY', 'torsoLean', 'headPitch', 'bodyRoll', 'twist', 'fgFootX', 'fgFootY', 'fgFootAng', 'bgFootX', 'bgFootY', 'bgFootAng', 'armAng', 'armReach', 'swordAng', 'bgHandX', 'bgHandY', 'shieldAng', 'shieldScaleX', 'twoHand'];
+  const BLEND_CH = ['hipX', 'hipY', 'torsoLean', 'headPitch', 'bodyRoll', 'twist', 'fgFootX', 'fgFootY', 'fgFootAng', 'bgFootX', 'bgFootY', 'bgFootAng', 'armAng', 'armReach', 'swordAng', 'bgHandX', 'bgHandY', 'shieldAng', 'shieldScaleX', 'twoHand', 'tilt'];
   const ANGLE_CH = new Set(['bodyRoll', 'armAng', 'swordAng']);
-  const wrapPi = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
   function canonicalPose(p) {
-    const o = { ...p, twist: p.twist || 0, bodyRoll: p.bodyRoll || 0, shieldScaleX: p.shieldScaleX || 0.8 };
+    const o = { ...p, twist: p.twist || 0, tilt: typeof p.tilt === 'number' && p.tilt === p.tilt ? p.tilt : 1, bodyRoll: p.bodyRoll || 0, shieldScaleX: p.shieldScaleX || 0.8 };
     const g = solveSwordArm(o, false);
     if ((p.usePolarArm || 0) < 0.999) {
       o.armAng = Math.atan2(g.hy - g.fgShY, g.hx - g.fgShX);
       if (o.armAng < -2.75) o.armAng += Math.PI * 2; // hand straight back is reached under the arm, not over the head
       o.armReach = Math.min(69.8, Math.hypot(g.hx - g.fgShX, g.hy - g.fgShY));
     }
-    o.swordAng = g.ang; o.usePolarArm = 1; o.wristOff = o.swordAng - o.armAng;
+    o.swordAng = g.phi; o.usePolarArm = 1; o.wristOff = o.swordAng - o.armAng;
     return o;
   }
 
   let motionFrame = 0;
   const newRig = () => ({ out: null, vel: {}, off: {}, ov: {}, st: '', t: 0, hl: 0.06, frame: -9, prev: null, px: 0, py: 0, facing: 1, trail: [], ghosts: [], segs: [], tipVx: 0, tipVy: 0, tipSpeed: 0, step: {}, imp: { lean: 0, leanV: 0, head: 0, headV: 0, hip: 0, hipV: 0, arm: 0, armV: 0, guard: 0, guardV: 0 }, struck: 0, lag: 0 });
   const rigOf = ch => ch.rig || (ch.rig = newRig());
+
+  // Footfall planner. Boots are anchored in the world and only move by stepping, one at a time.
+  const FOOT_HOME = { fg: -28, bg: 30 };
+  function planFeet(ch, r, pose, st, t, dt, forced) {
+    const an = ANIMS[st], steps = an && an.steps, W = x => ch.x + ch.facing * x, L = x => (x - ch.x) * ch.facing;
+    const place = (f, x, lift, ang) => {
+      const hip = pose.hipX + (f === 'fg' ? RIG.fgHipX : RIG.bgHipX), far = hip - x; // weight rolling off a trailing boot lifts its heel
+      const heel = lift > 0.2 ? 0 : clamp((far - 26) / 62, 0, 0.52);
+      pose[f + 'FootX'] = x; pose[f + 'FootY'] = GROUND - lift - heel * 9; pose[f + 'FootAng'] = ang + heel;
+    };
+    const swing = (f, from, to, q, lift) => place(f, lerp(from, to, smoothstep(q)), Math.sin(Math.PI * Math.pow(q, 0.85)) * lift, q < 0.5 ? 0.22 * Math.sin(Math.PI * q) : -0.15 * Math.sin(Math.PI * q));
+    if (forced) { // inspector: no travel, evaluated straight from the clock
+      if (!steps) return;
+      for (const f of ['fg', 'bg']) { const s = steps.find(k => k.f === f), u = t / an.dur; if (!s || u <= s.a) place(f, an.feet0[f], 0, 0); else if (u >= s.b) place(f, s.to, 0, 0); else swing(f, an.feet0[f], s.to, (u - s.a) / (s.b - s.a), s.lift); }
+      return;
+    }
+    if (ch.onGround === false || !(steps || (st === 'idle' && r.plan))) { r.plan = null; return; }
+    if (!r.plan) r.plan = { fg: W(r.fx ? r.fx.fg : pose.fgFootX), bg: W(r.fx ? r.fx.bg : pose.bgFootX), from: {}, back: null };
+    const P = r.plan;
+    for (const f of ['fg', 'bg']) {
+      if (steps) {
+        P.back = null;
+        const s = steps.find(k => k.f === f), u = t / an.dur, key = st + f;
+        if (s && u >= s.a && u < s.b) {
+          if (P.from.key !== key + P.run) P.from = { key: key + P.run, x: P[f] };
+          const x0 = L(P.from.x), q = (u - s.a) / (s.b - s.a); swing(f, x0, s.to, q, Math.min(s.lift, 4 + Math.abs(s.to - x0) * 0.2)); P[f] = W(pose[f + 'FootX']); continue;
+        }
+      } else if (P.back && P.back.f === f) {
+        P.back.q = Math.min(1, P.back.q + dt / 0.15); swing(f, L(P.back.x), FOOT_HOME[f], P.back.q, 7); P[f] = W(pose[f + 'FootX']);
+        if (P.back.q >= 1) P.back = null; continue;
+      }
+      // legs only reach so far: past that the trailing toe drags
+      const hip = pose.hipX + (f === 'fg' ? RIG.fgHipX : RIG.bgHipX), x = clamp(L(P[f]), hip - 62, hip + 62); P[f] = W(x); place(f, x, 0, 0);
+    }
+    if (!steps && !P.back) { // combo over: walk the feet home, furthest boot first
+      const e = f => Math.abs(L(P[f]) - FOOT_HOME[f]), f = e('fg') > e('bg') ? 'fg' : 'bg';
+      if (e(f) > 6) P.back = { f, x: P[f], q: 0 };
+      else { for (const k of ['fg', 'bg']) { r.off[k + 'FootX'] = pose[k + 'FootX'] - FOOT_HOME[k]; r.ov[k + 'FootX'] = 0; } r.plan = null; }
+    }
+  }
 
   // Per-frame animation for one character: keyframes -> momentum blend -> hit reaction -> blade path
   function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
@@ -3232,6 +3281,7 @@ if (typeof Peer === 'undefined') {
         let d = r.out[k] - base[k]; if (ANGLE_CH.has(k)) d = wrapPi(d);
         r.off[k] = d; r.ov[k] = ANIMS[st] && k !== 'bodyRoll' ? r.vel[k] : r.vel[k] * 0.5;
       });
+      r.fx = { fg: r.out.fgFootX, bg: r.out.bgFootX }; if (r.plan) r.plan.run = motionFrame;
       r.step = { fgFoot: r.off.fgFootX, bgFoot: r.off.bgFootX };
       r.hl = SWING_STATES.has(st) ? 0.034 : (st.startsWith('hurt') || st === 'death' || st === 'parry') ? 0.026 : (st === 'block' || st === 'roll') ? 0.034 : 0.062;
     }
@@ -3246,6 +3296,8 @@ if (typeof Peer === 'undefined') {
       if (s0 > 10) { const q = clamp(Math.abs(r.off[f + 'X']) / s0, 0, 1); pose[f + 'Y'] -= 4 * q * (1 - q) * Math.min(10, s0 * 0.16); }
       if (ch.onGround !== false && st !== 'death') pose[f + 'Y'] = Math.min(pose[f + 'Y'], GROUND);
     }
+    if (stale || ch.facing !== r.facing) r.plan = null;
+    planFeet(ch, r, pose, st, t, dt, forced);
     if (r.out && dt > 0.00001 && !stale) BLEND_CH.forEach(k => { let d = pose[k] - r.out[k]; if (ANGLE_CH.has(k)) d = wrapPi(d); r.vel[k] = clamp(d / dt, ANGLE_CH.has(k) ? -26 : -900, ANGLE_CH.has(k) ? 26 : 900); });
     r.out = { ...pose };
 
@@ -3258,6 +3310,7 @@ if (typeof Peer === 'undefined') {
     if (st !== 'death') { pose.torsoLean += im.lean; pose.headPitch += im.head; pose.hipX += im.hip; pose.armAng += im.arm; pose.swordAng += im.arm * 1.5; pose.bgHandX += im.guard; pose.shieldAng += im.guard * 0.010; }
     if (r.struck > 0) r.struck -= dt;
     pose.usePolarArm = 1; pose.wristOff = pose.swordAng - pose.armAng;
+    const palm = palmOf(ch.gear.arms || 1); pose.gripA = palm.a; pose.gripL = palm.l;
 
     // Sample the blade between last frame and this one so a fast cut is a continuous sweep, not a jump
     const sc = ch.renderScale || 1, grounded = ch.onGround !== false;
@@ -3269,16 +3322,16 @@ if (typeof Peer === 'undefined') {
         const A = r.prev, dA = wrapPi(pose.swordAng - A.swordAng), dR = wrapPi(pose.armAng - A.armAng);
         const N = clamp(Math.ceil(Math.max(Math.abs(dA) / 0.07, Math.abs(dR) / 0.09, Math.hypot(ch.x - r.px, pose.hipX - A.hipX) / 14)), 1, 44);
         for (let i = 0; i <= N; i++) {
-          const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0 };
+          const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL };
           m.armAng = A.armAng + dR * q; m.wristOff = A.swordAng + dA * q - m.armAng;
           const g = solveSwordArm(m, grounded), cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
-          r.segs.push({ bx: ox + ch.facing * (g.fistX + cx * BLADE_BASE), by: oy + g.fistY + sy * BLADE_BASE, tx: ox + ch.facing * (g.fistX + cx * BLADE_TIP), ty: oy + g.fistY + sy * BLADE_TIP });
-          if (i < N && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
+          r.segs.push({ sx: ox + ch.facing * g.fgShX, sy: oy + g.fgShY, bx: ox + ch.facing * (g.fistX + cx * BLADE_BASE), by: oy + g.fistY + sy * BLADE_BASE, tx: ox + ch.facing * (g.fistX + cx * BLADE_TIP), ty: oy + g.fistY + sy * BLADE_TIP });
+          if (i < N && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
         }
         let travel = 0; for (let i = 1; i <= N; i++) travel += Math.hypot(r.segs[i].tx - r.segs[i - 1].tx, r.segs[i].ty - r.segs[i - 1].ty);
         r.tipSpeed = travel / mdt; r.tipVx = (r.segs[N].tx - r.segs[0].tx) / mdt; r.tipVy = (r.segs[N].ty - r.segs[0].ty) / mdt;
         const power = swinging ? clamp((r.tipSpeed - 1500) / 3200, 0, 1) * (base.hitbox ? 1 : 0.35) : 0;
-        if (power > 0.02 && base.hitbox) for (let i = 0; i <= N; i++) { if (i === 0 && r.trail.length) continue; r.trail.push({ ...r.segs[i], age: mdt * (1 - i / N), p: power }); }
+        if (power > 0.02 && base.hitbox) for (let i = 0; i <= N; i++) { if (i === 0 && r.trail.length) continue; r.trail.push({ ...r.segs[i], age: mdt * (1 - i / N), p: power, e: ANIMS[st]?.edge || 0 }); }
         else if (r.trail.length) r.trail[r.trail.length - 1].cut = true;
         r.power = power;
       } else { r.tipSpeed = 0; r.power = 0; }
@@ -3291,32 +3344,62 @@ if (typeof Peer === 'undefined') {
         if (hit(an.ground) && grounded && r.segs.length) { const s = r.segs[r.segs.length - 1]; groundStrike(ch.x + (s.tx - ch.x) * sc, ch.y, ch.facing, sc); }
       }
     }
+    r.active = base.hitbox;
     r.st = st; r.t = t;
     return pose;
   }
 
-  // Does the blade's actual path cross the target's body this frame? Returns the contact point.
-  function bladeTouch(att, tgt) {
-    const r = att.rig; if (!r) return null;
-    const s = att.renderScale || 1, ts = tgt.renderScale || 1;
-    for (const g of r.segs) for (let i = 1; i <= 6; i++) {
-      const q = i / 6, x = att.x + (lerp(g.bx, g.tx, q) - att.x) * s, y = att.y + (lerp(g.by, g.ty, q) - att.y) * s;
-      if (Math.abs(x - tgt.x) < 20 * ts && y > tgt.y - 162 * ts && y < tgt.y - 45 * ts) return { x, y };
-    }
-    return null;
+  // ---- Hitboxes & hurtboxes: the swept sword (and sword arm) against capsules that follow the target's pose ----
+  const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the player
+  const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
+  // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
+  function hurtboxes(ch) {
+    const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
+    const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
+    return [
+      { a: W(hx, hy), b: W(hx + s * 66, hy - c * 66), r: 23 * k },
+      { a: W(hx, hy), b: W(lerp(hx, fx, 0.8), lerp(hy, fy, 0.9)), r: 19 * k }
+    ];
   }
-  // A melee hit lands when steel reaches the body (or, at the latest, just after the move's contact beat).
+  function segDist(ax, ay, bx, by, cx, cy, dx, dy) { // closest approach of two segments, and the point on the first
+    const pt = (px, py, x0, y0, x1, y1) => { const vx = x1 - x0, vy = y1 - y0, t = clamp(((px - x0) * vx + (py - y0) * vy) / Math.max(1e-6, vx * vx + vy * vy), 0, 1), x = x0 + vx * t, y = y0 + vy * t; return [Math.hypot(px - x, py - y), x, y]; };
+    const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+    if (Math.abs(d) > 1e-6) { const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d; if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return [0, ax + (bx - ax) * t, ay + (by - ay) * t]; }
+    const c1 = pt(cx, cy, ax, ay, bx, by), c2 = pt(dx, dy, ax, ay, bx, by), e1 = pt(ax, ay, cx, cy, dx, dy), e2 = pt(bx, by, cx, cy, dx, dy);
+    let m = c1[0] < c2[0] ? c1 : c2; if (e1[0] < m[0]) m = [e1[0], ax, ay]; if (e2[0] < m[0]) m = [e2[0], bx, by]; return m;
+  }
+  function bladeTouch(att, tgt) {
+    const r = att.rig; if (!r || !r.segs.length) return null;
+    const k = att.renderScale || 1, pad = att === player ? STRIKE_PAD : ENEMY_STRIKE_PAD, X = x => att.x + (x - att.x) * k, Y = y => att.y + (y - att.y) * k, boxes = hurtboxes(tgt);
+    let arm = null;
+    for (const g of r.segs) for (const h of boxes) {
+      const m = segDist(X(g.bx), Y(g.by), X(g.tx), Y(g.ty), h.a[0], h.a[1], h.b[0], h.b[1]);
+      if (m[0] <= h.r + pad * k) return { x: m[1], y: m[2] };
+      if (!arm) { const n = segDist(X(g.sx), Y(g.sy), X(g.bx), Y(g.by), h.a[0], h.a[1], h.b[0], h.b[1]); if (n[0] <= h.r + 2) arm = { x: n[1], y: n[2] }; } // toe to toe
+    }
+    return arm;
+  }
+  // A melee hit lands on the frame steel reaches the body, anywhere in the move's active swing. Returns the contact, or null.
   function meleeContact(att, tgt, force = false) {
     const a = ANIMS[att.state], r = att.rig, u = a ? att.stateTime / a.dur : 1;
-    if (!force && a && a.contact && u < a.contact - 0.045 && !(Math.abs(att.vx) > 900)) return null; // still loading the strike
-    const p = bladeTouch(att, tgt);
-    if (!force && !p && a && a.contact && u < a.contact + 0.045) return null;
-    const n = Math.hypot(r?.tipVx || 0, r?.tipVy || 0);
-    const c = p || { x: tgt.x - att.facing * 10, y: tgt.y - 104 };
-    c.x = lerp(c.x, tgt.x, 0.35); c.y = clamp(c.y, tgt.y - 148, tgt.y - 52);
+    if (!force) {
+      if (a && a.contact && u < a.contact - (a.sweep || 0.045) && !(Math.abs(att.vx) > 900)) return null; // still loading the strike
+      if ((tgt.x - att.x) * att.facing < -48) return null; // well behind the swing
+    }
+    const p = bladeTouch(att, tgt); if (!p && !force) return null;
+    const n = Math.hypot(r?.tipVx || 0, r?.tipVy || 0), c = p || { x: tgt.x - att.facing * 10, y: tgt.y - 104 };
+    c.x = lerp(c.x, tgt.x, 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || 1), tgt.y - 34);
     c.dx = n > 200 ? r.tipVx / n : att.facing; c.dy = n > 200 ? r.tipVy / n : 0;
     if (c.dx * att.facing < 0.15) c.dx = att.facing * 0.45; // spray never flies back through the attacker
     return c;
+  }
+  // With IK / Floor Debug on: green = hurtboxes, red = live blade
+  function drawHitDebug(ch) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(80,255,140,0.35)';
+    for (const h of hurtboxes(ch)) { ctx.lineWidth = h.r * 2; ctx.beginPath(); ctx.moveTo(h.a[0], h.a[1]); ctx.lineTo(h.b[0], h.b[1]); ctx.stroke(); }
+    const r = ch.rig, k = ch.renderScale || 1;
+    if (r && r.active) { ctx.strokeStyle = 'rgba(255,60,60,0.45)'; ctx.lineWidth = STRIKE_PAD * 2 * k; for (const g of r.segs) { ctx.beginPath(); ctx.moveTo(ch.x + (g.bx - ch.x) * k, ch.y + (g.by - ch.y) * k); ctx.lineTo(ch.x + (g.tx - ch.x) * k, ch.y + (g.ty - ch.y) * k); ctx.stroke(); } }
+    ctx.restore();
   }
 
   function drawBladeTrail(ch) {
@@ -3327,12 +3410,83 @@ if (typeof Peer === 'undefined') {
     for (let i = 1; i < tr.length; i++) {
       const p = tr[i - 1], c = tr[i]; if (p.cut) continue;
       const k = Math.pow(1 - c.age / 0.062, 1.7) * c.p; if (k < 0.02) continue;
+      if (c.e && ch.onGround !== false && Math.max(p.ty, c.ty) > ch.y - 14) continue; // no streak scraping along the floor
+      if (c.e) { // light cuts: only the last hand-width of steel catches the light, thinning as it dies
+        const w = 0.16 * k, ix = q => lerp(q.tx, q.bx, w), iy = q => lerp(q.ty, q.by, w);
+        ctx.fillStyle = `rgba(${col},${(0.34 * k).toFixed(3)})`; ctx.beginPath(); ctx.moveTo(ix(p), iy(p)); ctx.lineTo(p.tx, p.ty); ctx.lineTo(c.tx, c.ty); ctx.lineTo(ix(c), iy(c)); ctx.closePath(); ctx.fill(); continue;
+      }
       const mx = (p.tx + c.tx) / 2, my = (p.ty + c.ty) / 2, nx = (p.bx + c.bx) / 2, ny = (p.by + c.by) / 2;
       const g = ctx.createLinearGradient(nx, ny, mx, my);
       g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.55, `rgba(${col},${(0.05 * k).toFixed(3)})`); g.addColorStop(0.93, `rgba(${col},${(0.22 * k).toFixed(3)})`); g.addColorStop(1, `rgba(${col},${(0.10 * k).toFixed(3)})`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(p.bx, p.by); ctx.lineTo(p.tx, p.ty); ctx.lineTo(c.tx, c.ty); ctx.lineTo(c.bx, c.by); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
+  }
+
+  // Where the fist really is on this armor set's forearm art, and where the guard is on this sword's art,
+  // so the hand always closes on the handle right behind the guard.
+  const palmCache = {}, hiltCache = {};
+  const readAlpha = img => { try { return img.getContext('2d').getImageData(0, 0, img.width, img.height).data; } catch (_) { return null; } };
+  function palmOf(set) {
+    const img = spriteParts[resolveArmorKey('arms', set, 'forearm_fg')], hit = palmCache[set];
+    if (hit && hit.img === img) return hit;
+    const out = { img, a: 33, l: 3 }, d = img && readAlpha(img);
+    if (d) {
+      const w = img.width, h = img.height, y0 = Math.floor(h * 0.74), y1 = Math.floor(h * 0.97); let sx = 0, sy = 0, n = 0;
+      for (let y = y0; y < y1; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 60) { sx += x; sy += y; n++; }
+      const f = PART_FIT.forearm_fg;
+      if (n > 20) { out.a = clamp((sy / n / h - f.py) * f.h, 28, 37); out.l = clamp((sx / n / w - f.px) * f.w, -7, 7); }
+    }
+    return (palmCache[set] = out);
+  }
+  function hiltOf(key) {
+    const img = spriteParts[key], hit = hiltCache[key];
+    if (hit && hit.img === img) return hit.px;
+    let px = 0.19; const d = img && readAlpha(img);
+    if (d) {
+      const w = img.width, h = img.height, lim = Math.floor(w * 0.38), ext = []; let big = 0;
+      for (let x = 0; x < lim; x++) { let lo = -1, hi = -1; for (let y = 0; y < h; y += 2) if (d[(y * w + x) * 4 + 3] > 60) { if (lo < 0) lo = y; hi = y; } ext.push(hi - lo); if (x > w * 0.13) big = Math.max(big, hi - lo); }
+      let g = Math.floor(w * 0.13); while (g < lim - 1 && ext[g] < big * 0.55) g++;
+      px = clamp(g / w - 8.5 / PART_FIT.sword.w, 0.12, 0.24);
+    }
+    hiltCache[key] = { img, px }; return px;
+  }
+  // Turning the body: chest1 is the 3/4 view, chest2 (mirrored) is the same armor side-on with the sword shoulder leading.
+  // The rig's `twist` picks between them, so the torso really rotates as a swing goes through.
+  const sideFitCache = {};
+  function sideFit(set) {
+    const A = spriteParts['chest_' + set], src = spriteParts['chestside_' + set]; if (!A || !src) return null;
+    const hit = sideFitCache[set]; if (hit && hit.A === A && hit.src === src) return hit;
+    let B = src; const hole = { 1: [0.71, 0.44, 0.28, 0.21], 16: [0.74, 0.32, 0.22, 0.19] }[set];
+    if (hole) { // sleeveless armor: close the empty armhole with the garment's own quilting so no black gap shows under a raised arm
+      const w = src.width, h = src.height, [cx, cy, rx, ry] = hole; B = document.createElement('canvas'); B.width = w; B.height = h;
+      const x = B.getContext('2d'); x.drawImage(src, 0, 0); x.save(); x.beginPath(); x.ellipse(cx * w, cy * h, rx * w * 0.93, ry * h * 0.95, 0, 0, Math.PI * 2); x.clip();
+      x.globalCompositeOperation = 'source-atop'; x.drawImage(src, w * 0.12, h * 0.66, w * 0.62, h * 0.22, (cx - rx) * w, (cy - ry) * h, rx * 2 * w, ry * 2 * h);
+      x.fillStyle = 'rgba(8,5,4,0.38)'; x.fillRect(0, 0, w, h); x.restore();
+    }
+    const waist = img => { // centre of the belt line, 0..1 across the art
+      const d = readAlpha(img); if (!d) return 0.5; let sx = 0, n = 0;
+      for (let y = Math.floor(img.height * 0.80); y < img.height * 0.90; y += 2) { let lo = -1, hi = -1; for (let x = 0; x < img.width; x++) if (d[(y * img.width + x) * 4 + 3] > 60) { if (lo < 0) lo = x; hi = x; } if (lo >= 0) { sx += (lo + hi) / 2; n++; } }
+      return n ? sx / n / img.width : 0.5;
+    };
+    const f = PART_FIT.torso, w = f.w * (B.width / A.width) * (A.height / B.height);
+    return (sideFitCache[set] = { A, src, B, w, px: (1 - waist(B)) - (waist(A) - f.px) * f.w / w });
+  }
+  function drawTorso(set, x, y, rot, twist, solid) {
+    const key = resolveArmorKey('chest', set), side = twist > 0.2 ? sideFit(spriteParts['chest_' + set] ? set : 1) : null;
+    let k = side ? smoothstep((twist - 0.25) / 0.35) : 0; if (solid) k = k > 0.5 ? 1 : 0;
+    const front = clamp(2 - k * 2, 0, 1);
+    if (front > 0) drawPartWithFit(key, 'torso', x, y, rot, (1 - twist * 0.06) * (1 - k * 0.22), 1, front);
+    if (k > 0) {
+      const f = PART_FIT.torso; ctx.save(); if (k < 0.5) ctx.globalAlpha = k * 2;
+      ctx.translate(x, y); ctx.rotate(rot); ctx.scale(-lerp(1.18, 1, k), 1); // mirrored to face forward
+      ctx.drawImage(side.B, -side.w * (1 - side.px), -f.h * f.py, side.w, f.h); ctx.restore();
+    }
+  }
+  function drawHeldSword(img, key, x, y, ang, len, alpha) {
+    if (!img) return; const f = PART_FIT.sword;
+    ctx.save(); if (alpha < 1) ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len, 1);
+    ctx.drawImage(img, -f.w * hiltOf(key), -f.h * f.py, f.w, f.h); ctx.restore();
   }
 
   // Blood that stays on the steel after a clean hit
@@ -3379,7 +3533,7 @@ if (typeof Peer === 'undefined') {
   // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
   function lungeRoom(ch) {
     let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing; if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
-    if (pvp.conn?.open) look(pvp.remote); else if (gameMode === 'story') { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } else if (enemy.enabled) look(enemy);
+    if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } else if (enemy.enabled) look(enemy);
     return clamp((gap - 98) / 34, 0, 1);
   }
   // Knock a body around from a blow travelling in world direction `dir`
@@ -3487,7 +3641,9 @@ if (typeof Peer === 'undefined') {
     // Off-hand 2H grip sits right below the main hand on the pommel
     const hiltGripX = fistX + Math.cos(effSwordAng) * (-11);
     const hiltGripY = fistY + Math.sin(effSwordAng) * (-11);
-    const effBgHandX = twoHand > 0.001 ? lerp(pose.bgHandX, hiltGripX, twoHand) : pose.bgHandX;
+    // When the body turns through a cut the shield arm tucks to the chest instead of trailing out behind the back
+    const tuckX = lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
+    const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
     const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
     const bgArm = solve2BoneIK(bgShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
 
@@ -3498,11 +3654,10 @@ if (typeof Peer === 'undefined') {
       if (swordThrown) return;
       const pw = rig.power || 0;
       // Real motion blur: the blade drawn along the path it covered this frame
-      if (pw > 0.05) rig.ghosts.forEach(g => drawPartWithFit(swordKey, 'sword', g.x, g.y, g.ang, g.len, 1, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
-      drawPartWithFit(swordKey, 'sword', fistX, fistY, effSwordAng, bladeLen, 1);
+      if (pw > 0.05) rig.ghosts.forEach(g => drawHeldSword(spriteParts[swordKey], swordKey, g.x, g.y, g.ang, g.len, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
+      drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1);
       if (ch.bladeBlood > 0.03 && !isInvis) {
-        const blood = getBloodOverlay(swordKey), f = PART_FIT.sword;
-        if (blood) { ctx.save(); ctx.globalAlpha = Math.min(0.75, ch.bladeBlood); ctx.translate(fistX, fistY); ctx.rotate(effSwordAng); ctx.scale(bladeLen, 1); ctx.drawImage(blood, -f.w * f.px, -f.h * f.py, f.w, f.h); ctx.restore(); }
+        drawHeldSword(getBloodOverlay(swordKey), swordKey, fistX, fistY, effSwordAng, bladeLen, Math.min(0.75, ch.bladeBlood));
       }
     };
     // Two-handed wind-ups carry the blade behind the head and back
@@ -3521,6 +3676,7 @@ if (typeof Peer === 'undefined') {
       else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
     }
 
+    const drawOffArm = () => {
     drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
     const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
     if (spriteParts[bgForearmBlock]) {
@@ -3528,13 +3684,17 @@ if (typeof Peer === 'undefined') {
     } else {
       drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
     }
+    };
+    // Both hands low on the near side: the off arm crosses in front of the body, not behind it
+    const offArmFront = twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
+    if (!offArmFront) drawOffArm();
 
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
 
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX + 3, hipY - 5, pose.torsoLean * 0.45);
-    drawPartWithFit(resolveArmorKey('chest', chestSet), 'torso', hipX, hipY - 2, pose.torsoLean, 1 - twist * 0.06, 1);
+    drawTorso(chestSet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, isInvis);
     if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
       drawPartWithFit('blood_stain', 'blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
     }
@@ -3543,6 +3703,7 @@ if (typeof Peer === 'undefined') {
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
     drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
+    if (offArmFront) drawOffArm();
     // Head or Helmet above torso and shields, with foreground arm rendered on top
     // On death, always use the death.png face for now
     if (pose.deadLevel > 0.35) {
@@ -3656,6 +3817,7 @@ if (typeof Peer === 'undefined') {
     }
     ctx.globalAlpha = 1; ctx.restore();
     drawBladeTrail(ch);
+    if (debugMode) drawHitDebug(ch);
   }
 
   // =========================================================================
@@ -3693,7 +3855,7 @@ if (typeof Peer === 'undefined') {
     clientId: 'p_' + Math.random().toString(36).slice(2, 10),
     generation: 0, eventSeq: 0, lastRemoteSeq: 0, lastSyncSend: 0,
     remoteSeenAt: 0, rxCount: 0, pingMs: null, peer: null, conn: null,
-    mmTimer: null, mmHeartbeat: null,
+    mmTimer: null, mmHeartbeat: null, giveUpTimer: null, peers: [], pending: [], outbox: [], linkDown: false, redialing: false, remoteId: null, hostId: null, rejoinId: null, lastRx: 0, remoteHidden: false, label: '',
     remote: {
       x: 2180, y: groundY, tx: 2180, ty: groundY, vx: 0, vy: 0,
       facing: -1, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0, exploded: false,
@@ -3701,13 +3863,17 @@ if (typeof Peer === 'undefined') {
     }
   };
 
+  // STUN finds a direct route; TURN relays when a router or mobile network refuses one. The relays below are PeerJS's free
+  // shared ones. For guaranteed cross-network play add your own TURN server to this list (e.g. from Metered or Cloudflare).
   const PEER_CONFIG = {
+    debug: 0,
     config: {
       iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
-      ]
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
+      ],
+      sdpSemantics: 'unified-plan'
     }
   };
 
@@ -4001,8 +4167,8 @@ if (typeof Peer === 'undefined') {
   }
 
   function updatePvpDiag() {
-    const linked = Boolean(pvp.conn && pvp.conn.open);
-    const linkLabel = linked ? `CONNECTED (${(pvp.role || 'P?').toUpperCase()})` : (pvp.mode === 'hosting' ? 'WAITING' : pvp.mode === 'searching' ? 'SCANNING' : 'OFF');
+    const linked = Boolean(pvp.conn && pvp.conn.open && !pvp.linkDown);
+    const linkLabel = linked ? `CONNECTED (${(pvp.role || 'P?').toUpperCase()})` : (pvp.linkDown ? 'RECONNECTING' : pvp.mode === 'hosting' ? 'WAITING' : pvp.mode === 'searching' ? 'SCANNING' : 'OFF');
     const pingText = pvp.pingMs !== null ? `${pvp.pingMs}ms` : '--';
     pvpDiag.textContent = `LINK: ${linkLabel} | RX: ${pvp.rxCount} | PING: ${pingText}`;
   }
@@ -4022,20 +4188,218 @@ if (typeof Peer === 'undefined') {
 
   setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
 
-  function leavePvpMatch() {
+  // ---- Connection layer -----------------------------------------------------------------------------
+  // A match is a SESSION between two players, not one socket. If the link drops, the guest redials and the host
+  // keeps the door open; health, position and score carry on. Only leaving, or NET.giveUp ms without contact, ends it.
+  const NET = { beat: 1000, stale: 7000, staleHidden: 90000, giveUp: 45000, dial: 12000, pools: 24 };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const netAlive = gen => gen === pvp.generation;
+
+  function endPeers(peers, conns) {
+    conns.forEach(c => { try { c.close(); } catch (_) {} });
+    peers.forEach(p => { try { delete p._cleanupPeer; p.destroy(); } catch (_) {} });
+  }
+  function leavePvpMatch(instant = false) {
+    const conn = pvp.conn, peers = pvp.peers || [], conns = [conn, ...(pvp.pending || [])].filter(Boolean);
+    if (conn && conn.open) try { conn.send({ type: 'bye', sender: pvp.clientId }); } catch (_) {}
     pvp.generation++;
-    if (pvp.mmTimer) { clearTimeout(pvp.mmTimer); pvp.mmTimer = null; }
-    if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; }
-    if (pvp.conn) { try { pvp.conn.close(); } catch (_) {} pvp.conn = null; }
-    if (pvp.peer && !pvp.peer.destroyed) { try { pvp.peer.destroy(); } catch (_) {} pvp.peer = null; }
-    pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
+    [pvp.mmTimer, pvp.giveUpTimer].forEach(t => t && clearTimeout(t));
+    if (pvp.mmHeartbeat) clearInterval(pvp.mmHeartbeat);
+    pvp.mmTimer = pvp.giveUpTimer = pvp.mmHeartbeat = null;
+    pvp.peers = []; pvp.pending = []; pvp.outbox = []; pvp.peer = pvp.conn = null; pvp.linkDown = false; pvp.redialing = false; pvp.ready = false;
+    if (instant === true) endPeers(peers, conns); else setTimeout(() => endPeers(peers, conns), 150); // let "bye" get out first
+    pvp.role = null; pvp.matchId = null; pvp.roomCode = ''; pvp.hostId = null; pvp.remoteId = null; pvp.rejoinId = null; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0;
     pvp.rxCount = 0; pvp.pingMs = null; localHistory.length = 0;
     setCodePrompt(null); setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
   }
 
   function sendPvpPacket(packet) {
-    if (!packet || !pvp.conn || !pvp.conn.open) return;
-    try { pvp.conn.send({ ...packet, matchId: pvp.matchId, sender: pvp.clientId, role: pvp.role, sentAt: Date.now() }); } catch (_) {}
+    const c = pvp.conn; if (!packet) return;
+    if (!c || !c.open) { // deaths and respawns must not get lost in a dropout
+      if (pvp.mode === 'matched' && packet.type === 'event' && ['respawn', 'exploded'].includes(packet.event.kind)) pvp.outbox.push(packet);
+      return;
+    }
+    // On a congested link skip position updates rather than queueing stale ones
+    if (packet.type === 'state' && c.dataChannel && c.dataChannel.bufferedAmount > 12000) return;
+    try { c.send({ ...packet, sender: pvp.clientId, sentAt: Date.now() }); } catch (_) {}
+  }
+
+  // Open a line to the matchmaking server. Resolves to a Peer, or { taken } / { error }.
+  function openPeer(id, gen) {
+    return new Promise(done => {
+      let p, tries = 0, settled = false; const fin = v => { if (!settled) { settled = true; clearTimeout(tm); done(v); } };
+      const tm = setTimeout(() => { fin({ error: 'timeout' }); try { p.destroy(); } catch (_) {} }, 15000);
+      p = id ? new Peer(id, PEER_CONFIG) : new Peer(PEER_CONFIG);
+      p.dials = {};
+      p.on('open', () => {
+        tries = 0; if (!netAlive(gen)) { p.destroy(); return fin({ error: 'cancelled' }); }
+        // The matchmaking server losing sight of a player must never close a live player-to-player link
+        if (typeof p._cleanupPeer === 'function') p._cleanupPeer = who => logNet('Matchmaker lost ' + String(who).slice(-6) + '; keeping the direct link.');
+        if (!pvp.peers.includes(p)) pvp.peers.push(p);
+        fin(p);
+      });
+      p.on('error', err => {
+        const type = err?.type || 'error';
+        if (type === 'peer-unavailable') { const key = Object.keys(p.dials).find(k => String(err.message).includes(k)); if (key) p.dials[key]('gone'); return; }
+        logNet(`Matchmaker: ${type}`); // informational: an active match does not depend on it
+        if (!settled) { fin(type === 'unavailable-id' ? { taken: true } : { error: type }); try { p.destroy(); } catch (_) {} }
+      });
+      p.on('disconnected', () => { // matchmaker socket dropped: quietly get back on it
+        if (!settled || p.released) return;
+        setTimeout(() => { if (netAlive(gen) && !p.destroyed && p.disconnected && !p.released) try { p.reconnect(); } catch (_) {} }, Math.min(8000, 600 * Math.pow(1.7, tries++)));
+      });
+    });
+  }
+
+  const joinPacket = type => ({ type, sender: pvp.clientId, build: BUILD_VERSION, state: buildStatePacket().state });
+
+  // Call a host and shake hands. Resolves 'ok' (adopted), 'busy', 'gone' or 'fail'.
+  function dialHost(peer, hostId, gen, label) {
+    return new Promise(done => {
+      if (!peer || peer.destroyed) return done('fail');
+      let settled = false, conn; const fin = v => { if (settled) return; settled = true; clearTimeout(tm); delete peer.dials[hostId]; if (v !== 'ok') try { conn && conn.close(); } catch (_) {} done(v); };
+      const tm = setTimeout(() => fin('fail'), NET.dial); peer.dials[hostId] = fin;
+      try { conn = peer.connect(hostId, { reliable: true, serialization: 'json' }); } catch (_) { return fin('fail'); }
+      if (!conn) return fin('fail');
+      conn.on('open', () => { if (!netAlive(gen)) return fin('fail'); conn.send(joinPacket('join')); });
+      conn.on('data', msg => {
+        if (settled || !msg) return;
+        if (msg.type === 'busy') fin('busy');
+        else if (msg.type === 'welcome' && netAlive(gen)) { pvp.hostId = msg.rejoin || hostId; adoptLink(conn, 'p2', msg, label, gen); fin('ok'); }
+      });
+      conn.on('close', () => fin('fail')); conn.on('error', () => fin('fail'));
+    });
+  }
+
+  // Host side: answer callers. A returning opponent resumes, a stranger mid-match is told we're busy.
+  function acceptCallers(peer, gen, label, onMatched) {
+    peer.on('connection', conn => {
+      if (!netAlive(gen)) return conn.close();
+      pvp.pending.push(conn); let greeted = false;
+      setTimeout(() => { if (!greeted) try { conn.close(); } catch (_) {} }, NET.dial);
+      conn.on('data', msg => {
+        if (greeted || !msg || msg.type !== 'join' || !netAlive(gen)) return;
+        greeted = true; pvp.pending = pvp.pending.filter(c => c !== conn);
+        if (pvp.mode === 'matched' && pvp.remoteId !== msg.sender) { conn.send({ type: 'busy' }); setTimeout(() => conn.close(), 300); return; }
+        conn.send({ ...joinPacket('welcome'), rejoin: pvp.rejoinId || null });
+        const fresh = pvp.mode !== 'matched'; adoptLink(conn, 'p1', msg, label, gen); if (fresh && onMatched) onMatched();
+      });
+    });
+  }
+
+  function adoptLink(conn, role, hello, label, gen) {
+    const resumed = pvp.mode === 'matched' && pvp.remoteId === hello.sender, old = pvp.conn;
+    pvp.conn = conn; pvp.role = role; pvp.lastRx = Date.now(); pvp.linkDown = false; pvp.pingMs = null;
+    if (pvp.giveUpTimer) { clearTimeout(pvp.giveUpTimer); pvp.giveUpTimer = null; }
+    if (old && old !== conn) try { old.close(); } catch (_) {}
+    conn.on('data', msg => { if (netAlive(gen) && conn === pvp.conn) { pvp.lastRx = Date.now(); handlePvpPacket(msg); } });
+    conn.on('close', () => linkLost(conn, gen, 'closed')); conn.on('error', () => linkLost(conn, gen, 'error'));
+    if (!resumed) {
+      pvp.remoteId = hello.sender; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0; pvp.rxCount = 0; pvp.outbox = []; pvp.remoteHidden = false; pvp.label = label;
+      player.x = Math.round(W * (role === 'p2' ? 0.58 : 0.42)); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.exploded = false; player.state = 'idle'; player.stateTime = 0;
+      deathOverlay.classList.remove('show');
+      const r = pvp.remote; if (hello.state) applyRemoteState(hello.state, true);
+      r.x = r.tx = Math.round(W * (role === 'p2' ? 0.42 : 0.58)); r.y = r.ty = groundY; r.facing = role === 'p2' ? 1 : -1; r.hp = player.maxHp; r.state = 'idle'; r.stateTime = 0; r.exploded = false;
+      if (hello.build !== BUILD_VERSION) logNet(`Different game versions: you ${BUILD_VERSION}, them ${hello.build || 'older'}. Both should update.`);
+      startHeartbeat(gen);
+    }
+    setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, label);
+    logNet(resumed ? 'Link restored, match continues.' : `Matched as ${role.toUpperCase()} (${label})`);
+    const queued = pvp.outbox; pvp.outbox = []; queued.forEach(sendPvpPacket); sendPvpPacket(buildStatePacket());
+  }
+
+  function linkLost(conn, gen, why) {
+    if (!netAlive(gen) || conn !== pvp.conn || pvp.mode !== 'matched' || pvp.linkDown) return;
+    pvp.linkDown = true; pvp.pingMs = null; try { conn.close(); } catch (_) {}
+    pvp.remote.vx = 0; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0;
+    setPvpUi('matched', 'PVP: RECONNECTING...', 'Connection dropped, holding your match'); logNet(`Link ${why}. Reconnecting...`);
+    if (!pvp.giveUpTimer) pvp.giveUpTimer = setTimeout(() => { if (netAlive(gen) && pvp.linkDown) matchOver('PVP: OPPONENT LOST', 'Could not reconnect'); }, NET.giveUp);
+    if (pvp.role === 'p2') redial(gen);
+  }
+  async function redial(gen) {
+    if (pvp.redialing) return; pvp.redialing = true;
+    for (let n = 0; netAlive(gen) && pvp.linkDown; n++) {
+      if (n) await wait(Math.min(3000, 400 + n * 500));
+      if (!netAlive(gen) || !pvp.linkDown) break;
+      let p = pvp.peers.find(q => !q.destroyed && !q.disconnected);
+      if (!p) { const q = await openPeer(null, gen); if (q.error || q.taken) continue; p = q; }
+      await dialHost(p, pvp.hostId, gen, pvp.label);
+    }
+    if (netAlive(gen)) pvp.redialing = false;
+  }
+  function matchOver(title, sub) { leavePvpMatch(); setPvpUi('error', title, sub); logNet(`${title}: ${sub}`); }
+
+  function startHeartbeat(gen) {
+    if (pvp.mmHeartbeat) clearInterval(pvp.mmHeartbeat);
+    let last = Date.now();
+    pvp.mmHeartbeat = setInterval(() => {
+      if (!netAlive(gen)) return;
+      const now = Date.now(); if (now - last > 4000) pvp.lastRx = now; last = now; // we were asleep, not them: give the link a moment
+      if (pvp.linkDown) return;
+      sendPvpPacket({ type: 'ping', hidden: document.hidden }); sendPvpPacket(buildStatePacket());
+      if (now - pvp.lastRx > (pvp.remoteHidden ? NET.staleHidden : NET.stale)) linkLost(pvp.conn, gen, 'silent');
+    }, NET.beat);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (pvp.mode !== 'matched') return;
+    pvp.lastRx = Date.now(); sendPvpPacket({ type: 'ping', hidden: document.hidden });
+  });
+
+  const cleanCode = raw => (raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  async function hostMatchWithCode(rawCode) {
+    const code = cleanCode(rawCode);
+    if (code.length < 2) { setPvpUi('error', 'PVP: NEED CODE', 'Enter a room code (e.g. ABCD)'); pvpCodeInput.focus(); return; }
+    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
+    leavePvpMatch(); const gen = pvp.generation; pvp.roomCode = code;
+    setPvpUi('hosting', `PVP: HOST ${code}`, 'Opening room...');
+    let p, why = '';
+    for (let n = 0; n < 6; n++) { // a room you just left can stay reserved for a few seconds
+      p = await openPeer('SOULSLIKE_ROOM_' + code, gen); if (!netAlive(gen)) return;
+      if (!p.error && !p.taken) break;
+      why = p.taken ? `Code ${code} is already in use` : 'Cannot reach the matchmaking server'; setPvpUi('hosting', `PVP: HOST ${code}`, why + ', retrying...'); await wait(1500 + n * 700); if (!netAlive(gen)) return; p = null;
+    }
+    if (!p) { matchOver('PVP: HOST FAILED', why); return; }
+    pvp.peer = p; acceptCallers(p, gen, `Room ${code} (Host)`); setPvpUi('hosting', `PVP: HOST ${code}`, `Code: ${code} — waiting...`);
+  }
+
+  async function joinMatchWithCode(rawCode) {
+    const code = cleanCode(rawCode);
+    if (code.length < 2) { setPvpUi('error', 'PVP: NEED CODE', 'Type the host code and click Join'); pvpCodeInput.focus(); return; }
+    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
+    leavePvpMatch(); const gen = pvp.generation; pvp.roomCode = code;
+    setPvpUi('searching', `PVP: JOIN ${code}`, 'Connecting to host...');
+    let res = 'fail', p = null;
+    for (let n = 0; n < 4; n++) {
+      if (!p || p.destroyed) { p = await openPeer(null, gen); if (!netAlive(gen)) return; if (p.error) { p = null; res = 'server'; await wait(1200); if (!netAlive(gen)) return; continue; } }
+      res = await dialHost(p, 'SOULSLIKE_ROOM_' + code, gen, `Room ${code} (Guest)`); if (!netAlive(gen) || res === 'ok') return;
+      if (res === 'busy') break;
+      setPvpUi('searching', `PVP: JOIN ${code}`, `Trying again (${n + 2})...`); await wait(700); if (!netAlive(gen)) return;
+    }
+    matchOver('PVP: JOIN FAILED', { busy: `Room ${code} is full`, gone: `No host found for ${code}`, server: 'Cannot reach the matchmaking server' }[res] || 'Could not connect to the host (network may be blocking it)');
+  }
+
+  // Quick match: claim the first free pool and wait there; if a pool is already claimed, someone is waiting in it, so call them.
+  async function findMatch() {
+    if (pvp.mode !== 'idle' && pvp.mode !== 'error') { leavePvpMatch(); return; }
+    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
+    leavePvpMatch(); const gen = pvp.generation;
+    setPvpUi('searching', 'PVP: SEARCHING...', 'Looking for an opponent...');
+    let caller = null, fails = 0;
+    for (let i = 0; i < NET.pools; i++) {
+      const id = `ASHENDUEL_MM_${i}`, p = await openPeer(id, gen); if (!netAlive(gen)) return;
+      if (p.error) { if (++fails > 3) break; await wait(1000 * fails); if (!netAlive(gen)) return; i--; continue; }
+      if (p.taken) {
+        setPvpUi('searching', 'PVP: CONNECTING...', 'Found someone, connecting...');
+        if (!caller || caller.destroyed) { caller = await openPeer(null, gen); if (!netAlive(gen)) return; if (caller.error) { caller = null; continue; } }
+        const res = await dialHost(caller, id, gen, 'Quick Match'); if (!netAlive(gen) || res === 'ok') return; continue;
+      }
+      pvp.peer = p; const priv = 'ASHENDUEL_S_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      const back = await openPeer(priv, gen); if (!netAlive(gen)) return; // private line for reconnects
+      if (!back.error && !back.taken) { pvp.rejoinId = priv; acceptCallers(back, gen, 'Quick Match'); } else pvp.rejoinId = null;
+      acceptCallers(p, gen, 'Quick Match', () => { if (pvp.rejoinId) setTimeout(() => { p.released = true; try { p.disconnect(); } catch (_) {} }, 1500); }); // free the pool for others, keep the link
+      setPvpUi('hosting', 'PVP: IN QUEUE', 'Waiting for an opponent to join...'); return;
+    }
+    matchOver('PVP: NO SERVER', 'Could not reach matchmaking, try again');
   }
 
   function recordLocalSnapshot(now) {
@@ -4045,7 +4409,7 @@ if (typeof Peer === 'undefined') {
 
   function buildStatePacket() {
     return {
-      type: 'state', matchId: pvp.matchId,
+      type: 'state',
       state: {
         nx: clamp((player.x - 70) / Math.max(1, W - 140), 0, 1), gy: Math.min(0, player.y - groundY),
         vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
@@ -4062,6 +4426,7 @@ if (typeof Peer === 'undefined') {
     if (snapNow || pvp.remoteSeenAt === 0 || Math.abs(r.y - mappedY) > 180) { r.x = mappedX; r.y = mappedY; }
     pvp.remoteSeenAt = performance.now();
     if (typeof s.facing === 'number') r.facing = s.facing;
+    r.onGround = s.onGround !== false;
     if (typeof s.hp === 'number') r.hp = s.hp;
     if (typeof s.state === 'string') r.state = s.state;
     if (typeof s.stateTime === 'number') r.stateTime = s.stateTime;
@@ -4071,13 +4436,11 @@ if (typeof Peer === 'undefined') {
 
   function handlePvpPacket(msg) {
     if (!msg || msg.sender === pvp.clientId) return;
-    if (msg.matchId && pvp.matchId && msg.matchId !== pvp.matchId) return;
     pvp.rxCount++;
-    if (typeof msg.sentAt === 'number') pvp.pingMs = Math.max(1, Math.min(999, Math.round(Date.now() - msg.sentAt)));
     updatePvpDiag();
-    if (msg.type === 'ping') { sendPvpPacket({ type: 'pong', echoSentAt: msg.sentAt }); return; }
+    if (msg.type === 'bye') { matchOver('PVP: OPPONENT LEFT', 'Your opponent left the match'); return; }
+    if (msg.type === 'ping') { pvp.remoteHidden = Boolean(msg.hidden); sendPvpPacket({ type: 'pong', echoSentAt: msg.sentAt }); return; }
     if (msg.type === 'pong' && typeof msg.echoSentAt === 'number') { pvp.pingMs = Math.max(1, Math.min(999, Math.round(Date.now() - msg.echoSentAt))); updatePvpDiag(); return; }
-    if (msg.type === 'hello' && msg.state) { applyRemoteState(msg.state, true); return; }
     if (msg.type === 'state' && msg.state) applyRemoteState(msg.state, false);
     else if (msg.type === 'event' && msg.event) {
       const ev = msg.event;
@@ -4107,85 +4470,7 @@ if (typeof Peer === 'undefined') {
     }
   }
 
-  function bindPeerConn(conn, role, labelSub, gen) {
-    if (gen !== pvp.generation) return;
-    if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; }
-    if (pvp.conn && pvp.conn !== conn) { try { pvp.conn.close(); } catch (_) {} }
-    pvp.conn = conn; pvp.role = role; pvp.remoteSeenAt = 0; pvp.rxCount = 0; pvp.pingMs = null;
-    const myX = role === 'p2' ? Math.round(W * 0.58) : Math.round(W * 0.42);
-    const oppX = role === 'p2' ? Math.round(W * 0.42) : Math.round(W * 0.58);
-    player.x = myX; player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.state = 'idle'; player.stateTime = 0;
-    deathOverlay.classList.remove('show');
-    pvp.remote.x = pvp.remote.tx = oppX; pvp.remote.y = pvp.remote.ty = groundY; pvp.remote.facing = role === 'p2' ? 1 : -1; pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0;
-    const sendHello = () => { if (gen === pvp.generation && conn.open) sendPvpPacket({ type: 'hello', role, state: buildStatePacket().state }); };
-    conn.on('open', () => {
-      if (gen !== pvp.generation) return;
-      pvp.mode = 'matched'; setPvpUi('matched', `PVP: MATCHED (${role.toUpperCase()})`, labelSub); logNet(`Matched as ${role.toUpperCase()} (${labelSub})`);
-      sendHello(); setTimeout(sendHello, 250); setTimeout(sendHello, 1000);
-      pvp.mmHeartbeat = setInterval(() => { if (gen === pvp.generation && conn.open) { sendPvpPacket({ type: 'ping' }); sendPvpPacket(buildStatePacket()); } }, 1200);
-    });
-    conn.on('data', msg => { if (gen === pvp.generation) handlePvpPacket(msg); });
-    conn.on('close', () => { if (gen === pvp.generation) { if (pvp.mmHeartbeat) { clearInterval(pvp.mmHeartbeat); pvp.mmHeartbeat = null; } setPvpUi('error', 'PVP: DISCONNECTED', 'Opponent left the match'); logNet('Peer connection closed.'); } });
-    conn.on('error', () => { if (gen === pvp.generation) setPvpUi('error', 'PVP: CONN ERR', 'Connection interrupted'); });
-  }
-
-  function hostMatchWithCode(rawCode) {
-    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length < 2) { setPvpUi('error', 'PVP: NEED CODE', 'Enter a room code (e.g. ABCD)'); pvpCodeInput.focus(); return; }
-    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
-    leavePvpMatch(); const gen = pvp.generation; setCodePrompt(null); pvp.roomCode = code; pvp.matchId = 'room_' + code;
-    setPvpUi('hosting', `PVP: HOST ${code}`, 'Waiting for friend to join...');
-    const p = new Peer('SOULSLIKE_ROOM_' + code, PEER_CONFIG); pvp.peer = p;
-    p.on('open', () => { if (gen === pvp.generation) setPvpUi('hosting', `PVP: HOST ${code}`, `Code: ${code} — waiting...`); });
-    p.on('connection', conn => { if (gen === pvp.generation && !(pvp.mode === 'matched' && pvp.conn?.open)) bindPeerConn(conn, 'p1', `Room ${code} (Host)`, gen); });
-    p.on('error', err => { if (gen === pvp.generation) setPvpUi('error', `PVP: ${(err?.type || 'ERR').toUpperCase()}`, err?.type === 'unavailable-id' ? `Code ${code} is already in use` : (err?.message || 'Error')); });
-  }
-
-  function joinMatchWithCode(rawCode) {
-    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length < 2) { setPvpUi('error', 'PVP: NEED CODE', 'Type the host code and click Join'); pvpCodeInput.focus(); return; }
-    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
-    leavePvpMatch(); const gen = pvp.generation; setCodePrompt(null); pvp.roomCode = code; pvp.matchId = 'room_' + code;
-    setPvpUi('searching', `PVP: JOIN ${code}`, 'Connecting to host...');
-    const p = new Peer(PEER_CONFIG); pvp.peer = p;
-    p.on('open', () => { if (gen === pvp.generation) bindPeerConn(p.connect('SOULSLIKE_ROOM_' + code, { reliable: true }), 'p2', `Room ${code} (Guest)`, gen); });
-    p.on('error', err => { if (gen === pvp.generation) setPvpUi('error', `PVP: ${(err?.type || 'ERR').toUpperCase()}`, err?.type === 'peer-unavailable' ? `No host found for ${code}` : (err?.message || 'Error')); });
-  }
-
-  function findMatch() {
-    if (pvp.mode !== 'idle' && pvp.mode !== 'error') { leavePvpMatch(); return; }
-    if (typeof Peer === 'undefined') { setPvpUi('error', 'PVP: PEER ERR', 'PeerJS failed to load'); return; }
-    leavePvpMatch(); const gen = pvp.generation; setCodePrompt(null); setPvpUi('searching', 'PVP: SEARCHING...', 'Scanning 1v1 matchmaking pools...');
-    const epoch = Math.floor(Date.now() / (5 * 60 * 1000)), pools = [0, 1, 2, 3, 4, 5].map(i => `SOULSLIKE_MM_${epoch}_P${i}`);
-    let idx = 0; const probePeer = new Peer(PEER_CONFIG); pvp.peer = probePeer;
-    const tryJoinPool = () => {
-      if (gen !== pvp.generation || pvp.mode !== 'searching') return;
-      if (idx >= pools.length) { try { probePeer.destroy(); } catch (_) {} idx = 0; tryHostPool(); return; }
-      const targetId = pools[idx]; pvp.matchId = targetId; setPvpUi('searching', `PVP: SCAN ${idx + 1}/${pools.length}`, 'Checking for waiting opponent...');
-      let settled = false; const conn = probePeer.connect(targetId, { reliable: true });
-      const timeout = setTimeout(() => { if (!settled && gen === pvp.generation && pvp.mode === 'searching') { settled = true; try { conn.close(); } catch (_) {} idx++; pvp.mmTimer = setTimeout(tryJoinPool, 160); } }, 1400);
-      conn.on('open', () => { if (!settled && gen === pvp.generation) { settled = true; clearTimeout(timeout); bindPeerConn(conn, 'p2', `Matched Pool ${idx}`, gen); } });
-      conn.on('error', () => { if (!settled && gen === pvp.generation) { settled = true; clearTimeout(timeout); idx++; pvp.mmTimer = setTimeout(tryJoinPool, 160); } });
-    };
-    const tryHostPool = () => {
-      if (gen !== pvp.generation || pvp.mode !== 'searching') return;
-      if (idx >= pools.length) { setPvpUi('error', 'PVP: POOLS BUSY', 'All matchmaking pools full — retry'); return; }
-      const hostId = pools[idx]; pvp.matchId = hostId; const hostPeer = new Peer(hostId, PEER_CONFIG); pvp.peer = hostPeer;
-      hostPeer.on('open', () => {
-        if (gen !== pvp.generation) return; setPvpUi('hosting', `PVP: QUEUE P${idx}`, 'Waiting for opponent to join...');
-        hostPeer.on('connection', conn => { if (gen === pvp.generation && !(pvp.mode === 'matched' && pvp.conn?.open)) bindPeerConn(conn, 'p1', `Matched Pool ${idx}`, gen); });
-      });
-      hostPeer.on('error', err => {
-        if (gen !== pvp.generation) return;
-        if (err?.type === 'unavailable-id') { try { hostPeer.destroy(); } catch (_) {} idx++; pvp.mmTimer = setTimeout(tryHostPool, 160); }
-        else setPvpUi('error', `PVP: ${(err?.type || 'ERR').toUpperCase()}`, err?.message || 'Host failed');
-      });
-    };
-    probePeer.on('open', tryJoinPool);
-    probePeer.on('error', () => { if (gen === pvp.generation && pvp.mode === 'searching') { idx = 0; tryHostPool(); } });
-  }
-
-  window.addEventListener('beforeunload', leavePvpMatch);
+  window.addEventListener('pagehide', () => leavePvpMatch(true));
   btnPvpMatch.addEventListener('click', findMatch);
   btnPvpHost.addEventListener('click', () => { if (codeActionMode === 'host') setCodePrompt(null); else { pvpCodeInput.value = ''; setCodePrompt('host'); } });
   btnPvpJoin.addEventListener('click', () => { if (codeActionMode === 'join') setCodePrompt(null); else { pvpCodeInput.value = ''; setCodePrompt('join'); } });
@@ -4231,7 +4516,7 @@ if (typeof Peer === 'undefined') {
   const spawnParticles = (x, y, color, count, speed = 180) => {
     for (let i = 0; i < count; i++) { const a = Math.random() * Math.PI * 2, sp = (0.3 + Math.random() * 0.7) * speed; particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.25 + Math.random() * 0.35, maxLife: 0.6, size: 2 + Math.random() * 3, color }); }
   };
-  const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
+  const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.struck = null; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
   const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
   const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden') || !document.getElementById('saveSelectModal').classList.contains('hidden') || !loadingScreenEl.classList.contains('hidden') || !mainMenuEl.classList.contains('hidden');
 
@@ -4249,7 +4534,7 @@ if (typeof Peer === 'undefined') {
     player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
     player.x = pvp.role === 'p2' ? Math.round(W * 0.58) : Math.round(W * 0.42); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
-    if (pvp.conn?.open) { sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'respawn' } }); sendPvpPacket(buildStatePacket()); }
+    if (pvp.mode === 'matched') { sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'respawn' } }); sendPvpPacket(buildStatePacket()); }
   }
   const btnRespawn = document.getElementById('btnRespawn');
   if (btnRespawn) {
@@ -4499,6 +4784,13 @@ if (typeof Peer === 'undefined') {
     activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd });
   }
 
+  // Everyone the player's sword could hit
+  function meleeTargets(hasPvpConn) {
+    if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
+    if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
+    return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
+  }
+
   function getOpponentTarget(hasPvpConn) {
     if (hasPvpConn) return pvp.remote;
     if (gameMode === 'story') {
@@ -4528,7 +4820,7 @@ if (typeof Peer === 'undefined') {
     const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
     if (hasPvpConn) {
-      if (pvp.remote.hp <= 0) return;
+      if (pvp.remote.hp <= 0 || pvp.linkDown) return; // no free hits on someone who is reconnecting
       AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
       sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1') } });
       if (opts.contact) bladeBite(player, pvp.remote, opts.contact, heavy);
@@ -4537,7 +4829,7 @@ if (typeof Peer === 'undefined') {
       return;
     }
     if (gameMode === 'story') {
-      const stTarget = getOpponentTarget(false);
+      const stTarget = opts.target || getOpponentTarget(false);
       if (!stTarget || stTarget.hp <= 0) return;
       AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
       stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
@@ -5181,7 +5473,7 @@ if (typeof Peer === 'undefined') {
       else if (player.state === 'crouch_heavy' && u > 0.12 && u < 0.32) drive(310);
       else if (player.state === 'crouch_heavy' && u >= 0.32 && u < 0.60) drive(260);
       else if (player.state === 'jump_light' && u > 0.26 && u < 0.58) player.vx = lerp(player.vx, player.facing * 295, dt * 7);
-      else if (player.state === 'jump_heavy' && !player.slamLanded) { player.vx = lerp(player.vx, player.facing * 110 * (player.lungeBoost || 1), dt * 5); if (u > 0.22) player.vy = Math.max(player.vy, 1020); }
+      else if (player.state === 'jump_heavy' && !player.slamLanded) { player.vx = lerp(player.vx, player.facing * 110 * (player.lungeBoost || 1), dt * 5); if (u > 0.22) player.vy = Math.max(player.vy, 1020); if (u > 0.44) player.stateTime = a.dur * 0.44; }
       else if (player.state === 'sprint_attack' && u > 0.18 && u < 0.54) drive(430);
       else if (player.state === 'sprint_heavy' && u > 0.34 && u < 0.62) drive(560);
       else if (player.state === 'q_thrust' && u > 0.26 && u < 0.50) player.vx = player.facing * 200 * (player.lungeBoost || 1);
@@ -5336,31 +5628,33 @@ if (typeof Peer === 'undefined') {
       const hitThresholds = [0.14, 0.28, 0.44, 0.60, 0.78];
       if (player.furyHitStep < hitThresholds.length && u >= hitThresholds[player.furyHitStep]) {
         player.furyHitStep++;
-        const t = getOpponentTarget(hasPvpConn);
-        if (t && t.hp > 0 && Math.abs(player.x - t.x) < 175 && Math.sign(t.x - player.x) === player.facing) {
-          applyDamageToOpponent(11, player.furyHitStep === 5, hasPvpConn, { contact: meleeContact(player, t, true), color: '#ffd466', special: true, hitKind: 'fury', step: player.furyHitStep });
-        }
+        meleeTargets(hasPvpConn).forEach(t => {
+          const near = Math.abs(player.x - t.x) < 175 && Math.abs(player.y - t.y) < 120 && (t.x - player.x) * player.facing > -48;
+          if (near || bladeTouch(player, t)) applyDamageToOpponent(11, player.furyHitStep === 5, hasPvpConn, { target: t, contact: meleeContact(player, t, true), color: '#ffd466', special: true, hitKind: 'fury', step: player.furyHitStep });
+        });
       }
-    } else if (pPose.hitbox && !player.hitApplied) {
-      const t = getOpponentTarget(hasPvpConn);
-      if (t && t.hp > 0 && Math.abs(player.x - t.x) < (player.state === 'q_cleave' && player.gear.sword === 5 ? 235 : 165) && Math.sign(t.x - player.x) === player.facing) {
-        const contact = meleeContact(player, t);
-        if (!contact) return checkEnemySwing(ePose, hasPvpConn); // steel has not reached the body yet
-        player.hitApplied = true;
-        const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3', 'q_thrust', 'q_cleave'].includes(player.state);
-        const isGreen = player.specialTag === 'green_thrust';
-        const isVamp = player.specialTag === 'vampire_thrust';
-        player.specialTag = null;
-        const isHighKb = ['sprint_heavy', 'sprint_attack', 'crouch_heavy', 'jump_heavy'].includes(player.state);
-        const kbUp = player.state === 'crouch_heavy' ? 620 : 0;
+    } else if (pPose.hitbox && ANIMS[player.state]) {
+      const st = player.state, struck = player.struck || (player.struck = []); let tag = player.specialTag;
+      for (const t of meleeTargets(hasPvpConn)) {
+        if (struck.includes(t)) continue;
+        let contact;
+        if (st === 'parry') { // shield bash keeps its short, simple reach
+          if (player.hitApplied || Math.abs(player.x - t.x) >= 165 || Math.abs(player.y - t.y) > 110 || Math.sign(t.x - player.x) !== player.facing) continue;
+          contact = null;
+        } else if (!(contact = meleeContact(player, t))) continue; // steel has not reached this body
+        struck.push(t); player.hitApplied = true;
+        const heavy = ['heavy', 'crouch_heavy', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'special', 'light3', 'q_thrust', 'q_cleave'].includes(st);
+        const isGreen = tag === 'green_thrust', isVamp = tag === 'vampire_thrust';
+        if (isGreen || isVamp) player.specialTag = null;
+        const isHighKb = ['sprint_heavy', 'sprint_attack', 'crouch_heavy', 'jump_heavy'].includes(st);
         applyDamageToOpponent(heavy ? 36 : 18, heavy, hasPvpConn, {
-          contact: player.state === 'parry' ? null : contact,
+          target: t, contact,
           color: isGreen ? '#39ff7a' : (isVamp ? '#ff2a55' : '#c92a2a'),
           lifesteal: isVamp,
-          special: isGreen || isVamp || player.state === 'special',
+          special: isGreen || isVamp || st === 'special',
           kbMult: isHighKb ? 3 : 1,
-          kbUp,
-          hitKind: isGreen ? 'green_thrust' : (isVamp ? 'vampire' : player.state)
+          kbUp: st === 'crouch_heavy' ? 620 : 0,
+          hitKind: isGreen ? 'green_thrust' : (isVamp ? 'vampire' : st)
         });
       }
     }
@@ -5370,7 +5664,7 @@ if (typeof Peer === 'undefined') {
   function checkEnemySwing(ePose, hasPvpConn) {
     if (hasPvpConn) return;
     if (gameMode === 'story' || !enemy.enabled || isModalBlockingInput()) return; const dist = Math.abs(player.x - enemy.x);
-    if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
+    if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied) {
       const contact = meleeContact(enemy, player); if (!contact) return;
       enemy.hitApplied = true; if (player.invuln > 0) return;
       if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
@@ -6325,7 +6619,7 @@ if (typeof Peer === 'undefined') {
   function tick(now) {
     requestAnimationFrame(tick);
     const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
-    let pPose, ePose = null; const hasPvpConn = Boolean(pvp.conn?.open), inPvp = hasPvpConn || pvp.mode === 'matched';
+    let pPose, ePose = null; const hasPvpConn = pvp.mode === 'matched', inPvp = hasPvpConn; // the match outlives a dropped socket
     // Impact freeze: bodies grind almost to a halt (blood keeps flying), then the blade drags free
     const frozen = hitstop > 0;
     if (frozen) { hitstop -= rawDt * timeScale; hitRamp = 0; } else hitRamp = Math.min(1, hitRamp + rawDt * timeScale / 0.07);
@@ -6401,7 +6695,7 @@ if (typeof Peer === 'undefined') {
           re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
           const a = ANIMS[re.state]; let bite = null;
           if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
-            if (adx < 150 && ddy < 95 && Math.sign(player.x - re.x) === re.facing && player.state !== 'death' && player.invuln <= 0) {
+            if (player.state !== 'death' && player.invuln <= 0) {
               re.hitApplied = true;
               const dmg = re.state === 'heavy' ? 28 : 15;
               if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; startAction(re, 'hurt_heavy'); re.vx = -re.facing * 200; }
@@ -6477,7 +6771,7 @@ if (typeof Peer === 'undefined') {
           } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy'].includes(dungeonBoss.state)) {
             dungeonBoss.vx *= Math.pow(dungeonBoss.onGround ? 0.002 : 0.35, sdt);
             const a = ANIMS[dungeonBoss.state]; let bite = null;
-            if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && badx < 210 && Math.abs(player.y - dungeonBoss.y) < 120 && Math.sign(player.x - dungeonBoss.x) === dungeonBoss.facing && player.state !== 'death' && player.invuln <= 0) {
+            if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && player.state !== 'death' && player.invuln <= 0) {
               dungeonBoss.hitApplied = true;
               const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
               if (player.state === 'block' && player.facing !== dungeonBoss.facing) { player.stamina = Math.max(0, player.stamina - 28); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
