@@ -8,50 +8,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.25-FOLLOWTHROUGH-FIX)</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  html, body {
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  body {
     background: #0b0c10;
     color: #e6dfd3;
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     overflow: hidden;
-    height: 100dvh;
-    min-height: 100svh;
+    height: 100vh;
     width: 100vw;
-    overscroll-behavior: none;
   }
   canvas {
     display: block;
     width: 100vw;
-    height: 100dvh;
-    min-height: 100svh;
-    touch-action: none;
-  }
-  .inv-modal canvas,
-  .inv-item canvas,
-  .slice-card canvas,
-  .head-option canvas {
-    width: 72px !important;
-    height: 72px !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    max-height: 72px !important;
-    flex: 0 0 auto !important;
-    object-fit: contain !important;
-  }
-  .slice-card canvas {
-    width: 100% !important;
-    height: 48px !important;
-    max-height: 48px !important;
-  }
-  .head-option canvas {
-    width: 64px !important;
-    height: 64px !important;
-    max-height: 64px !important;
+    height: 100vh;
   }
   .hud-top-left {
     position: fixed;
-    top: max(18px, env(safe-area-inset-top));
-    left: max(20px, env(safe-area-inset-left));
+    top: 18px;
+    left: 20px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -407,7 +381,7 @@
   }
   .hud-bottom {
     position: fixed;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -889,12 +863,10 @@
   .m-btn {
     width: 58px;
     height: 58px;
-    border-radius: 12px;
-    background: linear-gradient(180deg, rgba(36, 32, 42, 0.84), rgba(14, 13, 19, 0.90));
-    border: 1.5px solid rgba(212, 163, 89, 0.65);
-    box-shadow: inset 0 1px 0 rgba(255, 224, 175, 0.14), 0 6px 14px rgba(0, 0, 0, 0.65);
+    border-radius: 50%;
+    background: rgba(20, 19, 26, 0.72);
+    border: 2px solid rgba(212, 163, 89, 0.55);
     color: #f0dfc4;
-    font-family: Georgia, 'Times New Roman', serif;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.4px;
@@ -903,77 +875,49 @@
     justify-content: center;
     text-align: center;
     touch-action: none;
-    backdrop-filter: blur(3px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
   }
   .m-btn.active {
-    background: linear-gradient(180deg, rgba(168, 48, 36, 0.95), rgba(88, 20, 18, 0.96));
+    background: rgba(180, 60, 40, 0.85);
     border-color: #ffd166;
     color: #fff;
     transform: scale(0.94);
-    box-shadow: 0 0 14px rgba(229, 181, 103, 0.35);
   }
   .m-btn.primary {
     width: 68px;
     height: 68px;
-    border-radius: 14px;
-    background: linear-gradient(180deg, rgba(138, 34, 28, 0.90), rgba(66, 16, 16, 0.95));
-    border-color: #e59a5c;
-    color: #fff2d6;
+    background: rgba(120, 28, 24, 0.78);
+    border-color: rgba(255, 160, 110, 0.85);
     font-size: 12px;
   }
   .m-btn.secondary {
     width: 50px;
     height: 50px;
-    border-radius: 10px;
     font-size: 10px;
-    border-color: rgba(168, 152, 128, 0.6);
+    border-color: rgba(160, 175, 200, 0.55);
   }
   .m-btn.pill {
     width: auto;
-    min-width: 68px;
+    min-width: 64px;
     height: 36px;
-    border-radius: 8px;
+    border-radius: 18px;
     padding: 0 12px;
     font-size: 10px;
   }
 
-  /* Prevent double-tap zoom & accidental browser gestures on buttons */
-  button, .btn, .m-btn, .options-trigger, .death-respawn-btn {
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Single Top-Right Options Button (+ Mobile Quick Fullscreen) */
-  .top-utility-group {
+  /* Single Top-Right Options Button & Modal */
+  .options-trigger {
     position: fixed;
     top: max(14px, env(safe-area-inset-top));
     right: max(18px, env(safe-area-inset-right));
     z-index: 30;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mobile-fs-quick {
-    display: none;
-    padding: 8px 12px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    background: linear-gradient(180deg, rgba(46, 30, 26, 0.95), rgba(22, 18, 24, 0.96));
-    border: 1px solid #c9924a;
-    color: #f5e6c8;
-    border-radius: 5px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.75);
-  }
-  body.mobile-mode .mobile-fs-quick { display: inline-flex; align-items: center; }
-  .options-trigger {
     padding: 8px 16px;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
-    background: linear-gradient(180deg, rgba(56, 36, 28, 0.96), rgba(20, 19, 28, 0.96));
+    background: rgba(20, 19, 28, 0.94);
     border: 1px solid #d4a359;
     color: #f5e6c8;
     border-radius: 5px;
@@ -1124,91 +1068,131 @@
     line-height: 1.35;
   }
 
+  .mobile-quick-fs {
+    display: none;
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(106px, calc(env(safe-area-inset-right) + 94px));
+    z-index: 30;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    background: rgba(20, 19, 28, 0.94);
+    border: 1px solid #8a7352;
+    color: #e8cfa6;
+    border-radius: 5px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+  }
+  body.mobile-mode .mobile-quick-fs { display: inline-flex; align-items: center; }
 
-  /* Forged Iron & Antique Brass Button Styling */
-  .btn, .options-trigger, .inv-tab, .options-tab {
-    background: linear-gradient(180deg, #2d2624 0%, #17151b 58%, #100f14 100%);
-    color: #efe2cb;
-    border: 1px solid #7d6446;
-    font-family: Georgia, 'Times New Roman', serif;
-    box-shadow: inset 0 1px 0 rgba(255, 224, 175, 0.16), 0 4px 12px rgba(0, 0, 0, 0.72);
+  body.mobile-mode .m-btn {
+    background: linear-gradient(180deg, rgba(34, 29, 38, 0.88), rgba(14, 13, 20, 0.94));
+    border: 1.5px solid rgba(212, 163, 89, 0.72);
+    color: #f0dfc4;
+    box-shadow: inset 0 1px 0 rgba(255, 224, 178, 0.16), 0 6px 14px rgba(0, 0, 0, 0.65);
     text-shadow: 0 1px 2px #000;
+    -webkit-tap-highlight-color: transparent;
   }
-  .btn:hover, .options-trigger:hover, .inv-tab:hover, .options-tab:hover {
-    background: linear-gradient(180deg, #47352b 0%, #241b19 100%);
-    border-color: #d9a75c;
-    color: #fff6e3;
+  body.mobile-mode .m-btn.primary {
+    background: linear-gradient(180deg, rgba(132, 34, 28, 0.94), rgba(64, 16, 16, 0.96));
+    border-color: #e5a458;
+    color: #fff3dc;
   }
-  .btn.active, .inv-tab.active, .options-tab.active {
-    background: linear-gradient(180deg, #7c2a20 0%, #3d1512 100%);
-    border-color: #f0be6d;
-    color: #fff7e6;
-    box-shadow: inset 0 1px 0 rgba(255, 215, 140, 0.28), 0 0 14px rgba(212, 110, 58, 0.35);
+  body.mobile-mode .m-btn.secondary {
+    background: linear-gradient(180deg, rgba(28, 32, 46, 0.90), rgba(13, 15, 24, 0.95));
+    border-color: rgba(158, 197, 255, 0.65);
+    color: #dce9ff;
   }
-  .btn.pvp-find {
-    background: linear-gradient(180deg, #2b4c35 0%, #16291c 100%);
-    border-color: #67a876;
-    color: #e9f8ed;
-  }
-  .btn.pvp-cancel {
-    background: linear-gradient(180deg, #6b251e 0%, #361210 100%);
-    border-color: #d16856;
+  body.mobile-mode .m-btn.active {
+    background: linear-gradient(180deg, rgba(205, 118, 42, 0.96), rgba(120, 42, 22, 0.98));
+    border-color: #ffd166;
     color: #fff;
   }
 
-  /* Portrait Rotate Gate for iOS Safari */
-  .portrait-rotate-gate {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 120;
-    background: radial-gradient(circle at 50% 42%, #1d1724 0%, #090a0f 85%);
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    padding: 28px;
-    text-align: center;
-  }
-  body.mobile-mode.portrait-blocked .portrait-rotate-gate { display: flex; }
-  .portrait-rotate-icon { font-size: 46px; color: #e5b567; text-shadow: 0 0 22px rgba(229, 181, 103, 0.45); }
-  .portrait-rotate-title { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; letter-spacing: 3px; color: #efe2cb; text-transform: uppercase; }
-  .portrait-rotate-sub { max-width: 340px; font-size: 13px; line-height: 1.5; color: #c2b4a0; }
 
-
-  /* Tactile, non-selectable button polish */
-  button, .btn, .m-btn, .menu-btn, .options-trigger, .inv-tab, .options-tab, .inv-item, .head-option, .death-respawn-btn {
-    -webkit-user-select: none !important;
-    user-select: none !important;
-    -webkit-touch-callout: none !important;
-    -webkit-tap-highlight-color: transparent !important;
-    cursor: pointer;
-    transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  .save-backdrop {
+    position: fixed; inset: 0; background: rgba(6, 7, 12, 0.92); backdrop-filter: blur(8px);
+    z-index: 75; display: flex; align-items: center; justify-content: center; padding: 18px;
   }
-  button:active, .btn:active, .m-btn:active, .menu-btn:active, .options-trigger:active, .inv-tab:active, .options-tab:active, .death-respawn-btn:active {
-    transform: translateY(2px) scale(0.97);
-    filter: brightness(1.12);
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72), 0 1px 4px rgba(0, 0, 0, 0.65) !important;
+  .save-backdrop.hidden { display: none; }
+  .save-modal {
+    width: min(680px, 96vw); background: #12131b; border: 1px solid #6b5a46;
+    border-radius: 6px; padding: 20px 24px; box-shadow: 0 24px 70px rgba(0,0,0,0.9);
+    display: flex; flex-direction: column; gap: 14px;
   }
-  .m-btn {
-    box-shadow: inset 0 1px 0 rgba(255, 224, 175, 0.22), 0 5px 0 rgba(8, 7, 11, 0.9), 0 8px 16px rgba(0, 0, 0, 0.65) !important;
+  .save-slot {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    background: #191b24; border: 1px solid #443c33; border-radius: 4px; padding: 12px 14px;
   }
-  .m-btn.active {
-    transform: translateY(3px) scale(0.96) !important;
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 2px 0 rgba(8, 7, 11, 0.9), 0 0 14px rgba(229, 181, 103, 0.4) !important;
+  .save-slot:hover { border-color: #d4a359; background: #212430; }
+  .save-slot-meta { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cfc3b0; }
+  .save-slot-title { font-family: Georgia, serif; font-size: 15px; color: #e8cfa6; letter-spacing: 1px; }
+  .boss-bar-wrap {
+    position: fixed; bottom: max(54px, calc(env(safe-area-inset-bottom) + 46px)); left: 50%;
+    transform: translateX(-50%); width: min(560px, 86vw); z-index: 16; display: none;
+    flex-direction: column; gap: 4px; pointer-events: none;
   }
+  .boss-bar-wrap.show { display: flex; }
+  .boss-name {
+    font-family: Georgia, serif; font-size: 13px; letter-spacing: 2.5px; color: #e8cfa6;
+    text-transform: uppercase; text-shadow: 0 2px 6px #000;
+  }
+  .boss-bar-outer {
+    width: 100%; height: 14px; background: rgba(10, 10, 14, 0.92);
+    border: 1px solid #7d6446; box-shadow: 0 4px 18px rgba(0,0,0,0.85);
+  }
+  .boss-bar-fill { height: 100%; background: linear-gradient(90deg, #5e0d0d, #a81c1c, #d4422a); width: 100%; }
+  .world-toast {
+    position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+    font-family: Georgia, serif; font-size: 20px; letter-spacing: 4px; color: #f0dfc4;
+    text-shadow: 0 0 18px rgba(229,181,103,0.65), 0 4px 10px #000;
+    background: linear-gradient(90deg, transparent, rgba(14,12,12,0.88), transparent);
+    padding: 10px 44px; pointer-events: none; opacity: 0; transition: opacity 0.35s ease; z-index: 40;
+    white-space: nowrap;
+  }
+  .world-toast.show { opacity: 1; }
+  .interact-prompt {
+    position: fixed; bottom: max(112px, calc(env(safe-area-inset-bottom) + 96px)); left: 50%;
+    transform: translateX(-50%); background: rgba(14, 14, 20, 0.92); border: 1px solid #d4a359;
+    color: #f5e6c8; padding: 6px 14px; border-radius: 4px; font-size: 12px; letter-spacing: 1px;
+    z-index: 26; display: none; pointer-events: none;
+  }
+  .interact-prompt.show { display: block; }
 
 </style>
+<script type="application/json" id="dungeon-design-rules">
+{
+  "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
+  "parallax_background": "background/2-0.jpeg",
+  "sheets_3x3": {
+    "2-1.png": ["plat_rock_cap_l", "plat_rock_mid", "plat_rock_cap_r", "plat_crystal_mid", "stairs_rock_r", "stairs_rock_l", "ledge_float_rock", "pillar_stalag_top", "bridge_stone_arch"],
+    "2-2.png": ["stalact_cluster_lg", "stalact_needle", "stalact_crystal", "stalag_tall", "stalag_crystal_pair", "boulder_cluster", "waterfall_stream", "waterfall_pool", "crystal_cluster"],
+    "2-3.png": ["bridge_rope", "scaffold_wood", "crane_wood", "ruin_arch_gothic", "ruin_pillar_cap", "bridge_ruin_span", "prop_brazier", "shrine_bonfire", "prop_cage_hang"],
+    "2-4.png": ["cap_cliff_l", "cap_cliff_r", "floor_vine_slab", "cap_vine_l", "cap_vine_r", "floor_flagstone_slab", "slope_vine_up_r", "slope_vine_dn_r", "cap_flagstone_r"],
+    "2-5.png": ["fill_bedrock_crystal", "fill_rock_earth", "fill_crystal_veins", "base_rubble_mound", "under_bridge_arch", "pillar_base_roots", "cap_under_crystal", "cap_under_stalact", "debris_boulders"],
+    "2-6.png": ["rock_cluster_crystal", "rock_cluster_low", "rock_spire_cluster", "rock_cluster_vine", "rock_stalagmite_group", "rock_stepped_outcrop", "floor_vine_wide", "rock_rubble_scatter", "ledge_grey_float"]
+  },
+  "collision_and_layering": {
+    "visual_style": "Hand-drawn Soulslike cavern: use 2-5.png under_bridge_arch as the main walkable rock floor rim on all solid platforms and slopes, ALWAYS backed by a smooth fade-to-black gradient down to solid #05060a black, plus procedural rising mist/steam fog at the bottom.",
+    "bridges_rule": "A bridge MUST ALWAYS connect one solid cliff/landmass to another solid cliff/landmass — NEVER connect a bridge to a floating platform.",
+    "cliff_edges_rule": "Do NOT stick boulders/rocks onto the vertical sides of cliffs. Let the cliff rim end cleanly with a soft horizontal fade-to-black shadow under the overhang.",
+    "columns_rule": "NEVER place a column or arch overhanging a cliff edge or floating in mid-air; every column/arch must sit 100% over solid ground with its base tucked behind the floor rim.",
+    "floor_rocks_rule": "Match floor rock style: use 2-5.png base_rubble_mound and debris_boulders (varied sizes & flips). Big rocks MUST sit behind the floor rim (layer: bg, tucked below pl.y); smaller rocks can sit on/in front of the floor.",
+    "aspect_ratio_rule": "NEVER distort, stretch, or squish the aspect ratio of ANY sprite (ruins, columns, lanterns, cages, rocks, bonfires, stalactites, bridges, ladders, platforms). Always derive width from height (or height from width) using natural img.width / img.height.",
+    "hanging_props_rule": "Hanging lanterns/cages (prop_cage_hang) MUST NEVER float in empty air. Only hang them directly from solid ruin arches or ceiling rock.",
+    "solid_cliffs": "No S+Space drop-through; blocks walk-in-front occlusion; under_bridge_arch rock rim fading into solid black.",
+    "drop_through_spans": "One-way top with S+Space and double jump; jumping puzzle platforms (floating_ledge, cap_under_crystal, cap_under_stalact).",
+    "world_mode": "Single continuous interconnected world space with one persistent camera (no room reloads).",
+    "enemy_rules": "Provisional open placeholder; keep current edge-aware skeleton chase and foot-aligned colliders until updated."
+  }
+}
+</script>
 </head>
 <body>
 
 <canvas id="game"></canvas>
-
-<div class="portrait-rotate-gate" id="portraitRotateGate">
-  <div class="portrait-rotate-icon">&#8635;</div>
-  <div class="portrait-rotate-title">Rotate Device</div>
-  <div class="portrait-rotate-sub">ASHEN DUEL is tuned for horizontal widescreen duels. Rotate your iPhone or iPad sideways to enter the arena.</div>
-</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -1225,10 +1209,36 @@
     <div class="menu-tagline">2D Soulslike 1v1 Arena</div>
   </div>
   <div class="menu-actions">
-    <button class="menu-btn primary" id="btnMenuStart">Start</button>
+    <button class="menu-btn primary" id="btnMenuStartGame">Start Game</button>
+    <button class="menu-btn" id="btnMenuSandbox">Sandbox Arena</button>
     <button class="menu-btn" id="btnMenuCreate">Character Creation</button>
   </div>
 </div>
+
+<div class="save-backdrop hidden" id="saveSelectModal">
+  <div class="save-modal">
+    <div class="options-header">
+      <h2>SELECT SAVE FILE</h2>
+      <button type="button" class="btn" id="btnCloseSaves">Back</button>
+    </div>
+    <div id="saveSlotList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #352f29;padding-top:10px;">
+      <span class="char-create-sub">Saves locally • Export/Import JSON to back up to your drive</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" id="btnExportSave">Export JSON</button>
+        <button type="button" class="btn" id="btnImportSave">Import JSON</button>
+        <input type="file" id="importSaveInput" class="hidden-input" accept="application/json">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="boss-bar-wrap" id="bossBarWrap">
+  <div class="boss-name" id="bossNameLabel">GRAVEWARDEN SENTINEL</div>
+  <div class="boss-bar-outer"><div class="boss-bar-fill" id="bossBarFill"></div></div>
+</div>
+<div class="world-toast" id="worldToast"></div>
+<div class="interact-prompt" id="interactPrompt"></div>
 
 <div class="char-create-backdrop hidden" id="charCreateModal">
   <div class="char-create-modal">
@@ -1288,10 +1298,8 @@
   </div>
 </div>
 
-<div class="top-utility-group" id="topUtilityGroup">
-  <button type="button" class="btn mobile-fs-quick" id="btnMobileFullscreen">Fullscreen</button>
-  <button type="button" class="btn options-trigger" id="btnOptions">Options</button>
-</div>
+<button type="button" class="btn mobile-quick-fs" id="btnMobileFullscreen">Full</button>
+<button type="button" class="btn options-trigger" id="btnOptions">Options</button>
 
 <div class="net-hud-floating" id="netHudFloating">
   <span class="conn-dot" id="pvpConnDot"></span>
@@ -1338,6 +1346,7 @@
         <button class="btn" id="btnFullscreen">Fullscreen</button>
         <button class="btn" id="btnNewCharacter">New Character</button>
         <button class="btn" id="btnDebug">IK / Floor Debug</button>
+        <button class="btn" id="btnReturnMainMenu">Main Menu</button>
       </div>
       <div class="mobile-fs-note" id="mobileFsNote"></div>
     </div>
@@ -1424,6 +1433,7 @@
     <div class="mobile-dpad-row">
       <button type="button" class="m-btn pill" id="mBtnSprint">SPRINT</button>
       <button type="button" class="m-btn pill" id="mBtnCrouch">CROUCH</button>
+      <button type="button" class="m-btn pill" id="mBtnInteract">USE [G]</button>
     </div>
     <div class="mobile-dpad-row">
       <button type="button" class="m-btn" id="mBtnLeft">◀</button>
@@ -1803,16 +1813,95 @@ if (typeof Peer === 'undefined') {
   const mainMenuEl = document.getElementById('mainMenu');
   let initialLoadDone = false;
 
+  const CAVE_SHEET_DEFS = [
+    {
+      file: 'background/2-1.png',
+      keys: [
+        'left_cap', 'center_floor', 'right_cap',
+        'crystal_floor', 'stairs_up_right', 'stairs_up_left',
+        'floating_ledge', 'stalagmite_pillar', 'stone_bridge'
+      ]
+    },
+    {
+      file: 'background/2-2.png',
+      keys: [
+        'stalactite_cluster', 'stalactite_needle', 'stalactite_crystal',
+        'stalagmite_tall', 'stalagmite_cluster', 'boulder_cluster',
+        'waterfall_stream', 'waterfall_pool', 'crystal_cluster'
+      ]
+    },
+    {
+      file: 'background/2-3.png',
+      keys: [
+        'rope_bridge', 'wood_scaffold', 'mining_crane',
+        'gothic_arch', 'ruined_pillar', 'ruined_stone_bridge',
+        'brazier', 'bonfire_shrine', 'hanging_cage'
+      ]
+    },
+    {
+      file: 'background/2-4.png',
+      keys: [
+        'cap_cliff_l', 'cap_cliff_r', 'floor_vine_slab',
+        'cap_vine_l', 'cap_vine_r', 'floor_flagstone_slab',
+        'slope_vine_up_r', 'slope_vine_dn_r', 'cap_flagstone_r'
+      ]
+    },
+    {
+      file: 'background/2-5.png',
+      altFile: 'background/2.5.png',
+      rowBounds: [0.0, 0.445, 0.730, 1.0],
+      keys: [
+        'fill_bedrock_crystal', 'fill_rock_earth', 'fill_crystal_veins',
+        'base_rubble_mound', 'under_bridge_arch', 'pillar_base_roots',
+        'cap_under_crystal', 'cap_under_stalact', 'debris_boulders'
+      ]
+    },
+    {
+      file: 'background/2-6.png',
+      altFile: 'background/2.6.png',
+      keys: [
+        'rock_cluster_crystal', 'rock_cluster_low', 'rock_spire_cluster',
+        'rock_cluster_vine', 'rock_stalagmite_group', 'rock_stepped_outcrop',
+        'floor_vine_wide', 'rock_rubble_scatter', 'ledge_grey_float'
+      ]
+    }
+  ];
+
   function loadArenaLayers(onItemSettled) {
+    const ts = Date.now();
     const bgImg = new Image();
     bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; if (onItemSettled) onItemSettled('1-1.webp'); };
     bgImg.onerror = () => { arenaLayers.bgReady = false; if (onItemSettled) onItemSettled('1-1.webp'); };
-    bgImg.src = `background/1-1.webp?t=${Date.now()}`;
+    bgImg.src = `background/1-1.webp?t=${ts}`;
 
     const fgImg = new Image();
     fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; if (onItemSettled) onItemSettled('1-0.webp'); };
     fgImg.onerror = () => { arenaLayers.fgReady = false; if (onItemSettled) onItemSettled('1-0.webp'); };
-    fgImg.src = `background/1-0.webp?t=${Date.now()}`;
+    fgImg.src = `background/1-0.webp?t=${ts}`;
+
+    const caveBgImg = new Image();
+    caveBgImg.onload = () => { arenaLayers.caveBg = caveBgImg; arenaLayers.caveBgReady = true; if (onItemSettled) onItemSettled('2-0.jpeg'); };
+    caveBgImg.onerror = () => { arenaLayers.caveBgReady = false; if (onItemSettled) onItemSettled('2-0.jpeg'); };
+    caveBgImg.src = `background/2-0.jpeg?t=${ts}`;
+
+    CAVE_SHEET_DEFS.forEach(def => {
+      const im = new Image();
+      let triedAlt = false;
+      im.onload = () => {
+        sliceCaveSheet3x3(im, def.keys, def.rowBounds || null);
+        arenaLayers.caveReady = true;
+        if (onItemSettled) onItemSettled(def.file);
+      };
+      im.onerror = () => {
+        if (!triedAlt && def.altFile) {
+          triedAlt = true;
+          im.src = `${def.altFile}?t=${ts}`;
+          return;
+        }
+        if (onItemSettled) onItemSettled(def.file);
+      };
+      im.src = `${def.file}?t=${ts}`;
+    });
   }
   let bgTolerance = 42;
   let uiRefreshTimer = null;
@@ -2410,7 +2499,7 @@ if (typeof Peer === 'undefined') {
   function autoLoadAll() {
     const missing = [];
     const sheetEntries = Object.entries(SHEET_FILES);
-    const totalAssets = sheetEntries.length + 2;
+    const totalAssets = sheetEntries.length + 9;
     let settledAssets = 0;
     let pendingSheets = sheetEntries.length;
 
@@ -2667,9 +2756,9 @@ if (typeof Peer === 'undefined') {
     const swing = Math.sin(phase * Math.PI * 2);
     return {
       hipX, hipY,
-      // Heavy ~26 deg forward charge lean with chest and head driving into the sprint
+      // Heavy ~26 deg forward charge lean with head counter-pitched to look straight forward
       torsoLean: 0.46 - flight * 0.025,
-      headPitch: -0.06,
+      headPitch: -(0.46 - flight * 0.025) * 0.55,
       bodyRoll: 0,
       fgFootX: fg.x, fgFootY: fg.y, fgFootAng: fg.ang,
       bgFootX: bg.x, bgFootY: bg.y, bgFootAng: bg.ang,
@@ -3290,14 +3379,14 @@ if (typeof Peer === 'undefined') {
   // =========================================================================
   const WORLD_W = 3840, VIRTUAL_H = 1080;
   let W = WORLD_W, H = VIRTUAL_H, groundY = 918, dpr = 1;
-  let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraYOffset = 0;
+  let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraY = 0, roomFadeAlpha = 0;
   let inventoryOpen = false;
   let activeInvTab = 'weapons';
 
   const keys = {};
   const player = {
     x: 1660, y: 0, vx: 0, vy: 0, facing: 1, onGround: true,
-    hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, flasks: 5,
+    hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, flasks: 5, jumpsRemaining: 2, dropThroughTimer: 0,
     state: 'idle', stateTime: 0, gaitPhase: 0, comboQueued: false,
     hitApplied: false, slamLanded: false, exhausted: false, sprintLocked: false, invuln: 0,
     furyHitStep: 0, vineTimer: 0, chillTimer: 0, exploded: false,
@@ -3451,12 +3540,12 @@ if (typeof Peer === 'undefined') {
       swHeader.textContent = 'Swords (16) — Press [Q] in Arena for Unique Attack';
       invGrid.appendChild(swHeader);
 
-      SWORD_ROSTER.forEach(sw => {
+      SWORD_ROSTER.filter(sw => !ownedInventory || ownedInventory.swords.includes(sw.id)).forEach(sw => {
         const isEquipped = player.gear.sword === sw.id;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-        const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72;
         const src = spriteParts['sword_' + sw.id] || spriteParts['sword'];
         drawThumbnailToCanvas(c, src);
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
@@ -3494,12 +3583,12 @@ if (typeof Peer === 'undefined') {
       });
       invGrid.appendChild(noShBtn);
 
-      SHIELD_ROSTER.forEach(sh => {
+      SHIELD_ROSTER.filter(sh => !ownedInventory || ownedInventory.shields.includes(sh.id)).forEach(sh => {
         const isEquipped = player.gear.shield === sh.id;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-        const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72;
         const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
         drawThumbnailToCanvas(c, src);
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
@@ -3520,7 +3609,7 @@ if (typeof Peer === 'undefined') {
       const noneBtn = document.createElement('button');
       noneBtn.type = 'button';
       noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
       drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
@@ -3533,12 +3622,16 @@ if (typeof Peer === 'undefined') {
       invGrid.appendChild(noneBtn);
     }
 
-    ARMOR_SETS.forEach(set => {
+    ARMOR_SETS.filter(set => {
+      if (!ownedInventory) return true;
+      const key = activeInvTab === 'chest' ? 'chests' : (activeInvTab === 'helmet' ? 'helmets' : activeInvTab);
+      return (ownedInventory[key] || []).includes(set.id);
+    }).forEach(set => {
       const isEquipped = player.gear[activeInvTab] === set.id;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72; c.style.width = '72px'; c.style.height = '72px';
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
 
       if (activeInvTab === 'helmet') {
         drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
@@ -3821,6 +3914,11 @@ if (typeof Peer === 'undefined') {
   // 5. 1V1 GAMEPLAY LOOP, COMBAT & UI
   // =========================================================================
   function getLogicalViewport() {
+    const isPortraitRotated = document.body.classList.contains('mobile-mode') &&
+      document.body.classList.contains('force-landscape-rotate');
+    if (isPortraitRotated) {
+      return { vw: window.innerHeight, vh: window.innerWidth };
+    }
     return { vw: window.innerWidth, vh: window.innerHeight };
   }
 
@@ -3829,26 +3927,29 @@ if (typeof Peer === 'undefined') {
     const { vw, vh } = getLogicalViewport();
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
-    const isMobile = document.body.classList.contains('mobile-mode');
-    const mobileZoom = isMobile ? 1.62 : 1.0;
-    viewScale = (vh / VIRTUAL_H) * mobileZoom;
+    const isMobileZoom = document.body.classList.contains('mobile-mode');
+    viewScale = (vh / VIRTUAL_H) * (isMobileZoom ? 1.38 : 1.0);
     viewW = vw / viewScale;
     W = WORLD_W;
     H = VIRTUAL_H;
-    groundY = 918;
-    if (player.onGround) player.y = groundY;
-    if (enemy.onGround) enemy.y = groundY;
-    pvp.remote.y = pvp.remote.ty = groundY;
-    const maxCam = Math.max(0, WORLD_W - viewW);
-    cameraX = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - WORLD_W) * 0.5;
-    cameraYOffset = isMobile ? (vh - VIRTUAL_H * viewScale) : 0;
+    if (typeof gameMode === 'undefined' || gameMode !== 'story') {
+      groundY = 918;
+      if (player.onGround) player.y = groundY;
+      if (enemy.onGround) enemy.y = groundY;
+      pvp.remote.y = pvp.remote.ty = groundY;
+    }
+    const activeWorldW = (typeof gameMode !== 'undefined' && gameMode === 'story')
+      ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800)
+      : WORLD_W;
+    const maxCam = Math.max(0, activeWorldW - viewW);
+    cameraX = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   }
   const spawnParticles = (x, y, color, count, speed = 180) => {
     for (let i = 0; i < count; i++) { const a = Math.random() * Math.PI * 2, sp = (0.3 + Math.random() * 0.7) * speed; particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.25 + Math.random() * 0.35, maxLife: 0.6, size: 2 + Math.random() * 3, color }); }
   };
   const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
   const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
-  const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden') || !loadingScreenEl.classList.contains('hidden') || !mainMenuEl.classList.contains('hidden');
+  const isModalBlockingInput = () => inventoryOpen || !document.getElementById('charCreateModal').classList.contains('hidden') || !document.getElementById('saveSelectModal').classList.contains('hidden') || !loadingScreenEl.classList.contains('hidden') || !mainMenuEl.classList.contains('hidden');
 
   function killPlayer(explode = false, blastDir = 1) {
     if (player.state === 'death') return; player.hp = 0; startAction(player, 'death'); player.vx = -player.facing * 120;
@@ -3871,8 +3972,16 @@ if (typeof Peer === 'undefined') {
     btnRespawn.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
+      btnRespawn.blur();
+      if (player.state !== 'death') return;
       AUDIO.unlock();
-      respawnPlayer();
+      if (gameMode === 'story') {
+        player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
+        player.state = 'idle'; player.stateTime = 0; deathOverlay.classList.remove('show');
+        enterDungeonRoom(checkpointRoom, checkpointX, false, checkpointY);
+      } else {
+        respawnPlayer();
+      }
     });
   }
 
@@ -4107,6 +4216,14 @@ if (typeof Peer === 'undefined') {
 
   function getOpponentTarget(hasPvpConn) {
     if (hasPvpConn) return pvp.remote;
+    if (gameMode === 'story') {
+      const candidates = [];
+      roomEnemies.forEach(re => { if (re.hp > 0) candidates.push(re); });
+      if (dungeonBoss && dungeonBoss.hp > 0) candidates.push(dungeonBoss);
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
+      return candidates[0];
+    }
     return enemy.enabled ? enemy : null;
   }
 
@@ -4131,6 +4248,49 @@ if (typeof Peer === 'undefined') {
       sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1') } });
       spawnParticles(pvp.remote.x, pvp.remote.y - 100, opts.color || '#ffd466', 14, 180);
       if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65));
+      return;
+    }
+    if (gameMode === 'story') {
+      const stTarget = getOpponentTarget(false);
+      if (!stTarget || stTarget.hp <= 0) return;
+      AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+      stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
+      if (opts.lifesteal) {
+        player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.7));
+        spawnParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
+      }
+      if (opts.vine) stTarget.vineTimer = Math.max(stTarget.vineTimer || 0, 3.5);
+      if (opts.chill) stTarget.chillTimer = Math.max(stTarget.chillTimer || 0, 4.0);
+      spawnParticles(stTarget.x, stTarget.y - 100, opts.color || '#c92a2a', 14, 180);
+      const kbMult = opts.kbMult || 1;
+      const bossPoise = stTarget === dungeonBoss ? 0.55 : 1.0;
+      hitstop = heavy ? 0.055 : 0.025;
+      shake = heavy ? 9 : 4;
+      if (stTarget.hp <= 0) {
+        startAction(stTarget, 'death');
+        stTarget.vx = player.facing * 200 * kbMult * bossPoise;
+        if (heavy || opts.special) {
+          explodeCharacter(stTarget, player.facing);
+        } else {
+          AUDIO.playAttack('death');
+          spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
+        }
+        if (stTarget === dungeonBoss) {
+          bossDefeated = true;
+          document.getElementById('bossBarWrap')?.classList.remove('show');
+          showWorldToast('GRAVEWARDEN FELLED');
+          saveCurrentProgress();
+        }
+      } else {
+        stTarget.vx = player.facing * (heavy ? 240 : 120) * kbMult * bossPoise;
+        if (opts.kbUp) {
+          stTarget.vy = -opts.kbUp * bossPoise;
+          stTarget.onGround = false;
+        }
+        if (stTarget !== dungeonBoss || stTarget.telegraphTimer <= 0) {
+          startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
+        }
+      }
       return;
     }
     if (!enemy.enabled || enemy.state === 'death') return;
@@ -4615,7 +4775,21 @@ if (typeof Peer === 'undefined') {
     if (isModalBlockingInput()) return;
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
     if (e.repeat) return; keys[e.code] = true; if (inspectAnim) return;
-    if (e.code === 'KeyR' && player.state === 'death') { respawnPlayer(); return; }
+    if (e.code === 'KeyG' && gameMode === 'story') { triggerInteract(); return; }
+    if (e.code === 'KeyR' && player.state === 'death') {
+      if (gameMode === 'story') {
+        player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
+        player.state = 'idle'; player.stateTime = 0; deathOverlay.classList.remove('show');
+        enterDungeonRoom(checkpointRoom, checkpointX, false, checkpointY);
+      } else {
+        respawnPlayer();
+      }
+      return;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+    }
     if (player.state === 'death') return;
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') triggerRoll();
     else if (e.code === 'KeyQ') triggerUniqueAttack();
@@ -4623,7 +4797,26 @@ if (typeof Peer === 'undefined') {
     else if (e.code === 'KeyE') triggerHeal();
     else if (e.code === 'KeyJ') triggerLightAttack();
     else if (e.code === 'KeyK') triggerHeavyAttack();
-    else if (e.code === 'Space' && player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) { player.vy = -560; player.onGround = false; player.state = 'jump'; AUDIO.playAttack('jump'); }
+    else if (e.code === 'Space') {
+      if (player.onGround && isCrouchingInput() && gameMode === 'story') {
+        const room = DUNGEON_ROOMS[currentRoomId];
+        const onPlat = (room?.platforms || []).some(pl => pl.oneWay && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
+        if (onPlat) {
+          player.dropThroughTimer = 0.24;
+          player.onGround = false;
+          player.y += 8;
+          player.vy = 80;
+          player.state = 'jump';
+          return;
+        }
+      }
+      if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
+        player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
+      } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'death', 'jump_heavy'].includes(player.state)) {
+        player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
+        spawnParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
+      }
+    }
     else if (e.code === 'Digit1') { startAction(player, 'hurt_light'); spawnParticles(player.x, player.y - 100, '#c92a2a', 10); }
     else if (e.code === 'Digit2') { startAction(player, 'hurt_heavy'); player.vx = -player.facing * 220; shake = 8; }
     else if (e.code === 'Digit3') killPlayer();
@@ -4645,8 +4838,15 @@ if (typeof Peer === 'undefined') {
   }
 
   function updatePlayer(dt) {
+    if (isModalBlockingInput()) return;
     player.stateTime += dt; if (player.invuln > 0) player.invuln -= dt;
-    if (player.state === 'death') { player.vx *= Math.pow(0.002, dt); player.x = clamp(player.x + player.vx * dt, 70, W - 70); player.y = groundY; return; }
+    const activeMaxW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 6800) : W;
+    if (player.state === 'death') {
+      player.vx *= Math.pow(0.002, dt);
+      player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70);
+      if (gameMode !== 'story') player.y = groundY;
+      return;
+    }
     if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; }
     if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) { player.exhausted = false; player.sprintLocked = false; }
     const shiftHeld = !isModalBlockingInput() && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
@@ -4694,11 +4894,92 @@ if (typeof Peer === 'undefined') {
     else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
     else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 354; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 170; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
     else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
-    player.x = clamp(player.x + player.vx * dt, 70, W - 70);
-    if (!player.onGround || player.vy < 0) {
-      player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
-      if (player.y >= groundY) {
-        const wasJumpHeavy = player.state === 'jump_heavy'; player.y = groundY; player.vy = 0; player.onGround = true;
+    const pWorldW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800) : W;
+    const prevPlayerX = player.x;
+    player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
+    // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
+    if (gameMode === 'story') {
+      const solidPlats = (UNIFIED_WORLD.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
+      for (const sp of solidPlats) {
+        const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + sp.fillH;
+        if (withinWallY) {
+          if (prevPlayerX <= sp.x - 16 && player.x > sp.x - 20) { player.x = sp.x - 20; player.vx = 0; }
+          else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
+        }
+      }
+    }
+    if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
+    const curRoom = gameMode === 'story' ? DUNGEON_ROOMS[currentRoomId] : null;
+    const roomFloor = curRoom ? getRoomFloorY(curRoom) : groundY;
+
+    // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
+    let onLadder = false;
+    if (curRoom && curRoom.ladders && !isModalBlockingInput() && player.state !== 'death') {
+      const upHeld = Boolean(keys['KeyW'] || keys['ArrowUp']);
+      const downHeld = Boolean(keys['KeyS'] || keys['ArrowDown']);
+      const lad = curRoom.ladders.find(l => Math.abs(player.x - l.x) < 42 && player.y >= l.yTop - 16 && player.y <= l.yBottom + 16);
+      if (lad && (upHeld || (downHeld && player.y < lad.yBottom))) {
+        onLadder = true;
+        player.x = lerp(player.x, lad.x, dt * 14);
+        player.vy = upHeld ? -260 : 260;
+        player.y = clamp(player.y + player.vy * dt, lad.yTop, lad.yBottom);
+        player.onGround = (player.y <= lad.yTop + 4 || player.y >= lad.yBottom - 4);
+        player.jumpsRemaining = 2;
+        player.state = 'walk';
+      }
+    }
+
+    if (!onLadder) {
+      // Slope snapping when walking on a slope
+      const slopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
+      if (slopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && Math.abs(player.y - slopeY) < 28) {
+        player.y = slopeY;
+        player.vy = 0;
+        player.onGround = true;
+        player.jumpsRemaining = 2;
+      }
+
+      // Check if player walked off a platform or over a floor gap
+      if (player.onGround && curRoom) {
+        const onSlope = slopeY !== null && Math.abs(player.y - slopeY) < 16;
+        if (!onSlope) {
+          if (player.y < roomFloor - 4) {
+            const stillSupported = (curRoom.platforms || []).some(pl => player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
+            if (!stillSupported) player.onGround = false;
+          } else if (isOverFloorGap(curRoom, player.x)) {
+            player.onGround = false;
+          }
+        }
+      }
+
+      if (!player.onGround || player.vy < 0) {
+        const prevY = player.y;
+        player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
+        // Slope landing
+        const nextSlopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
+        if (nextSlopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && prevY <= nextSlopeY + 14 && player.y >= nextSlopeY) {
+          player.y = nextSlopeY; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
+          if (player.state === 'jump') { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
+        }
+        // Platform landing (solid cliffs ALWAYS catch you; oneWay platforms respect dropThroughTimer)
+        if (!player.onGround && curRoom && player.vy >= 0) {
+          for (const pl of (curRoom.platforms || [])) {
+            if (pl.oneWay && player.dropThroughTimer > 0) continue;
+            if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && prevY <= pl.y + 18 && player.y >= pl.y) {
+              player.y = pl.y; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
+              if (player.state === 'jump') { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
+              break;
+            }
+          }
+        }
+        // Abyssal chasm / big cliff drop-off death check
+        if (curRoom && player.y > curRoom.height + 140 && player.state !== 'death') {
+          killPlayer(false, 1);
+          return;
+        }
+        // Solid main floor landing (unless over a floor gap!)
+        if (!player.onGround && player.y >= roomFloor && !(curRoom && isOverFloorGap(curRoom, player.x))) {
+          const wasJumpHeavy = player.state === 'jump_heavy'; player.y = roomFloor; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
         if (wasJumpHeavy) {
           if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
           player.slamLanded = true; player.vx = player.facing * 90;
@@ -4715,7 +4996,8 @@ if (typeof Peer === 'undefined') {
         }
         else { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
       }
-    } else player.y = groundY;
+      } else if (!curRoom) player.y = groundY;
+    }
   }
 
   function updateEnemy(dt) {
@@ -4760,7 +5042,7 @@ if (typeof Peer === 'undefined') {
       }
     }
     if (hasPvpConn) return;
-    if (!enemy.enabled || isModalBlockingInput()) return; const dist = Math.abs(player.x - enemy.x);
+    if (gameMode === 'story' || !enemy.enabled || isModalBlockingInput()) return; const dist = Math.abs(player.x - enemy.x);
     if (player.state !== 'death' && enemy.state !== 'death' && ePose?.hitbox && !enemy.hitApplied && dist < 150 && Math.sign(player.x - enemy.x) === enemy.facing) {
       enemy.hitApplied = true; if (player.invuln > 0) return;
       if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.10; shake = 8; startAction(enemy, 'hurt_heavy'); spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260); }
@@ -4840,11 +5122,7 @@ if (typeof Peer === 'undefined') {
     player.gear.head = next.id;
     syncHeadButtonLabel();
   });
-  document.getElementById('btnMenuStart').addEventListener('click', () => {
-    AUDIO.unlock();
-    if (!isFullscreenActive()) toggleFullscreen();
-    mainMenuEl.classList.add('hidden');
-  });
+
   document.getElementById('btnMenuCreate').addEventListener('click', () => {
     AUDIO.unlock();
     if (!isFullscreenActive()) toggleFullscreen();
@@ -4864,6 +5142,23 @@ if (typeof Peer === 'undefined') {
   });
   document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     document.getElementById('charCreateModal').classList.add('hidden');
+    if (pendingNewSaveSlot !== null) {
+      const saves = loadAllSaves();
+      const created = createSaveObject(player.gear.head);
+      saves[pendingNewSaveSlot] = created;
+      persistAllSaves(saves);
+      gameMode = 'story';
+      activeSaveSlot = pendingNewSaveSlot;
+      pendingNewSaveSlot = null;
+      ownedInventory = created.owned;
+      player.gear = { ...created.gear };
+      collectedLootIds.clear();
+      bossDefeated = false;
+      checkpointRoom = 'cave_mouth';
+      checkpointX = 340;
+      player.hp = player.maxHp; player.flasks = 5;
+      enterDungeonRoom('cave_mouth', 340, true, 820);
+    }
   });
   document.getElementById('btnNewCharacter').addEventListener('click', () => {
     setInventoryOpen(false);
@@ -4935,6 +5230,768 @@ if (typeof Peer === 'undefined') {
   syncNetConsoleVisibility();
   logNet('Network console ready (PeerJS P2P).');
 
+
+  // =========================================================================
+  // 7. STORY MODE: SAVE SYSTEM, CLEAN 25-PIECE CAVE SLICER & DUNGEON
+  // =========================================================================
+  const SAVE_STORAGE_KEY = 'ashen_duel_saves_v1';
+  let gameMode = 'sandbox'; // 'sandbox' | 'story'
+  let activeSaveSlot = null;
+  let pendingNewSaveSlot = null;
+  let currentRoomId = 'cave_mouth';
+  let ownedInventory = null; // null = unrestricted Sandbox; object = Story progression
+  const collectedLootIds = new Set();
+  let bossDefeated = false;
+  let checkpointRoom = 'cave_mouth';
+  let checkpointX = 340;
+  let roomEnemies = [];
+  let dungeonBoss = null;
+  let activeInteractTarget = null;
+  const caveParts = {};
+  const caveSilhouettes = {};
+  const caveTinted = {};
+
+  function getColorMatchedCap(key) {
+    if (caveTinted[key]) return caveTinted[key];
+    const img = caveParts[key];
+    if (!img) return null;
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const cctx = c.getContext('2d');
+    cctx.drawImage(img, 0, 0);
+    // Warm-neutral dark slate overlay to match 2-5.png under_bridge_arch tone
+    cctx.globalCompositeOperation = 'source-atop';
+    cctx.fillStyle = 'rgba(34, 30, 26, 0.24)';
+    cctx.fillRect(0, 0, c.width, c.height);
+    cctx.globalCompositeOperation = 'multiply';
+    cctx.fillStyle = 'rgba(218, 212, 204, 1.0)';
+    cctx.fillRect(0, 0, c.width, c.height);
+    // Restore original alpha mask cleanly
+    cctx.globalCompositeOperation = 'destination-in';
+    cctx.drawImage(img, 0, 0);
+    caveTinted[key] = c;
+    return c;
+  }
+  const slopeCache = {};
+  const flatFloorCache = {};
+
+  function getFeatheredSlopeCanvas(sl, idx) {
+    const cacheKey = `${idx}_${sl.style}_${sl.x1}_${sl.y1}_${sl.x2}_${sl.y2}`;
+    if (slopeCache[cacheKey]) return slopeCache[cacheKey];
+    const rimImg = sl.style === 'vine_slab'
+      ? (caveParts.floor_vine_slab || caveParts.under_bridge_arch)
+      : (caveParts.floor_flagstone_slab || caveParts.under_bridge_arch);
+    if (!rimImg) return null;
+
+    const minX = Math.min(sl.x1, sl.x2);
+    const maxX = Math.max(sl.x1, sl.x2);
+    const minY = Math.min(sl.y1, sl.y2);
+    const maxY = Math.max(sl.y1, sl.y2);
+    const padX = 28;
+    const padTop = 70;
+    const padBot = 210;
+    const cw = Math.ceil((maxX - minX) + padX * 2);
+    const ch = Math.ceil((maxY - minY) + padTop + padBot);
+    const ox = minX - padX;
+    const oy = minY - padTop;
+
+    const c = document.createElement('canvas');
+    c.width = cw;
+    c.height = ch;
+    const sctx = c.getContext('2d');
+
+    const dx = sl.x2 - sl.x1, dy = sl.y2 - sl.y1;
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx);
+    const segW = 240;
+    const segH = Math.round(segW * (rimImg.height / Math.max(1, rimImg.width)));
+    const slTopOff = sl.style === 'vine_slab' ? 28 : 24;
+    const steps = Math.max(3, Math.ceil(dist / 120));
+
+    // Clip strictly to the slope horizontal span (+ small overlap) so rotated tiles NEVER poke up past x1/x2!
+    sctx.save();
+    sctx.beginPath();
+    sctx.rect(padX - 18, 0, (maxX - minX) + 36, ch);
+    sctx.clip();
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = lerp(sl.x1, sl.x2, t) - ox;
+      const py = lerp(sl.y1, sl.y2, t) - oy;
+      sctx.save();
+      sctx.translate(px, py - slTopOff);
+      sctx.rotate(ang);
+      sctx.scale((i % 2) === 1 && sl.style !== 'flagstone_slab' ? -1 : 1, 1);
+      sctx.drawImage(rimImg, -segW * 0.5, -6, segW, segH);
+      // Fade lower underside of each slope stone into black
+      const lg = sctx.createLinearGradient(0, segH * 0.34, 0, segH + 10);
+      lg.addColorStop(0.0, 'rgba(5, 6, 10, 0)');
+      lg.addColorStop(0.72, 'rgba(5, 6, 10, 0.88)');
+      lg.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+      sctx.fillStyle = lg;
+      sctx.fillRect(-segW * 0.52, segH * 0.34, segW * 1.04, segH * 0.78);
+      sctx.restore();
+    }
+    sctx.restore();
+
+    // Smooth horizontal opacity feather on BOTH ends of the slope so there is ZERO hard vertical seam!
+    const featherW = Math.min(72, Math.round((maxX - minX) * 0.24));
+    sctx.globalCompositeOperation = 'destination-in';
+    const maskG = sctx.createLinearGradient(padX - 18, 0, cw - padX + 18, 0);
+    const totalSpan = Math.max(1, (maxX - minX) + 36);
+    const fFrac = clamp(featherW / totalSpan, 0.05, 0.35);
+    maskG.addColorStop(0.0, 'rgba(255,255,255,0)');
+    maskG.addColorStop(fFrac, 'rgba(255,255,255,1)');
+    maskG.addColorStop(1.0 - fFrac, 'rgba(255,255,255,1)');
+    maskG.addColorStop(1.0, 'rgba(255,255,255,0)');
+    sctx.fillStyle = maskG;
+    sctx.fillRect(0, 0, cw, ch);
+
+    const out = { canvas: c, ox, oy };
+    slopeCache[cacheKey] = out;
+    return out;
+  }
+
+  function getFeatheredFlatFloorCanvas(pl, idx, mainRim, topOff, runStart, runEnd, isFlag) {
+    const key = `${idx}_${pl.style}_${runStart}_${runEnd}_${Boolean(pl.edgeL)}_${Boolean(pl.edgeR)}`;
+    if (flatFloorCache[key]) return flatFloorCache[key];
+    const spanW = Math.max(1, Math.ceil(runEnd - runStart));
+    const segW = 290;
+    const segH = Math.round(segW * (mainRim.height / Math.max(1, mainRim.width)));
+    const padTop = 12;
+    const ch = segH + padTop + 28;
+
+    const c = document.createElement('canvas');
+    c.width = spanW;
+    c.height = ch;
+    const fctx = c.getContext('2d');
+
+    const stepRatio = 0.68;
+    let mx = -18;
+    let mi = 0;
+    while (mx < spanW + 18) {
+      fctx.save();
+      const flip = (mi % 2) === 1 && !isFlag;
+      fctx.translate(mx + (flip ? segW : 0), padTop);
+      fctx.scale(flip ? -1 : 1, 1);
+      fctx.drawImage(mainRim, 0, 0, segW, segH);
+      fctx.restore();
+      mx += Math.round(segW * stepRatio);
+      mi++;
+    }
+
+    // Feather left/right edges where flat floor meets a slope (no endcap on that side)
+    if (!pl.edgeL || !pl.edgeR) {
+      fctx.globalCompositeOperation = 'destination-in';
+      const mg = fctx.createLinearGradient(0, 0, spanW, 0);
+      const fL = !pl.edgeL ? clamp(44 / spanW, 0.02, 0.25) : 0;
+      const fR = !pl.edgeR ? clamp(44 / spanW, 0.02, 0.25) : 0;
+      mg.addColorStop(0.0, fL > 0 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
+      if (fL > 0) mg.addColorStop(fL, 'rgba(255,255,255,1)');
+      if (fR > 0) mg.addColorStop(1.0 - fR, 'rgba(255,255,255,1)');
+      mg.addColorStop(1.0, fR > 0 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
+      fctx.fillStyle = mg;
+      fctx.fillRect(0, 0, spanW, ch);
+    }
+
+    const out = { canvas: c, x: runStart, y: pl.y - topOff - padTop };
+    flatFloorCache[key] = out;
+    return out;
+  }
+
+
+  // Generates and caches a pure-black silhouette version of any cave sprite for Hollow Knight-style foreground depth & seam-hiding
+  function getBlackSilhouette(key) {
+    if (caveSilhouettes[key]) return caveSilhouettes[key];
+    const img = caveParts[key];
+    if (!img) return null;
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const cctx = c.getContext('2d');
+    cctx.drawImage(img, 0, 0);
+    cctx.globalCompositeOperation = 'source-in';
+    cctx.fillStyle = '#05060a';
+    cctx.fillRect(0, 0, c.width, c.height);
+    caveSilhouettes[key] = c;
+    return c;
+  }
+
+  // Draws a sprite with optional horizontal/vertical flip and optional aspect-ratio lock
+  function drawCaveSprite(img, x, y, w, h, flipX = false, flipY = false, alpha = 1) {
+    if (!img) return;
+    ctx.save();
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    ctx.translate(x + (flipX ? w : 0), y + (flipY ? h : 0));
+    ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
+  }
+
+  // Draws ANY cave prop strictly preserving its native aspect ratio (NEVER stretches or squishes!)
+  function drawCaveProp(p, alpha = 1) {
+    const img = caveParts[p.k];
+    if (!img) return;
+    const natRatio = img.width / Math.max(1, img.height);
+    let dw, dh;
+    if (p.h && !p.w) { dh = p.h; dw = Math.round(dh * natRatio); }
+    else if (p.w && !p.h) { dw = p.w; dh = Math.round(dw / Math.max(0.01, natRatio)); }
+    else { dh = p.h || 120; dw = Math.round(dh * natRatio); }
+    // Anchor by bottomY if provided (sits cleanly at exact floor depth), else top y
+    const drawY = typeof p.bottomY === 'number' ? (p.bottomY - dh) : p.y;
+    const drawX = p.centerX ? (p.x - dw * 0.5) : p.x;
+    drawCaveSprite(img, drawX, drawY, dw, dh, Boolean(p.flipX), Boolean(p.flipY), alpha);
+  }
+
+
+  // Auto-trimming 3x3 transparent-PNG slicer for 2-1.png .. 2-6.png
+  // Supports custom rowBounds so taller/wider sprites (like 2-5.png row 1 & under-bridge arch) never clip.
+  function sliceCaveSheet3x3(img, keys, rowBounds = null) {
+    const Wc = img.naturalWidth || img.width;
+    const Hc = img.naturalHeight || img.height;
+    const cw = Wc / 3;
+    const rb = rowBounds && rowBounds.length === 4 ? rowBounds : [0, 1 / 3, 2 / 3, 1];
+    const ALIASES = {
+      left_cap: 'plat_rock_cap_l',
+      center_floor: 'plat_rock_mid',
+      right_cap: 'plat_rock_cap_r',
+      crystal_floor: 'plat_crystal_mid',
+      floating_ledge: 'ledge_float_rock',
+      stone_bridge: 'bridge_stone_arch',
+      rope_bridge: 'bridge_rope',
+      wood_scaffold: 'scaffold_wood',
+      ruined_stone_bridge: 'bridge_ruin_span',
+      gothic_arch: 'ruin_arch_gothic',
+      ruined_pillar: 'ruin_pillar_cap',
+      brazier: 'prop_brazier',
+      bonfire_shrine: 'shrine_bonfire',
+      hanging_cage: 'prop_cage_hang',
+      slope_rock_up_r: 'slope_up_right',
+      slope_rock_dn_r: 'slope_down_right',
+      stairs_ledge_r: 'stone_stairs_ledge',
+      cliff_wall_l: 'cliff_wall_left',
+      cliff_wall_r: 'cliff_wall_right',
+      ladder_cave: 'cave_ladder',
+      ledge_diag_steps: 'diag_stones',
+      pillar_spiral: 'spiral_pillar',
+      ledge_wood_wall: 'wall_wood_ledge',
+      fill_bedrock_crystal: 'fill_masonry_dark',
+      fill_crystal_veins: 'cliff_base_crystal',
+      debris_boulders: 'prop_crates_barrels',
+      base_rubble_mound: 'prop_chests_iron',
+      pillar_base_roots: 'prop_racks_bones'
+    };
+
+    keys.forEach((k, idx) => {
+      const col = idx % 3, row = Math.floor(idx / 3);
+      const sx = Math.floor(col * cw);
+      const sy = Math.floor(rb[row] * Hc);
+      const sw = Math.max(1, Math.floor(cw));
+      const sh = Math.max(1, Math.floor((rb[row + 1] - rb[row]) * Hc));
+      const raw = document.createElement('canvas');
+      raw.width = sw; raw.height = sh;
+      const rctx = raw.getContext('2d', { willReadFrequently: true });
+      rctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      let outCanvas = raw;
+      try {
+        const data = rctx.getImageData(0, 0, sw, sh).data;
+        let minX = sw, maxX = -1, minY = sh, maxY = -1;
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            if (data[(y * sw + x) * 4 + 3] > 28) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX > minX && maxY > minY) {
+          const tw = maxX - minX + 1, th = maxY - minY + 1;
+          const trimmed = document.createElement('canvas');
+          trimmed.width = tw; trimmed.height = th;
+          trimmed.getContext('2d').drawImage(raw, minX, minY, tw, th, 0, 0, tw, th);
+          outCanvas = trimmed;
+        }
+      } catch (_) {
+        // file:// CORS fallback crop
+        const isFill = k.startsWith('fill_');
+        const px = Math.floor(sw * (isFill ? 0.21 : 0.08));
+        const py = Math.floor(sh * (isFill ? 0.13 : 0.08));
+        const tw = Math.max(1, sw - px * 2), th = Math.max(1, sh - py * 2);
+        const trimmed = document.createElement('canvas');
+        trimmed.width = tw; trimmed.height = th;
+        trimmed.getContext('2d').drawImage(raw, px, py, tw, th, 0, 0, tw, th);
+        outCanvas = trimmed;
+      }
+
+      caveParts[k] = outCanvas;
+      if (ALIASES[k]) caveParts[ALIASES[k]] = outCanvas;
+    });
+  }
+
+  function loadAllSaves() {
+    try { return JSON.parse(localStorage.getItem(SAVE_STORAGE_KEY) || '[null,null,null]'); }
+    catch (_) { return [null, null, null]; }
+  }
+  function persistAllSaves(saves) {
+    try { localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(saves)); } catch (_) {}
+  }
+  function makeStarterInventory() {
+    return { swords: [0], shields: ['s1'], helmets: [], chests: [1], arms: [1], legs: [1] };
+  }
+  function createSaveObject(headId) {
+    return {
+      head: headId || 'nosferatu',
+      roomId: 'cave_mouth',
+      checkpointRoom: 'cave_mouth',
+      checkpointX: 380,
+      checkpointY: 820,
+      gear: { head: headId || 'nosferatu', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' },
+      owned: makeStarterInventory(),
+      collectedLoot: [],
+      bossDefeated: false,
+      updatedAt: new Date().toLocaleString()
+    };
+  }
+  function saveCurrentProgress() {
+    if (gameMode !== 'story' || activeSaveSlot === null) return;
+    const saves = loadAllSaves();
+    const cur = saves[activeSaveSlot] || createSaveObject(player.gear.head);
+    cur.head = player.gear.head;
+    cur.roomId = currentRoomId;
+    cur.checkpointRoom = checkpointRoom;
+    cur.checkpointX = checkpointX;
+    cur.checkpointY = checkpointY;
+    cur.gear = { ...player.gear };
+    cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : makeStarterInventory();
+    cur.collectedLoot = Array.from(collectedLootIds);
+    cur.bossDefeated = Boolean(bossDefeated);
+    cur.updatedAt = new Date().toLocaleString();
+    saves[activeSaveSlot] = cur;
+    persistAllSaves(saves);
+  }
+
+  function showWorldToast(text, dur = 2400) {
+    const el = document.getElementById('worldToast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(showWorldToast._t);
+    showWorldToast._t = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  // =========================================================================
+  // STAGE 1 (REBUILT FROM SCRATCH): HOLLOW KNIGHT-STYLE CAVERN OVERLOOK
+  // Flow (Single Seamless Interconnected World, 6800 x 1500):
+  //   Part 1 (0..2420):    Linear path with curved hills/ramps, varied boulders & floating platforms
+  //   Part 2 (2420..4180): Rope bridge + Abyssal Jumping Puzzle over roaring waterfall chasm
+  //   Part 3 (4180..6040): Gothic ruin path -> Gravewarden Boss -> Dramatic Big Cliff Drop-Off!
+  // =========================================================================
+  let checkpointY = 820;
+  let lastZoneName = '';
+
+  const UNIFIED_WORLD = {
+    name: 'Cavern Trail — The Rim',
+    width: 11000,
+    height: 1500,
+    floorGaps: [
+      { x1: 2420, x2: 4180 }, // Jumping puzzle #1 chasm
+      { x1: 6240, x2: 8420 }, // Jumping puzzle #2 chasm (HARDER!)
+      { x1: 10260, x2: 11000 } // Dramatic big cliff drop-off at the end!
+    ],
+    zones: [
+      { name: 'Cavern Trail — The Rim',           x0: 0,    x1: 2420,  y0: 0, y1: 1500 },
+      { name: 'Weeping Chasm — First Crossing',   x0: 2420, x1: 4180,  y0: 0, y1: 1500 },
+      { name: 'Vine-Woven Gallery',               x0: 4180, x1: 6240,  y0: 0, y1: 1500 },
+      { name: 'Shattered Abyss — High Crossing',  x0: 6240, x1: 8420,  y0: 0, y1: 1500 },
+      { name: 'Sunken Overlook — The Great Cliff',x0: 8420, x1: 11000, y0: 0, y1: 1500 }
+    ],
+    platforms: [
+      // --- PART 1: CAVERN TRAIL (Gothic Flagstones + Hills & optional high ledges) ---
+      { x: 0,    y: 820, w: 780,  style: 'flagstone_slab', solid: true,  oneWay: false, fillH: 720 },
+      { x: 1120, y: 960, w: 440,  style: 'flagstone_slab', solid: true,  oneWay: false, fillH: 580 },
+      { x: 1880, y: 820, w: 540,  style: 'flagstone_slab', solid: true,  oneWay: false, fillH: 720, edgeR: true },
+      { x: 1050, y: 745, w: 230,  style: 'floating_ledge', solid: false, oneWay: true },
+      { x: 1370, y: 605, w: 240,  style: 'crystal_ledge',  solid: false, oneWay: true },
+
+      // --- PART 2: JUMPING PUZZLE #1 (Intro chasm crossing) ---
+      { x: 2540, y: 800, w: 240,  style: 'floating_ledge', solid: false, oneWay: true },
+      { x: 2890, y: 740, w: 240,  style: 'crystal_ledge',  solid: false, oneWay: true },
+      { x: 3240, y: 660, w: 230,  style: 'grey_ledge',     solid: false, oneWay: true },
+      { x: 3560, y: 585, w: 240,  style: 'crystal_ledge',  solid: false, oneWay: true },
+      { x: 3240, y: 445, w: 220,  style: 'stalact_ledge',  solid: false, oneWay: true },
+      { x: 3880, y: 710, w: 240,  style: 'floating_ledge', solid: false, oneWay: true },
+
+      // --- PART 3: VINE-WOVEN GALLERY (Linear path + hill + dirt-free rocks) ---
+      { x: 4180, y: 800, w: 760,  style: 'vine_slab',      solid: true,  oneWay: false, fillH: 740, edgeL: true },
+      { x: 5260, y: 910, w: 460,  style: 'vine_slab',      solid: true,  oneWay: false, fillH: 630 },
+      { x: 5900, y: 830, w: 340,  style: 'vine_slab',      solid: true,  oneWay: false, fillH: 710, edgeR: true },
+
+      // --- PART 4: SHATTERED ABYSS — JUMPING PUZZLE #2 (HARDER!) ---
+      // Tighter platforms, wider gaps, vertical ascent & drop-off precision!
+      { x: 6410, y: 810, w: 185,  style: 'grey_ledge',     solid: false, oneWay: true },
+      { x: 6760, y: 695, w: 175,  style: 'crystal_ledge',  solid: false, oneWay: true },
+      { x: 7095, y: 565, w: 170,  style: 'stalact_ledge',  solid: false, oneWay: true },
+      { x: 7450, y: 455, w: 175,  style: 'grey_ledge',     solid: false, oneWay: true },
+      // High-risk optional loot perch above the chasm
+      { x: 7460, y: 310, w: 165,  style: 'crystal_ledge',  solid: false, oneWay: true },
+      { x: 7815, y: 605, w: 175,  style: 'floating_ledge', solid: false, oneWay: true },
+      { x: 8135, y: 745, w: 180,  style: 'grey_ledge',     solid: false, oneWay: true },
+
+      // --- PART 5: SUNKEN OVERLOOK -> BOSS ARENA -> THE GREAT CLIFF ---
+      { x: 8420, y: 800, w: 620,  style: 'flagstone_slab', solid: true,  oneWay: false, fillH: 740, edgeL: true },
+      { x: 9240, y: 880, w: 1020, style: 'flagstone_slab', solid: true,  oneWay: false, fillH: 660, edgeR: true }
+    ],
+    slopes: [
+      // Part 1 hills (gothic flagstone)
+      { x1: 760,  y1: 820, x2: 1140, y2: 960, style: 'flagstone_slab' },
+      { x1: 1540, y1: 960, x2: 1900, y2: 820, style: 'flagstone_slab' },
+      // Part 3 Vine-Woven Gallery dip & climb (vine rock!)
+      { x1: 4920, y1: 800, x2: 5280, y2: 910, style: 'vine_slab' },
+      { x1: 5700, y1: 910, x2: 5920, y2: 830, style: 'vine_slab' },
+      // Part 5 descent into Boss Arena (flagstone!)
+      { x1: 9020, y1: 800, x2: 9260, y2: 880, style: 'flagstone_slab' }
+    ],
+    ladders: [],
+    bonfires: [
+      { id: 'bf_start',    x: 340,  y: 820 },
+      { id: 'bf_gallery',  x: 4460, y: 800 },
+      { id: 'bf_overlook', x: 8680, y: 800 }
+    ],
+    waterfalls: [
+      { x: 3200,  yTop: 155, yBottom: 1460, w: 340 },
+      { x: 7350,  yTop: 155, yBottom: 1460, w: 360 },
+      { x: 10540, yTop: 180, yBottom: 1480, w: 280 }
+    ],
+    loot: [
+      { id: 'loot_chest_2', x: 1490, y: 605, slot: 'chest', itemId: 2, label: 'Rogue Leather Chest (#2)' },
+      { id: 'loot_sword_2', x: 3350, y: 445, slot: 'sword', itemId: 2, label: 'Orcish Cleaver (Sword #2)' },
+      { id: 'loot_sword_5', x: 7542, y: 310, slot: 'sword', itemId: 5, label: 'Brass Broadsword (Sword #5)' }
+    ],
+    enemies: [
+      { id: 'sk1', x: 1360, y: 960, minX: 1150, maxX: 1530, chest: 1, arms: 1, legs: 1, hp: 90 },
+      { id: 'sk2', x: 2150, y: 820, minX: 1920, maxX: 2380, chest: 2, arms: 1, legs: 1, hp: 100 },
+      { id: 'sk3', x: 4720, y: 800, minX: 4260, maxX: 4900, chest: 2, arms: 2, legs: 1, hp: 110 },
+      { id: 'sk4', x: 5490, y: 910, minX: 5290, maxX: 5690, chest: 3, arms: 2, legs: 2, hp: 120 },
+      { id: 'sk5', x: 9480, y: 880, minX: 9280, maxX: 9740, chest: 3, arms: 2, legs: 2, hp: 125 }
+    ],
+    boss: { x: 10020, y: 880, minX: 9280, maxX: 10200, name: 'GRAVEWARDEN SENTINEL', hp: 520, chest: 25, arms: 25, legs: 25, sword: 5 },
+    // All props use strict native aspect ratio (drawCaveProp) and dirt-free 2-6.png grey stone rocks!
+    props: [
+      // Part 1: Cavern Trail (bg rocks tucked behind floor rim)
+      { k: 'rock_cluster_crystal',  x: 70,   bottomY: 850, h: 165, layer: 'bg', flipX: false },
+      { k: 'rock_rubble_scatter',   x: 245,  bottomY: 826, h: 66,  layer: 'bg', flipX: true  },
+      { k: 'prop_brazier',          x: 495,  bottomY: 830, h: 132, layer: 'bg', flipX: false },
+      { k: 'rock_cluster_low',      x: 540,  bottomY: 846, h: 125, layer: 'bg', flipX: true  },
+      { k: 'rock_rubble_scatter',   x: 1185, bottomY: 966, h: 68,  layer: 'bg', flipX: true  },
+      { k: 'rock_spire_cluster',    x: 1930, bottomY: 850, h: 162, layer: 'bg', flipX: false },
+      { k: 'rock_rubble_scatter',   x: 1850, bottomY: 826, h: 64,  layer: 'bg', flipX: true  },
+      { k: 'prop_brazier',          x: 2285, bottomY: 830, h: 132, layer: 'bg', flipX: false },
+
+      // Part 3: Vine-Woven Gallery
+      { k: 'rock_cluster_vine',     x: 4220, bottomY: 830, h: 145, layer: 'bg', flipX: false },
+      { k: 'ruin_arch_gothic',      x: 4540, bottomY: 828, h: 490, layer: 'bg', flipX: false, centerX: true },
+      { k: 'prop_cage_hang',        x: 4540, y: 465,       h: 170, layer: 'bg', flipX: false, centerX: true },
+      { k: 'prop_brazier',          x: 4650, bottomY: 810, h: 132, layer: 'bg', flipX: false },
+      { k: 'rock_stalagmite_group', x: 5340, bottomY: 938, h: 155, layer: 'bg', flipX: false },
+      { k: 'prop_brazier',          x: 6120, bottomY: 840, h: 132, layer: 'bg', flipX: false },
+
+      // Part 5: Sunken Overlook & Cliffside Boss Arena (x = 9240..10260)
+      { k: 'rock_cluster_crystal',  x: 8450, bottomY: 830, h: 145, layer: 'bg', flipX: false },
+      { k: 'ruin_arch_gothic',      x: 8780, bottomY: 828, h: 490, layer: 'bg', flipX: false, centerX: true },
+      { k: 'prop_cage_hang',        x: 8780, y: 465,       h: 170, layer: 'bg', flipX: false, centerX: true },
+      { k: 'prop_brazier',          x: 8890, bottomY: 810, h: 132, layer: 'bg', flipX: false },
+
+      { k: 'ruin_arch_gothic',      x: 9740, bottomY: 908, h: 560, layer: 'bg', flipX: false, centerX: true },
+      { k: 'prop_cage_hang',        x: 9740, y: 490,       h: 185, layer: 'bg', flipX: false, centerX: true },
+      { k: 'ruin_pillar_cap',       x: 9385, bottomY: 908, h: 430, layer: 'bg', flipX: false, centerX: true },
+      { k: 'ruin_pillar_cap',       x: 10075,bottomY: 908, h: 430, layer: 'bg', flipX: true,  centerX: true },
+      { k: 'prop_brazier',          x: 9495, bottomY: 890, h: 132, layer: 'bg', flipX: false },
+      { k: 'prop_brazier',          x: 9945, bottomY: 890, h: 132, layer: 'bg', flipX: false },
+
+      // --- SMALL FOREGROUND ROCKS (dirt-free 2-6.png grey stone, varied sizes!) ---
+      { k: 'rock_rubble_scatter',   x: 385,  bottomY: 834, h: 48,  layer: 'fg', flipX: false },
+      { k: 'rock_cluster_low',      x: 645,  bottomY: 834, h: 56,  layer: 'fg', flipX: true  },
+      { k: 'rock_rubble_scatter',   x: 1105, bottomY: 974, h: 46,  layer: 'fg', flipX: true  },
+      { k: 'rock_cluster_vine',     x: 1475, bottomY: 976, h: 62,  layer: 'fg', flipX: false },
+      { k: 'rock_rubble_scatter',   x: 2195, bottomY: 834, h: 52,  layer: 'fg', flipX: false },
+      { k: 'rock_cluster_vine',     x: 4320, bottomY: 814, h: 58,  layer: 'fg', flipX: false },
+      { k: 'rock_rubble_scatter',   x: 5560, bottomY: 924, h: 50,  layer: 'fg', flipX: true  },
+      { k: 'rock_rubble_scatter',   x: 8560, bottomY: 814, h: 52,  layer: 'fg', flipX: false },
+      { k: 'rock_rubble_scatter',   x: 9340, bottomY: 894, h: 48,  layer: 'fg', flipX: true  },
+      { k: 'rock_cluster_low',      x: 10095,bottomY: 896, h: 56,  layer: 'fg', flipX: false }
+    ],
+    // Organic ceiling stalactite accents (strict native aspect ratio!)
+    ceilingStalactites: [
+      { k: 'stalactite_cluster', x: 80,   y: -10, h: 230, flipX: false },
+      { k: 'stalactite_crystal', x: 860,  y: -15, h: 245, flipX: false },
+      { k: 'stalactite_needle',  x: 1620, y: -10, h: 270, flipX: false },
+      { k: 'stalactite_cluster', x: 2220, y: -15, h: 235, flipX: true  },
+      { k: 'stalactite_crystal', x: 3060, y: -15, h: 250, flipX: false },
+      { k: 'stalactite_needle',  x: 3820, y: -10, h: 265, flipX: true  },
+      { k: 'stalactite_cluster', x: 4460, y: -15, h: 240, flipX: false },
+      { k: 'stalactite_crystal', x: 5340, y: -15, h: 245, flipX: true  },
+      { k: 'stalactite_needle',  x: 6120, y: -10, h: 275, flipX: false },
+      { k: 'stalactite_cluster', x: 6940, y: -15, h: 245, flipX: true  },
+      { k: 'stalactite_crystal', x: 7780, y: -15, h: 255, flipX: false },
+      { k: 'stalactite_needle',  x: 8620, y: -10, h: 270, flipX: true  },
+      { k: 'stalactite_cluster', x: 9480, y: -15, h: 245, flipX: false },
+      { k: 'stalactite_needle',  x: 10320,y: -10, h: 285, flipX: false }
+    ],
+    fgSilhouettes: [],
+    parallaxForeground: [],
+    // Atmospheric drifting fog banks in the hollows, chasms & cliff abyss
+    fogBands: [
+      { x: 960,  y: 780,  w: 960,  h: 420, color: 'rgba(115, 160, 195, 0.14)' },
+      { x: 2420, y: 660,  w: 1780, h: 860, color: 'rgba(135, 195, 225, 0.20)' },
+      { x: 6240, y: 620,  w: 2200, h: 900, color: 'rgba(125, 185, 220, 0.22)' },
+      { x: 10120,y: 680,  w: 1120, h: 880, color: 'rgba(110, 165, 205, 0.22)' }
+    ]
+  };
+
+  // Alias DUNGEON_ROOMS to UNIFIED_WORLD so existing save files & references stay 100% compatible!
+  const DUNGEON_ROOMS = {
+    cave_mouth: UNIFIED_WORLD,
+    sunken_chasm: UNIFIED_WORLD,
+    crystal_spire: UNIFIED_WORLD,
+    weeping_falls: UNIFIED_WORLD,
+    abyssal_descent: UNIFIED_WORLD,
+    cathedral_nave: UNIFIED_WORLD,
+    boss_chamber: UNIFIED_WORLD
+  };
+
+  function drawAnimatedWaterfallAndMist(nowMs) {
+    const tSec = nowMs * 0.001;
+    (UNIFIED_WORLD.waterfalls || []).forEach(wf => {
+      if (wf.x + wf.w < cameraX - 280 || wf.x > cameraX + viewW + 280) return;
+      const hSpan = wf.yBottom - wf.yTop;
+      const g = ctx.createLinearGradient(wf.x, wf.yTop, wf.x + wf.w, wf.yTop);
+      g.addColorStop(0.0, 'rgba(100, 195, 245, 0.0)');
+      g.addColorStop(0.18, 'rgba(130, 215, 255, 0.30)');
+      g.addColorStop(0.50, 'rgba(185, 238, 255, 0.46)');
+      g.addColorStop(0.82, 'rgba(130, 215, 255, 0.30)');
+      g.addColorStop(1.0, 'rgba(100, 195, 245, 0.0)');
+      ctx.save();
+      ctx.fillStyle = g;
+      ctx.fillRect(wf.x, wf.yTop, wf.w, hSpan);
+      ctx.beginPath();
+      ctx.rect(wf.x, wf.yTop, wf.w, hSpan);
+      ctx.clip();
+      for (let i = 0; i < 16; i++) {
+        const laneX = wf.x + 26 + ((i * 53) % (wf.w - 52));
+        const speed = 320 + (i % 5) * 65;
+        const segLen = 140 + (i % 4) * 55;
+        const yOff = ((tSec * speed + i * 197) % (hSpan + segLen)) - segLen;
+        const sg = ctx.createLinearGradient(0, wf.yTop + yOff, 0, wf.yTop + yOff + segLen);
+        sg.addColorStop(0, 'rgba(235, 250, 255, 0)');
+        sg.addColorStop(0.5, i % 2 === 0 ? 'rgba(235, 250, 255, 0.52)' : 'rgba(155, 228, 255, 0.38)');
+        sg.addColorStop(1, 'rgba(235, 250, 255, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(laneX, wf.yTop + yOff, 5 + (i % 4) * 3, segLen);
+      }
+      ctx.restore();
+      for (let i = 0; i < 14; i++) {
+        const mx = wf.x - 30 + ((i * 41 + tSec * 38) % (wf.w + 60));
+        const my = wf.yBottom - 80 - ((tSec * 85 + i * 37) % 240);
+        ctx.fillStyle = 'rgba(205, 238, 255, 0.16)';
+        ctx.beginPath();
+        ctx.arc(mx, my, 12 + (i % 5) * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function getRoomFloorY(room) {
+    return (room && room.height ? room.height : VIRTUAL_H) - 162;
+  }
+
+  function isOverFloorGap(room, x) {
+    if (!room || !room.floorGaps) return false;
+    return room.floorGaps.some(g => x > g.x1 + 8 && x < g.x2 - 8);
+  }
+
+  function getSlopeYAt(room, x) {
+    if (!room || !room.slopes) return null;
+    for (const s of room.slopes) {
+      const minX = Math.min(s.x1, s.x2), maxX = Math.max(s.x1, s.x2);
+      if (x >= minX && x <= maxX) {
+        const t = (x - s.x1) / Math.max(1, s.x2 - s.x1);
+        return lerp(s.y1, s.y2, clamp(t, 0, 1));
+      }
+    }
+    return null;
+  }
+
+  function buildEnemyInstance(spec, floorY) {
+    return {
+      id: spec.id, x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
+      minX: typeof spec.minX === 'number' ? spec.minX : (spec.x - 260),
+      maxX: typeof spec.maxX === 'number' ? spec.maxX : (spec.x + 260),
+      hp: spec.hp, maxHp: spec.hp, state: 'idle', stateTime: 0, gaitPhase: 0,
+      aiTimer: 1.0, hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false,
+      buffs: { redLightning: 0, fire: 0, invisible: 0 },
+      gear: { head: 'undead_skull', helmet: null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: 0, shield: 'none', weight: 'medium' }
+    };
+  }
+
+  function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawnY = null) {
+    const world = UNIFIED_WORLD;
+    currentRoomId = 'cave_mouth';
+    const rfY = getRoomFloorY(world);
+    groundY = rfY;
+    player.x = typeof spawnX === 'number' ? spawnX : 340;
+    player.y = typeof spawnY === 'number' ? spawnY : 820;
+    player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
+    roomFadeAlpha = 0.55;
+    if (forceRespawnMobs || !roomEnemies._loaded) {
+      roomEnemies = (world.enemies || []).map(s => buildEnemyInstance(s, rfY));
+      roomEnemies._loaded = true;
+    }
+    if (world.boss && !bossDefeated) {
+      dungeonBoss = {
+        x: world.boss.x, y: world.boss.y, baseY: world.boss.y, minX: world.boss.minX, maxX: world.boss.maxX,
+        vx: 0, vy: 0, facing: -1, onGround: true,
+        name: world.boss.name, hp: world.boss.hp, maxHp: world.boss.hp,
+        state: 'idle', stateTime: 0, gaitPhase: 0, aiTimer: 1.4, hitApplied: false,
+        telegraphTimer: 0, vineTimer: 0, chillTimer: 0, exploded: false,
+        buffs: { redLightning: 0, fire: 0, invisible: 0 },
+        gear: { head: 'orc', helmet: 25, chest: world.boss.chest, arms: world.boss.arms, legs: world.boss.legs, sword: world.boss.sword, shield: 'none', weight: 'heavy' }
+      };
+    } else {
+      dungeonBoss = null;
+    }
+    lastZoneName = 'Cavern Trail — The Rim';
+    showWorldToast(lastZoneName);
+    saveCurrentProgress();
+  }
+
+  function restAtBonfire() {
+    player.hp = player.maxHp;
+    player.stamina = player.maxStamina;
+    player.flasks = 5;
+    player.exhausted = false;
+    player.sprintLocked = false;
+    checkpointRoom = 'cave_mouth';
+    checkpointX = player.x;
+    checkpointY = player.y;
+    const rfY = getRoomFloorY(UNIFIED_WORLD);
+    roomEnemies = (UNIFIED_WORLD.enemies || []).map(s => buildEnemyInstance(s, rfY));
+    roomEnemies._loaded = true;
+    AUDIO.playAttack('heal');
+    spawnParticles(player.x, player.y - 60, '#ff9f43', 28, 200);
+    showWorldToast('Bonfire Lit — Flasks Refreshed & Skeletons Respawned');
+    saveCurrentProgress();
+  }
+
+  function collectLootItem(item) {
+    if (!item || collectedLootIds.has(item.id)) return;
+    collectedLootIds.add(item.id);
+    if (!ownedInventory) ownedInventory = makeStarterInventory();
+    if (item.slot === 'sword' && !ownedInventory.swords.includes(item.itemId)) ownedInventory.swords.push(item.itemId);
+    else if (item.slot === 'chest' && !ownedInventory.chests.includes(item.itemId)) ownedInventory.chests.push(item.itemId);
+    else if (item.slot === 'arms' && !ownedInventory.arms.includes(item.itemId)) ownedInventory.arms.push(item.itemId);
+    else if (item.slot === 'legs' && !ownedInventory.legs.includes(item.itemId)) ownedInventory.legs.push(item.itemId);
+    AUDIO.playAttack('parry_success');
+    showWorldToast(`Acquired: ${item.label}`);
+    saveCurrentProgress();
+  }
+
+  function triggerInteract() {
+    if (!activeInteractTarget || gameMode !== 'story') return;
+    if (activeInteractTarget.kind === 'bonfire') restAtBonfire();
+    else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
+    else if (activeInteractTarget.kind === 'exit') enterDungeonRoom(activeInteractTarget.exit.to, activeInteractTarget.exit.spawnX, true);
+  }
+
+  const saveSelectModal = document.getElementById('saveSelectModal');
+  function renderSaveSlots() {
+    const list = document.getElementById('saveSlotList');
+    const saves = loadAllSaves();
+    list.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const s = saves[i];
+      const row = document.createElement('div');
+      row.className = 'save-slot';
+      row.innerHTML = s
+        ? `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: ${s.head}</div><span>${(DUNGEON_ROOMS[s.roomId]?.name || s.roomId)} • Saved ${s.updatedAt}</span></div>
+           <div style="display:flex;gap:6px;"><button class="btn pvp-find" data-act="load" data-i="${i}">Continue</button><button class="btn pvp-cancel" data-act="del" data-i="${i}">Delete</button></div>`
+        : `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: Empty</div><span>New Journey (Starter sword, chest 1, arms 1, legs 1, shield s1, no helmet)</span></div>
+           <button class="btn pvp-find" data-act="new" data-i="${i}">New Game</button>`;
+      list.appendChild(row);
+    }
+  }
+  document.getElementById('btnMenuStartGame').addEventListener('click', () => {
+    AUDIO.unlock();
+    mainMenuEl.classList.add('hidden');
+    renderSaveSlots();
+    saveSelectModal.classList.remove('hidden');
+  });
+  document.getElementById('btnMenuSandbox').addEventListener('click', () => {
+    AUDIO.unlock();
+    gameMode = 'sandbox';
+    ownedInventory = null;
+    activeSaveSlot = null;
+    document.getElementById('bossBarWrap').classList.remove('show');
+    mainMenuEl.classList.add('hidden');
+  });
+  document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
+    setOptionsOpen(false);
+    mainMenuEl.classList.remove('hidden');
+  });
+  document.getElementById('btnCloseSaves').addEventListener('click', () => {
+    saveSelectModal.classList.add('hidden');
+    mainMenuEl.classList.remove('hidden');
+  });
+  document.getElementById('saveSlotList').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const i = parseInt(btn.dataset.i, 10);
+    const act = btn.dataset.act;
+    const saves = loadAllSaves();
+    if (act === 'del') { saves[i] = null; persistAllSaves(saves); renderSaveSlots(); return; }
+    if (act === 'new') {
+      pendingNewSaveSlot = i;
+      saveSelectModal.classList.add('hidden');
+      renderCharacterCreationGrid();
+      document.getElementById('charCreateModal').classList.remove('hidden');
+    } else if (act === 'load' && saves[i]) {
+      const s = saves[i];
+      gameMode = 'story';
+      activeSaveSlot = i;
+      ownedInventory = s.owned || makeStarterInventory();
+      player.gear = { ...s.gear };
+      collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
+      bossDefeated = Boolean(s.bossDefeated);
+      checkpointRoom = s.checkpointRoom || 'cave_mouth';
+      checkpointX = s.checkpointX || 380; checkpointY = s.checkpointY || 820;
+      player.hp = player.maxHp; player.flasks = 5;
+      saveSelectModal.classList.add('hidden');
+      enterDungeonRoom(s.roomId || 'cave_mouth', checkpointX, true, checkpointY);
+    }
+  });
+  document.getElementById('btnExportSave').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(loadAllSaves(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'ashen_duel_saves.json'; a.click();
+    URL.revokeObjectURL(url);
+  });
+  const importSaveInput = document.getElementById('importSaveInput');
+  document.getElementById('btnImportSave').addEventListener('click', () => importSaveInput.click());
+  importSaveInput.addEventListener('change', e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const parsed = JSON.parse(r.result);
+        if (Array.isArray(parsed)) { persistAllSaves(parsed.slice(0, 3)); renderSaveSlots(); showWorldToast('Save Data Imported'); }
+      } catch (_) {}
+    };
+    r.readAsText(f);
+  });
+
   const stamBarEl = document.getElementById('stamBar'), stamThresholdEl = document.getElementById('stamThreshold'), stamRechargeBadgeEl = document.getElementById('stamRechargeBadge');
   let lastT = performance.now();
   function tick(now) {
@@ -4950,7 +6007,7 @@ if (typeof Peer === 'undefined') {
         if (hasPvpConn) {
           pvp.remote.x = lerp(pvp.remote.x, pvp.remote.tx, Math.min(1, rawDt * 18)); pvp.remote.y = clamp(lerp(pvp.remote.y, pvp.remote.ty, Math.min(1, rawDt * 18)), 80, groundY); pvp.remote.stateTime += dt;
           ePose = computePoseForCharacter(pvp.remote, dt); if (now - pvp.lastSyncSend > 40) { pvp.lastSyncSend = now; sendPvpPacket(buildStatePacket()); }
-        } else if (enemy.enabled) { updateEnemy(dt); ePose = computePoseForCharacter(enemy, dt); }
+        } else if (enemy.enabled && gameMode !== 'story') { updateEnemy(dt); ePose = computePoseForCharacter(enemy, dt); }
         pPose = computePoseForCharacter(player, dt); checkCombatHits(pPose, ePose, hasPvpConn); updateSpecialEntities(dt, hasPvpConn);
       }
       updateGibsAndDecals(dt);
@@ -4963,17 +6020,480 @@ if (typeof Peer === 'undefined') {
         if (pt.life <= 0) particles.splice(i, 1);
       }
     }
-    const maxCam = Math.max(0, WORLD_W - viewW);
-    const targetCam = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - WORLD_W) * 0.5;
+    const activeRoom = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId] || DUNGEON_ROOMS.cave_mouth) : null;
+    const activeWorldW = activeRoom ? activeRoom.width : WORLD_W;
+    const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
+    if (roomFadeAlpha > 0) roomFadeAlpha = Math.max(0, roomFadeAlpha - rawDt * 2.4);
+
+    if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
+      const world = UNIFIED_WORLD;
+      // Seamless zone name banner as you explore (NO loading, NO camera jump!)
+      const curZone = (world.zones || []).find(z => player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1);
+      if (curZone && curZone.name !== lastZoneName) {
+        lastZoneName = curZone.name;
+        showWorldToast(curZone.name, 2000);
+      }
+
+      // Interactables: Bonfires & Loot
+      activeInteractTarget = null;
+      const promptEl = document.getElementById('interactPrompt');
+      const nearBf = (world.bonfires || []).find(bf => Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
+      if (nearBf) {
+        activeInteractTarget = { kind: 'bonfire' };
+        if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Skeletons)'; promptEl.classList.add('show'); }
+      } else if (world.loot) {
+        const nearLoot = world.loot.find(it => !collectedLootIds.has(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
+        if (nearLoot) {
+          activeInteractTarget = { kind: 'loot', item: nearLoot };
+          if (promptEl) { promptEl.textContent = `[G] Pick Up: ${nearLoot.label}`; promptEl.classList.add('show'); }
+        }
+      }
+      if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
+
+      // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
+      const sdt = rawDt * timeScale;
+      roomEnemies.forEach(re => {
+        re.stateTime += sdt;
+        if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
+        if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
+        const reFloor = typeof re.baseY === 'number' ? re.baseY : groundY;
+        if (re.hp <= 0) {
+          if (re.state !== 'death') startAction(re, 'death');
+          re.vx *= Math.pow(0.002, sdt);
+          re.x = clamp(re.x + re.vx * sdt, re.minX, re.maxX);
+          if (!re.onGround || re.vy < 0) {
+            re.onGround = false; re.vy += 1380 * sdt; re.y += re.vy * sdt;
+            if (re.y >= reFloor) { re.y = reFloor; re.vy = 0; re.onGround = true; }
+          }
+          return;
+        }
+        const ddx = player.x - re.x, ddy = Math.abs(player.y - re.y), adx = Math.abs(ddx);
+        if (['hurt_light', 'hurt_heavy', 'light1', 'heavy'].includes(re.state)) {
+          re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
+          const a = ANIMS[re.state];
+          if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && re.stateTime >= a.dur * 0.45 && re.stateTime <= a.dur * 0.65) {
+            if (adx < 150 && ddy < 95 && Math.sign(player.x - re.x) === re.facing && player.state !== 'death' && player.invuln <= 0) {
+              re.hitApplied = true;
+              const dmg = re.state === 'heavy' ? 28 : 15;
+              if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; startAction(re, 'hurt_heavy'); re.vx = -re.facing * 200; }
+              else if (player.state === 'block' && player.facing !== re.facing) { player.stamina = Math.max(0, player.stamina - 18); player.vx = re.facing * 120; AUDIO.playAttack('block'); }
+              else {
+                player.hp = Math.max(0, player.hp - dmg);
+                AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
+                if (player.hp <= 0) killPlayer();
+                else { startAction(player, re.state === 'heavy' ? 'hurt_heavy' : 'hurt_light'); player.vx = re.facing * (re.state === 'heavy' ? 230 : 120); shake = Math.max(shake, re.state === 'heavy' ? 8 : 4); }
+              }
+            }
+          }
+          if (a && re.stateTime >= a.dur && re.onGround) { re.state = 'idle'; re.stateTime = 0; re.hitApplied = false; }
+        } else if (re.onGround && player.state !== 'death' && ddy < 160 && adx < 680) {
+          re.facing = ddx >= 0 ? 1 : -1;
+          re.aiTimer -= sdt;
+          if (re.vineTimer > 0) {
+            re.vx = 0; re.state = 'idle';
+          } else {
+            const spd = re.chillTimer > 0 ? 60 : 120;
+            const nextX = re.x + re.facing * spd * sdt;
+            const atEdge = (re.facing < 0 && nextX <= re.minX) || (re.facing > 0 && nextX >= re.maxX);
+            if (adx > 135 && !atEdge) {
+              re.state = 'walk';
+              re.vx = re.facing * spd;
+              re.gaitPhase = (re.gaitPhase + (spd * sdt) / 121.43) % 1;
+            } else if (adx <= 135 && re.aiTimer <= 0) {
+              re.vx = 0;
+              const useHeavy = Math.random() < 0.36;
+              startAction(re, useHeavy ? 'heavy' : 'light1');
+              AUDIO.playAttack(useHeavy ? 'heavy' : 'light1');
+              re.aiTimer = 1.65 + Math.random() * 0.9;
+            } else {
+              re.vx *= Math.pow(0.002, sdt);
+              re.state = 'idle';
+            }
+          }
+        } else {
+          re.vx *= Math.pow(0.002, sdt);
+          re.state = 'idle';
+        }
+        re.x = clamp(re.x + re.vx * sdt, re.minX, re.maxX);
+        if (!re.onGround || re.vy < 0) {
+          re.onGround = false; re.vy += 1380 * sdt; re.y += re.vy * sdt;
+          if (re.y >= reFloor) { re.y = reFloor; re.vy = 0; re.onGround = true; }
+        } else {
+          re.y = reFloor;
+        }
+      });
+
+      // Gravewarden Sentinel Boss AI (with knockback physics & weighty poise)
+      const bossWrap = document.getElementById('bossBarWrap');
+      const inSanctum = player.x > 9150 && player.x < 10320 && player.y < 1180;
+      if (dungeonBoss && inSanctum) {
+        dungeonBoss.stateTime += sdt;
+        const bFloor = typeof dungeonBoss.baseY === 'number' ? dungeonBoss.baseY : groundY;
+        if (dungeonBoss.hp <= 0) {
+          if (dungeonBoss.state !== 'death') startAction(dungeonBoss, 'death');
+          dungeonBoss.vx *= Math.pow(0.002, sdt);
+          dungeonBoss.x = clamp(dungeonBoss.x + dungeonBoss.vx * sdt, dungeonBoss.minX, dungeonBoss.maxX);
+          bossWrap.classList.remove('show');
+        } else {
+          bossWrap.classList.add('show');
+          document.getElementById('bossNameLabel').textContent = dungeonBoss.name;
+          document.getElementById('bossBarFill').style.width = `${clamp((dungeonBoss.hp / dungeonBoss.maxHp) * 100, 0, 100)}%`;
+          const bdx = player.x - dungeonBoss.x, badx = Math.abs(bdx);
+          if (dungeonBoss.telegraphTimer > 0) {
+            dungeonBoss.vx *= Math.pow(0.002, sdt);
+            dungeonBoss.telegraphTimer -= sdt;
+            dungeonBoss.state = 'hurt_heavy';
+            if (dungeonBoss.telegraphTimer <= 0) { startAction(dungeonBoss, 'heavy'); AUDIO.playAttack('heavy'); shake = Math.max(shake, 14); }
+          } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy'].includes(dungeonBoss.state)) {
+            dungeonBoss.vx *= Math.pow(dungeonBoss.onGround ? 0.002 : 0.35, sdt);
+            const a = ANIMS[dungeonBoss.state];
+            if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && dungeonBoss.stateTime >= a.dur * 0.5 && badx < 210 && Math.abs(player.y - dungeonBoss.y) < 120 && Math.sign(player.x - dungeonBoss.x) === dungeonBoss.facing && player.state !== 'death' && player.invuln <= 0) {
+              dungeonBoss.hitApplied = true;
+              const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
+              if (player.state === 'block' && player.facing !== dungeonBoss.facing) { player.stamina = Math.max(0, player.stamina - 28); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); }
+              else {
+                player.hp = Math.max(0, player.hp - dmg);
+                AUDIO.playHit('heavy');
+                if (player.hp <= 0) killPlayer();
+                else { startAction(player, 'hurt_heavy'); player.vx = dungeonBoss.facing * (dungeonBoss.state === 'heavy' ? 290 : 165); shake = Math.max(shake, 11); }
+              }
+            }
+            if (a && dungeonBoss.stateTime >= a.dur && dungeonBoss.onGround) { dungeonBoss.state = 'idle'; dungeonBoss.stateTime = 0; dungeonBoss.hitApplied = false; }
+          } else if (dungeonBoss.onGround && player.state !== 'death') {
+            dungeonBoss.facing = bdx >= 0 ? 1 : -1;
+            dungeonBoss.aiTimer -= sdt;
+            if (badx > 180) {
+              dungeonBoss.state = 'walk';
+              dungeonBoss.vx = dungeonBoss.facing * 145;
+              dungeonBoss.gaitPhase = (dungeonBoss.gaitPhase + (145 * sdt) / 121.43) % 1;
+            } else if (dungeonBoss.aiTimer <= 0) { dungeonBoss.vx = 0; dungeonBoss.telegraphTimer = 0.65; dungeonBoss.aiTimer = 2.1; }
+            else { dungeonBoss.vx *= Math.pow(0.002, sdt); dungeonBoss.state = 'idle'; }
+          }
+          dungeonBoss.x = clamp(dungeonBoss.x + dungeonBoss.vx * sdt, dungeonBoss.minX, dungeonBoss.maxX);
+          if (!dungeonBoss.onGround || dungeonBoss.vy < 0) {
+            dungeonBoss.onGround = false; dungeonBoss.vy += 1380 * sdt; dungeonBoss.y += dungeonBoss.vy * sdt;
+            if (dungeonBoss.y >= bFloor) { dungeonBoss.y = bFloor; dungeonBoss.vy = 0; dungeonBoss.onGround = true; }
+          } else {
+            dungeonBoss.y = bFloor;
+          }
+        }
+      } else {
+        bossWrap.classList.remove('show');
+      }
+    } else {
+      document.getElementById('bossBarWrap').classList.remove('show');
+      document.getElementById('interactPrompt')?.classList.remove('show');
+    }
+    const maxCam = Math.max(0, activeWorldW - viewW);
+    const targetCam = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
     cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
+    const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
+    const targetCamY = maxCamY > 0 ? clamp(player.y - VIRTUAL_H * 0.68, 0, maxCamY) : 0;
+    cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
 
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, cameraYOffset * dpr);
+    ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
     ctx.save();
     if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
 
-    // 1. Parallax Background (1-1.webp) or procedural fallback
-    if (arenaLayers.bgReady && arenaLayers.bg) {
+    // 1. Parallax Background (2-0.jpeg for Story Cave, 1-1.webp for Sandbox)
+    if (gameMode === 'story') {
+      const world = UNIFIED_WORLD;
+      ctx.fillStyle = '#05060a'; ctx.fillRect(0, 0, viewW, VIRTUAL_H);
+      // Far parallax painting (background/2-0.jpeg) with muted atmospheric contrast
+      if (arenaLayers.caveBgReady && arenaLayers.caveBg) {
+        const bgScale = Math.max((viewW * 1.25) / arenaLayers.caveBg.width, (VIRTUAL_H * 1.15) / arenaLayers.caveBg.height);
+        const bw = arenaLayers.caveBg.width * bgScale;
+        const bh = arenaLayers.caveBg.height * bgScale;
+        const px = maxCam > 0 ? -(cameraX / maxCam) * Math.max(0, bw - viewW) : -(bw - viewW) * 0.5;
+        const py = maxCamY > 0 ? -(cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
+        ctx.drawImage(arenaLayers.caveBg, px, py, bw, bh);
+        // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
+        ctx.fillStyle = 'rgba(6, 9, 16, 0.48)';
+        ctx.fillRect(0, 0, viewW, VIRTUAL_H);
+      }
+
+      ctx.save(); ctx.translate(-cameraX, -cameraY);
+
+      // PASS A: Animated Waterfall + Drifting Chasm Fog (behind arches & bridges)
+      drawAnimatedWaterfallAndMist(now);
+      const fogT = now * 0.00035;
+      (world.fogBands || []).forEach((fb, idx) => {
+        if (fb.x + fb.w < cameraX - 200 || fb.x > cameraX + viewW + 200) return;
+        const drift = Math.sin(fogT + idx * 1.7) * 55;
+        const fg = ctx.createRadialGradient(
+          fb.x + fb.w * 0.5 + drift, fb.y + fb.h * 0.5, fb.w * 0.08,
+          fb.x + fb.w * 0.5 + drift, fb.y + fb.h * 0.5, Math.max(fb.w, fb.h) * 0.58
+        );
+        fg.addColorStop(0, fb.color);
+        fg.addColorStop(1, 'rgba(5, 6, 10, 0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(fb.x - 80, fb.y - 80, fb.w + 160, fb.h + 160);
+      });
+
+      // PASS B: Background Arches, Pillars, Braziers & Grounded Boulders (strict native aspect ratio!)
+      if (arenaLayers.caveReady) {
+        (world.props || []).filter(p => p.layer === 'far' || p.layer === 'bg').forEach(p => {
+          if (p.x < cameraX - 520 || p.x > cameraX + viewW + 520) return;
+          drawCaveProp(p, 0.92);
+        });
+      }
+
+      // PASS C: Solid Fade-to-Black Underground Mass + Natural Tapered Rock Cliff Edges
+      // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
+      if (arenaLayers.caveReady) {
+        (world.platforms || []).forEach(pl => {
+          if (!pl.solid || !pl.fillH) return;
+          if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
+
+          const coreX = pl.x;
+          const coreW = pl.w;
+          const coreY = pl.y + 18;
+
+          // 1) Pure black underground mass with horizontal fade-to-transparent near cliff edges
+          //    (ONLY the black fades near the edge — the floor & cliff end caps stay 100% crisp!)
+          const fadeW = 145;
+          const solidStart = pl.edgeL ? (coreX + fadeW) : coreX;
+          const solidEnd   = pl.edgeR ? (coreX + coreW - fadeW) : (coreX + coreW);
+          if (solidEnd > solidStart) {
+            ctx.fillStyle = '#05060a';
+            ctx.fillRect(solidStart, coreY, solidEnd - solidStart, pl.fillH + 220);
+          }
+          if (pl.edgeL) {
+            const egL = ctx.createLinearGradient(coreX, 0, coreX + fadeW, 0);
+            egL.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
+            egL.addColorStop(0.45, 'rgba(5, 6, 10, 0.55)');
+            egL.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+            ctx.fillStyle = egL;
+            ctx.fillRect(coreX, coreY, fadeW, pl.fillH + 220);
+          }
+          if (pl.edgeR) {
+            const egR = ctx.createLinearGradient(coreX + coreW - fadeW, 0, coreX + coreW, 0);
+            egR.addColorStop(0.0, 'rgba(5, 6, 10, 1.0)');
+            egR.addColorStop(0.55, 'rgba(5, 6, 10, 0.55)');
+            egR.addColorStop(1.0, 'rgba(5, 6, 10, 0.0)');
+            ctx.fillStyle = egR;
+            ctx.fillRect(coreX + coreW - fadeW, coreY, fadeW, pl.fillH + 220);
+          }
+        });
+      }
+
+      // PASS E: Solid black underground fill beneath slopes (always behind flat floors & feathered slopes)
+      (world.slopes || []).forEach(sl => {
+        const sx = Math.min(sl.x1, sl.x2);
+        const sw = Math.abs(sl.x2 - sl.x1);
+        if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
+        const bottomY = world.height + 200;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(sl.x1 - 30, sl.y1 + 14);
+        ctx.lineTo(sl.x2 + 30, sl.y2 + 14);
+        ctx.lineTo(sl.x2 + 30, bottomY);
+        ctx.lineTo(sl.x1 - 30, bottomY);
+        ctx.closePath();
+        ctx.fillStyle = '#05060a';
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
+      (world.platforms || []).forEach((pl, pIdx) => {
+        if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
+        if (!arenaLayers.caveReady) { ctx.fillStyle = '#33303a'; ctx.fillRect(pl.x, pl.y, pl.w, 22); return; }
+
+        if (pl.solid) {
+          const isVine = pl.style === 'vine_slab';
+          const isFlag = pl.style === 'flagstone_slab';
+          const mainRim = isFlag
+            ? (caveParts.floor_flagstone_slab || caveParts.under_bridge_arch)
+            : (caveParts.floor_vine_slab || caveParts.under_bridge_arch);
+
+          const capLImg = pl.edgeL
+            ? (isFlag ? caveParts.cap_flagstone_r : caveParts.cap_vine_l)
+            : null;
+          const capLFlip = Boolean(pl.edgeL && isFlag);
+          const capRImg = pl.edgeR
+            ? (isFlag ? caveParts.cap_flagstone_r : caveParts.cap_vine_r)
+            : null;
+
+          const topOff = isVine ? 32 : 28;
+          const capYOff = isVine ? (topOff - 8) : topOff;
+          const capW = 215;
+          const runStart = capLImg ? (pl.x + Math.round(capW * 0.48)) : (pl.x - 24);
+          const runEnd   = capRImg ? (pl.x + pl.w - Math.round(capW * 0.48)) : (pl.x + pl.w + 24);
+
+          // 1) Reversed inner-taper piece behind flagstone endcaps so there is ZERO vertical cut-back
+          if (capLImg && !isVine) {
+            const capH = Math.round(capW * (capLImg.height / Math.max(1, capLImg.width)));
+            drawCaveSprite(capLImg, pl.x + Math.round(capW * 0.56), pl.y - capYOff + 2, capW, capH, !capLFlip, false, 1);
+          }
+          if (capRImg && !isVine) {
+            const capH = Math.round(capW * (capRImg.height / Math.max(1, capRImg.width)));
+            drawCaveSprite(capRImg, pl.x + pl.w - Math.round(capW * 1.56), pl.y - capYOff + 2, capW, capH, true, false, 1);
+          }
+
+          // 2) Feathered flat floor strip (no hard vertical clip lines where it meets slopes!)
+          if (mainRim && runEnd > runStart) {
+            const cachedFlat = getFeatheredFlatFloorCanvas(pl, pIdx, mainRim, topOff, runStart, runEnd, isFlag);
+            if (cachedFlat) ctx.drawImage(cachedFlat.canvas, cachedFlat.x, cachedFlat.y);
+          }
+
+          // 3) Smooth black fade under the middle floor run (stops before cliff end caps so caps stay 100% crisp!)
+          const fadeL = capLImg ? (pl.x + capW * 0.65) : (pl.x - 16);
+          const fadeR = capRImg ? (pl.x + pl.w - capW * 0.65) : (pl.x + pl.w + 16);
+          if (fadeR > fadeL) {
+            const fg = ctx.createLinearGradient(0, pl.y + 42, 0, pl.y + 145);
+            fg.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
+            fg.addColorStop(0.58, 'rgba(5, 6, 10, 0.78)');
+            fg.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+            ctx.fillStyle = fg;
+            ctx.fillRect(fadeL, pl.y + 42, fadeR - fadeL, 125);
+          }
+
+          // 4) Crisp tapered cliff end caps (native aspect ratio, flush top alignment)
+          if (capLImg) {
+            const capH = Math.round(capW * (capLImg.height / Math.max(1, capLImg.width)));
+            drawCaveSprite(capLImg, pl.x - 18, pl.y - capYOff, capW, capH, capLFlip, false, 1);
+          }
+          if (capRImg) {
+            const capH = Math.round(capW * (capRImg.height / Math.max(1, capRImg.width)));
+            drawCaveSprite(capRImg, pl.x + pl.w - capW + 18, pl.y - capYOff, capW, capH, false, false, 1);
+          }
+        } else if (pl.style === 'grey_ledge' && caveParts.ledge_grey_float) {
+          const gImg = caveParts.ledge_grey_float;
+          const dw = pl.w + 22;
+          const dh = Math.round(dw * (gImg.height / Math.max(1, gImg.width)));
+          ctx.drawImage(gImg, pl.x - 11, pl.y - Math.round(dh * 0.34), dw, dh);
+        } else if (pl.style === 'crystal_ledge' && caveParts.cap_under_crystal) {
+          const lImg = caveParts.cap_under_crystal;
+          const dw = pl.w + 24;
+          const dh = Math.round(dw * (lImg.height / Math.max(1, lImg.width)));
+          ctx.drawImage(lImg, pl.x - 12, pl.y - Math.round(dh * 0.14), dw, dh);
+        } else if (pl.style === 'stalact_ledge' && (caveParts.cap_under_stalact || caveParts.cap_under_crystal)) {
+          const lImg = caveParts.cap_under_stalact || caveParts.cap_under_crystal;
+          const dw = pl.w + 24;
+          const dh = Math.round(dw * (lImg.height / Math.max(1, lImg.width)));
+          ctx.drawImage(lImg, pl.x - 12, pl.y - Math.round(dh * 0.14), dw, dh);
+        } else if (caveParts.floating_ledge) {
+          const fl = caveParts.floating_ledge;
+          const dw = pl.w + 20;
+          const dh = Math.round(dw * (fl.height / Math.max(1, fl.width)));
+          ctx.drawImage(fl, pl.x - 10, pl.y - Math.round(dh * 0.27), dw, dh);
+        }
+      });
+
+      // PASS F2: Feathered Slopes + Subtle Joint Mist (blends seamlessly into flat floors with ZERO hard vertical lines!)
+      if (arenaLayers.caveReady) {
+        (world.slopes || []).forEach((sl, sIdx) => {
+          const sx = Math.min(sl.x1, sl.x2);
+          const sw = Math.abs(sl.x2 - sl.x1);
+          if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
+          const cachedSlope = getFeatheredSlopeCanvas(sl, sIdx);
+          if (cachedSlope) ctx.drawImage(cachedSlope.canvas, cachedSlope.ox, cachedSlope.oy);
+          // Soft atmospheric mist wisps hugging both slope joints
+          [[sl.x1, sl.y1], [sl.x2, sl.y2]].forEach(([jx, jy]) => {
+            const jg = ctx.createRadialGradient(jx, jy + 18, 6, jx, jy + 18, 72);
+            jg.addColorStop(0.0, 'rgba(135, 175, 205, 0.14)');
+            jg.addColorStop(0.55, 'rgba(18, 24, 34, 0.12)');
+            jg.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+            ctx.fillStyle = jg;
+            ctx.beginPath();
+            ctx.arc(jx, jy + 18, 72, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
+      }
+
+      // PASS G: Continuous Organic Cave Ceiling Overhang (using under_bridge_arch + stalactites fading to black!)
+      if (arenaLayers.caveReady) {
+        const archImg = caveParts.under_bridge_arch;
+        if (archImg) {
+          const segW = 420;
+          const segH = Math.round(segW * (archImg.height / Math.max(1, archImg.width)));
+          let ci = 0;
+          for (let cx = -60; cx < world.width + 60; cx += segW - 55, ci++) {
+            if (cx + segW < cameraX - 240 || cx > cameraX + viewW + 240) continue;
+            drawCaveSprite(archImg, cx, -18, segW, segH, (ci % 2) === 1, false, 1);
+          }
+          // Small crisp black fade along the very top of the ceiling
+          const ceilGrad = ctx.createLinearGradient(0, 0, 0, 118);
+          ceilGrad.addColorStop(0.0, 'rgba(5, 6, 10, 1.0)');
+          ceilGrad.addColorStop(0.38, 'rgba(5, 6, 10, 0.82)');
+          ceilGrad.addColorStop(0.75, 'rgba(5, 6, 10, 0.32)');
+          ceilGrad.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+          ctx.fillStyle = ceilGrad;
+          ctx.fillRect(cameraX - 40, 0, viewW + 80, 118);
+          // Subtle drifting mist/fog along the cave ceiling
+          const cFogSec = now * 0.001;
+          for (let ci2 = 0; ci2 < 12; ci2++) {
+            const cCycle = (cFogSec * (0.09 + (ci2 % 4) * 0.02) + ci2 * 0.41) % 1;
+            const cfx = cameraX + ((ci2 * 230 + cFogSec * 22) % (viewW + 320)) - 160;
+            const cfy = 42 + cCycle * 95;
+            const cfr = 95 + (ci2 % 3) * 34;
+            const cfa = Math.sin(cCycle * Math.PI) * 0.10;
+            const cfg = ctx.createRadialGradient(cfx, cfy, cfr * 0.1, cfx, cfy, cfr);
+            cfg.addColorStop(0.0, `rgba(155, 195, 225, ${cfa.toFixed(3)})`);
+            cfg.addColorStop(1.0, 'rgba(90, 130, 165, 0)');
+            ctx.fillStyle = cfg;
+            ctx.beginPath();
+            ctx.arc(cfx, cfy, cfr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        (world.ceilingStalactites || []).forEach(st => {
+          if (st.x < cameraX - 480 || st.x > cameraX + viewW + 480) return;
+          drawCaveProp(st, 0.94);
+        });
+      }
+
+      // PASS H: Bonfire Shrines (multiple checkpoints across the interconnected world)
+      (world.bonfires || []).forEach(bf => {
+        if (bf.x < cameraX - 240 || bf.x > cameraX + viewW + 240) return;
+        if (arenaLayers.caveReady && caveParts.bonfire_shrine) {
+          const bfImg = caveParts.bonfire_shrine;
+          const bfH = 186;
+          const bfW = Math.round(bfH * (bfImg.width / Math.max(1, bfImg.height)));
+          ctx.drawImage(bfImg, bf.x - bfW * 0.5, bf.y - bfH + 10, bfW, bfH);
+        }
+        const glowR = 64 + Math.sin(now * 0.012) * 8;
+        const g = ctx.createRadialGradient(bf.x, bf.y - 64, 4, bf.x, bf.y - 64, glowR);
+        g.addColorStop(0, 'rgba(255, 200, 95, 0.78)'); g.addColorStop(1, 'rgba(255, 110, 20, 0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bf.x, bf.y - 64, glowR, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // PASS I: Glowing Loot Pickups
+      (world.loot || []).forEach(it => {
+        if (collectedLootIds.has(it.id)) return;
+        if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
+        const pulse = 16 + Math.sin(now * 0.008) * 4;
+        const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);
+        lg.addColorStop(0, '#fff3bf'); lg.addColorStop(0.5, 'rgba(255, 209, 102, 0.75)'); lg.addColorStop(1, 'rgba(255, 209, 102, 0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(it.x, it.y - 28, pulse * 1.8, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
+      roomEnemies.forEach(re => {
+        if (re.x < cameraX - 260 || re.x > cameraX + viewW + 260) return;
+        const rPose = computePoseForCharacter(re, rawDt * timeScale);
+        renderCharacter(re, rPose, debugMode, re.y, false);
+        if (re.hp > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, re.y - 176, 64, 6);
+          ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, re.y - 175, 62 * (re.hp / re.maxHp), 4);
+        }
+      });
+
+      // PASS K: Final Boss (Gravewarden Sentinel)
+      if (dungeonBoss && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
+        const bPose = computePoseForCharacter(dungeonBoss, rawDt * timeScale);
+        ctx.save(); ctx.translate(dungeonBoss.x, dungeonBoss.y); ctx.scale(1.35, 1.35); ctx.translate(-dungeonBoss.x, -dungeonBoss.y);
+        if (dungeonBoss.hp > 0 && dungeonBoss.telegraphTimer > 0) {
+          ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 4; ctx.strokeRect(dungeonBoss.x - 52, dungeonBoss.y - 190, 104, 190);
+        }
+        renderCharacter(dungeonBoss, bPose, debugMode, dungeonBoss.y, false);
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (arenaLayers.bgReady && arenaLayers.bg) {
       const camRatio = maxCam > 0 ? (cameraX / maxCam) : 0.5;
       const bgParallax = 0.35;
       const bgOffset = maxCam > 0
@@ -4988,23 +6508,80 @@ if (typeof Peer === 'undefined') {
     }
 
     // 2. World-space camera transform for Foreground (1-0.webp), decals, characters, VFX, and gibs
-    ctx.translate(-cameraX, 0);
-    if (arenaLayers.fgReady && arenaLayers.fg) {
+    ctx.translate(-cameraX, -cameraY);
+    if (gameMode !== 'story' && arenaLayers.fgReady && arenaLayers.fg) {
       ctx.drawImage(arenaLayers.fg, 0, 0, WORLD_W, VIRTUAL_H);
     }
     renderBloodDecals();
     const pSprinting = !inspectAnim && player.state === 'run';
-    if (!inspectAnim && ePose) {
+    if (!inspectAnim && ePose && gameMode !== 'story') {
       const opp = hasPvpConn ? pvp.remote : enemy;
       const oppSprinting = opp.state === 'run';
       renderCharacter(opp, ePose, debugMode, groundY, oppSprinting);
       if (opp.hp > 0) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
     }
-    renderCharacter(player, pPose, debugMode, groundY, pSprinting);
+    let playerShadowFloor = groundY;
+    if (gameMode === 'story') {
+      let bestY = null;
+      const sY = getSlopeYAt(UNIFIED_WORLD, player.x);
+      if (sY !== null && sY >= player.y - 10) bestY = sY;
+      (UNIFIED_WORLD.platforms || []).forEach(pl => {
+        if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && pl.y >= player.y - 10) {
+          if (bestY === null || pl.y < bestY) bestY = pl.y;
+        }
+      });
+      playerShadowFloor = bestY !== null ? bestY : (player.y + 420);
+    }
+    renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
+    if (gameMode === 'story' && arenaLayers.caveReady) {
+      const world = UNIFIED_WORLD;
+      (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
+        if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
+        drawCaveProp(p, 0.96);
+      });
+      // Procedural rising steam / ground fog drifting up from the bottom of the cavern (no sprite needed!)
+      ctx.save();
+      ctx.translate(cameraX, cameraY);
+      const steamSec = now * 0.001;
+      for (let i = 0; i < 20; i++) {
+        const cycle = (steamSec * (0.14 + (i % 5) * 0.03) + i * 0.37) % 1;
+        const sx = ((i * 173 - cameraX * 0.45) % (viewW + 420) + (viewW + 420)) % (viewW + 420) - 210 + Math.sin(steamSec * 0.8 + i) * 45;
+        const sy = VIRTUAL_H + 65 - cycle * 310;
+        const r = 105 + (i % 4) * 38 + cycle * 65;
+        const alpha = Math.sin(cycle * Math.PI) * 0.14;
+        const sg = ctx.createRadialGradient(sx, sy, r * 0.1, sx, sy, r);
+        sg.addColorStop(0.0, `rgba(175, 212, 235, ${alpha.toFixed(3)})`);
+        sg.addColorStop(0.55, `rgba(120, 165, 195, ${(alpha * 0.45).toFixed(3)})`);
+        sg.addColorStop(1.0, 'rgba(80, 120, 150, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle continuous bottom mist band
+      const botFog = ctx.createLinearGradient(0, VIRTUAL_H - 180, 0, VIRTUAL_H);
+      botFog.addColorStop(0.0, 'rgba(130, 175, 205, 0)');
+      botFog.addColorStop(1.0, 'rgba(130, 175, 205, 0.14)');
+      ctx.fillStyle = botFog;
+      ctx.fillRect(0, VIRTUAL_H - 180, viewW, 180);
+      // Soft dark cavern vignette around viewport edges
+      const vig = ctx.createRadialGradient(viewW * 0.5, VIRTUAL_H * 0.48, VIRTUAL_H * 0.34, viewW * 0.5, VIRTUAL_H * 0.5, viewW * 0.68);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, 'rgba(4, 5, 10, 0.46)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, viewW, VIRTUAL_H);
+      ctx.restore();
+    }
     renderSpecialEntities();
     renderGibs();
     particles.forEach(pt => { ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size); });
     ctx.globalAlpha = 1; ctx.restore();
+    if (roomFadeAlpha > 0.01) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(6, 7, 11, ${roomFadeAlpha})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
     const stamPct = clamp((player.stamina / player.maxStamina) * 100, 0, 100);
     if (stamDenyTimer > 0) { stamDenyTimer -= rawDt; if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied'); }
     document.getElementById('hpBar').style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
@@ -5023,35 +6600,12 @@ if (typeof Peer === 'undefined') {
   const btnFullscreen = document.getElementById('btnFullscreen');
   const isFullscreenActive = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 
-  const btnMobileFullscreen = document.getElementById('btnMobileFullscreen');
   function syncFullscreenButton() {
+    if (!btnFullscreen) return;
     const active = isFullscreenActive();
-    if (btnFullscreen) {
-      btnFullscreen.textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
-      btnFullscreen.classList.toggle('active', active);
-    }
-    if (btnMobileFullscreen) {
-      btnMobileFullscreen.textContent = active ? 'Exit FS' : 'Fullscreen';
-      btnMobileFullscreen.classList.toggle('active', active);
-    }
+    btnFullscreen.textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
+    btnFullscreen.classList.toggle('active', active);
   }
-  if (btnMobileFullscreen) {
-    btnMobileFullscreen.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      AUDIO.unlock();
-      toggleFullscreen();
-    });
-  }
-  let lastTouchEnd = 0;
-  document.addEventListener('touchend', e => {
-    const now = Date.now();
-    if (now - lastTouchEnd <= 320 && e.target && e.target.closest('button, .btn, .m-btn, .options-trigger, .death-respawn-btn')) {
-      e.preventDefault();
-    }
-    lastTouchEnd = now;
-  }, { passive: false });
-  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
 
   const isIosSafari = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   const isStandaloneDisplay = () =>
@@ -5066,7 +6620,7 @@ if (typeof Peer === 'undefined') {
       return;
     }
     if (isIosSafari() && !isStandaloneDisplay()) {
-      el.textContent = 'iOS Safari blocks Fullscreen API & hardware rotation lock. Use Share -> Add to Home Screen for fullscreen; portrait mode auto-rotates horizontally.';
+      el.textContent = 'iOS Safari only allows native fullscreen on <video> elements (webkitEnterFullscreen), not arbitrary <div>/<canvas> games. Use Share -> Add to Home Screen for true fullscreen; portrait auto-rotates horizontally.';
     } else if (isStandaloneDisplay()) {
       el.textContent = 'Standalone Home Screen mode active.';
     } else {
@@ -5077,8 +6631,10 @@ if (typeof Peer === 'undefined') {
   function applyLandscapeRotationFallback() {
     const isMobile = document.body.classList.contains('mobile-mode');
     const isPortrait = window.innerHeight > window.innerWidth;
-    document.body.classList.toggle('force-landscape-rotate', false);
-    document.body.classList.toggle('portrait-blocked', isMobile && isPortrait);
+    const lockedByOs = screen.orientation && typeof screen.orientation.type === 'string' &&
+      screen.orientation.type.startsWith('landscape');
+    const shouldRotate = isMobile && isPortrait && !lockedByOs;
+    document.body.classList.toggle('force-landscape-rotate', shouldRotate);
   }
 
   async function toggleFullscreen() {
@@ -5116,7 +6672,30 @@ if (typeof Peer === 'undefined') {
     syncFullscreenButton();
   }
 
-  if (btnFullscreen) btnFullscreen.addEventListener('click', () => { AUDIO.unlock(); toggleFullscreen(); });
+  const btnMobileFullscreen = document.getElementById('btnMobileFullscreen');
+  const syncAllFullscreenButtons = () => {
+    syncFullscreenButton();
+    if (btnMobileFullscreen) {
+      const active = isFullscreenActive();
+      btnMobileFullscreen.textContent = active ? 'Exit' : 'Full';
+      btnMobileFullscreen.classList.toggle('active', active);
+    }
+  };
+  if (btnFullscreen) btnFullscreen.addEventListener('click', () => { AUDIO.unlock(); toggleFullscreen().then(syncAllFullscreenButtons); });
+  if (btnMobileFullscreen) btnMobileFullscreen.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    AUDIO.unlock();
+    toggleFullscreen().then(syncAllFullscreenButtons);
+  });
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 320) {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+  }, { passive: false });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButton(); resize(); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButton(); resize(); });
 
@@ -5185,14 +6764,28 @@ if (typeof Peer === 'undefined') {
   bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
   bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
   bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
+  bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerInteract(); });
   bindTapButton('mBtnJump',  () => {
     if (isModalBlockingInput() || player.state === 'death') return;
+    if (player.onGround && isCrouchingInput() && gameMode === 'story') {
+      player.dropThroughTimer = 0.24; player.onGround = false; player.y += 8; player.vy = 80; player.state = 'jump'; return;
+    }
     if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
-      player.vy = -560; player.onGround = false; player.state = 'jump'; AUDIO.playAttack('jump');
+      player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
+    } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'death', 'jump_heavy'].includes(player.state)) {
+      player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
+      spawnParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
     }
   });
 
-  // Auto-fullscreen disabled on iOS Safari to avoid noisy rejections
+  let autoFsAttempted = false;
+  const tryAutoFullscreenOnce = () => {
+    if (autoFsAttempted) return;
+    autoFsAttempted = true;
+    if (!isFullscreenActive()) toggleFullscreen();
+  };
+  window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
+  window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
   window.addEventListener('resize', () => { applyMobileMode(); resize(); });
   window.addEventListener('orientationchange', () => { setTimeout(() => { applyMobileMode(); resize(); }, 120); });
   resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
