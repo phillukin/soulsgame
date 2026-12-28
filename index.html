@@ -4016,7 +4016,7 @@ if (typeof Peer === 'undefined') {
       const spriteKey = keys[d === 0 ? 0 : (1 + (Math.random() * 3) | 0)];
       bloodDecals.push({
         x: x + dir * (d * 24 - 20) + (Math.random() - 0.5) * 70,
-        y: groundY + 1 + (Math.random() - 0.5) * 6,
+        y: getFloorYAt(x, y) + 1 + (Math.random() - 0.5) * 6,
         w: d === 0 ? (155 + Math.random() * 45) : (52 + Math.random() * 48),
         h: d === 0 ? (34 + Math.random() * 12) : (18 + Math.random() * 16),
         spriteKey,
@@ -4122,10 +4122,11 @@ if (typeof Peer === 'undefined') {
       }
 
       if (g.x < 30) { g.x = 30; g.vx = Math.abs(g.vx) * 0.45; }
-      if (g.x > W - 30) { g.x = W - 30; g.vx = -Math.abs(g.vx) * 0.45; }
+      const gMaxW = getActiveWorldW(); if (g.x > gMaxW - 30) { g.x = gMaxW - 30; g.vx = -Math.abs(g.vx) * 0.45; }
 
-      if (g.y >= groundY - 8) {
-        g.y = groundY - 8;
+      const gFloor = getFloorYAt(g.x, g.y);
+      if (g.y >= gFloor - 8) {
+        g.y = gFloor - 8;
         if (Math.abs(g.vy) > 95 && g.bounces < 3) {
           g.vy = -g.vy * 0.36;
           g.vx *= 0.65;
@@ -4327,6 +4328,26 @@ if (typeof Peer === 'undefined') {
     }
   }
 
+  function getActiveWorldW() {
+    return gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 11000) : W;
+  }
+
+  function getFloorYAt(x, refY) {
+    const fallback = typeof refY === 'number' ? refY : groundY;
+    if (gameMode !== 'story') return groundY;
+    const room = DUNGEON_ROOMS[currentRoomId];
+    if (!room) return fallback;
+    let bestY = null;
+    const sY = getSlopeYAt(room, x);
+    if (sY !== null && sY >= fallback - 24) bestY = sY;
+    (room.platforms || []).forEach(pl => {
+      if (x >= pl.x - 18 && x <= pl.x + pl.w + 18 && pl.y >= fallback - 24) {
+        if (bestY === null || pl.y < bestY) bestY = pl.y;
+      }
+    });
+    return bestY !== null ? bestY : fallback;
+  }
+
   function triggerUniqueAttack() {
     if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
     if (!canSpendStamina(28)) return;
@@ -4367,7 +4388,7 @@ if (typeof Peer === 'undefined') {
     // Sword 5: Shockwave Cleave
     else if (sw === 5) {
       startAction(player, 'q_cleave');
-      projectiles.push({ kind: 'wave', x: player.x + player.facing * 45, y: groundY - 24, vx: player.facing * 520, vy: 0, life: 0.9, r: 28, dmg: 26, color: '#f5c242' });
+      projectiles.push({ kind: 'wave', x: player.x + player.facing * 45, y: player.y - 24, vx: player.facing * 520, vy: 0, life: 0.9, r: 28, dmg: 26, color: '#f5c242' });
     }
     // Sword 6: Lights the sword on fire for 30 seconds
     else if (sw === 6) {
@@ -4396,7 +4417,7 @@ if (typeof Peer === 'undefined') {
       startAction(player, 'jump_heavy');
       player.lungeBoost = 10.5;
       player.specialTag = 'quake_slam';
-      spawnParticles(player.x, groundY - 6, '#e0c097', 20, 220);
+      spawnParticles(player.x, player.y - 6, '#e0c097', 20, 220);
     }
     // Sword 9: Vampire thrust that steals health
     else if (sw === 9) {
@@ -4417,8 +4438,9 @@ if (typeof Peer === 'undefined') {
     else if (sw === 11) {
       startAction(player, 'q_cleave');
       for (let i = 0; i < 4; i++) {
+        const sx = player.x + player.facing * (95 + i * 75);
         projectiles.push({
-          kind: 'stalagmite', x: player.x + player.facing * (95 + i * 75), y: groundY,
+          kind: 'stalagmite', x: sx, y: getFloorYAt(sx, player.y),
           vx: 0, vy: 0, delay: i * 0.11, life: 0.65, maxLife: 0.65, r: 30, dmg: 18, hit: false, color: '#9aa0a6'
         });
       }
@@ -4433,11 +4455,13 @@ if (typeof Peer === 'undefined') {
     else if (sw === 13) {
       startAction(player, 'q_cast');
       if (allies.length >= 2) allies.shift();
+      const allyX = player.x + player.facing * 55;
+      const allyY = getFloorYAt(allyX, player.y);
       allies.push({
-        x: player.x + player.facing * 55, y: groundY, vx: 0, facing: player.facing,
+        x: allyX, y: allyY, vx: 0, facing: player.facing,
         life: 12.0, attackCd: 0.4, swingTimer: 0
       });
-      spawnParticles(player.x + player.facing * 55, groundY - 40, '#d8f5a2', 24, 180);
+      spawnParticles(allyX, allyY - 40, '#d8f5a2', 24, 180);
     }
     // Sword 14: Shoots large molten lava fireballs at enemy
     else if (sw === 14) {
@@ -4491,8 +4515,9 @@ if (typeof Peer === 'undefined') {
       if (!b.returning) {
         b.vy += 680 * dt;
         b.x += b.vx * dt;
-        b.y = Math.min(groundY - 18, b.y + b.vy * dt);
-        if (b.age > 0.45 || b.x < 60 || b.x > W - 60) b.returning = true;
+        const bFloor = getFloorYAt(b.x, b.y);
+        b.y = Math.min(bFloor - 18, b.y + b.vy * dt);
+        if (b.age > 0.45 || b.x < 60 || b.x > getActiveWorldW() - 60) b.returning = true;
         if (!b.hitOut && target && target.hp > 0 && Math.hypot(b.x - target.x, b.y - (target.y - 90)) < 68) {
           b.hitOut = true;
           applyDamageToOpponent(22, false, hasPvpConn, { color: '#ffd466', special: true, hitKind: 'boomerang', returning: false });
@@ -4518,20 +4543,23 @@ if (typeof Peer === 'undefined') {
       if (p.gravity) p.vy += p.gravity * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
 
-      if (p.kind === 'lava' && p.y >= groundY) {
-        shake = Math.max(shake, 8);
-        AUDIO.playAttack('lava_explode');
-        spawnVfx(14, p.x, groundY - 62, player.facing, 0.45, 165, 155, false, 0, 0, 4, 6);
-        spawnParticles(p.x, groundY - 6, '#ff5500', 26, 250);
-        if (target && target.hp > 0 && Math.abs(p.x - target.x) < 96) {
-          applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true, hitKind: 'lava' });
+      if (p.kind === 'lava') {
+        const lavaFloor = getFloorYAt(p.x, p.y);
+        if (p.y >= lavaFloor) {
+          shake = Math.max(shake, 8);
+          AUDIO.playAttack('lava_explode');
+          spawnVfx(14, p.x, lavaFloor - 62, player.facing, 0.45, 165, 155, false, 0, 0, 4, 6);
+          spawnParticles(p.x, lavaFloor - 6, '#ff5500', 26, 250);
+          if (target && target.hp > 0 && Math.abs(p.x - target.x) < 96 && Math.abs(lavaFloor - target.y) < 110) {
+            applyDamageToOpponent(p.dmg, true, hasPvpConn, { color: '#ff5500', special: true, hitKind: 'lava' });
+          }
+          projectiles.splice(i, 1); continue;
         }
-        projectiles.splice(i, 1); continue;
       }
 
       if (target && target.hp > 0 && !p.hit) {
         const hitDist = p.kind === 'stalagmite' ? 46 : (p.r + 34);
-        const ty = p.kind === 'stalagmite' ? groundY : (target.y - 85);
+        const ty = p.kind === 'stalagmite' ? target.y : (target.y - 85);
         if (Math.hypot(p.x - target.x, p.y - ty) < hitDist) {
           p.hit = true;
           applyDamageToOpponent(p.dmg, p.kind === 'stalagmite' || p.kind === 'wave', hasPvpConn, {
@@ -4544,14 +4572,15 @@ if (typeof Peer === 'undefined') {
           if (p.kind !== 'stalagmite') { projectiles.splice(i, 1); continue; }
         }
       }
-      if (p.life <= 0 || p.x < -60 || p.x > W + 60) projectiles.splice(i, 1);
+      if (p.life <= 0 || p.x < -60 || p.x > getActiveWorldW() + 60) projectiles.splice(i, 1);
     }
 
     for (let i = quakeWaves.length - 1; i >= 0; i--) {
       const q = quakeWaves[i];
       q.life -= dt;
       q.radius += 520 * dt;
-      if (!q.hit && target && target.hp > 0 && Math.abs(target.x - q.x) <= q.radius && target.y >= groundY - 45) {
+      const qy = typeof q.y === 'number' ? q.y : groundY;
+      if (!q.hit && target && target.hp > 0 && Math.abs(target.x - q.x) <= q.radius && Math.abs(target.y - qy) < 60) {
         q.hit = true;
         applyDamageToOpponent(46, true, hasPvpConn, { color: '#e0a96d', special: true, hitKind: 'quake' });
       }
@@ -4566,7 +4595,7 @@ if (typeof Peer === 'undefined') {
       if (target && target.hp > 0) {
         const dx = target.x - a.x;
         a.facing = dx >= 0 ? 1 : -1;
-        if (Math.abs(dx) > 78) a.x += a.facing * 135 * dt;
+        if (Math.abs(dx) > 78) { a.x += a.facing * 135 * dt; a.y = getFloorYAt(a.x, a.y); }
         else if (a.attackCd <= 0) {
           a.attackCd = 1.15;
           a.swingTimer = 0.28;
@@ -4611,7 +4640,7 @@ if (typeof Peer === 'undefined') {
     // Q3: Yellow Holy Laser
     if (activeLaser) {
       const a = clamp(activeLaser.life / activeLaser.maxLife, 0, 1);
-      const endX = activeLaser.dir > 0 ? W : 0;
+      const endX = activeLaser.dir > 0 ? getActiveWorldW() : 0;
       const frames = vfxFrames[3];
       if (frames && frames.length) {
         const fi = Math.min(frames.length - 1, Math.floor((1 - a) * frames.length));
@@ -4658,11 +4687,11 @@ if (typeof Peer === 'undefined') {
         const frames = vfxFrames[11];
         if (frames && frames.length) {
           const fi = Math.min(frames.length - 1, Math.floor((1 - clamp(p.life / p.maxLife, 0, 1)) * frames.length));
-          ctx.drawImage(frames[fi], p.x - 64, groundY - 118, 128, 124);
+          ctx.drawImage(frames[fi], p.x - 64, p.y - 118, 128, 124);
         } else {
           const h = 88 * Math.sin(clamp(p.life / p.maxLife, 0, 1) * Math.PI);
           ctx.fillStyle = '#6c757d'; ctx.strokeStyle = '#212529'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(p.x - 20, groundY); ctx.lineTo(p.x - 4, groundY - h); ctx.lineTo(p.x + 18, groundY); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x - 4, p.y - h); ctx.lineTo(p.x + 18, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
       } else if (p.kind === 'vine') {
         const frames = vfxFrames[12];
@@ -4715,7 +4744,7 @@ if (typeof Peer === 'undefined') {
       ctx.globalAlpha = a;
       ctx.strokeStyle = '#e0a96d';
       ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(q.x, groundY, q.radius, 14, 0, 0, Math.PI * 2); ctx.stroke();
+      const qy = typeof q.y === 'number' ? q.y : groundY; ctx.beginPath(); ctx.ellipse(q.x, qy, q.radius, 14, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
 
@@ -4877,9 +4906,9 @@ if (typeof Peer === 'undefined') {
         const stabX = player.x + player.facing * 52;
         shake = Math.max(shake, 7);
         AUDIO.playAttack('vine_erupt');
-        spawnParticles(stabX, groundY - 6, '#37b24d', 18, 200);
+        spawnParticles(stabX, player.y - 6, '#37b24d', 18, 200);
         projectiles.push({
-          kind: 'vine', x: stabX, y: groundY - 26,
+          kind: 'vine', x: stabX, y: player.y - 26,
           vx: player.facing * 560, vy: 0, life: 1.15, r: 30, dmg: 12, color: '#37b24d'
         });
       }
@@ -4955,19 +4984,37 @@ if (typeof Peer === 'undefined') {
       if (!player.onGround || player.vy < 0) {
         const prevY = player.y;
         player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
+        const finishLanding = (landY) => {
+          const wasJumpHeavy = player.state === 'jump_heavy';
+          player.y = landY; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
+          if (wasJumpHeavy) {
+            if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
+            player.slamLanded = true; player.vx = player.facing * 90;
+            if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
+            shake = Math.max(shake, 16);
+            if (player.specialTag === 'quake_slam') {
+              player.specialTag = null;
+              shake = 24;
+              AUDIO.playAttack('quake_slam_land');
+              quakeWaves.push({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
+              spawnVfx(8, player.x, landY - 68, player.facing, 0.62, 260, 170);
+              spawnParticles(player.x, landY - 6, '#d4a373', 36, 320);
+            }
+          } else if (player.state === 'jump') {
+            player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
+          }
+        };
         // Slope landing
         const nextSlopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
         if (nextSlopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && prevY <= nextSlopeY + 14 && player.y >= nextSlopeY) {
-          player.y = nextSlopeY; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
-          if (player.state === 'jump') { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
+          finishLanding(nextSlopeY);
         }
         // Platform landing (solid cliffs ALWAYS catch you; oneWay platforms respect dropThroughTimer)
         if (!player.onGround && curRoom && player.vy >= 0) {
           for (const pl of (curRoom.platforms || [])) {
             if (pl.oneWay && player.dropThroughTimer > 0) continue;
             if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && prevY <= pl.y + 18 && player.y >= pl.y) {
-              player.y = pl.y; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
-              if (player.state === 'jump') { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
+              finishLanding(pl.y);
               break;
             }
           }
@@ -4979,23 +5026,8 @@ if (typeof Peer === 'undefined') {
         }
         // Solid main floor landing (unless over a floor gap!)
         if (!player.onGround && player.y >= roomFloor && !(curRoom && isOverFloorGap(curRoom, player.x))) {
-          const wasJumpHeavy = player.state === 'jump_heavy'; player.y = roomFloor; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
-        if (wasJumpHeavy) {
-          if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
-          player.slamLanded = true; player.vx = player.facing * 90;
-          if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
-          shake = Math.max(shake, 16);
-          if (player.specialTag === 'quake_slam') {
-            player.specialTag = null;
-            shake = 24;
-            AUDIO.playAttack('quake_slam_land');
-            quakeWaves.push({ x: player.x, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
-            spawnVfx(8, player.x, groundY - 68, player.facing, 0.62, 260, 170);
-            spawnParticles(player.x, groundY - 6, '#d4a373', 36, 320);
-          }
+          finishLanding(roomFloor);
         }
-        else { player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; }
-      }
       } else if (!curRoom) player.y = groundY;
     }
   }
