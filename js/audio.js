@@ -9,6 +9,7 @@ const AUDIO = (() => {
   let musicOn = true;
   let sfxOn = true;
   let bgmAudio = null;
+  const TITLE_VOLUME = 0.45;
 
   const SFX_BASE = 'sfx/';
   const sfxPool = Object.create(null);
@@ -82,16 +83,86 @@ const AUDIO = (() => {
     if (!bgmAudio) {
       bgmAudio = new Audio('sfx/Siege_of_the_Iron_Saint.mp3');
       bgmAudio.loop = true;
-      bgmAudio.volume = 0.45;
+      bgmAudio.volume = TITLE_VOLUME;
       bgmAudio.preload = 'auto';
     }
     return bgmAudio;
   }
 
-  function startBgm() {
-    const a = ensureBgmAudio();
+  // ---- Music. The title song is a plain <audio>; the cave song ("The Falling Cathedral") is three loops that switch on the exact moment,
+  // through Web Audio because iPhones ignore `volume` on <audio> and leave a gap when it loops.
+  // from: starts on the drum hit. a, b: the loop, in seconds. Each file runs on a little past b, so a decoder's padding cannot be heard.
+  const CAVE_SONG = {
+    dread: { file: 'cave_dread.mp3', a: 16.1, b: 64.1 },
+    collapse: { file: 'cave_collapse.mp3', a: 16.1, b: 48.1 },
+    wonder: { file: 'cave_wonder.mp3', a: 16.1, b: 64.1 }
+  };
+  const songFiles = {}, songBuffers = {}; // files stay (small); decoded sound is big, so only what is needed next is kept
+  let actx = null, songGain = null, scene = 'title', voice = null, titleFade = 0;
+
+  function songContext() {
+    if (actx) return actx;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {} // iPhone: the ring switch must not mute it
+    actx = new AC(); songGain = actx.createGain();
+    songGain.gain.value = ensureBgmAudio().volume; // as loud as the title song (an iPhone reports 1, since it ignores the 0.45)
+    songGain.connect(actx.destination);
+    if (!musicOn) actx.suspend().catch(() => {});
+    return actx;
+  }
+  const fetchPart = k => songFiles[k] || (songFiles[k] = fetch(SFX_BASE + CAVE_SONG[k].file)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { delete songFiles[k]; throw e; }));
+  const decodePart = k => songBuffers[k] || (songBuffers[k] = fetchPart(k)
+    .then(raw => new Promise((yes, no) => { songContext().decodeAudioData(raw.slice(0), yes, no); })).catch(e => { delete songBuffers[k]; throw e; }));
+  const preloadCaveSong = () => Object.keys(CAVE_SONG).forEach(k => fetchPart(k).catch(() => {}));
+
+  function stopVoice(fade) {
+    const v = voice; voice = null; if (!v) return; const t = actx.currentTime;
+    v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value, t); v.gain.gain.linearRampToValueAtTime(0, t + fade);
+    v.src.stop(t + fade + 0.05);
+  }
+  function startVoice(name, buffer, atLoop, fadeIn, fadeOut) {
+    stopVoice(fadeOut);
+    const src = actx.createBufferSource(), gain = actx.createGain(), part = CAVE_SONG[name], t = actx.currentTime;
+    src.buffer = buffer; src.loop = true; src.loopStart = part.a; src.loopEnd = part.b;
+    if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
+    src.connect(gain); gain.connect(songGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
+  }
+
+  // Called every frame with what should be playing: 'title', 'dread', 'collapse' or 'wonder' (musicScene() in main.js)
+  let retryAt = 0;
+  function setScene(next) {
+    if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
+    const before = scene, changed = next !== scene; scene = next;
+    if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
+    if (changed) hushTitle();
+    if (!songContext()) return;
+    retryAt = Date.now() + 2000; // a failed download is asked for again
+    const inCave = before === 'dread' || before === 'collapse', hit = next !== 'dread' && inCave;
+    decodePart(next).then(buffer => {
+      if (scene !== next || (voice && voice.name === next)) return;
+      if (hit) startVoice(next, buffer, false, 0, 0.12); // the chase and the open cavern land on their drum hit
+      else startVoice(next, buffer, next !== 'dread', next === 'dread' ? 0.4 : 1.5, 0.8);
+      if (next === 'dread') { decodePart('collapse').catch(() => {}); decodePart('wonder').catch(() => {}); }
+      if (next === 'wonder') { delete songBuffers.dread; delete songBuffers.collapse; }
+    }).catch(() => {});
+  }
+
+  function playTitle(fromTop) {
+    const a = ensureBgmAudio(); clearInterval(titleFade); titleFade = 0; a.volume = TITLE_VOLUME;
     if (!musicOn) return;
+    if (fromTop) try { a.currentTime = 0; } catch (_) {}
     a.play().catch(() => {});
+  }
+  function hushTitle() {
+    const a = ensureBgmAudio(); clearInterval(titleFade);
+    titleFade = setInterval(() => { const v = a.volume - TITLE_VOLUME / 12; if (v > 0.01 && a.volume <= TITLE_VOLUME) a.volume = v; else { a.pause(); clearInterval(titleFade); titleFade = 0; } }, 50);
+  }
+
+  function startBgm() {
+    if (!musicOn) return;
+    if (scene === 'title') { const a = ensureBgmAudio(); if (a.paused) a.play().catch(() => {}); }
+    const c = songContext(); if (c && c.state !== 'running') c.resume().catch(() => {}); // iPhones pause it after a call or a trip to another app
   }
 
   function unlock() {
@@ -101,9 +172,8 @@ const AUDIO = (() => {
 
   function setMusic(on) {
     musicOn = on;
-    const a = ensureBgmAudio();
-    if (musicOn) a.play().catch(() => {});
-    else a.pause();
+    if (musicOn) startBgm();
+    else { ensureBgmAudio().pause(); if (actx) actx.suspend().catch(() => {}); }
     return musicOn;
   }
 
@@ -218,5 +288,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn };
+  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();

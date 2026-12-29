@@ -432,7 +432,7 @@ function renderSaveSlots() {
 document.getElementById('btnMenuStartGame').addEventListener('click', () => {
   AUDIO.unlock();
   mainMenuEl.classList.add('hidden');
-  renderSaveSlots();
+  renderSaveSlots(); AUDIO.preloadCaveSong();
   saveSelectModal.classList.remove('hidden');
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
