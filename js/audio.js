@@ -9,6 +9,7 @@ const AUDIO = (() => {
   let musicOn = true;
   let sfxOn = true;
   let bgmAudio = null;
+  const TITLE_VOLUME = 0.45;
 
   const SFX_BASE = 'sfx/';
   const sfxPool = Object.create(null);
@@ -82,16 +83,99 @@ const AUDIO = (() => {
     if (!bgmAudio) {
       bgmAudio = new Audio('sfx/Siege_of_the_Iron_Saint.mp3');
       bgmAudio.loop = true;
-      bgmAudio.volume = 0.45;
+      bgmAudio.volume = TITLE_VOLUME;
       bgmAudio.preload = 'auto';
     }
     return bgmAudio;
   }
 
-  function startBgm() {
-    const a = ensureBgmAudio();
+  // ---- Music. The title song is a plain <audio>; the cave song ("The Falling Cathedral") and the dragon's ("Iron Breath and Bone") are cut into
+  // parts that switch on the exact moment, through Web Audio because iPhones ignore `volume` on <audio> and leave a gap when it loops.
+  // Each file starts on its hit. a, b: the loop, in seconds (none: plays once). It runs on a little past b, so a decoder's padding cannot be heard.
+  // next: what may follow, made ready while this plays. fade: how long the part before takes to leave.
+  const CAVE_SONG = {
+    dread: { file: 'cave_dread.mp3', a: 16.1, b: 64.1, next: ['collapse', 'wonder'] },
+    collapse: { file: 'cave_collapse.mp3', a: 16.1, b: 48.1, next: ['wonder', 'dread'] },
+    wonder: { file: 'cave_wonder.mp3', a: 16.1, b: 64.1, next: [] },
+    portal: { file: 'dragon_portal.mp3', a: 13.95, b: 20.05, next: ['wyrm', 'wonder'], fade: 0.5 },
+    wyrm: { file: 'dragon_wyrm.mp3', a: 16.03, b: 64.03, next: ['rage', 'wonder'] },
+    rage: { file: 'dragon_rage.mp3', a: 16.03, b: 80.03, next: ['end', 'wonder'] },
+    end: { file: 'dragon_end.mp3', next: ['wonder'], fade: 0.8 }
+  };
+  const songFiles = {}, songBuffers = {}; // files stay (small); decoded sound is big, so only what is needed next is kept
+  let actx = null, songGain = null, scene = 'title', voice = null, titleFade = 0;
+
+  function songContext() {
+    if (actx) return actx;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {} // iPhone: the ring switch must not mute it
+    actx = new AC(); songGain = actx.createGain();
+    songGain.gain.value = ensureBgmAudio().volume; // as loud as the title song (an iPhone reports 1, since it ignores the 0.45)
+    songGain.connect(actx.destination);
+    if (!musicOn) actx.suspend().catch(() => {});
+    return actx;
+  }
+  const fetchPart = k => songFiles[k] || (songFiles[k] = fetch(SFX_BASE + CAVE_SONG[k].file)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { delete songFiles[k]; throw e; }));
+  const decodePart = k => songBuffers[k] || (songBuffers[k] = fetchPart(k)
+    .then(raw => new Promise((yes, no) => { songContext().decodeAudioData(raw.slice(0), yes, no); })).catch(e => { delete songBuffers[k]; throw e; }));
+  const preloadCaveSong = () => ['dread', 'collapse', 'wonder'].forEach(k => fetchPart(k).catch(() => {}));
+  // Called every frame near the portal: its first note must be ready before it is touched
+  let dragonAskAt = 0;
+  function preloadDragonSong() {
+    if (Date.now() < dragonAskAt || !songContext()) return; dragonAskAt = Date.now() + 3000;
+    decodePart('portal').then(() => ['wyrm', 'rage', 'end'].forEach(k => fetchPart(k).catch(() => {}))).catch(() => {});
+  }
+
+  function stopVoice(fade) {
+    const v = voice; voice = null; if (!v) return; const t = actx.currentTime;
+    v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value, t); v.gain.gain.linearRampToValueAtTime(0, t + fade);
+    v.src.stop(t + fade + 0.05);
+  }
+  function startVoice(name, buffer, atLoop, fadeIn, fadeOut) {
+    stopVoice(fadeOut);
+    const src = actx.createBufferSource(), gain = actx.createGain(), part = CAVE_SONG[name], t = actx.currentTime;
+    src.buffer = buffer; if (part.b) { src.loop = true; src.loopStart = part.a; src.loopEnd = part.b; }
+    if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
+    src.connect(gain); gain.connect(songGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
+    if (!part.b) src.onended = () => { if (voice && voice.src === src) { voice = null; played = name; } };
+  }
+
+  // Called every frame with what should be playing: 'title' or a part of CAVE_SONG (musicScene() in main.js)
+  let retryAt = 0, played = ''; // played: a part without a loop that has run out
+  function setScene(next) {
+    if (next === played) next = 'wonder'; else if (next !== 'wonder') played = '';
+    if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
+    const before = scene, changed = next !== scene; scene = next;
+    if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
+    if (changed) hushTitle();
+    if (!songContext()) return;
+    retryAt = Date.now() + 2000; // a failed download is asked for again
+    const inCave = before === 'dread' || before === 'collapse', hit = next !== 'dread' && (next !== 'wonder' || inCave);
+    decodePart(next).then(buffer => {
+      if (scene !== next || (voice && voice.name === next)) return;
+      if (hit) startVoice(next, buffer, false, 0, CAVE_SONG[next].fade || 0.12); // lands on its drum hit
+      else startVoice(next, buffer, next !== 'dread', next === 'dread' ? 0.4 : 1.5, 0.8);
+      const keep = [next, ...CAVE_SONG[next].next];
+      Object.keys(songBuffers).forEach(k => { if (!keep.includes(k)) delete songBuffers[k]; }); keep.forEach(k => decodePart(k).catch(() => {}));
+    }).catch(() => {});
+  }
+
+  function playTitle(fromTop) {
+    const a = ensureBgmAudio(); clearInterval(titleFade); titleFade = 0; a.volume = TITLE_VOLUME;
     if (!musicOn) return;
+    if (fromTop) try { a.currentTime = 0; } catch (_) {}
     a.play().catch(() => {});
+  }
+  function hushTitle() {
+    const a = ensureBgmAudio(); clearInterval(titleFade);
+    titleFade = setInterval(() => { const v = a.volume - TITLE_VOLUME / 12; if (v > 0.01 && a.volume <= TITLE_VOLUME) a.volume = v; else { a.pause(); clearInterval(titleFade); titleFade = 0; } }, 50);
+  }
+
+  function startBgm() {
+    if (!musicOn) return;
+    if (scene === 'title') { const a = ensureBgmAudio(); if (a.paused) a.play().catch(() => {}); }
+    const c = songContext(); if (c && c.state !== 'running') c.resume().catch(() => {}); // iPhones pause it after a call or a trip to another app
   }
 
   function unlock() {
@@ -101,9 +185,8 @@ const AUDIO = (() => {
 
   function setMusic(on) {
     musicOn = on;
-    const a = ensureBgmAudio();
-    if (musicOn) a.play().catch(() => {});
-    else a.pause();
+    if (musicOn) startBgm();
+    else { ensureBgmAudio().pause(); if (actx) actx.suspend().catch(() => {}); }
     return musicOn;
   }
 
@@ -218,5 +301,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn };
+  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();

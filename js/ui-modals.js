@@ -401,6 +401,14 @@ function setOptionsOpen(open) {
 }
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
+// Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
+function escapeToOptions(e) {
+  const open = !optionsModal.classList.contains('hidden');
+  if (!open && (syncGameFlow() === 'menu' || scene)) return false;
+  e.preventDefault();
+  if (!e.repeat && performance.now() - fsLostAt > 400) setOptionsOpen(!open); // the same press may have ended fullscreen and opened them already
+  return true;
+}
 document.getElementById('optionsTabs').addEventListener('click', e => {
   const tab = e.target.closest('.options-tab');
   if (!tab) return;
@@ -432,7 +440,7 @@ function renderSaveSlots() {
 document.getElementById('btnMenuStartGame').addEventListener('click', () => {
   AUDIO.unlock();
   mainMenuEl.classList.add('hidden');
-  renderSaveSlots();
+  renderSaveSlots(); AUDIO.preloadCaveSong();
   saveSelectModal.classList.remove('hidden');
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
@@ -528,6 +536,20 @@ importSaveInput.addEventListener('change', async e => {
 // 6. FULLSCREEN (DESKTOP & MOBILE) + GUARDED MOBILE TOUCH CONTROLS
 // =========================================================================
 const btnFullscreen = document.getElementById('btnFullscreen');
+let fsLostAt = -1e9, fsLeaving = false, f11At = -1e9;
+window.addEventListener('keydown', e => { if (e.code === 'F11') f11At = performance.now(); }, true);
+// In fullscreen the game gets Esc and the keys the browser keeps for itself (Ctrl+W, T, N, Q and the Windows key). Holding Esc still leaves fullscreen.
+// Chrome and Edge take this call; Firefox 151+ and Safari 26.4+ the `keyboardLock` option of requestFullscreen().
+function lockGameKeys() { navigator.keyboard?.lock?.(['Escape', 'KeyW', 'KeyT', 'KeyN', 'KeyQ', 'MetaLeft', 'MetaRight']).catch(() => {}); }
+// Older browsers end fullscreen on Esc whatever the page says: at least the options come up
+function onFullscreenChange() {
+  if (isFullscreenActive()) fsLeaving = false;
+  else {
+    const now = performance.now(), chosen = fsLeaving || now - f11At < 800; fsLeaving = false; fsLostAt = now;
+    if (!chosen && !document.body.classList.contains('mobile-mode') && document.hasFocus() && syncGameFlow() !== 'menu' && !scene) setOptionsOpen(true);
+  }
+  syncFullscreenButton(); resize();
+}
 const isFullscreenActive = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 
 function syncFullscreenButton() {
@@ -572,7 +594,7 @@ async function toggleFullscreen() {
     if (!isFullscreenActive()) {
       const el = document.documentElement;
       if (el.requestFullscreen) {
-        await el.requestFullscreen();
+        await el.requestFullscreen({ keyboardLock: 'browser' }); lockGameKeys();
       } else if (el.webkitRequestFullscreen) {
         await el.webkitRequestFullscreen();
       } else {
@@ -587,6 +609,7 @@ async function toggleFullscreen() {
         }
       }
     } else {
+      fsLeaving = true;
       if (document.exitFullscreen) await document.exitFullscreen();
       else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
     }
@@ -626,8 +649,8 @@ document.addEventListener('touchend', e => {
   }
   lastTouchEnd = now;
 }, { passive: false });
-document.addEventListener('fullscreenchange', () => { syncFullscreenButton(); resize(); });
-document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButton(); resize(); });
+document.addEventListener('fullscreenchange', onFullscreenChange);
+if (!('onfullscreenchange' in document)) document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
 function isMobileDevice() {
   const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;

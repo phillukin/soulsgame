@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.55-YELLOW-SWIPE';
+const BUILD_VERSION = 'v3.60-KNOCKBACK-KEYS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -117,6 +117,22 @@ function syncGameFlow() {
   if (mode !== gameFlowMode) { gameFlowMode = mode; document.body.classList.toggle('controls-off', mode !== 'gameplay'); clearHeldKeys(); } // nothing held or queued carries across a change
   return mode;
 }
+// ---- Music: the title song on every screen before play and in the sandbox, the cave song in story mode ----
+let onTitleScreens = true;
+function musicScene() {
+  if (['mainMenu', 'saveSelectModal', 'loadingScreen'].some(id => !document.getElementById(id).classList.contains('hidden'))) onTitleScreens = true;
+  else if (gameFlowMode !== 'menu') onTitleScreens = false; // the bag and options, opened in play, change nothing
+  if (onTitleScreens || gameMode !== 'story') return 'title';
+  const wyrm = theWyrm(); // the dragon's song: from the touch of the portal, through the fall, to the end of the fight
+  if (wyrm) return wyrm.hp <= 0 ? 'end' : wyrm.raged ? 'rage' : wyrm.burst ? 'wyrm' : 'portal';
+  const gate = regionBosses.find(b => b.def.ambush && b.gate);
+  if (gate && !defeatedBosses.has('hollow_wyrm')) {
+    if (gate.gate.phase === 'entering' || gate.gate.phase === 'shut') return 'portal';
+    if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
+  }
+  if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
+  return caveIn.on ? 'collapse' : 'dread';
+}
 function isModalBlockingInput() { return syncGameFlow() !== 'gameplay'; }
 // Input is off, but the body still falls and settles: during scenes, and in a live match where the opponent can see you
 const bodyKeepsMoving = () => gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene' || pvp.mode === 'matched';
@@ -181,7 +197,7 @@ function triggerLightAttack() {
 }
 function triggerHeavyAttack() {
   if (player.state === 'death') return;
-  if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) { player.stamina -= 24; startAction(player, 'jump_heavy'); AUDIO.playAttack('jump_heavy'); } return; }
+  if (!player.onGround) { if (['jump', 'jump_light'].includes(player.state) && canSpendStamina(24)) { player.stamina -= 24; player.specialTag = null; startAction(player, 'jump_heavy'); AUDIO.playAttack('jump_heavy'); } return; }
   if (!['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state) || !canSpendStamina(24)) return;
   player.stamina -= 24;
   if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) { startAction(player, 'sprint_attack'); AUDIO.playAttack('sprint_attack'); }
@@ -323,7 +339,23 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
 function triggerParry() { if (player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); AUDIO.playAttack('parry'); } }
 function triggerHeal() { if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); AUDIO.playAttack('heal'); } }
 
+// ---- Browser shortcuts: off while playing (Ctrl is roll, so Ctrl+D, Ctrl+S, Ctrl+W... come up in every fight). Menus keep them all.
+// Ctrl+W, T and N belong to the browser: only fullscreen can hold those (lockGameKeys() in js/ui-modals.js); in a window the player is asked before leaving.
+const BROWSER_KEYS = new Set(['Tab', 'AltLeft', 'AltRight', 'ContextMenu', 'Backspace', 'Slash', 'Quote', 'F1', 'F3', 'F5', 'F6', 'F7', 'F10']); // F11 and F12 still work
+const typingInBox = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 window.addEventListener('keydown', e => {
+  if (typingInBox() || syncGameFlow() === 'menu' || e.code === 'F11' || e.code === 'F12') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || BROWSER_KEYS.has(e.code)) e.preventDefault();
+}, true);
+window.addEventListener('wheel', e => { if (e.ctrlKey && gameFlowMode !== 'menu') e.preventDefault(); }, { passive: false }); // Ctrl + wheel zooms the page
+window.addEventListener('contextmenu', e => { if (gameFlowMode !== 'menu') e.preventDefault(); });
+window.addEventListener('beforeunload', e => {
+  if (gameFlowMode === 'menu' || !['ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight'].some(k => keys[k])) return; // closed on purpose
+  e.preventDefault(); e.returnValue = ''; setTimeout(clearHeldKeys, 0);
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && !inventoryOpen && escapeToOptions(e)) return;
   if (document.activeElement === pvpCodeInput) return;
   if (e.code === 'KeyI' && !e.repeat) {
     if (inventoryOpen || syncGameFlow() === 'gameplay') {
@@ -412,6 +444,7 @@ function updatePlayer(dt) {
   const sprinting = shiftHeld && !player.sprintLocked && !player.exhausted && player.stamina > 0.01;
   if (ANIMS[player.state]) {
     const a = ANIMS[player.state], u = player.stateTime / a.dur;
+    if (player.state === 'jump_heavy' && player.onGround) player.slamLanded = true; // on the ground by any other way: never wait for a landing
     const drive = v => { player.vx = lerp(player.vx, player.facing * v * lungeRoom(player), 1 - Math.exp(-30 * dt)); };
     if (player.state === 'light1' && u > 0.24 && u < 0.50) drive(150);
     else if (player.state === 'light2' && u > 0.24 && u < 0.46) drive(140);
@@ -454,6 +487,8 @@ function updatePlayer(dt) {
   const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
+  if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); } // before the walls, so nobody is pushed into one
+  else { holdAtRival(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
     const deep = inPassage();
@@ -489,9 +524,31 @@ function updatePlayer(dt) {
   }
 
   if (!onLadder) {
+    // Every way of touching the ground goes through here: a dive slam waits for it
+    const finishLanding = (landY) => {
+      const wasJumpHeavy = player.state === 'jump_heavy';
+      player.y = landY; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2; player.airCut = false;
+      if (wasJumpHeavy) {
+        if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
+        player.slamLanded = true; player.vx = player.facing * 90;
+        if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
+        shake = Math.max(shake, 16);
+        if (player.specialTag === 'quake_slam') {
+          player.specialTag = null;
+          shake = 24;
+          AUDIO.playAttack('quake_slam_land');
+          castQuake({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
+          groundSmash(player.x, landY, player.facing, 270, true);
+          castParticles(player.x, landY - 6, '#d4a373', 36, 320);
+        } else groundSmash(player.x + player.facing * 60, landY, player.facing, 180, true);
+      } else if (player.state === 'jump') {
+        player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
+      }
+    };
     // Slope snapping when walking on a slope
     const slopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
     if (slopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && Math.abs(player.y - slopeY) < 28) {
+      if (!player.onGround) finishLanding(slopeY);
       player.y = slopeY;
       player.vy = 0;
       player.onGround = true;
@@ -514,26 +571,6 @@ function updatePlayer(dt) {
     if (!player.onGround || player.vy < 0) {
       const prevY = player.y;
       player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
-      const finishLanding = (landY) => {
-        const wasJumpHeavy = player.state === 'jump_heavy';
-        player.y = landY; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2; player.airCut = false;
-        if (wasJumpHeavy) {
-          if (player.specialTag !== 'quake_slam') AUDIO.playAttack('jump_heavy_land');
-          player.slamLanded = true; player.vx = player.facing * 90;
-          if (player.stateTime < ANIMS.jump_heavy.dur * 0.48) player.stateTime = ANIMS.jump_heavy.dur * 0.48;
-          shake = Math.max(shake, 16);
-          if (player.specialTag === 'quake_slam') {
-            player.specialTag = null;
-            shake = 24;
-            AUDIO.playAttack('quake_slam_land');
-            castQuake({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
-            groundSmash(player.x, landY, player.facing, 270, true);
-            castParticles(player.x, landY - 6, '#d4a373', 36, 320);
-          } else groundSmash(player.x + player.facing * 60, landY, player.facing, 180, true);
-        } else if (player.state === 'jump') {
-          player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
-        }
-      };
       // Slope landing
       const nextSlopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
       if (nextSlopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && prevY <= nextSlopeY + 14 && player.y >= nextSlopeY) {
@@ -634,6 +671,7 @@ function tick(now) {
   if (frozen) { hitstop -= rawDt * timeScale; hitRamp = 0; } else hitRamp = Math.min(1, hitRamp + rawDt * timeScale / 0.07);
   const simScale = frozen ? 0.015 : lerp(0.35, 1, hitRamp), fxDt = rawDt * timeScale * (frozen ? 0.65 : 1), simDt = rawDt * timeScale * simScale;
   syncGameFlow(); if (gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene') updateNarrative(rawDt);
+  AUDIO.setScene(musicScene());
   motionFrame++; updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
   [player, enemy, pvp.remote, dungeonBoss].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
   {
@@ -665,6 +703,7 @@ function tick(now) {
     updateHollow(simDt);
     updateExploration();
     updateRoomEnemies(simDt);
+    spreadBodies(simDt);
     updateBoss(simDt);
     checkCutsceneTriggers();
   } else {

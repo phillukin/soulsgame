@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.55-YELLOW-SWIPE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.60-KNOCKBACK-KEYS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -40,6 +40,11 @@
 - Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
 - A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
 
+## Body Collision
+- `js/collision.js`. Story mode: `holdAtBodies()` stops the player at living enemies (swept, like `holdAtGate()`); `spreadBodies()` lets enemies make room. Rolling passes through everybody; jumping goes over. Bats, corpses, cutscenes and the cave-in chase are exempt; the dragon has his own stop.
+- A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
+- PvP: `holdAtRival()`. Each client moves only its own fighter, softly, with no packets of its own; never move `pvp.remote`. Rolls, the dead, an invisible opponent and a dropped link are exempt. Test changes with two clients and 40 to 300 ms of lag.
+
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
 - `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
@@ -50,14 +55,22 @@
 - The dragon (`js/dragon.js`, boss `kind: 'dragon'`) is a puppet of loose bones, not frames: attacks are pose keys in `WYRM_MOVES`, in art pixels. His art goes through the creature cutter (`CREATURES.dragon`, `cutBy` sets the size per part). Every attack needs a long tell and its own answer (roll, parry, stand under the chin, jump).
 - His sounds are `sfx/sfx_wyrm_*.mp3`, played with `AUDIO.playWyrm(name)` and fetched by `AUDIO.loadWyrm()` at the gate, not at startup. Balance loudness inside the files (iPhones ignore `volume`), start impacts at 0, and call `AUDIO.hushWyrm()` when an attack is broken off.
 
+## Music
+- `Siege_of_the_Iron_Saint.mp3` is for the title, loading, save and character screens and the sandbox (user's rule). Story mode plays "The Falling Cathedral", cut into `sfx/cave_dread.mp3`, `cave_collapse.mp3` and `cave_wonder.mp3`.
+- `musicScene()` (`js/main.js`) decides every frame what plays; `AUDIO.setScene()` does the switching. Dread before the cave-in, collapse during the chase, wonder the instant `introEscaped` turns true. It must start on its drum hit there, never fade in.
+- The dragon's song is "Iron Breath and Bone": `sfx/dragon_portal.mp3` starts the frame the portal is entered (user's rule), its boom timed to the kick 10.2 s in (retime it if `startLedgeFall()` changes); `dragon_wyrm` as he breaks out, `dragon_rage` at half health, `dragon_end` once as he dies, then wonder. Dying brings wonder back at the respawn.
+- Regions without a tunnel keep the wonder loop until they get a song of their own.
+
 ## Guard & Parry
 - Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. Every parry attempt shows an ash swipe from the same sheet, tinted yellow (`drawParrySwipe()`, `SWIPE_TINT`); the big gold burst only when it lands. The user does not want the plain white crescent: it is only a stand-in while the art loads.
 - Block costs live in `BLOCK_COST` (`js/combat-ik.js`); use `spendGuard(heavy)` for anything that can be blocked.
 - Anything that can be parried: test `isParrying(player)`, then call `parryStun(attacker, player)` (the dragon: `stunWyrm()`). The stunned one glows blue (`stunGlow()`) and stays stunned through hits. The parry itself deals no damage: a hit would interrupt the very swing it should turn aside.
 - One light attack per jump (`player.airCut`).
+- A dive slam (`jump_heavy`) holds its pose until `finishLanding()` runs: anything new that puts the player on the ground must go through it, slopes included.
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
+- Esc opens the options and must not end fullscreen (user's rule): `escapeToOptions()`, `lockGameKeys()`. Browser shortcuts are blocked while playing, never in menus or text boxes; F11 and F12 always work.
 - Keep `ctx` swaps inside `renderCharacter()` strictly inside `try/finally`.
 - Reuse `bodyCv`, `castCv`, `rimCv`, and `darkCv` (resize on `resize()`, never per frame).
 - Springs and other physics must stay stable at 20 fps (`rawDt` is capped at 0.05); split long steps as `updateKick()` does.
