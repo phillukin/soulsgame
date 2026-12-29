@@ -414,14 +414,23 @@ function drawWard(ch) {
   }
   ctx.restore();
 }
-// Every parry attempt: a swipe of ash thrown forward with the shield, breaking up into flecks. Silver only: gold means the parry landed.
+// Every parry attempt: a swipe of ash thrown forward with the shield, breaking up into flecks. Tinted yellow (user's choice); the block ward stays silver.
+const SWIPE_TINT = 'rgba(255,180,34,0.80)', swipeArt = {};
+function swipeFrame(col, alpha, size) {
+  const src = spriteParts[`guard_0_${col}`]; if (!src || alpha <= 0.01) return;
+  let a = swipeArt[col];
+  if (!a || a.src !== src) { // tinted once, then reused
+    const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = SWIPE_TINT; x.fillRect(0, 0, c.width, c.height); a = swipeArt[col] = { src, c };
+  }
+  ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(a.c, -size / 2, -size / 2, size, size);
+}
 function drawParrySwipe(ch) {
   const t = ch.stateTime - 0.05, u = t / 0.40; if (ch.state !== 'parry' || u <= 0 || u >= 1 || (ch.buffs && ch.buffs.invisible > 0) || parryBursts.some(b => b.who === ch)) return;
   const out = 1 - Math.pow(1 - u, 3), S = 150 + 75 * out, k = smoothstep(u / 0.14) * smoothstep((1 - u) / 0.62);
   ctx.save(); ctx.translate(ch.x + ch.facing * (34 + 52 * out), ch.y - 116 - 6 * out); ctx.scale(ch.facing, 1); ctx.rotate(0.30 - 0.42 * out); // follows the shield: out and up
-  guardFrame(0, 1, k, S); ctx.globalCompositeOperation = 'lighter'; guardFrame(0, 1, k * 0.9, S);
-  ctx.translate(-16 * (1 - u), 0); guardFrame(0, 1, k * 0.4 * (1 - u), S * 0.86); // trailing edge
-  ctx.translate(26 * u, 0); guardFrame(0, 0, smoothstep(u / 0.3) * smoothstep((1 - u) / 0.4), S * (1 + 0.25 * u));
+  swipeFrame(1, k, S); ctx.globalCompositeOperation = 'lighter'; swipeFrame(1, k * 0.9, S);
+  ctx.translate(-16 * (1 - u), 0); swipeFrame(1, k * 0.4 * (1 - u), S * 0.86); // trailing edge
+  ctx.translate(26 * u, 0); swipeFrame(0, smoothstep(u / 0.3) * smoothstep((1 - u) / 0.4), S * (1 + 0.25 * u));
   ctx.restore();
 }
 function drawParryBursts() {
