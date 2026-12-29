@@ -1,0 +1,692 @@
+'use strict';
+
+// UI-MODALS: inventory, character creation, save slots, options, animation tester, fullscreen and touch controls.
+
+const deathOverlay = document.getElementById('deathOverlay');
+
+function rebuildSliceGrid() {
+  const grid = document.getElementById('sliceGrid');
+  grid.innerHTML = '';
+  const allKeys = Object.keys(spriteParts);
+  document.getElementById('sliceCount').textContent = allKeys.length;
+  const cId = player.gear.chest || 1, aId = player.gear.arms || 1, lId = player.gear.legs || 1;
+  const previewKeys = [
+    player.gear.helmet ? `helmet_${player.gear.helmet}` : `head_${player.gear.head}`,
+    `chest_${cId}`,
+    `arms_${aId}_upper_arm_fg`, `arms_${aId}_forearm_fg`, `arms_${aId}_forearm_block_palm`,
+    `legs_${lId}_hips`, `legs_${lId}_thigh_fg`, `legs_${lId}_shin_fg`, `legs_${lId}_boot_fg`,
+    `legs_${lId}_thigh_bg`, `legs_${lId}_shin_bg`, `legs_${lId}_boot_bg`,
+    'sword', 'shield_s1', 'shield_s2'
+  ].filter(k => spriteParts[k]);
+  previewKeys.forEach(k => {
+    const card = document.createElement('div'); card.className = 'slice-card';
+    const c = document.createElement('canvas'); const src = spriteParts[k];
+    c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+    const lbl = document.createElement('span'); lbl.textContent = k;
+    card.appendChild(c); card.appendChild(lbl); grid.appendChild(card);
+  });
+}
+let inventoryOpen = false;
+let activeInvTab = 'weapons';
+
+const btnInventory = document.getElementById('btnInventory');
+const invModal = document.getElementById('invModal');
+const invEquippedBar = document.getElementById('invEquippedBar');
+const invTabs = document.getElementById('invTabs');
+const invGrid = document.getElementById('invGrid');
+const btnCloseInv = document.getElementById('btnCloseInv');
+
+function getArmorSetMeta(id) {
+  return ARMOR_SETS.find(s => s.id === id) || ARMOR_SETS[0];
+}
+
+function drawThumbnailToCanvas(c, img) {
+  const cx = c.getContext('2d');
+  cx.clearRect(0, 0, c.width, c.height);
+  if (!img) return;
+  const pad = 6;
+  const scale = Math.min((c.width - pad * 2) / Math.max(1, img.width), (c.height - pad * 2) / Math.max(1, img.height));
+  const dw = img.width * scale, dh = img.height * scale;
+  cx.drawImage(img, (c.width - dw) * 0.5, (c.height - dh) * 0.5, dw, dh);
+}
+
+function drawCompositeThumb(c, imgA, imgB) {
+  const cx = c.getContext('2d');
+  cx.clearRect(0, 0, c.width, c.height);
+  if (imgA && imgB) {
+    const half = c.width * 0.5;
+    const drawHalf = (img, ox) => {
+      const s = Math.min((half - 4) / Math.max(1, img.width), (c.height - 10) / Math.max(1, img.height));
+      const dw = img.width * s, dh = img.height * s;
+      cx.drawImage(img, ox + (half - dw) * 0.5, (c.height - dh) * 0.5, dw, dh);
+    };
+    drawHalf(imgA, 0);
+    drawHalf(imgB, half);
+  } else {
+    drawThumbnailToCanvas(c, imgA || imgB);
+  }
+}
+
+function renderInventoryModal() {
+  const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
+  const chestMeta = getArmorSetMeta(player.gear.chest);
+  const armsMeta = getArmorSetMeta(player.gear.arms);
+  const legsMeta = getArmorSetMeta(player.gear.legs);
+  const swordMeta = SWORD_ROSTER.find(s => s.id === player.gear.sword) || SWORD_ROSTER[0];
+  const shieldMeta = player.gear.shield && player.gear.shield !== 'none'
+    ? (SHIELD_ROSTER.find(s => s.id === player.gear.shield) || SHIELD_ROSTER[0])
+    : null;
+
+  invEquippedBar.innerHTML = `
+      <div class="inv-slot-card">
+        <div class="inv-slot-top">
+          <span class="inv-slot-title">Sword (Q Skill)</span>
+        </div>
+        <div class="inv-slot-val">#${swordMeta.id} ${swordMeta.name}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top">
+          <span class="inv-slot-title">Shield (Optional)</span>
+          ${shieldMeta ? '<button class="inv-unequip-btn" id="btnUnequipShield">Unequip</button>' : ''}
+        </div>
+        <div class="inv-slot-val">${shieldMeta ? shieldMeta.name : 'None'}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top">
+          <span class="inv-slot-title">Helmet (Optional)</span>
+          ${helmetMeta ? '<button class="inv-unequip-btn" id="btnUnequipHelmet">Unequip</button>' : ''}
+        </div>
+        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${helmetMeta.name}` : 'None (Showing Head)'}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Chest (Required)</span></div>
+        <div class="inv-slot-val">#${chestMeta.id} ${chestMeta.name}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Arms (Required)</span></div>
+        <div class="inv-slot-val">#${armsMeta.id} ${armsMeta.name}</div>
+      </div>
+      <div class="inv-slot-card">
+        <div class="inv-slot-top"><span class="inv-slot-title">Legs (Required)</span></div>
+        <div class="inv-slot-val">#${legsMeta.id} ${legsMeta.name}</div>
+      </div>
+    `;
+
+  const unequipBtn = document.getElementById('btnUnequipHelmet');
+  if (unequipBtn) {
+    unequipBtn.addEventListener('click', () => {
+      player.gear.helmet = null;
+      renderInventoryModal();
+      rebuildSliceGrid();
+    });
+  }
+  const unequipShieldBtn = document.getElementById('btnUnequipShield');
+  if (unequipShieldBtn) {
+    unequipShieldBtn.addEventListener('click', () => {
+      player.gear.shield = 'none';
+      document.getElementById('btnShield').textContent = 'Shield: None';
+      renderInventoryModal();
+      rebuildSliceGrid();
+    });
+  }
+
+  invTabs.querySelectorAll('.inv-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
+  });
+
+  invGrid.innerHTML = '';
+
+  if (activeInvTab === 'weapons') {
+    const swHeader = document.createElement('div');
+    swHeader.className = 'inv-section-header';
+    swHeader.textContent = 'Swords (16) — Press [Q] in Arena for Unique Attack';
+    invGrid.appendChild(swHeader);
+
+    SWORD_ROSTER.filter(sw => !ownedInventory || ownedInventory.swords.includes(sw.id)).forEach(sw => {
+      const isEquipped = player.gear.sword === sw.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+      const src = spriteParts['sword_' + sw.id] || spriteParts['sword'];
+      drawThumbnailToCanvas(c, src);
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
+      const skill = document.createElement('span'); skill.className = 'inv-item-skill'; skill.textContent = `Q: ${sw.skill}`;
+      btn.appendChild(c); btn.appendChild(name); btn.appendChild(skill);
+      btn.addEventListener('click', () => {
+        if (player.gear.sword !== sw.id) {
+          player.buffs.redLightning = 0;
+          player.buffs.fire = 0;
+        }
+        player.gear.sword = sw.id;
+        renderInventoryModal();
+        rebuildSliceGrid();
+      });
+      invGrid.appendChild(btn);
+    });
+
+    const shHeader = document.createElement('div');
+    shHeader.className = 'inv-section-header';
+    shHeader.textContent = 'Shields (15)';
+    invGrid.appendChild(shHeader);
+
+    const noShBtn = document.createElement('button');
+    noShBtn.type = 'button';
+    noShBtn.className = 'inv-item' + (player.gear.shield === 'none' ? ' equipped' : '');
+    const nc = document.createElement('canvas'); nc.width = 72; nc.height = 72;
+    const nName = document.createElement('span'); nName.className = 'inv-item-name'; nName.textContent = 'No Shield';
+    const nTag = document.createElement('span'); nTag.className = 'inv-item-tag'; nTag.textContent = 'Unequip';
+    noShBtn.appendChild(nc); noShBtn.appendChild(nName); noShBtn.appendChild(nTag);
+    noShBtn.addEventListener('click', () => {
+      player.gear.shield = 'none';
+      document.getElementById('btnShield').textContent = 'Shield: None';
+      renderInventoryModal();
+      rebuildSliceGrid();
+    });
+    invGrid.appendChild(noShBtn);
+
+    SHIELD_ROSTER.filter(sh => !ownedInventory || ownedInventory.shields.includes(sh.id)).forEach(sh => {
+      const isEquipped = player.gear.shield === sh.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
+      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+      const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
+      drawThumbnailToCanvas(c, src);
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
+      const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
+      btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+      btn.addEventListener('click', () => {
+        player.gear.shield = sh.id;
+        document.getElementById('btnShield').textContent = 'Shield: ' + sh.name;
+        renderInventoryModal();
+        rebuildSliceGrid();
+      });
+      invGrid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (activeInvTab === 'helmet') {
+    const noneBtn = document.createElement('button');
+    noneBtn.type = 'button';
+    noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
+    const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+    drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
+    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
+    const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
+    noneBtn.appendChild(c); noneBtn.appendChild(name); noneBtn.appendChild(tag);
+    noneBtn.addEventListener('click', () => {
+      player.gear.helmet = null;
+      renderInventoryModal();
+      rebuildSliceGrid();
+    });
+    invGrid.appendChild(noneBtn);
+  }
+
+  ARMOR_SETS.filter(set => {
+    if (!ownedInventory) return true;
+    const key = activeInvTab === 'chest' ? 'chests' : (activeInvTab === 'helmet' ? 'helmets' : activeInvTab);
+    return (ownedInventory[key] || []).includes(set.id);
+  }).forEach(set => {
+    const isEquipped = player.gear[activeInvTab] === set.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
+    const c = document.createElement('canvas'); c.width = 72; c.height = 72;
+
+    if (activeInvTab === 'helmet') {
+      drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
+    } else if (activeInvTab === 'chest') {
+      drawThumbnailToCanvas(c, spriteParts['chest_' + set.id]);
+    } else if (activeInvTab === 'arms') {
+      drawCompositeThumb(c, spriteParts[`arms_${set.id}_upper_arm_fg`], spriteParts[`arms_${set.id}_forearm_fg`]);
+    } else if (activeInvTab === 'legs') {
+      drawCompositeThumb(c, spriteParts[`legs_${set.id}_hips`], spriteParts[`legs_${set.id}_shin_fg`]);
+    }
+
+    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
+    const tag = document.createElement('span'); tag.className = `inv-item-tag ${set.weight}`; tag.textContent = set.weight;
+    btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+
+    btn.addEventListener('click', () => {
+      if (activeInvTab === 'helmet') {
+        player.gear.helmet = (player.gear.helmet === set.id) ? null : set.id;
+      } else {
+        player.gear[activeInvTab] = set.id;
+      }
+      renderInventoryModal();
+      rebuildSliceGrid();
+    });
+    invGrid.appendChild(btn);
+  });
+}
+
+function setInventoryOpen(open) {
+  inventoryOpen = open;
+  invModal.classList.toggle('hidden', !open);
+  btnInventory.classList.toggle('active', open);
+  if (open) {
+    for (const k in keys) keys[k] = false;
+    renderInventoryModal();
+  }
+}
+
+btnInventory.addEventListener('click', () => setInventoryOpen(!inventoryOpen));
+btnCloseInv.addEventListener('click', () => setInventoryOpen(false));
+invTabs.addEventListener('click', e => {
+  const tab = e.target.closest('.inv-tab');
+  if (!tab) return;
+  activeInvTab = tab.dataset.tab;
+  renderInventoryModal();
+});
+
+const INSPECT_LIST = [
+  ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'],
+  ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
+  ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ['roll', 'Dodge Roll'],
+  ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
+];
+const animButtonsEl = document.getElementById('animButtons');
+INSPECT_LIST.forEach(([id, label]) => {
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.dataset.anim = id;
+  b.addEventListener('click', () => { inspectAnim = id; inspectTime = 0; inspectPaused = false; deathOverlay.classList.remove('show'); document.getElementById('btnPlayPause').textContent = 'Pause'; updateAnimBtnHighlights(); });
+  animButtonsEl.appendChild(b);
+});
+const updateAnimBtnHighlights = () => animButtonsEl.querySelectorAll('.btn').forEach(b => b.classList.toggle('active', b.dataset.anim === inspectAnim));
+document.getElementById('btnFreePlay').addEventListener('click', () => { inspectAnim = null; inspectPaused = false; updateAnimBtnHighlights(); });
+document.getElementById('btnPlayPause').addEventListener('click', e => { inspectPaused = !inspectPaused; e.target.textContent = inspectPaused ? 'Resume' : 'Pause'; });
+document.getElementById('btnStepFwd').addEventListener('click', () => { if (!inspectAnim) inspectAnim = 'death'; inspectPaused = true; inspectTime += 1 / 60; updateAnimBtnHighlights(); });
+document.getElementById('btnStepBack').addEventListener('click', () => { if (!inspectAnim) inspectAnim = 'death'; inspectPaused = true; inspectTime = Math.max(0, inspectTime - 1 / 60); updateAnimBtnHighlights(); });
+
+function syncHeadButtonLabel() {
+  const entry = HEAD_ROSTER.find(h => h.id === player.gear.head) || HEAD_ROSTER[0];
+  document.getElementById('btnHead').textContent = 'Head: ' + entry.label;
+  document.getElementById('charCreateSelected').textContent = 'Selected: ' + entry.label;
+}
+function renderCharacterCreationGrid() {
+  const grid = document.getElementById('charHeadGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  HEAD_ROSTER.forEach(h => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'head-option' + (player.gear.head === h.id ? ' selected' : '');
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const src = spriteParts['head_' + h.id];
+    if (src) {
+      const cx = c.getContext('2d');
+      const scale = Math.min(60 / Math.max(1, src.width), 60 / Math.max(1, src.height));
+      const dw = src.width * scale, dh = src.height * scale;
+      cx.drawImage(src, (64 - dw) * 0.5, (64 - dh) * 0.5, dw, dh);
+    }
+    const lbl = document.createElement('span');
+    lbl.textContent = h.label;
+    btn.appendChild(c); btn.appendChild(lbl);
+    btn.addEventListener('click', () => {
+      player.gear.head = h.id;
+      syncHeadButtonLabel();
+      renderCharacterCreationGrid();
+    });
+    grid.appendChild(btn);
+  });
+}
+document.getElementById('btnHead').addEventListener('click', () => {
+  const idx = HEAD_ROSTER.findIndex(h => h.id === player.gear.head);
+  const next = HEAD_ROSTER[(idx + 1) % HEAD_ROSTER.length];
+  player.gear.head = next.id;
+  syncHeadButtonLabel();
+});
+
+document.getElementById('btnMenuCreate').addEventListener('click', () => {
+  AUDIO.unlock();
+  if (!isFullscreenActive()) toggleFullscreen();
+  mainMenuEl.classList.add('hidden');
+  renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden');
+});
+document.getElementById('btnMusic').addEventListener('click', e => {
+  const on = AUDIO.setMusic(!AUDIO.isMusicOn());
+  e.target.textContent = 'Music: ' + (on ? 'ON' : 'OFF');
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btnSfx').addEventListener('click', e => {
+  const on = AUDIO.setSfx(!AUDIO.isSfxOn());
+  e.target.textContent = 'SFX: ' + (on ? 'ON' : 'OFF');
+  e.target.classList.toggle('active', on);
+});
+document.getElementById('btnConfirmCreate').addEventListener('click', () => {
+  document.getElementById('charCreateModal').classList.add('hidden');
+  if (pendingNewSaveSlot !== null) {
+    const saves = loadAllSaves();
+    const created = createSaveObject(player.gear.head);
+    saves[pendingNewSaveSlot] = created;
+    persistAllSaves(saves);
+    gameMode = 'story';
+    activeSaveSlot = pendingNewSaveSlot;
+    pendingNewSaveSlot = null;
+    ownedInventory = created.owned;
+    player.gear = { ...created.gear };
+    collectedLootIds.clear();
+    bossDefeated = false; restoreFlags(created.flags);
+    checkpointRoom = 'cave_mouth';
+    checkpointX = CAVE_START.x; checkpointY = CAVE_START.y; introEscaped = false;
+    player.hp = player.maxHp; player.flasks = 5;
+    enterDungeonRoom('cave_mouth', CAVE_START.x, true, CAVE_START.y);
+  }
+});
+document.getElementById('btnNewCharacter').addEventListener('click', () => {
+  setInventoryOpen(false);
+  renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden');
+});
+
+document.getElementById('btnShield').addEventListener('click', e => { const o = [...SHIELD_ROSTER.map(s => s.id), 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; const sh = SHIELD_ROSTER.find(s => s.id === player.gear.shield); e.target.textContent = 'Shield: ' + (sh ? sh.name : 'None'); });
+document.getElementById('btnWeight').addEventListener('click', e => { const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
+const speeds = [1.0, 0.5, 0.25, 0.1];
+document.getElementById('btnSpeed').addEventListener('click', e => { timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length]; e.target.textContent = `Speed: ${timeScale}x`; });
+document.getElementById('btnDebug').addEventListener('click', e => { debugMode = !debugMode; e.target.classList.toggle('active', debugMode); });
+// Options Modal + Tabs + Network HUD Toggle + Network Console
+const optionsModal = document.getElementById('optionsModal');
+const btnOptions = document.getElementById('btnOptions');
+const btnCloseOptions = document.getElementById('btnCloseOptions');
+
+function setOptionsOpen(open) {
+  optionsModal.classList.toggle('hidden', !open);
+  btnOptions.classList.toggle('active', open);
+  if (open) for (const k in keys) keys[k] = false;
+}
+btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
+btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
+document.getElementById('optionsTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.options-tab');
+  if (!tab) return;
+  const target = tab.dataset.opt;
+  document.querySelectorAll('.options-tab').forEach(t => t.classList.toggle('active', t === tab));
+  document.getElementById('optPaneGeneral').classList.toggle('active', target === 'general');
+  document.getElementById('optPaneNetwork').classList.toggle('active', target === 'network');
+  document.getElementById('optPaneInspector').classList.toggle('active', target === 'inspector');
+});
+
+const saveSelectModal = document.getElementById('saveSelectModal');
+function renderSaveSlots() {
+  const list = document.getElementById('saveSlotList');
+  const saves = loadAllSaves();
+  list.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = saves[i];
+    const row = document.createElement('div');
+    row.className = 'save-slot';
+    row.innerHTML = s
+      ? `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: ${s.head}</div><span>${(DUNGEON_ROOMS[s.roomId]?.name || s.roomId)} • Saved ${s.updatedAt}</span></div>
+           <div style="display:flex;gap:6px;"><button class="btn pvp-find" data-act="load" data-i="${i}">Continue</button><button class="btn pvp-cancel" data-act="del" data-i="${i}">Delete</button></div>`
+      : `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: Empty</div><span>New Journey (Starter sword, chest 1, arms 1, legs 1, shield s1, no helmet)</span></div>
+           <button class="btn pvp-find" data-act="new" data-i="${i}">New Game</button>`;
+    list.appendChild(row);
+  }
+}
+document.getElementById('btnMenuStartGame').addEventListener('click', () => {
+  AUDIO.unlock();
+  mainMenuEl.classList.add('hidden');
+  renderSaveSlots();
+  saveSelectModal.classList.remove('hidden');
+});
+document.getElementById('btnMenuSandbox').addEventListener('click', () => {
+  AUDIO.unlock();
+  cancelNarrative(); restoreFlags(null);
+  gameMode = 'sandbox';
+  ownedInventory = null;
+  activeSaveSlot = null;
+  document.getElementById('bossBarWrap').classList.remove('show');
+  mainMenuEl.classList.add('hidden');
+});
+document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
+  cancelNarrative();
+  setOptionsOpen(false);
+  mainMenuEl.classList.remove('hidden');
+});
+document.getElementById('btnCloseSaves').addEventListener('click', () => {
+  saveSelectModal.classList.add('hidden');
+  mainMenuEl.classList.remove('hidden');
+});
+document.getElementById('saveSlotList').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const i = parseInt(btn.dataset.i, 10);
+  const act = btn.dataset.act;
+  const saves = loadAllSaves();
+  if (act === 'del') { saves[i] = null; persistAllSaves(saves); renderSaveSlots(); return; }
+  if (act === 'new') {
+    pendingNewSaveSlot = i;
+    saveSelectModal.classList.add('hidden');
+    renderCharacterCreationGrid();
+    document.getElementById('charCreateModal').classList.remove('hidden');
+  } else if (act === 'load' && saves[i]) {
+    const s = saves[i];
+    gameMode = 'story';
+    activeSaveSlot = i;
+    ownedInventory = s.owned || makeStarterInventory();
+    player.gear = { ...s.gear };
+    collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
+    bossDefeated = Boolean(s.bossDefeated); restoreFlags(s.flags); // older saves have none
+    checkpointRoom = s.checkpointRoom || 'cave_mouth';
+    // saves from earlier versions of the level: same spot, moved along with it
+    const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
+    checkpointX = migrateSaveX(s.checkpointX || 380, v); checkpointY = s.checkpointY || 820;
+    player.hp = player.maxHp; player.flasks = 5;
+    saveSelectModal.classList.add('hidden');
+    enterDungeonRoom(s.roomId || 'cave_mouth', checkpointX, true, checkpointY);
+  }
+});
+document.getElementById('btnExportSave').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(loadAllSaves(), null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'ashen_duel_saves.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+const importSaveInput = document.getElementById('importSaveInput');
+document.getElementById('btnImportSave').addEventListener('click', () => importSaveInput.click());
+importSaveInput.addEventListener('change', e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      if (Array.isArray(parsed)) { persistAllSaves(parsed.slice(0, 3)); renderSaveSlots(); showWorldToast('Save Data Imported'); }
+    } catch (_) {}
+  };
+  r.readAsText(f);
+});
+// =========================================================================
+// 6. FULLSCREEN (DESKTOP & MOBILE) + GUARDED MOBILE TOUCH CONTROLS
+// =========================================================================
+const btnFullscreen = document.getElementById('btnFullscreen');
+const isFullscreenActive = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+function syncFullscreenButton() {
+  if (!btnFullscreen) return;
+  const active = isFullscreenActive();
+  btnFullscreen.textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
+  btnFullscreen.classList.toggle('active', active);
+}
+
+const isIosSafari = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+const isStandaloneDisplay = () =>
+  Boolean(window.navigator.standalone) ||
+  (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+function updateMobileFsNote(msg = '') {
+  const el = document.getElementById('mobileFsNote');
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    return;
+  }
+  if (isIosSafari() && !isStandaloneDisplay()) {
+    el.textContent = 'iOS Safari only allows native fullscreen on <video> elements (webkitEnterFullscreen), not arbitrary <div>/<canvas> games. Use Share -> Add to Home Screen for true fullscreen; portrait auto-rotates horizontally.';
+  } else if (isStandaloneDisplay()) {
+    el.textContent = 'Standalone Home Screen mode active.';
+  } else {
+    el.textContent = '';
+  }
+}
+
+function applyLandscapeRotationFallback() {
+  const isMobile = document.body.classList.contains('mobile-mode');
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const lockedByOs = screen.orientation && typeof screen.orientation.type === 'string' &&
+    screen.orientation.type.startsWith('landscape');
+  const shouldRotate = isMobile && isPortrait && !lockedByOs;
+  document.body.classList.toggle('force-landscape-rotate', shouldRotate);
+}
+
+async function toggleFullscreen() {
+  try {
+    if (!isFullscreenActive()) {
+      const el = document.documentElement;
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
+      } else {
+        throw new Error('Fullscreen API unavailable');
+      }
+      if (document.body.classList.contains('mobile-mode') && screen.orientation && screen.orientation.lock) {
+        try {
+          await screen.orientation.lock('landscape');
+          logNet('Orientation locked to landscape.');
+        } catch (err) {
+          logNet('Orientation lock skipped: ' + (err && err.message ? err.message : err));
+        }
+      }
+    } else {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+    }
+  } catch (err) {
+    const reason = err && err.message ? err.message : String(err);
+    logNet('Fullscreen blocked: ' + reason);
+    if (isIosSafari() && !isStandaloneDisplay()) {
+      updateMobileFsNote('iOS Safari does not support Fullscreen API. Tap Share -> Add to Home Screen for true fullscreen.');
+    }
+  }
+  applyLandscapeRotationFallback();
+  resize();
+  syncFullscreenButton();
+}
+
+const btnMobileFullscreen = document.getElementById('btnMobileFullscreen');
+const syncAllFullscreenButtons = () => {
+  syncFullscreenButton();
+  if (btnMobileFullscreen) {
+    const active = isFullscreenActive();
+    btnMobileFullscreen.textContent = active ? 'Exit' : 'Full';
+    btnMobileFullscreen.classList.toggle('active', active);
+  }
+};
+if (btnFullscreen) btnFullscreen.addEventListener('click', () => { AUDIO.unlock(); toggleFullscreen().then(syncAllFullscreenButtons); });
+if (btnMobileFullscreen) btnMobileFullscreen.addEventListener('click', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  AUDIO.unlock();
+  toggleFullscreen().then(syncAllFullscreenButtons);
+});
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 320) {
+    e.preventDefault();
+  }
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('fullscreenchange', () => { syncFullscreenButton(); resize(); });
+document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButton(); resize(); });
+
+function isMobileDevice() {
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  return Boolean(mobileUA || (coarse && hasTouch));
+}
+
+function applyMobileMode() {
+  const mobile = isMobileDevice();
+  document.body.classList.toggle('mobile-mode', mobile);
+  applyLandscapeRotationFallback();
+  updateMobileFsNote();
+}
+applyMobileMode();
+
+function bindHoldButton(id, onDown, onUp) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const start = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    AUDIO.unlock();
+    if (isModalBlockingInput()) return;
+    el.classList.add('active');
+    onDown();
+  };
+  const end = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.remove('active');
+    if (onUp) onUp();
+  };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+
+function bindTapButton(id, onTap) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    AUDIO.unlock();
+    el.classList.add('active');
+    onTap();
+  });
+  const clear = () => el.classList.remove('active');
+  el.addEventListener('pointerup', clear);
+  el.addEventListener('pointercancel', clear);
+  el.addEventListener('pointerleave', clear);
+}
+
+bindHoldButton('mBtnLeft',   () => { keys['KeyA'] = true; }, () => { keys['KeyA'] = false; });
+bindHoldButton('mBtnRight',  () => { keys['KeyD'] = true; }, () => { keys['KeyD'] = false; });
+bindHoldButton('mBtnSprint', () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
+bindHoldButton('mBtnCrouch', () => { keys['KeyS'] = true; }, () => { keys['KeyS'] = false; });
+bindHoldButton('mBtnBlock',  () => { keys['KeyF'] = true; }, () => { keys['KeyF'] = false; });
+
+bindTapButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerLightAttack(); });
+bindTapButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeavyAttack(); });
+bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerRoll(); });
+bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
+bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
+bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
+bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerInteract(); });
+bindTapButton('mBtnJump',  () => {
+  if (isModalBlockingInput() || player.state === 'death') return;
+  if (player.onGround && isCrouchingInput() && gameMode === 'story') {
+    player.dropThroughTimer = 0.24; player.onGround = false; player.y += 8; player.vy = 80; player.state = 'jump'; return;
+  }
+  if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
+    player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
+  } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'death', 'jump_heavy'].includes(player.state)) {
+    player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
+    castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
+  }
+});
+
+let autoFsAttempted = false;
+const tryAutoFullscreenOnce = () => {
+  if (autoFsAttempted) return;
+  autoFsAttempted = true;
+  if (!isFullscreenActive()) toggleFullscreen();
+};
