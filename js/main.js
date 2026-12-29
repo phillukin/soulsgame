@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.36-FASTLOAD';
+const BUILD_VERSION = 'v3.37-PRECUT';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -743,4 +743,4 @@ window.addEventListener('orientationchange', () => { setTimeout(() => { applyMob
 setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
 syncDummyUi();
 loadDialogueData();
-resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
+resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); loadGameArt(); requestAnimationFrame(tick);

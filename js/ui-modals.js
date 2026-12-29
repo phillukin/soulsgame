@@ -67,6 +67,7 @@ function drawCompositeThumb(c, imgA, imgB) {
   }
 }
 
+const thumbOf = key => spriteParts[key] || thumbParts[key];
 function renderInventoryModal() {
   const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
   const chestMeta = getArmorSetMeta(player.gear.chest);
@@ -148,7 +149,7 @@ function renderInventoryModal() {
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
       const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = spriteParts['sword_' + sw.id] || spriteParts['sword'];
+      const src = thumbOf('sword_' + (sw.id || 1));
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
       const skill = document.createElement('span'); skill.className = 'inv-item-skill'; skill.textContent = `Q: ${sw.skill}`;
@@ -191,7 +192,7 @@ function renderInventoryModal() {
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
       const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
+      const src = thumbOf('shield_' + sh.id);
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
@@ -212,7 +213,7 @@ function renderInventoryModal() {
     noneBtn.type = 'button';
     noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
     const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-    drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
+    drawThumbnailToCanvas(c, thumbOf('head_' + player.gear.head));
     const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
     const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
     noneBtn.appendChild(c); noneBtn.appendChild(name); noneBtn.appendChild(tag);
@@ -236,13 +237,13 @@ function renderInventoryModal() {
     const c = document.createElement('canvas'); c.width = 72; c.height = 72;
 
     if (activeInvTab === 'helmet') {
-      drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
+      drawThumbnailToCanvas(c, thumbOf('helmet_' + set.id));
     } else if (activeInvTab === 'chest') {
-      drawThumbnailToCanvas(c, spriteParts['chest_' + set.id]);
+      drawThumbnailToCanvas(c, thumbOf('chest_' + set.id));
     } else if (activeInvTab === 'arms') {
-      drawCompositeThumb(c, spriteParts[`arms_${set.id}_upper_arm_fg`], spriteParts[`arms_${set.id}_forearm_fg`]);
+      drawCompositeThumb(c, thumbOf(`arms_${set.id}_upper_arm_fg`), thumbOf(`arms_${set.id}_forearm_fg`));
     } else if (activeInvTab === 'legs') {
-      drawCompositeThumb(c, spriteParts[`legs_${set.id}_hips`], spriteParts[`legs_${set.id}_shin_fg`]);
+      drawCompositeThumb(c, thumbOf(`legs_${set.id}_hips`), thumbOf(`legs_${set.id}_shin_fg`));
     }
 
     const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
@@ -315,7 +316,7 @@ function renderCharacterCreationGrid() {
     btn.className = 'head-option' + (player.gear.head === h.id ? ' selected' : '');
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
-    const src = spriteParts['head_' + h.id];
+    const src = thumbOf('head_' + h.id);
     if (src) {
       const cx = c.getContext('2d');
       const scale = Math.min(60 / Math.max(1, src.width), 60 / Math.max(1, src.height));
@@ -359,7 +360,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
 });
 document.getElementById('btnConfirmCreate').addEventListener('click', () => {
   document.getElementById('charCreateModal').classList.add('hidden');
-  if (pendingNewSaveSlot !== null) {
+  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], ['caveBg'], () => {
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);
     saves[pendingNewSaveSlot] = created;
@@ -375,7 +376,7 @@ document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     checkpointX = CAVE_START.x; checkpointY = CAVE_START.y; introEscaped = false;
     player.hp = player.maxHp; player.flasks = 5;
     enterDungeonRoom('cave_mouth', CAVE_START.x, true, CAVE_START.y);
-  }
+  });
 });
 document.getElementById('btnNewCharacter').addEventListener('click', () => {
   setInventoryOpen(false);
@@ -435,12 +436,14 @@ document.getElementById('btnMenuStartGame').addEventListener('click', () => {
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
   AUDIO.unlock();
+  whenArtReady([...vfxPacks(), ...gearPacks(player.gear)], [], () => {
   cancelNarrative(); restoreFlags(null);
   gameMode = 'sandbox';
   ownedInventory = null;
   activeSaveSlot = null;
   document.getElementById('bossBarWrap').classList.remove('show');
   mainMenuEl.classList.add('hidden');
+  });
 });
 document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
   cancelNarrative();
@@ -465,6 +468,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     document.getElementById('charCreateModal').classList.remove('hidden');
   } else if (act === 'load' && saves[i]) {
     const s = saves[i];
+    whenArtReady([...regionPacks(), ...gearPacks(s.gear)], ['caveBg'], () => {
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
@@ -478,6 +482,8 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     player.hp = player.maxHp; player.flasks = 5;
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(s.roomId || 'cave_mouth', checkpointX, true, checkpointY);
+    requestPacks(ownedPacks(ownedInventory)); // the rest of the bag, in the background
+    });
   }
 });
 document.getElementById('btnExportSave').addEventListener('click', () => {

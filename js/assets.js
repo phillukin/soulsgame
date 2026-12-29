@@ -228,7 +228,7 @@ function loadArenaLayers(onItemSettled, fresh = false) {
     im.src = assetUrl(def.file, fresh);
   });
 }
-let bgTolerance = 42;
+let bgTolerance = 42, sheetsAsked = false;
 let uiRefreshTimer = null;
 
 const statusBanner = document.getElementById('statusBanner');
@@ -776,6 +776,7 @@ function scheduleUiRefresh() {
   if (uiRefreshTimer) clearTimeout(uiRefreshTimer);
   uiRefreshTimer = setTimeout(() => {
     uiRefreshTimer = null;
+    if (artPacks) spriteStatusLabel.textContent = `Loaded ${Object.values(packState).filter(v => v === 'ready').length}/${Object.keys(artPacks).length} packs`;
     rebuildSliceGrid();
     renderCharacterCreationGrid();
     if (inventoryOpen) renderInventoryModal();
@@ -797,6 +798,7 @@ function processSheet(sheetKey, img) {
   scheduleUiRefresh();
 }
 
+// Slices the original sheets. Only used by tools/cut-sprites.py, the inspector, and when the ready-cut packs cannot be read.
 function autoLoadAll(fresh = false) {
   const missing = [];
   const sheetEntries = Object.entries(SHEET_FILES);
@@ -870,10 +872,11 @@ document.getElementById('fileInput').addEventListener('change', e => {
 });
 document.getElementById('pickSpriteBtn').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('uploadAltBtn').addEventListener('click', () => document.getElementById('fileInput').click());
-document.getElementById('reloadBtn').addEventListener('click', () => autoLoadAll(true));
+document.getElementById('reloadBtn').addEventListener('click', reloadGameArt);
 document.getElementById('bgTolSlider').addEventListener('input', e => {
   bgTolerance = parseInt(e.target.value, 10);
   document.getElementById('bgTolVal').textContent = bgTolerance;
+  if (!Object.keys(sourceSheetImgs).length) { if (!sheetsAsked) { sheetsAsked = true; autoLoadAll(); } return; } // the full sheets are only needed for re-cutting
   Object.entries(sourceSheetImgs).forEach(([k, im]) => processSheet(k, im));
 });
 window.addEventListener('dragover', e => e.preventDefault());
@@ -1234,4 +1237,158 @@ function fogSprite(i) {
     fogArt.push(c);
   }
   return fogArt[i % 3];
+}
+
+// =========================================================================
+// ART PACKS: small ready-cut files made from the sheets above by tools/cut-sprites.py.
+//   1. `basePacks()` and the arena load first, then the menu appears.
+//   2. The cave and skill effects follow quietly while the player is on the menu.
+//   3. `whenArtReady(packs, go)` holds New Game / Continue / Sandbox only if something is still missing.
+//   4. Any gear drawn for the first time (inventory, PvP opponent, NPC) is fetched by `wantGear()`.
+// If the pack list cannot be read (game opened straight from disk) the original sheets are sliced instead.
+// =========================================================================
+let artPacks = null, artFresh = false;     // name -> { file, hash, bytes, parts: [[x, y, w, h, ...names]] }
+const packState = {}, thumbParts = {};     // packState: undefined | 'queued' | 'loading' | 'ready' | 'failed'
+const packQueue = [], artWaiters = new Set();
+let packsActive = 0;
+const isPack = name => Boolean(artPacks) && Object.prototype.hasOwnProperty.call(artPacks, name);
+const packSettled = name => packState[name] === 'ready';
+
+function fetchImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img)); // decoded off the main thread, so no hitch in play
+    img.onerror = () => reject(new Error(url));
+    img.src = url;
+  });
+}
+async function fetchImageRetry(url) {
+  for (let i = 0; ; i++) {
+    try { return await fetchImage(url); }
+    catch (err) { if (i >= 2) throw err; await new Promise(r => setTimeout(r, 500 * (i + 1) * (i + 1))); }
+  }
+}
+function unpackArt(name, img) {
+  const thumbs = name === 'thumbs', cave = name.startsWith('cave_');
+  artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+    names.forEach(n => {
+      if (thumbs) { thumbParts[n] = c; return; }
+      if (cave) { caveParts[n] = c; return; }
+      spriteParts[n] = c;
+      const fx = /^vfx_q(\d+)_(\d+)$/.exec(n);
+      if (fx) (vfxFrames[fx[1]] = vfxFrames[fx[1]] || [])[Number(fx[2])] = c;
+    });
+  });
+}
+function pumpPacks() {
+  while (packsActive < 6 && packQueue.length) {
+    const name = packQueue.shift(), p = artPacks[name];
+    packsActive++; packState[name] = 'loading';
+    fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
+      .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
+      .then(() => { packsActive--; if (name !== 'thumbs') scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
+  }
+}
+// `urgent` jumps the queue. Failed packs are tried again only when `retry` is set, so drawing never hammers a dead link.
+function requestPacks(names, urgent = false, retry = false) {
+  names.forEach(name => {
+    if (!isPack(name)) return;
+    const st = packState[name];
+    if (st === 'queued') { if (urgent) { packQueue.splice(packQueue.indexOf(name), 1); packQueue.unshift(name); } return; }
+    if (st && !(st === 'failed' && retry)) return;
+    packState[name] = 'queued';
+    if (urgent) packQueue.unshift(name); else packQueue.push(name);
+  });
+  pumpPacks();
+}
+
+const gearPacks = g => !g ? [] : [
+  'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
+  'sword_' + (g.sword || 1), 'shield_' + g.shield // sword 0 is the same art as sword 1
+].filter(isPack);
+// Called for every figure drawn, so it only does work when the gear object holds something new
+function wantGear(g) {
+  if (!artPacks || !g) return;
+  const missing = n => isPack(n) && !packState[n];
+  if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
+    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
+}
+const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
+// Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
+const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+function regionPacks() { // everything that can appear in the caves
+  const w = UNIFIED_WORLD, b = w.boss, item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
+  return [
+    ...Object.keys(artPacks || {}).filter(n => n.startsWith('cave_')), ...vfxPacks(),
+    ...(w.enemies || []).flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)),
+    ...(b ? gearPacks({ head: 'orc', helmet: 25, chest: b.chest, arms: b.arms, legs: b.legs, sword: b.sword }) : []),
+    ...NPC_DEFS.flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
+    ...(w.loot || []).map(l => item[l.slot] + l.itemId)
+  ];
+}
+const ownedPacks = o => !o ? [] : [
+  ...(o.swords || []).map(i => 'sword_' + (i || 1)), ...(o.shields || []).map(i => 'shield_' + i), ...(o.helmets || []).map(i => 'helmet_' + i),
+  ...(o.chests || []).map(i => 'chest_' + i), ...(o.arms || []).map(i => 'arms_' + i), ...(o.legs || []).map(i => 'legs_' + i)
+];
+
+// Big single pictures that are not cut up
+const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg' }, layerJobs = {};
+function loadLayer(key) {
+  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
+}
+
+function setLoadingBar(pct, text) {
+  if (loadingBarFillEl) loadingBarFillEl.style.width = pct + '%';
+  if (loadingMetaEl) loadingMetaEl.textContent = text;
+}
+let artHold = false; // one wait at a time: a double tap must not start the game twice
+// Run `go` once every pack and layer is in. Shows the loading screen only if there is something to wait for.
+function whenArtReady(names, layers, go) {
+  if (!artPacks) { go(); return; }
+  if (artHold) return;
+  const need = [...new Set(names)].filter(isPack), size = n => artPacks[n].bytes;
+  const settle = () => { if (need.some(n => n.startsWith('cave_'))) arenaLayers.caveReady = true; go(); };
+  const done = () => need.every(packSettled) && layers.every(k => arenaLayers[k + 'Ready']);
+  if (done()) { settle(); return; }
+  artHold = true;
+  const ask = retry => { requestPacks([...need].reverse(), true, retry); layers.forEach(loadLayer); };
+  loadingScreenEl.classList.remove('hidden', 'fade-out'); setLoadingBar(0, 'Loading... 0%');
+  const total = need.reduce((s, n) => s + size(n), 0) + layers.length * 2e6;
+  const check = () => {
+    const got = need.reduce((s, n) => s + (packSettled(n) ? size(n) : 0), 0) + layers.filter(k => arenaLayers[k + 'Ready']).length * 2e6;
+    const pct = Math.min(100, Math.round(got / Math.max(1, total) * 100)), left = need.filter(n => !packSettled(n));
+    if (done()) {
+      artWaiters.delete(check); setLoadingBar(100, 'Ready — 100%'); artHold = false; settle();
+      // let the first frame paint behind the screen before lifting it
+      requestAnimationFrame(() => requestAnimationFrame(() => { loadingScreenEl.classList.add('fade-out'); setTimeout(() => { if (!artHold) loadingScreenEl.classList.add('hidden'); }, 450); }));
+    } else if (left.every(n => packState[n] === 'failed') && layers.every(k => arenaLayers[k + 'Ready'] || !layerJobs[k])) {
+      setLoadingBar(pct, 'Connection problem — tap here to try again');
+      loadingScreenEl.addEventListener('click', () => { setLoadingBar(pct, `Loading... ${pct}%`); ask(true); }, { once: true });
+    } else setLoadingBar(pct, `Loading... ${pct}%`);
+  };
+  artWaiters.add(check); ask(true); check();
+}
+
+async function loadGameArt(fresh = false) {
+  if (location.protocol !== 'file:') {
+    try {
+      const res = await fetch('data/sprite-packs.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      artPacks = await res.json();
+    } catch (err) { console.warn('data/sprite-packs.json not loaded, slicing the full sheets:', err.message); }
+  }
+  if (!artPacks) { autoLoadAll(fresh); return; }
+  artFresh = fresh;
+  whenArtReady(basePacks(), ['bg', 'fg'], () => {
+    initialLoadDone = true; mainMenuEl.classList.remove('hidden'); renderCharacterCreationGrid();
+    requestPacks(regionPacks()); loadLayer('caveBg');
+  });
+}
+// Inspector "Reload": fetch again whatever is loaded now
+function reloadGameArt() {
+  if (!artPacks) { autoLoadAll(true); return; }
+  artFresh = true; const names = Object.keys(packState).filter(n => packState[n] === 'ready' || packState[n] === 'failed');
+  names.forEach(n => { delete packState[n]; }); requestPacks(names);
 }

@@ -16,11 +16,11 @@
 ## File Map & Load Order
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
-3. `data/dialogue.json`
+3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.36-FASTLOAD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.37-PRECUT`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - P2P packet shapes and PeerJS reconnect/heartbeat behavior
 
@@ -32,7 +32,9 @@
 
 ## Cave & Art Rules
 - Game art ships as lossless WebP at the same pixel size. Convert new PNG sheets (`head.png` -> `head.webp`) and commit only the WebP. `#dungeon-design-rules` still says `2-1.png` etc.; those are now `2-1.webp`.
-- Load art through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
+- The game does NOT load the big sheets. It loads small ready-cut packs from `character/parts/`, `background/parts/`, `effects/parts/`, listed in `data/sprite-packs.json`. After changing any sheet run `python3 tools/cut-sprites.py` and commit the results; never edit `parts/` by hand. The sheets stay as originals and as the fallback.
+- Gate entry to gameplay with `whenArtReady(packs, layers, go)`. Gear art loads itself through `wantGear()`. A new enemy, boss or loot item must be covered by `regionPacks()`.
+- Load single pictures through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
 
 ## Working Style

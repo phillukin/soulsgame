@@ -1020,6 +1020,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 }
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
+  wantGear(ch.gear); // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
   const legsSet = ch.gear.legs || 1;
