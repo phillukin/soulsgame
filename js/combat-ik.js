@@ -323,12 +323,27 @@ const ANIMS = {
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
     ]
   },
+  // Shield (back hand) wound in against the chest, then punched out and up with a step; the sword stays where it is held at rest
   parry: {
     dur: 0.44,
     frames: [
       { t: 0.00, ...IDLE_KF },
-      { t: 0.18, ease: easeOutCubic, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.16, fgHandX: 16, fgHandY: -104, swordAng: -0.42, bgHandX: 34, bgHandY: -116, shieldAng: -0.26, shieldScaleX: 0.70 },
-      { t: 0.40, ease: easeInCubic,  ...IDLE_KF, hipX: 10, hipY: -100, torsoLean: 0.02, fgHandX: 8, fgHandY: -104, swordAng: -0.32, bgHandX: 68, bgHandY: -144, shieldAng: 0.48, shieldScaleX: 0.96, hitbox: true },
+      { t: 0.14, ease: easeOutCubic, ...IDLE_KF, hipX: -15, hipY: -87, torsoLean: 0.02, headPitch: -0.02, fgFootX: -42, bgFootX: 28, fgHandX: -4, fgHandY: -86, bgHandX: 36, bgHandY: -104, shieldAng: -0.34, shieldScaleX: 0.70 },
+      { t: 0.34, ease: easeInCubic,  ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20, fgFootX: -46, fgFootAng: 0.12, bgFootX: 58, fgHandX: 10, fgHandY: -86, bgHandX: 96, bgHandY: -140, shieldAng: 0.36, shieldScaleX: 0.98, hitbox: true },
+      { t: 0.66, ease: easeOutCubic, ...IDLE_KF, hipX: 14, hipY: -83, torsoLean: 0.30, headPitch: -0.18, fgFootX: -46, fgFootAng: 0.10, bgFootX: 58, fgHandX: 12, fgHandY: -86, bgHandX: 90, bgHandY: -142, shieldAng: 0.44, shieldScaleX: 0.96 },
+      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+    ]
+  },
+  // Swing turned aside: thrown open, then slumped over the sword, swaying, wide open to punishment. `dur` is how long the stun lasts.
+  parried: {
+    dur: 1.9,
+    frames: [
+      { t: 0.00, ...IDLE_KF },
+      { t: 0.07, ease: easeOutCubic, ...IDLE_KF, hipX: -20, hipY: -90, torsoLean: -0.42, headPitch: -0.34, fgFootX: -40, bgFootX: 18, fgHandX: -46, fgHandY: -150, swordAng: -2.30, bgHandX: 40, bgHandY: -146, shieldAng: -0.45 },
+      { t: 0.22, ease: easeInOutQuad, ...IDLE_KF, hipX: -10, hipY: -74, torsoLean: 0.40, headPitch: 0.26, fgFootX: -40, bgFootX: 30, fgHandX: -4, fgHandY: -62, swordAng: 0.70, bgHandX: 34, bgHandY: -70, shieldAng: 0.40 },
+      { t: 0.40, ease: easeInOutQuad, ...IDLE_KF, hipX: -16, hipY: -77, torsoLean: 0.26, headPitch: 0.14, fgFootX: -40, bgFootX: 30, fgHandX: -10, fgHandY: -64, swordAng: 0.78, bgHandX: 28, bgHandY: -74, shieldAng: 0.32 },
+      { t: 0.60, ease: easeInOutQuad, ...IDLE_KF, hipX: -7, hipY: -73, torsoLean: 0.44, headPitch: 0.30, fgFootX: -40, bgFootX: 30, fgHandX: 0, fgHandY: -60, swordAng: 0.68, bgHandX: 36, bgHandY: -68, shieldAng: 0.42 },
+      { t: 0.80, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -78, torsoLean: 0.28, headPitch: 0.12, fgFootX: -38, bgFootX: 30, fgHandX: -6, fgHandY: -68, swordAng: 0.60, bgHandX: 32, bgHandY: -78, shieldAng: 0.30 },
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
     ]
   },
@@ -370,12 +385,25 @@ const ANIMS = {
   }
 };
 
+// Guard: a wide, sunk stance with the weight forward, the shield (back hand) driven up and out, the sword kept where it is held at rest.
 function makeBlockPose(t) {
-  const p = makeNeutralCombatPose(t);
-  p.hipY = -94; p.torsoLean = 0.16; p.fgFootX = -28; p.bgFootX = 30;
-  p.bgHandX = 58; p.bgHandY = -126; p.shieldAng = 0.02; p.shieldScaleX = 0.66;
-  p.fgHandX = 12; p.fgHandY = -102; p.swordAng = -0.82;
+  const p = makeNeutralCombatPose(0), breath = Math.sin(t * 2.6), slam = Math.exp(-t * 11) * Math.cos(t * 16); // thrown up, overshoots, sets
+  p.hipX = 2 + slam * 6; p.hipY = -82 + breath * 0.6; p.torsoLean = 0.27 + slam * 0.08 + breath * 0.007; p.headPitch = -0.15; p.twist = -0.35;
+  p.fgFootX = -46; p.fgFootAng = 0.05; p.bgFootX = 44;
+  p.bgHandX = 76 + slam * 8; p.bgHandY = -122 - slam * 5 + breath * 0.6; p.shieldAng = 0.05 - slam * 0.10; p.shieldScaleX = 0.96;
+  p.fgHandX = 14; p.fgHandY = -84 + breath * 0.7; p.swordAng = -0.82;
   return p;
+}
+// White light in front of a raised shield: steady on a guard and flaring when a blow lands, a quick flash on a parry
+function drawGuardGlow(ch) {
+  const parry = ch.state === 'parry'; if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
+  const im = rigOf(ch).imp, t = ch.stateTime, hit = parry ? 0 : clamp(Math.abs(im.guard) / 12, 0, 1), R = 74 + hit * 10;
+  const k = parry ? smoothstep((t - 0.06) / 0.08) * smoothstep((0.40 - t) / 0.16) : smoothstep(t / 0.12) * (0.62 + 0.06 * Math.sin(t * 4) + 0.38 * hit); if (k < 0.01) return;
+  ctx.save(); ctx.translate(ch.x + ch.facing * (parry ? 56 : 36), ch.y - (parry ? 122 : 104)); ctx.scale(ch.facing, 1); ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(58, 0, 0, 58, 0, 78); halo.addColorStop(0, `rgba(225,236,255,${0.30 * k})`); halo.addColorStop(1, 'rgba(225,236,255,0)'); ctx.fillStyle = halo; ctx.fillRect(-20, -78, 156, 156);
+  const g = ctx.createRadialGradient(0, 0, R * 0.72, 0, 0, R); g.addColorStop(0, 'rgba(235,242,255,0)'); g.addColorStop(0.86, `rgba(240,246,255,${0.55 * k})`); g.addColorStop(0.95, `rgba(255,255,255,${0.95 * k})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, -0.92, 0.92); ctx.quadraticCurveTo(R * 0.98, 0, R * Math.cos(0.92), -R * Math.sin(0.92)); ctx.fill(); // a crescent, thin at both ends
+  ctx.restore();
 }
 function makeCrouchPose(t) { return { ...CROUCH_KF, hipY: -66 + Math.sin(t * 2.0) }; }
 function makeJumpPose(vy) {
@@ -699,7 +727,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
     });
     r.fx = { fg: r.out.fgFootX, bg: r.out.bgFootX }; if (r.plan) r.plan.run = motionFrame;
     r.step = { fgFoot: r.off.fgFootX, bgFoot: r.off.bgFootX };
-    r.hl = SWING_STATES.has(st) ? 0.034 : (st.startsWith('hurt') || st === 'death' || st === 'parry') ? 0.026 : (st === 'block' || st === 'roll') ? 0.034 : 0.062;
+    r.hl = SWING_STATES.has(st) ? 0.034 : (st.startsWith('hurt') || st === 'death' || st === 'parry' || st === 'parried') ? 0.026 : (st === 'block' || st === 'roll') ? 0.034 : 0.062;
   }
   const pose = { ...base }, y = 1.386 / r.hl, e = Math.exp(-y * dt);
   if (!forced) BLEND_CH.forEach(k => {
@@ -1024,6 +1052,30 @@ function bladeBite(att, tgt, c, heavy) {
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
   holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 4);
   kickCamera(c.dx * (heavy ? 9 : 4), c.dy * (heavy ? 7 : 3), heavy ? 0.010 : 0.003);
+}
+// ---- Guard and parry, the same for everything that can hit you ----
+const BLOCK_COST = { light: 42, heavy: 65, hold: 8 }; // stamina per blow caught, and per second with the guard up
+const PARRY_WINDOW = 0.36; // seconds after the press in which a blow is turned aside
+const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light)); };
+const isParrying = ch => ch.state === 'parry' && ch.stateTime < PARRY_WINDOW;
+const isStunned = ch => ch.state === 'parried' || ch.state === 'stun' || Boolean(ch.parried && ch.state.startsWith('hurt'));
+// Strength of the blue glow, 0 to 1: flares on the parry, throbs, dies as the stun runs out
+function stunGlow(ch) {
+  if (!isStunned(ch)) return 0;
+  const t = ch.stateTime, T = ch.state === 'stun' ? 3.1 : ch.kind ? ch.stagger : ANIMS.parried.dur;
+  return clamp(t / 0.05, 0, 1) * clamp((T - t) / 0.3, 0, 1) * (0.78 + 0.22 * Math.sin(t * 9) + 0.5 * Math.exp(-t * 6)) / 1.2;
+}
+function parryFx(ch) {
+  const x = ch.x + ch.facing * 44, y = ch.y - 114;
+  AUDIO.playAttack('parry_success'); spawnSparks(x, y, ch.facing, -0.4, 26, '#9fd0ff'); spawnSparks(x, y, ch.facing, -0.9, 10, '#ffffff');
+  hitBurst(x, y, ch.facing, -0.2, true, true); holdHit(0.13); shake = Math.max(shake, 9); kickCamera(ch.facing * 6, 0, 0.008);
+}
+// `by` turned aside the blow of `att`, who now stands stunned. The dragon has his own stun (js/dragon.js).
+function parryStun(att, by) {
+  parryFx(by); const dir = att.x >= by.x ? 1 : -1;
+  if (att.kind) { startAction(att, 'hurt_heavy'); att.parried = true; att.stagger = ANIMS.parried.dur; }
+  else startAction(att, 'parried');
+  att.vx = dir * 190; att.hitApplied = true;
 }
 // Steel on shield: the swing is stopped dead and both fighters feel it
 function bladeClash(att, tgt, heavy) {
@@ -1486,7 +1538,14 @@ function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
   if (st === 'crouch') return makeCrouchPose(t);
   if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
   if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
-  if (ANIMS[st] && ANIMS[st].flow) { const a = ANIMS[st]; return evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur); }
+  if (ANIMS[st] && ANIMS[st].flow) { 
+    const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);
+    if (st === 'jump_light' && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
+      const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
+      p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);
+    }
+    return p;
+  }
   if (ANIMS[st]) { const a = ANIMS[st], cycle = forcedAnim && st === 'death' ? a.dur + 1.2 : a.dur; return evalKeyframes(a.frames, clamp((forcedAnim ? t % cycle : t) / a.dur, 0, 1)); }
   return makeNeutralCombatPose(t);
 }

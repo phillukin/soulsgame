@@ -17,7 +17,7 @@ const wyrmX = (e, x) => e.ox - x * WYRM.scale, wyrmY = (e, y) => e.y + (y - WYRM
 const wyrmSees = e => (e.ox - player.x) / WYRM.scale; // the player, in art pixels
 
 const WYRM_MOVES = {
-  // One arm rises and hangs, then buries itself in the floor. Roll through it; it stays stuck.
+  // One arm rises and hangs, then buries itself in the floor. Roll through it, or parry it; it stays stuck.
   claw: {
     lock: 0.62, end: 2.75,
     keys: a => { const p = clamp(a, 1330, 2120) - 120, bx = clamp(p - 1540, 0, 260); return [
@@ -130,9 +130,11 @@ function fellWyrm(e) {
 // Once per swing. Returns 'parry' when it was turned aside.
 function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
   if (player.state === 'death' || player.invuln > 0 || !touchesPlayer(x0, y0, x1, y1)) return null;
-  const from = Math.max(player.x + 40, e.x), parry = player.state === 'parry' && player.facing === 1; // blows always come from his side
+  const from = Math.max(player.x + 40, e.x), parry = isParrying(player) && player.facing === 1; // blows always come from his side
   return creatureStrikes(e, from, dmg, heavy, true) ? (parry ? 'parry' : 'hit') : null;
 }
+// His claw or his jaws turned aside: his head comes down, glowing blue, and stays down
+function stunWyrm(e) { AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; }
 function wyrmRocks(e, n) {
   // The first falls where you stand, the rest to either side with room between them
   for (let i = 0; i < n; i++) e.rocks.push({ x: clamp(player.x + (i ? (i % 2 ? 1 : -1) * (70 + Math.ceil(i / 2) * 125 + Math.random() * 50) : player.vx * 0.3), 640, e.x - 60), t: -(0.85 + i * 0.16), y: e.y - 1010, vy: 0, a: Math.random() * 6, r: 34 + Math.random() * 16, k: i % 2 ? 'rock_cluster_low' : 'boulder_cluster' });
@@ -152,11 +154,11 @@ function updateWyrm(e, dt) {
     else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); const cry = { claw: 'claw_raise', bite: 'bite_windup', quake: 'rear_up' }[e.state]; if (cry) AUDIO.playWyrm(cry); }
   } else if (e.state === 'claw') {
     if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
-    if (!e.struck && t > 0.85 && t < 1.0 && wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34)) e.struck = true;
+    if (!e.struck && t > 0.85 && t < 1.0) { const r = wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
   } else if (e.state === 'bite') {
     if (hit(0.79)) AUDIO.playWyrm('bite_snap'); // a rush of air first: the crack comes 0.09 in, as the jaws meet
     if (hit(0.88)) { shake = Math.max(shake, 8); spawnDust(G.mouth.x, e.y, -1, 7, 1.6); }
-    if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') { AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; } }
+    if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
     if (e.state === 'bite' && e.raged && hit(1.3) && player.state !== 'death') { wyrmGo(e, 'claw'); AUDIO.playWyrm('claw_raise', 1.15); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
   } else if (e.state === 'breath') {
     const [f0, f1] = m.fire, q = clamp((t - f0) / (f1 - f0), 0, 1);
@@ -197,7 +199,7 @@ function updateWyrm(e, dt) {
 const wyrmTints = {};
 function wyrmTint(name, mode) {
   const src = spriteParts[`dragon_${name}_0`], id = name + mode; if (!src) return null; if (wyrmTints[id] && wyrmTints[id].src === src) return wyrmTints[id].c;
-  const k = mode === 'flash' ? 0.4 : 0.7, c = makeCanvas(Math.ceil(src.width * k), Math.ceil(src.height * k)), x = c.getContext('2d'); x.drawImage(src, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = mode === 'flash' ? '#ffe2c8' : 'rgba(15,11,24,0.6)'; x.fillRect(0, 0, c.width, c.height);
+  const k = mode === 'flash' || mode === 'stun' ? 0.4 : 0.7, c = makeCanvas(Math.ceil(src.width * k), Math.ceil(src.height * k)), x = c.getContext('2d'); x.drawImage(src, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = mode === 'flash' ? '#ffe2c8' : mode === 'stun' ? 'rgba(48,128,255,0.62)' : 'rgba(15,11,24,0.6)'; x.fillRect(0, 0, c.width, c.height);
   wyrmTints[id] = { src, c }; return c;
 }
 // A bone, with the joint at (jx, jy) on its sheet placed at (x, y)
@@ -229,6 +231,7 @@ function drawWyrm(now) {
     [[e.geo.near.ex + 110, 170, e.pose.py], [e.geo.away.ex + 90, 140, e.pose.fy]].forEach(([x, w, py]) => { const k = clamp(1 - (WYRM_REST.py - py) / 900, 0.15, 1); ctx.save(); ctx.translate(wyrmX(e, x), e.y + 3); ctx.scale(1, 0.13); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w); g.addColorStop(0, `rgba(0,0,0,${0.85 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore(); });
     ctx.restore();
     wyrmSpace(e, () => drawWyrmBones(e, null)); const f = hitGlow(e); if (f > 0) wyrmSpace(e, () => { ctx.globalAlpha = f * 1.6; drawWyrmBones(e, 'flash'); });
+    const s = stunGlow(e); if (s > 0) wyrmSpace(e, () => { ctx.globalAlpha = Math.min(1, 1.25 * s); drawWyrmBones(e, 'stun'); });
   }
   if (gone > 0) drawWyrmCorpse(e, gone);
 }
@@ -245,6 +248,7 @@ function drawWyrmFx(now) {
   const wave = art('wave'); if (wave) e.waves.forEach(w => { const k = 250 * (1 + Math.sin(t * 26) * 0.04), h = k * wave.height / wave.width; ctx.save(); ctx.translate(w.x, e.y + 10); ctx.scale(-1, 1); ctx.globalAlpha = clamp((w.x - 330) / 160, 0, 1); ctx.drawImage(wave, -k * 0.8, -h, k, h); ctx.restore(); });
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   e.waves.forEach(w => wyrmGlow(w.x, e.y - 24, 120, 0.4));
+  const st = stunGlow(e); if (st > 0) { const blue = '60,140,255'; wyrmGlow(G.mouth.x + 90, G.mouth.y - 50, 360, 0.8 * st, blue); wyrmGlow(G.throat.x, G.throat.y, 300, 0.55 * st, blue); wyrmGlow(G.belly.x, G.belly.y, 400, 0.5 * st, blue); }
   const beat = 0.88 + Math.sin(t * 5) * 0.12; wyrmGlow(G.belly.x, G.belly.y, 230, P.glow * 0.42 * beat * shown * dying);
   if (P.throat > 0.05) { wyrmGlow(G.throat.x, G.throat.y, 130 + P.glow * 40, P.throat * 0.75 * dying); G.neck.forEach(([x, y, , q]) => { if (q <= P.throat + 0.05) { const w = G.W([x, y]); wyrmGlow(w.x, w.y, 74, 0.34 * dying); } }); }
   const orb = art('orb'); if (orb && e.state === 'breath' && e.stateTime > 0.8 && !e.jet && e.stateTime < 1.4) { const r = 95 * smoothstep((e.stateTime - 0.8) / 0.4); ctx.save(); ctx.translate(G.mouth.x, G.mouth.y); ctx.rotate(-t * 7); ctx.drawImage(orb, -r, -r, r * 2, r * 2); ctx.restore(); }

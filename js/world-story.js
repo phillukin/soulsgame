@@ -848,15 +848,15 @@ function updateRoomEnemies(sdt) {
       return;
     }
     const ddx = player.x - re.x, ddy = Math.abs(player.y - re.y), adx = Math.abs(ddx);
-    if (['hurt_light', 'hurt_heavy', 'light1', 'heavy'].includes(re.state)) {
+    if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
       const a = ANIMS[re.state]; let bite = null;
       if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
         if (player.state !== 'death' && player.invuln <= 0) {
           re.hitApplied = true;
           const dmg = re.state === 'heavy' ? 28 : 15;
-          if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; startAction(re, 'hurt_heavy'); re.vx = -re.facing * 200; }
-          else if (player.state === 'block' && player.facing !== re.facing) { player.stamina = Math.max(0, player.stamina - 18); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
+          if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
+          else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
           else {
             player.hp = Math.max(0, player.hp - dmg);
             AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
@@ -930,13 +930,14 @@ function updateBoss(sdt) {
         dungeonBoss.telegraphTimer -= sdt;
         dungeonBoss.state = 'hurt_heavy';
         if (dungeonBoss.telegraphTimer <= 0) { startAction(dungeonBoss, 'heavy'); AUDIO.playAttack('heavy'); shake = Math.max(shake, 14); }
-      } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy'].includes(dungeonBoss.state)) {
+      } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy', 'parried'].includes(dungeonBoss.state)) {
         dungeonBoss.vx *= Math.pow(dungeonBoss.onGround ? 0.002 : 0.35, sdt);
         const a = ANIMS[dungeonBoss.state]; let bite = null;
         if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && player.state !== 'death' && player.invuln <= 0) {
           dungeonBoss.hitApplied = true;
           const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
-          if (player.state === 'block' && player.facing !== dungeonBoss.facing) { player.stamina = Math.max(0, player.stamina - 28); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
+          if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
+          else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
           else {
             player.hp = Math.max(0, player.hp - dmg);
             AUDIO.playHit('heavy');

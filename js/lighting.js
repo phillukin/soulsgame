@@ -123,8 +123,12 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
       off.globalCompositeOperation = 'lighter'; off.globalAlpha = clamp(o.k * 0.42, 0, 0.32); off.drawImage(rimCv, 5, 5, bw - 10, bh - 10, bx + 5, by + 5, bw - 10, bh - 10); off.globalAlpha = 1;
     });
   }
-  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
-  drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);
+  const stun = stunGlow(ch); // parried: blue through the body and a halo round it
+  if (stun > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(58,140,255,${0.40 * stun})`; off.fillRect(0, 0, W2, H2); }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
+  if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
+  main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
+  drawGuardGlow(ch); drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);
 }
 
 

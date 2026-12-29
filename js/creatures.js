@@ -115,7 +115,7 @@ function creatureFrame(e) {
     if (CREATURES[e.kind].flies) return e.landed ? (t < 0.16 ? 'death_2' : 'death_3') : (t < 0.16 ? 'death_0' : 'death_1');
     return t < 0.16 ? 'death_0' : t < 0.36 ? 'death_2' : t < 0.54 ? 'death_1' : 'death_3'; // buckles, bursts, drops, lies in a heap
   }
-  if (e.state === 'hurt_light' || e.state === 'hurt_heavy') { const n = CREATURES[e.kind].frames.hurt.length, u = t / hurtTime(e); return 'hurt_' + (n > 2 ? Math.min(n - 1, Math.floor(u * n)) : u < 0.6 ? 0 : 1); }
+  if (e.state === 'hurt_light' || e.state === 'hurt_heavy') { const n = CREATURES[e.kind].frames.hurt.length, u = t / hurtTime(e); if (e.parried) return 'hurt_' + (t < 0.12 ? 0 : t > hurtTime(e) - 0.2 ? n - 1 : 1); return 'hurt_' + (n > 2 ? Math.min(n - 1, Math.floor(u * n)) : u < 0.6 ? 0 : 1); }
   if (m) { let left = t; for (const [f, d] of m.play) { if (left < d) return f; left -= d; } return m.play[m.play.length - 1][0]; }
   if (e.state === 'walk' || e.state === 'run') return 'walk_' + Math.floor((e.gait || 0) * 8) % 8; // turned by the ground it covers, so the feet do not slide
   if (e.state === 'fly') return loop('fly', [0, 1, 2, 3], 11);
@@ -145,6 +145,7 @@ const ichor = (e, n) => { for (let i = 0; i < n; i++) particles.push({ kind: 'sp
 function creatureHurt(e, heavy) {
   e.awake = true;
   if (e.kind === 'spider' && !heavy && (creatureMove(e) || e.clock < (e.steadyUntil || 0))) { e.vx *= 0.25; return; }
+  if (isStunned(e)) { e.vx *= 0.25; return; } // parried: stays open to every blow
   e.stagger = 0; startAction(e, heavy ? 'hurt_heavy' : 'hurt_light');
   if (e.kind === 'spider') { e.vx *= 0.45; e.steadyUntil = e.clock + 1.5; }
 }
@@ -162,11 +163,10 @@ function touchesPlayer(x0, y0, x1, y1) {
 function creatureStrikes(e, from, dmg, heavy, shot = false) {
   if (player.state === 'death' || player.invuln > 0) return false;
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
-  if (player.state === 'parry' && facingIt) {
-    AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; spawnSparks(player.x + player.facing * 36, player.y - 112, player.facing, -0.4, 18);
-    if (!shot) { startAction(e, 'hurt_heavy'); e.stagger = e.kind === 'spider' ? 1.1 : 0.8; e.vx = -dir * 160; }
+  if (isParrying(player) && facingIt) {
+    if (shot) parryFx(player); else parryStun(e, player); // a missile is only knocked away: nobody to stun
   } else if (player.state === 'block' && facingIt) {
-    player.stamina = Math.max(0, player.stamina - (heavy ? 30 : 18)); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
+    spendGuard(heavy); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
     spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
   } else {
