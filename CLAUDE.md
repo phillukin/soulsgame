@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.56-CAVE-SONG`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.57-DRAGON-SONG`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -53,6 +53,7 @@
 ## Music
 - `Siege_of_the_Iron_Saint.mp3` is for the title, loading, save and character screens and the sandbox (user's rule). Story mode plays "The Falling Cathedral", cut into `sfx/cave_dread.mp3`, `cave_collapse.mp3` and `cave_wonder.mp3`.
 - `musicScene()` (`js/main.js`) decides every frame what plays; `AUDIO.setScene()` does the switching. Dread before the cave-in, collapse during the chase, wonder the instant `introEscaped` turns true. It must start on its drum hit there, never fade in.
+- The dragon's song is "Iron Breath and Bone": `sfx/dragon_portal.mp3` starts the frame the portal is entered (user's rule), its boom timed to the kick 10.2 s in (retime it if `startLedgeFall()` changes); `dragon_wyrm` as he breaks out, `dragon_rage` at half health, `dragon_end` once as he dies, then wonder. Dying brings wonder back at the respawn.
 - Regions without a tunnel keep the wonder loop until they get a song of their own.
 
 ## Guard & Parry

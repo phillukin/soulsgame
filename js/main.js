@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.56-CAVE-SONG';
+const BUILD_VERSION = 'v3.57-DRAGON-SONG';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -123,6 +123,13 @@ function musicScene() {
   if (['mainMenu', 'saveSelectModal', 'loadingScreen'].some(id => !document.getElementById(id).classList.contains('hidden'))) onTitleScreens = true;
   else if (gameFlowMode !== 'menu') onTitleScreens = false; // the bag and options, opened in play, change nothing
   if (onTitleScreens || gameMode !== 'story') return 'title';
+  const wyrm = theWyrm(); // the dragon's song: from the touch of the portal, through the fall, to the end of the fight
+  if (wyrm) return wyrm.hp <= 0 ? 'end' : wyrm.raged ? 'rage' : wyrm.burst ? 'wyrm' : 'portal';
+  const gate = regionBosses.find(b => b.def.ambush && b.gate);
+  if (gate && !defeatedBosses.has('hollow_wyrm')) {
+    if (gate.gate.phase === 'entering' || gate.gate.phase === 'shut') return 'portal';
+    if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
+  }
   if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
   return caveIn.on ? 'collapse' : 'dread';
 }
