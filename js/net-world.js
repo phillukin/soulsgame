@@ -185,7 +185,7 @@ function puppetEnemy(e, dt) {
     const m = creatureMove(e); if (!m) return; moveHits(e, m);
     if (e.kind === 'spider' && e.state === 'slam' && e.stateTime >= 0.74 && !e.boomed) spiderBoom(e, e.floorY);
   } else {
-    if (e === dungeonBoss) bossBlow(); else skeletonBlow(e);
+    if (e === dungeonBoss) bossBlow(); else { skeletonBlow(e); if (e.title) champSlam(e); }
     const a = ANIMS[e.state]; if (a && e.stateTime >= a.dur && e.state !== 'death') { e.state = 'idle'; e.stateTime = 0; }
   }
 }

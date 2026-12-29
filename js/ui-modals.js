@@ -382,7 +382,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
 btnConfirmCreate.addEventListener('click', () => {
   if (couchDraft) { const { slot, head } = couchDraft; closeCouchCreation(); couchStart(slot, head); return; }
   document.getElementById('charCreateModal').classList.add('hidden'); setInvasions(chkCreateInvasions.checked);
-  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
+  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], newGameRegion().art.layers, () => {
     leaveParty();
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);

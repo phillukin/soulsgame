@@ -102,10 +102,10 @@ function makeStarterInventory() {
 function createSaveObject(headId) {
   return {
     head: headId || 'nosferatu',
-    roomId: START_REGION.roomId,
-    checkpointRoom: START_REGION.roomId,
-    checkpointX: START_REGION.start.x,
-    checkpointY: START_REGION.start.y,
+    roomId: newGameRegion().roomId,
+    checkpointRoom: newGameRegion().roomId,
+    checkpointX: newGameRegion().start.x,
+    checkpointY: newGameRegion().start.y,
     worldV: 3,
     introEscaped: false,
     gear: { head: headId || 'nosferatu', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' },
@@ -173,7 +173,8 @@ function showWorldToast(text, dur = 2400) {
 // =========================================================================
 let checkpointY = 820;
 let lastZoneName = '';
-const START_REGION = REGIONS.undead_caves;
+const START_REGION = REGIONS.undead_caves; // where old saves and anything unknown belong
+const newGameRegion = () => artPacks ? REGIONS.hub : START_REGION; // opened straight from disk there are no packs, so no forest art
 let activeRegion = START_REGION;
 let CAVE_LEN = activeRegion.openFrom || 0; // where the open cavern begins in the active region
 const leftBehind = new Map(); // who is dead or alive in the regions you have left, until you rest or load a save
@@ -565,7 +566,8 @@ function buildEnemyInstance(spec, floorY) {
     hp: spec.hp, maxHp: spec.hp, state: 'idle', stateTime: 0, gaitPhase: 0,
     aiTimer: 1.0, hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
-    gear: { head: 'undead_skull', helmet: null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: 0, shield: 'none', weight: 'medium' }
+    def: spec, title: spec.title || '', awake: false, size: spec.size || 1, renderScale: spec.size || 1, power: spec.power || 1, speed: spec.speed || 120, poise: 0,
+    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: 'none', weight: spec.weight || 'medium' }
   };
 }
 
@@ -756,7 +758,7 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   player.x = typeof spawnX === 'number' ? spawnX : world.start.x;
   player.y = typeof spawnY === 'number' ? spawnY : world.start.y;
   resetCaveIn(); camZoom = introEscaped || !world.tunnel ? 1 : 1.34;
-  cameraX = clamp(player.x - viewW * 0.5, world.camMinX || 0, Math.max(0, world.width - viewW)); cameraY = clamp(player.y - VIRTUAL_H * 0.68, 0, world.height - VIRTUAL_H);
+  cameraX = clamp(player.x - viewW * 0.5, world.camMinX || 0, Math.max(0, world.width - viewW)); cameraY = clamp(player.y - VIRTUAL_H * storySeat(player.y), 0, world.height - VIRTUAL_H);
   player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
   roomFadeAlpha = 0.55;
   if (forceRespawnMobs) leftBehind.clear();
@@ -794,6 +796,7 @@ function restAtBonfire() {
 }
 
 // Into the bag and the save, without a word
+const lootHeld = it => Boolean(it.after) && !defeatedBosses.has(it.after); // `after`: not before this one has fallen
 function giveLoot(item) {
   lootOf(couch.cur).add(item.id);
   if (!ownedInventory) ownedInventory = makeStarterInventory();
@@ -818,7 +821,7 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
   else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
-  else if (activeInteractTarget.kind === 'exit') enterDungeonRoom(activeInteractTarget.exit.to, activeInteractTarget.exit.spawnX, true);
+  else if (activeInteractTarget.kind === 'sign') showWorldToast(activeInteractTarget.sign.text, 4200);
 }
 
 // =========================================================================
@@ -843,7 +846,7 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'bonfire' };
     if (promptEl) { promptEl.textContent = (visiting() ? '' : cap('KeyG') + ' Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)   |   ') + cap('KeyX') + ' Multiplayer'; promptEl.classList.add('show'); }
   } else if (world.loot) {
-    const nearLoot = world.loot.find(it => !lootGone(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
+    const nearLoot = world.loot.find(it => !lootGone(it.id) && !lootHeld(it) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
       activeInteractTarget = { kind: 'loot', item: nearLoot };
       if (promptEl) { promptEl.textContent = `${cap('KeyG')} Pick Up: ${nearLoot.label}`; promptEl.classList.add('show'); }
@@ -865,16 +868,21 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'locked' };
     if (promptEl) { promptEl.textContent = cap('KeyG') + ' Open the Door'; promptEl.classList.add('show'); }
   }
+  const sign = activeInteractTarget ? null : (world.signs || []).find(s => Math.hypot(player.x - s.x, player.y - s.y) < 80);
+  if (sign) {
+    activeInteractTarget = { kind: 'sign', sign };
+    if (promptEl) { promptEl.textContent = cap('KeyG') + ' Read the Sign'; promptEl.classList.add('show'); }
+  }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
 
 // A skeleton's swing against you. In co-op every game judges this for its own player.
 function skeletonBlow(re) {
   const a = ANIMS[re.state]; let bite = null; if (invading()) return;
-  if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
+  if (a && !re.hitApplied && ['light1', 'light2', 'light3', 'heavy'].includes(re.state) && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
     if (player.state !== 'death' && player.invuln <= 0) {
       re.hitApplied = true;
-      const dmg = re.state === 'heavy' ? 28 : 15;
+      const dmg = Math.round((re.state === 'heavy' ? 28 : 15) * (re.power || 1));
       if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
       else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
       else {
@@ -887,7 +895,24 @@ function skeletonBlow(re) {
     }
   }
 }
-// Skeletons
+// A champion among them (a rig figure with a `title`): his cuts run on into a second and a third, and his heavy blow splits the ground
+function brawl(re, adx, ddx) {
+  const a = ANIMS[re.state]; if (!a) return;
+  const next = { light1: 'light2', light2: 'light3' }[re.state];
+  if (next && re.stateTime >= a.dur * 0.8) { if (adx < 215 && (re.state === 'light2' || re.hp < re.maxHp * 0.7 || Math.random() < 0.6)) { re.facing = ddx >= 0 ? 1 : -1; startAction(re, next); AUDIO.playAttack(next); re.vx = re.facing * 230; } else re.stateTime = Math.max(re.stateTime, a.dur); }
+  champSlam(re);
+}
+// In co-op every game judges the shock for its own player, like any blow
+function champSlam(re) {
+  if (re.state !== 'heavy') { re.slammed = false; return; } if (re.stateTime < ANIMS.heavy.dur * ANIMS.heavy.ground) { re.slammed = false; return; } if (re.slammed) return;
+  re.slammed = true; const x = re.x + re.facing * 105 * re.size; groundStrike(x, re.y, re.facing, 1.55); AUDIO.playAttack('jump_heavy_land'); if (invading()) return;
+  eachHero(() => {
+    if (Math.abs(player.x - x) > 190 || !player.onGround || Math.abs(player.y - re.y) > 70 || player.invuln > 0 || ['death', 'roll'].includes(player.state) || (re.struck || []).includes(player) || re.hitApplied) return;
+    if (player.state === 'block') { spendGuard(true); player.vx = Math.sign(player.x - re.x) * 260; AUDIO.playAttack('block'); return; }
+    player.hp = Math.max(0, player.hp - Math.round(16 * re.power)); AUDIO.playHit('heavy'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_heavy'); player.vx = Math.sign(player.x - re.x || 1) * 420; }
+  });
+}
+// Skeletons and bandits
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   updateAcid(sdt);
@@ -913,9 +938,10 @@ function updateRoomEnemies(sdt) {
       return;
     }
     const ddx = quarry.x - re.x, ddy = Math.abs(quarry.y - re.y), adx = Math.abs(ddx);
-    if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'heavy'].includes(re.state)) {
+    if (re.title) re.awake = quarry.state !== 'death' && (re.awake ? adx < 1500 : adx < 640 && ddy < 260);
+    if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'light2', 'light3', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
-      const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re));
+      const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re)); if (re.title) { brawl(re, adx, ddx); if (re.state !== 'heavy' && ANIMS[re.state] !== a) return; }
       if (a && re.stateTime >= a.dur && re.onGround) { re.state = 'idle'; re.stateTime = 0; re.hitApplied = false; }
     } else if (re.onGround && quarry.state !== 'death' && ddy < 160 && adx < 680) {
       re.facing = ddx >= 0 ? 1 : -1;
@@ -923,19 +949,19 @@ function updateRoomEnemies(sdt) {
       if (re.vineTimer > 0) {
         re.vx = 0; re.state = 'idle';
       } else {
-        const spd = re.chillTimer > 0 ? 60 : 120;
+        const spd = re.chillTimer > 0 ? 60 : re.speed, reach = 135 * (re.title ? 1.15 : 1);
         const nextX = re.x + re.facing * spd * sdt;
         const atEdge = (re.facing < 0 && nextX <= re.minX) || (re.facing > 0 && nextX >= re.maxX);
-        if (adx > 135 && !atEdge) {
+        if (adx > reach && !atEdge) {
           re.state = 'walk';
           re.vx = re.facing * spd;
           re.gaitPhase = (re.gaitPhase + (spd * sdt) / 121.43) % 1;
-        } else if (adx <= 135 && re.aiTimer <= 0) {
+        } else if (adx <= reach && re.aiTimer <= 0) {
           re.vx = 0;
-          const useHeavy = Math.random() < 0.36;
+          const useHeavy = Math.random() < (re.title ? 0.45 : 0.36);
           startAction(re, useHeavy ? 'heavy' : 'light1');
           AUDIO.playAttack(useHeavy ? 'heavy' : 'light1');
-          re.aiTimer = 1.65 + Math.random() * 0.9;
+          re.aiTimer = re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
         } else {
           re.vx *= Math.pow(0.002, sdt);
           re.state = 'idle';
@@ -1027,7 +1053,7 @@ function updateBoss(sdt) {
   }
 }
 
-const paintedGround = q => q.style === 'tunnel' || q.style === 'passage'; // drawn by drawTunnel() and drawPassage()
+const paintedGround = q => q.style === 'tunnel' || q.style === 'passage' || q.style.startsWith('forest'); // drawn by drawTunnel(), drawPassage() and drawForestBack()
 // Everything behind the player
 function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   const world = activeRegion;
@@ -1046,6 +1072,8 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     ctx.fillStyle = world.haze || 'rgba(6, 9, 16, 0.48)';
     ctx.fillRect(-60, -60, viewW + 120, VIRTUAL_H + 120); // past the edges: the picture shakes
   }
+
+  drawForestFar();
 
   ctx.save(); ctx.translate(-cameraX, -cameraY);
 
@@ -1073,7 +1101,7 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     });
   }
 
-  drawGraveBack(now);
+  drawGraveBack(now); drawForestBack(now);
 
   // PASS C: Solid Fade-to-Black Underground Mass + Natural Tapered Rock Cliff Edges
   // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
@@ -1133,7 +1161,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     ctx.restore();
   });
 
-  drawTunnel();
+  drawTunnel(); drawTunnelMouth();
   drawCaveIn(now);
   drawPassage();
 
@@ -1288,6 +1316,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   // PASS H: Bonfire Shrines (multiple checkpoints across the interconnected world)
   (world.bonfires || []).forEach(bf => {
     if (bf.x < cameraX - 240 || bf.x > cameraX + viewW + 240) return;
+    if (bf.fire) { drawCampfire(bf, now); return; }
     if (arenaLayers.caveReady && caveParts.bonfire_shrine) {
       const bfImg = caveParts.bonfire_shrine;
       const bfH = bf.h || 186;
@@ -1302,7 +1331,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 
   // PASS I: Glowing Loot Pickups
   (world.loot || []).forEach(it => {
-    if (lootGoneForAll(it.id)) return;
+    if (lootGoneForAll(it.id) || lootHeld(it)) return;
     if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
     const pulse = 16 + Math.sin(now * 0.008) * 4;
     const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);
@@ -1358,7 +1387,7 @@ function storyFloorBelowPlayer(c = player) {
 
 // Foreground rocks, steam and vignette
 function renderStoryForeground(now) {
-  const world = activeRegion;
+  const world = activeRegion; drawForestFront(now);
   (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);
@@ -1368,7 +1397,7 @@ function renderStoryForeground(now) {
   ctx.translate(cameraX, cameraY);
   const steamSec = now * 0.001;
   const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700) * (1 - passageShow);
-  for (let i = 0; i < 14 && openAir > 0.01 && !world.grave; i++) { // the grave has its own mist
+  for (let i = 0; i < 14 && openAir > 0.01 && !world.grave && !world.forest; i++) { // the grave has its own mist, the forest its leaves
     const cycle = (steamSec * (0.045 + (i % 5) * 0.008) + i * 0.37) % 1, fw = 760 + (i % 4) * 190;
     const sx = ((i * 233 - cameraX * 0.45 + steamSec * (8 + i % 3 * 5)) % (viewW + fw) + (viewW + fw)) % (viewW + fw) - fw;
     ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(mistSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);

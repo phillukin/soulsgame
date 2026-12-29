@@ -11,6 +11,7 @@ defineRegion({
   width: 23420,
   height: 1500,
   start: { x: 260, y: 1000 },
+  exits: [{ x: 222, y: 1000, side: -1, to: 'hub', tx: 22880, ty: 2300, open: () => !introEscaped }], // back to the forest, until the cave-in
   art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['caveBg'] },
   backdrop: 'caveBg',
   paintedFalls: true,       // the waterfalls in the backdrop painting move

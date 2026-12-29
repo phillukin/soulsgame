@@ -2,7 +2,7 @@
 
 // =========================================================================
 // NPC-AI: NPC entities, idle/patrol, talk prompts, and story flags (quest state).
-// No NPCs are placed yet. Add them to NPC_DEFS; give them something to say in data/dialogue.json.
+// The camp's people stand in the hub with one placeholder line each. Add more to NPC_DEFS; what they say is in data/dialogue.json.
 //
 //   {
 //     id: 'hermit', name: 'The Hermit',
@@ -19,7 +19,12 @@
 //     gear: { head: 'elder_beard', chest: 3 }   // optional, same fields as player.gear
 //   }
 // =========================================================================
-const NPC_DEFS = [];
+const NPC_DEFS = [
+  { id: 'camp_merchant', name: 'Osric the Merchant', region: 'hub', x: 12480, y: 2290, talk: [{ dialogue: 'camp_merchant' }], gear: { head: 'beard_rugged', chest: 8, arms: 8, legs: 8 } },
+  { id: 'camp_elder', name: 'Old Maren', region: 'hub', x: 11440, y: 2290, facing: 1, talk: [{ dialogue: 'camp_elder' }], gear: { head: 'elder_alt', chest: 10, arms: 10, legs: 10 } },
+  { id: 'camp_ranger', name: 'Wren', region: 'hub', x: 12130, y: 2290, patrol: { minX: 12030, maxX: 12300, speed: 55, pause: 4 }, talk: [{ dialogue: 'camp_ranger' }], gear: { head: 'woman_braid', chest: 7, arms: 7, legs: 7, sword: 4 } },
+  { id: 'camp_guard', name: 'Sergeant Hale', region: 'hub', x: 10080, y: 2290, facing: -1, talk: [{ dialogue: 'camp_guard' }], gear: { head: 'merc_crop', chest: 12, arms: 12, legs: 12, sword: 1 } }
+];
 // NPCs and cutscene triggers belong to one region
 const inRegion = (def, r = activeRegion) => (def.region || START_REGION.id) === r.id;
 

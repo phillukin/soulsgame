@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.66-COUCH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.67-HUB`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -34,6 +34,20 @@
 - A gated boss's art is NOT in `regionPacks()`: `updateGates()` fetches `bossPacks()` on approach and keeps retrying. The boss must stay undrawn and asleep while its gate is `sealed`.
 - Anything new that moves the player by position must call `holdAtGate(fromX)`; anything new that picks targets must skip `gateShields(e)`.
 - `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). The Gravewarden's gate loads the Violet Grave this way.
+
+## World Map & Story Plan (the user's)
+- Tutorial -> Hub. Hub -> Jungle Pass, Caves, and Swamp (diagonally down left). Caves -> Undead Castle and Secret Ruins -> Secret Sanctum. Undead Castle gives a key item for Jungle Pass. Jungle Pass -> Mountain Tops (locked, needs that key item) -> Skytop.
+- LATER, do not forget: the cave-in's rubble is destroyed by a key item, an explosive found in the Undead Castle. From the castle the player drops down somewhere and lands back on the platform the Gravewarden kicked him off. Until then the tunnel stays shut both ways once `introEscaped` is true.
+
+## The Hub (region `hub`, The Emberwood)
+- `js/regions/hub.js` says what stands where, `js/forest.js` paints it. New games start at its far left (`newGameRegion()`); `START_REGION` is still the caves, where old saves belong.
+- User's rules: the camp in the middle is safe, bandits outside it wear armor sets 1 to 3, tree houses hold loot, one secret cave with a mini-boss guarding rare loot.
+- The ground line `TRAIL` makes the platforms and slopes. Jumps: a standing double jump reaches about 240 up; put boughs of one climb on the same side of the trunk, across it is too far. After moving any, test every jump both ways.
+- `exits` (any region): walk past one and you are in the next region, which preloads as you come near. In co-op only the host can. `signs`: something to read. `loot` may have `chest: true` and `after: '<boss id>'`.
+- Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
+- Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
+- The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
+- The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
 
 ## Hidden Passages
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.

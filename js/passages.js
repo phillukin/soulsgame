@@ -26,10 +26,10 @@ function holdInPassage() {
 }
 
 // ---- Painting: once per strip, the same way as the Buried Hollow ------------------------------------------
-const PASSAGE_TOP = 860, PASSAGE_W = 700, PASSAGE_SCALE = 0.75;
+const passageTop = P => P.top || 860, PASSAGE_W = 700, PASSAGE_SCALE = 0.75;
 function preparePassage(P) {
   const wallImg = caveParts.fill_rock_earth; if (!wallImg || !caveParts.center_floor || !caveParts.stalactite_cluster || !caveParts.rock_cluster_low) return null;
-  const S = PASSAGE_SCALE, top = PASSAGE_TOP, bottom = P.height + 40, cw = PASSAGE_W; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const S = PASSAGE_SCALE, top = passageTop(P), bottom = P.height + 40, cw = PASSAGE_W; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const cool = tint => { const c = makeCanvas(wallImg.width, wallImg.height), x = c.getContext('2d'); x.drawImage(wallImg, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
   const back = cool('#6d7680'), rock = cool('#98a0a6');
   const tile = (x, img, size, X0, X1) => { for (let i = Math.floor(X0 / size); i * size < X1; i++) for (let j = Math.floor(top / size); j * size < bottom; j++) { x.save(); x.translate((i + (i & 1)) * size, (j + (j & 1)) * size); x.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1); x.drawImage(img, img.width * 0.02, img.height * 0.02, img.width * 0.96, img.height * 0.96, 0, 0, size + 0.6, size + 0.6); x.restore(); } };
@@ -81,7 +81,7 @@ function preparePassage(P) {
 }
 // Drawn after the ground above it has gone to black, before the ordinary floors
 function drawPassage() {
-  const P = activeRegion.passage; if (!P || cameraX > P.mouth + 100 || cameraY + VIRTUAL_H < PASSAGE_TOP) return;
+  const P = activeRegion.passage; if (!P || cameraX > P.mouth + 100 || cameraY + VIRTUAL_H < passageTop(P)) return;
   if (passageOf !== P) { passageOf = P; passagePaint = null; }
   if (!passagePaint) { const bake = preparePassage(P); if (!bake) return; passagePaint = { bake, strips: {} }; }
   const st = passagePaint.strips, cw = PASSAGE_W, end = Math.floor(P.mouth / cw);
@@ -92,7 +92,7 @@ function drawPassage() {
   }
   const i0 = Math.floor((cameraX - 60) / cw), i1 = Math.min(end, Math.floor((cameraX + viewW + 60) / cw));
   ctx.save(); ctx.globalAlpha = passageShow;
-  for (let i = i0; i <= i1; i++) { if (!st[i]) st[i] = passagePaint.bake(i); ctx.drawImage(st[i], i * cw, PASSAGE_TOP, cw + 1 / PASSAGE_SCALE, P.height + 40 - PASSAGE_TOP); }
+  for (let i = i0; i <= i1; i++) { if (!st[i]) st[i] = passagePaint.bake(i); ctx.drawImage(st[i], i * cw, passageTop(P), cw + 1 / PASSAGE_SCALE, P.height + 40 - passageTop(P)); }
   ctx.restore();
   for (const i of [i0 - 1, i1 + 1]) if (i <= end && i * cw > P.x0 - 2200 && !st[i]) { st[i] = passagePaint.bake(i); break; } // paint ahead
   for (const k in st) if (k < i0 - 2 || k > i1 + 2) delete st[k];

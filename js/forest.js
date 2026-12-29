@@ -1,0 +1,195 @@
+'use strict';
+
+// FOREST: paints a region that has a `forest` (the hub, js/regions/hub.js) and holds the ways between regions that you simply walk through (`exits`).
+//   drawForestFar()    tree line and woods behind everything, in screen space
+//   drawForestBack()   giant trees, tree houses, props and the ground, behind the characters
+//   drawForestFront()  what passes in front of them: house fronts, grass, falling leaves
+//   updateExits()      walking out of one region into the next
+// Its pictures are the f_... parts, cut from background/forest/ by `python3 tools/cut-sprites.py forest`.
+
+// How far down the screen you stand: low on the forest floor, so there is sky above and hardly any black below; higher up in the trees, to see where you would land. Phones show less height
+const storySeat = y => activeRegion.forest && !mobileGfx ? 0.68 + 0.11 * smoothstep((y - 1900) / 260) * (1 - smoothstep((y - 2360) / 120)) : 0.68;
+const FOREST_GROUND = 0.88, FOREST_DARK = '#05060a'; // size of the ground art on screen; what lies under it
+const HOUSES = { // measured in the levelled pictures: size, and how far down the floor is
+  hut: { w: 690, h: 702, floor: 412 }, manor: { w: 980, h: 819, floor: 462 }, lookout: { w: 800, h: 765, floor: 378 }, ruin_hut: { w: 845, h: 779, floor: 478 }
+};
+const BOUGH_TOP = { long: 0.37, mid: 0.33, short: 0.32, moss: 0.31, dead: 0.37, plank: 0.33 }; // where the walkable top is, as a share of the height
+const SINK = { // how much of a picture lies below the line it stands on: its base is seen a little from above
+  oak: 0.04, maple: 0.025, bare_tree: 0.03, arch: 0.06, column: 0.055, column_stub: 0.09, window_wall: 0.07, low_wall: 0.12, steps: 0.07, statue: 0.055, graves: 0.11, rubble: 0.14, tent: 0.07, tent_small: 0.09, bedroll: 0.06,
+  fire_pit: 0.36, bench: 0.12, pot: 0.05, lantern: 0.05, chest: 0.12, wagon: 0.1, stall: 0.03, crates: 0.1, board: 0.03, sign: 0.05, cave_mouth: 0.085, leaf_pile: 0.12, litter: 0.45, fern: 0.08, thorn: 0.06, dry_grass: 0.03, mushrooms: 0.12, log: 0.14, stump: 0.14
+};
+const forestTint = {}; // copies of pictures sunk into the evening haze
+function hazed(k, color, foot = 0, size = 1) { // size: painted smaller when it is only ever seen small, which is cheaper to draw
+  const id = k + color + foot, img = caveParts['f_' + k]; if (!img) return null; if (forestTint[id]) return forestTint[id];
+  const c = makeCanvas(img.width * size, img.height * size), x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  if (foot) { const g = x.createLinearGradient(0, c.height * (1 - foot), 0, c.height); g.addColorStop(0, 'rgba(18,8,10,0)'); g.addColorStop(1, 'rgba(18,8,10,0.62)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  x.globalCompositeOperation = 'source-over'; return (forestTint[id] = c);
+}
+const seeded = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const forestFloor = x => { // the ground line on the surface, or null over a hole
+  const s = getSlopeYAt(activeRegion, x, false); if (s !== null) return s;
+  const p = activeRegion.platforms.find(q => q.style === 'forest' && x >= q.x && x <= q.x + q.w); return p ? p.y : null;
+};
+const inSight = (x, half) => x + half > cameraX - 40 && x - half < cameraX + viewW + 40;
+
+// ---- Far away ----------------------------------------------------------------------------------------------
+function drawForestFar() {
+  const F = activeRegion.forest; if (!F) return;
+  const low = 2300 - VIRTUAL_H * 0.68 - cameraY, line = arenaLayers.forestLine, fade = 1 - passageShow; if (fade <= 0) return; // low: how far the camera has risen above the ground
+  ctx.save(); ctx.globalAlpha = fade;
+  if (line) {
+    if (!forestTint.line) { const c = makeCanvas(line.width, line.height), x = c.getContext('2d'); x.drawImage(line, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(214,130,74,0.46)'); g.addColorStop(0.75, 'rgba(120,62,48,0.42)'); g.addColorStop(1, 'rgba(40,20,22,0.7)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); forestTint.line = c; }
+    const h = 660, w = h * line.width / line.height, y = 862 + low * 0.72 - h;
+    if (y < VIRTUAL_H) for (let x = -(((cameraX * 0.3) % w) + w) % w; x < viewW; x += w - 1) ctx.drawImage(forestTint.line, x, y, w, h);
+  }
+  const base = 800 + low * 0.86; // a second row of trees, nearer
+  if (base - 900 < VIRTUAL_H && !mobileLowFx()) {
+    const p = 0.58, step = 560; for (let i = Math.floor((cameraX * p - 700) / step); i * step < cameraX * p + viewW + 700; i++) {
+      const r = seeded(i), img = hazed(r < 0.42 ? 'oak' : r < 0.8 ? 'maple' : 'bare_tree', 'rgba(120,60,44,0.50)', 0.4, 0.66); if (!img) continue;
+      const h = 520 + seeded(i + 0.5) * 260, w = h * img.width / img.height, x = i * step + seeded(i + 0.3) * 260 - cameraX * p; drawCaveSprite(img, x - w / 2, base - h * 0.965, w, h, seeded(i + 0.7) < 0.5, false, 1);
+    }
+  }
+  const g = ctx.createLinearGradient(0, base - 70, 0, base + 60); g.addColorStop(0, 'rgba(24,12,14,0)'); g.addColorStop(1, 'rgba(12,8,12,1)'); ctx.fillStyle = g; if (base - 70 < VIRTUAL_H) ctx.fillRect(-60, base - 70, viewW + 120, VIRTUAL_H - base + 200);
+  ctx.restore();
+}
+
+// ---- The ground: one long texture bent along the ground line, painted once into strips -----------------------------
+const GROUND_W = 640, groundTiles = {}; let groundStrips = {}, groundOf = null;
+function groundTexture(kind) { // tiles melting into each other, sinking into the dark below. `line`: how far down the walking line is
+  if (groundTiles[kind]) return groundTiles[kind];
+  const img = caveParts[kind === 'flag' ? 'f_ground_flag' : 'f_ground_mid']; if (!img) return null; const S = FOREST_GROUND, x0 = img.width * 0.14, w = img.width * 0.72, soft = 0.24, step = Math.round(w * S * (1 - soft)), n = 4, c = makeCanvas(step * n, img.height * S), x = c.getContext('2d');
+  for (let i = 0; i <= n; i++) { const t = makeCanvas(w * S, img.height * S), q = t.getContext('2d'); if (i % 2 && kind !== 'flag') { q.translate(t.width, 0); q.scale(-1, 1); } q.drawImage(img, x0, 0, w, img.height, 0, 0, t.width, t.height); fadeEdges(t, { l: soft }); x.drawImage(t, i * step - (i === n ? 0 : 0), 0); if (i === n - 1) x.drawImage(t, (i - n) * step, 0); }
+  x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, c.height * 0.42, 0, c.height * 0.97); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(0.55, 'rgba(5,6,10,0.62)'); g.addColorStop(1, 'rgba(5,6,10,1)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  return (groundTiles[kind] = { c, line: c.height * (kind === 'flag' ? 0.235 : 0.30) });
+}
+function bakeGround(i) {
+  const soil = groundTexture('soil'), flag = groundTexture('flag'); if (!soil || !flag) return null;
+  const X0 = i * GROUND_W, F = activeRegion.forest, step = 2; let top = Infinity, low = -Infinity;
+  for (let x = X0; x <= X0 + GROUND_W; x += 16) { const y = forestFloor(x); if (y !== null) { top = Math.min(top, y); low = Math.max(low, y); } }
+  if (top === Infinity) return { empty: true };
+  const y0 = Math.floor(top - 70), c = makeCanvas(GROUND_W, low + 190 - y0), d = c.getContext('2d');
+  for (let u = 0; u < GROUND_W; u += step) {
+    const x = X0 + u + step / 2, y = forestFloor(x); if (y === null) continue;
+    const edge = Math.min(...activeRegion.floorGaps.map(g => x <= g.x1 ? g.x1 - x : x >= g.x2 ? x - g.x2 : 0)), solid = clamp(edge / 145, 0, 1), show = clamp((edge - 150) / 130, 0, 1); // the cliff ends have pictures of their own
+    if (solid > 0) { d.globalAlpha = solid; d.fillStyle = FOREST_DARK; d.fillRect(u, y - y0 + 24, step, c.height); }
+    const stone = Math.max(0, ...F.paved.map(([a, b]) => Math.min(1, clamp((x - a) / 90, 0, 1), clamp((b - x) / 90, 0, 1))));
+    [[soil, 1], [flag, stone]].forEach(([t, a]) => { if (a * show <= 0) return; d.globalAlpha = a * show; d.drawImage(t.c, ((x % t.c.width) + t.c.width) % t.c.width | 0, 0, step, t.c.height, u, y - y0 - t.line, step, t.c.height); });
+  }
+  return { c, x: X0, y: y0 };
+}
+function drawForestGround() {
+  if (groundOf !== activeRegion) { groundOf = activeRegion; groundStrips = {}; }
+  const i0 = Math.floor((cameraX - 30) / GROUND_W), i1 = Math.floor((cameraX + viewW + 30) / GROUND_W);
+  for (let i = i0; i <= i1 + 2; i++) if (groundStrips[i] === undefined || groundStrips[i] === null) { groundStrips[i] = bakeGround(i); if (i > i1) break; }
+  for (const k in groundStrips) if (k < i0 - 3 || k > i1 + 5) delete groundStrips[k];
+  const bottom = activeRegion.height + 700;
+  for (let i = i0; i <= i1; i++) {
+    const s = groundStrips[i]; if (!s || s.empty) continue; const y1 = s.y + s.c.height; ctx.drawImage(s.c, s.x, s.y, GROUND_W + 0.5, s.c.height);
+    let a = s.x, b = s.x + GROUND_W + 0.5; activeRegion.floorGaps.forEach(g => { if (g.x1 < b && g.x1 > a) b = g.x1; if (g.x2 > a && g.x2 < b) a = g.x2; if (a >= g.x1 && b <= g.x2) a = b; });
+    if (b <= a) continue; const L = activeRegion.floorGaps.find(g => Math.abs(g.x2 - a) < 1), R = activeRegion.floorGaps.find(g => Math.abs(g.x1 - b) < 1); ctx.fillStyle = FOREST_DARK; ctx.fillRect(a + (L ? 145 : 0), y1 - 1, b - a - (L ? 145 : 0) - (R ? 145 : 0), bottom - y1);
+    if (L) { const g = ctx.createLinearGradient(a, 0, a + 145, 0); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(1, FOREST_DARK); ctx.fillStyle = g; ctx.fillRect(a, y1 - 1, 145, bottom - y1); }
+    if (R) { const g = ctx.createLinearGradient(b, 0, b - 145, 0); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(1, FOREST_DARK); ctx.fillStyle = g; ctx.fillRect(b - 145, y1 - 1, 145, bottom - y1); }
+  }
+  activeRegion.floorGaps.forEach(g => [[g.x1, 'ground_r', 1], [g.x2, 'ground_l', -1]].forEach(([x, k, side]) => { // cliff ends
+    if (!inSight(x, 500) || !caveParts['f_' + k]) return; const id = 'cliff_' + k; if (!forestTint[id]) { const im = caveParts['f_' + k], c = makeCanvas(im.width, im.height), q = c.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; const s = q.createLinearGradient(0, c.height * 0.45, 0, c.height); s.addColorStop(0, 'rgba(5,6,10,0)'); s.addColorStop(1, 'rgba(5,6,10,0.94)'); q.fillStyle = s; q.fillRect(0, 0, c.width, c.height); forestTint[id] = fadeEdges(c, { ...(side > 0 ? { l: 0.34 } : { r: 0.34 }), b: 0.12 }); }
+    const im = forestTint[id], w = im.width * FOREST_GROUND, h = im.height * FOREST_GROUND, y = forestFloor(x - side * 4); ctx.drawImage(im, side > 0 ? x - w + 16 : x - 16, y - h * 0.30, w, h);
+  }));
+}
+
+// ---- Things standing about ------------------------------------------------------------------------------------
+function drawStanding(k, x, h, flip, img = caveParts['f_' + k], y = forestFloor(x), extra = 0) {
+  if (!img || y === null) return; const w = h * img.width / img.height; if (!inSight(x, w / 2)) return;
+  drawCaveSprite(img, x - w / 2, y - h * (1 - (SINK[k] || 0.05)) + extra, w, h, Boolean(flip), false, 1);
+}
+// Undergrowth, always the same: made once from the ground line, thinner where people walk and never on an altar, a door or a cliff's edge
+let growthOf = null, growth = [];
+function undergrowth() {
+  if (growthOf === activeRegion) return growth; growthOf = activeRegion; growth = []; const R = activeRegion, F = R.forest;
+  const size = { dry_grass: [60, 60], fern: [70, 60], litter: [34, 22], leaf_pile: [50, 46], thorn: [90, 60], mushrooms: [38, 16], leaf_heap: [0, 0] };
+  for (let i = 0, x = 60; x < R.width - 420; x += 62 + seeded(i + 0.11) * 95, i++) {
+    if (R.bonfires.some(b => Math.abs(b.x - x) < 190) || R.floorGaps.some(g => x > g.x1 - 330 && x < g.x2 + 330) || F.houses.some(h => h.y > 2000 && Math.abs(h.x - x) < 480)) continue;
+    const calm = x > F.calm[0] && x < F.calm[1], r = seeded(i + 0.37); if (calm && r > 0.42) continue;
+    const k = r < 0.30 ? 'dry_grass' : r < 0.46 ? 'litter' : r < 0.62 ? 'fern' : r < 0.76 ? 'leaf_pile' : r < 0.90 ? 'dry_grass' : r < 0.96 ? 'mushrooms' : 'thorn', [a, b] = size[k];
+    const near = !['thorn', 'mushrooms'].includes(k) && seeded(i + 0.71) < 0.30; growth.push({ k, x, h: (a + b * seeded(i + 0.53)) * (near ? 0.8 : 1), flip: seeded(i + 0.9) < 0.5, near });
+  }
+  return growth;
+}
+function drawGiant(x) {
+  const base = caveParts.f_giant_base, crown = caveParts.f_giant_crown; if (!base || !crown || !inSight(x, 620)) return; const y = forestFloor(x), top = y - 1147;
+  if (!forestTint.crown) { const c = makeCanvas(crown.width, crown.height); c.getContext('2d').drawImage(crown, 0, 0); forestTint.crown = fadeEdges(c, { b: 0.05 }); }
+  ctx.drawImage(base, x - 508, top, base.width, base.height); ctx.drawImage(forestTint.crown, x - 536, top - crown.height + 58);
+}
+function drawBough(b) {
+  const img = caveParts['f_bough_' + b.k]; if (!img || !inSight(b.x + b.side * b.w / 2, b.w / 2)) return; const h = b.w * img.height / img.width;
+  drawCaveSprite(img, b.side > 0 ? b.x - 14 : b.x - b.w + 14, b.y - h * BOUGH_TOP[b.k], b.w, h, b.side < 0, false, 1);
+}
+function drawHouse(h, front) {
+  const spec = HOUSES[h.k], img = caveParts[`f_${h.k}${front ? '_front' : ''}`]; if (!img || !inSight(h.x, spec.w * h.s / 2)) return;
+  ctx.drawImage(img, h.x - spec.w * h.s / 2, h.y - spec.floor * h.s, spec.w * h.s, spec.h * h.s);
+}
+function drawRopeBridge([x0, x1, y, half]) { // the caves' rope bridge; `half`: only its left or right end is left hanging
+  const img = caveParts.rope_bridge; if (!img || !inSight((x0 + x1) / 2, (x1 - x0) / 2)) return; const w = x1 - x0, h = w * img.height / img.width, a = half === 'r' ? 0.5 : 0, b = half === 'l' ? 0.5 : 1;
+  ctx.drawImage(img, img.width * a, 0, img.width * (b - a), img.height, x0 + w * a, y - h * 0.62, w * (b - a), h);
+}
+function drawForestBack(now) {
+  const F = activeRegion.forest; if (!F) return; ctx.save();
+  F.trees.forEach(([k, x, h, f]) => drawStanding(k, x, h, f, hazed(k, 'rgba(84,40,32,0.20)', 0.35)));
+  F.boughs.forEach(b => { if (!b.under) drawBough(b); });
+  F.giants.forEach(drawGiant);
+  F.bridges.forEach(drawRopeBridge);
+  F.houses.forEach(h => drawHouse(h, false));
+  F.boughs.forEach(b => { if (b.under) drawBough(b); });
+  const clump = caveParts.f_clump; if (clump) F.boughs.forEach(b => { if (b.under && b.side > 0 && inSight(b.x, 260)) ctx.drawImage(clump, b.x - 175, b.y - 34, 350, 249); }); // hides where the two halves meet
+  drawForestGround();
+  F.decor.forEach(([k, x, h, f]) => drawStanding(k, x, h, f));
+  undergrowth().forEach(g => { if (!g.near) drawStanding(g.k, g.x, g.h, g.flip); });
+  activeRegion.loot.forEach(it => { if (it.chest && !it.deep && inPassage({ x: it.x, y: it.y }) === inPassage() && !(it.after && !inPassage())) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
+  ctx.restore();
+}
+function drawForestFront(now) {
+  const F = activeRegion.forest; if (!F || passageShow >= 1) return; ctx.save(); ctx.globalAlpha = 1 - passageShow;
+  F.houses.forEach(h => drawHouse(h, true));
+  undergrowth().forEach(g => { if (g.near) drawStanding(g.k, g.x, g.h, g.flip, caveParts['f_' + g.k], forestFloor(g.x), 26); });
+  const t = now * 0.001, n = mobileGfx ? 16 : 30; // leaves come down slowly, turning as they go
+  for (let i = 0; i < n; i++) {
+    const img = caveParts['f_leaf_' + i % 4]; if (!img) break; const fall = 62 + seeded(i) * 60, span = VIRTUAL_H + 160, near = 0.65 + seeded(i + 0.2) * 0.7, wide = viewW + 240;
+    const y = (((t * fall + seeded(i + 0.4) * span - cameraY * near) % span) + span) % span - 80, x = (((seeded(i + 0.6) * wide - t * 34 * near + Math.sin(t * 0.9 + i) * 70 - cameraX * near) % wide) + wide) % wide - 120, s = near * 0.62;
+    const soil = cameraY + y > 2150 && !inPassage() ? forestFloor(cameraX + x) : null; if (soil !== null && cameraY + y > soil + 8) continue; // they lie down on the ground
+    ctx.save(); ctx.translate(cameraX + x, cameraY + y); ctx.rotate(t * (0.5 + seeded(i + 0.8)) + i); ctx.scale(s * Math.cos(t * 1.7 + i * 2), s); ctx.globalAlpha = 0.9 * (1 - passageShow); ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'lighter'; // low sun between the trunks
+  for (let i = 0; i < 4; i++) { const x = cameraX + (((i * 640 - cameraX * 0.5) % (viewW + 700)) + viewW + 700) % (viewW + 700) - 350, a = (0.045 + 0.015 * Math.sin(t * 0.4 + i * 2)) * (1 - passageShow), g = ctx.createLinearGradient(x, 0, x + 190, 0); g.addColorStop(0, 'rgba(255,170,90,0)'); g.addColorStop(0.5, `rgba(255,176,96,${a})`); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.save(); ctx.transform(1, 0, -0.42, 1, 0.42 * (cameraY + 540), 0); ctx.fillStyle = g; ctx.fillRect(x, cameraY - 60, 190, VIRTUAL_H + 120); ctx.restore(); }
+  ctx.restore();
+}
+// The camp's fire: rest here as at any altar
+function drawCampfire(b, now) {
+  const pit = caveParts.f_fire_pit, flame = caveParts.f_flame; if (!pit) return; const s = 0.95, w = pit.width * s, h = pit.height * s, t = now * 0.001; ctx.drawImage(pit, b.x - w / 2, b.y - h * 0.62, w, h);
+  if (!flame) return; const fw = flame.width * s, rows = 16;
+  for (let k = 0; k < 2; k++) { // rows of the painted flame, swaying more the higher they are
+    const grow = 1 + 0.10 * Math.sin(t * 7.3 + k * 2) + 0.05 * Math.sin(t * 17 + k), fh = flame.height * s * grow, foot = b.y - h * 0.24; ctx.save(); ctx.globalAlpha = k ? 0.4 : 1; if (k) ctx.globalCompositeOperation = 'lighter';
+    for (let r = 0; r < rows; r++) { const up = 1 - r / rows, sway = (Math.sin(t * 6 + up * 5 + k) * 7 + Math.sin(t * 13.7 + up * 9) * 3) * up * up; ctx.drawImage(flame, 0, flame.height * r / rows, flame.width, flame.height / rows + 0.6, b.x - fw / 2 + sway, foot - fh * up, fw, fh / rows + 0.8); }
+    ctx.restore();
+  }
+}
+
+// ---- From one region into the next ---------------------------------------------------------------------------------
+// Walking past an exit takes you across. The next region has been downloading since you came near, so usually nothing is waited for.
+let leaving = false;
+const openExits = () => (activeRegion.exits || []).filter(e => !e.open || e.open());
+function updateExits() {
+  if (leaving || scene || player.state === 'death' || caveIn.on) return;
+  openExits().forEach(e => {
+    if (Math.abs(player.x - e.x) < 3200) preloadRegion(e.to); if (leaving) return;
+    eachHero(() => {
+      if (leaving || player.state === 'death' || (player.x - e.x) * e.side < 0 || Math.abs(player.y - e.y) > 420 || inPassage()) return;
+      if (visiting()) { player.x = e.x - e.side * 30; player.vx = 0; showWorldToast('ONLY THE HOST CAN LEAD THE WAY'); return; }
+      const r = REGIONS[e.to]; if (r.tunnel && introEscaped) { player.x = e.x - e.side * 30; player.vx = 0; showWorldToast('THE TUNNEL HAS CAVED IN'); return; } // until the explosive from the Undead Castle
+      leaving = true; const dir = e.side; whenArtReady(regionPacks(r), r.art.layers, () => { leaving = false; if (gameMode !== 'story') return; enterDungeonRoom(r.roomId, e.tx, false, e.ty); roomFadeAlpha = 1; eachHero(() => { player.facing = dir; }); });
+    });
+  });
+}
+// Evening light falling into the tunnel from the forest
+function drawTunnelMouth() {
+  if (!activeRegion.tunnel || introEscaped || cameraX > 900) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(170, 880, 10, 170, 880, 620); g.addColorStop(0, 'rgba(255,190,110,0.85)'); g.addColorStop(0.22, 'rgba(240,140,70,0.42)'); g.addColorStop(1, 'rgba(200,90,40,0)'); ctx.fillStyle = g; ctx.fillRect(-460, 250, 1260, 1000); ctx.restore();
+}

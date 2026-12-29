@@ -1270,7 +1270,7 @@ async function fetchImageRetry(url) {
   }
 }
 function unpackArt(name, img) {
-  const thumbs = name === 'thumbs', cave = name.startsWith('cave_');
+  const thumbs = name === 'thumbs', cave = /^(cave|forest)_/.test(name);
   artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
@@ -1333,7 +1333,7 @@ function preloadRegion(id) {
   const r = REGIONS[id]; if (!r) return;
   requestPacks(regionPacks(r), false, true); r.art.layers.forEach(loadLayer);
 }
-function regionPacks(r = START_REGION) { // everything that can appear in a region
+function regionPacks(r = newGameRegion()) { // everything that can appear in a region
   const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
   return [
     ...r.art.packs, ...vfxPacks(),
@@ -1348,7 +1348,7 @@ const ownedPacks = o => !o ? [] : [
 ];
 
 // Big single pictures that are not cut up
-const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg' }, layerJobs = {};
+const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp' }, layerJobs = {};
 function loadLayer(key) {
   return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }
@@ -1397,7 +1397,7 @@ async function loadGameArt(fresh = false) {
   artFresh = fresh;
   whenArtReady(basePacks(), ['bg', 'fg'], () => {
     initialLoadDone = true; mainMenuEl.classList.remove('hidden'); renderCharacterCreationGrid();
-    requestPacks(regionPacks()); START_REGION.art.layers.forEach(loadLayer);
+    requestPacks(regionPacks()); newGameRegion().art.layers.forEach(loadLayer);
   });
 }
 // Inspector "Reload": fetch again whatever is loaded now

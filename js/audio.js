@@ -145,6 +145,10 @@ const AUDIO = (() => {
   let retryAt = 0, played = ''; // played: a part without a loop that has run out
   function setScene(next) {
     if (next === played) next = 'wonder'; else if (next !== 'wonder') played = '';
+    if (next === 'hush') { // a place without a song: only wind and fire
+      if (scene !== 'hush') { scene = 'hush'; hushTitle(); if (actx) stopVoice(1.4); decodePart('dread').catch(() => {}); } windOn(true); return;
+    }
+    windOn(false);
     if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
     const before = scene, changed = next !== scene; scene = next;
     if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
@@ -161,6 +165,24 @@ const AUDIO = (() => {
     }).catch(() => {});
   }
 
+  // Wind in the leaves and a crackling fire, made on the spot. `nearFire`: 0 to 1, how close the campfire is
+  let wind = null, nearFire = 0;
+  function windOn(on) {
+    if (!on) { if (wind) { const w = wind, t = actx.currentTime; wind = null; w.out.gain.setTargetAtTime(0, t, 0.35); setTimeout(() => { try { w.src.stop(); w.sway.stop(); w.out.disconnect(); } catch (_) {} }, 2200); } return; }
+    const c = songContext(); if (!c) return; const t = c.currentTime;
+    if (!wind) {
+      const len = c.sampleRate * 5, buf = c.createBuffer(2, len, c.sampleRate); // brown noise, its end faded over its start so the loop has no seam
+      for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch), n = new Float32Array(len + 9000); let v = 0; for (let i = 0; i < n.length; i++) { v = (v + (Math.random() * 2 - 1) * 0.06) * 0.985; n[i] = v; } for (let i = 0; i < len; i++) d[i] = i < 9000 ? n[i] * (i / 9000) + n[len + i] * (1 - i / 9000) : n[i]; }
+      const src = c.createBufferSource(), low = c.createBiquadFilter(), gust = c.createGain(), sway = c.createOscillator(), depth = c.createGain(), out = c.createGain();
+      src.buffer = buf; src.loop = true; low.type = 'bandpass'; low.frequency.value = 520; low.Q.value = 0.5; gust.gain.value = 0.7; sway.frequency.value = 0.085; depth.gain.value = 0.32; out.gain.value = 0;
+      src.connect(low); low.connect(gust); gust.connect(out); out.connect(c.destination); sway.connect(depth); depth.connect(gust.gain); src.start(); sway.start(); wind = { src, sway, out, pop: 0 };
+    }
+    wind.out.gain.setTargetAtTime(sfxOn ? 0.34 : 0, t, 0.8);
+    if (sfxOn && nearFire > 0.03 && t > wind.pop && c.state === 'running') { // a crackle: a tiny burst of noise
+      wind.pop = t + 0.03 + Math.random() * Math.random() * 0.5; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = wind.src.buffer; f.type = 'highpass'; f.frequency.value = 1400 + Math.random() * 2600;
+      g.gain.setValueAtTime(nearFire * (0.8 + Math.random() * 2.4), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.02 + Math.random() * 0.05); s.connect(f); f.connect(g); g.connect(wind.out); s.start(t, Math.random() * 4); s.stop(t + 0.1);
+    }
+  }
   function playTitle(fromTop) {
     const a = ensureBgmAudio(); clearInterval(titleFade); titleFade = 0; a.volume = TITLE_VOLUME;
     if (!musicOn) return;
@@ -301,5 +323,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
+  return { setFire: v => { nearFire = v; }, loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();

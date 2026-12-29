@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.66-COUCH';
+const BUILD_VERSION = 'v3.67-HUB';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -130,6 +130,7 @@ function musicScene() {
     if (gate.gate.phase === 'entering' || gate.gate.phase === 'shut') return 'portal';
     if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
   }
+  if (activeRegion.quiet) { const f = activeRegion.bonfires.find(b => b.fire); AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return 'hush'; } // no song yet: wind and fire (js/audio.js)
   if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
   return caveIn.on ? 'collapse' : 'dread';
 }
@@ -278,7 +279,9 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
     }
     if (isStunned(stTarget)) { /* a parried enemy stays stunned through every blow */ }
     else if (stTarget !== dungeonBoss || stTarget.telegraphTimer <= 0) {
-      if (stTarget.kind) creatureHurt(stTarget, heavy); else startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
+      if (stTarget.kind) creatureHurt(stTarget, heavy);
+      else if (stTarget.title && (stTarget.poise += finalDmg) < 95) { /* a champion shrugs off a few blows before he staggers */ }
+      else { stTarget.poise = 0; startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light'); }
     }
   }
 }
@@ -716,7 +719,7 @@ function tick(now) {
 
   if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) { updateNpcs(simDt); updateGates(simDt); }
   if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
-    updateHollow(simDt);
+    updateHollow(simDt); updateExits();
     updateExploration(); if (!activeInteractTarget && mateUp()) asMate(() => updateExploration(false));
     updateRoomEnemies(simDt);
     eachHero(() => spreadBodies(simDt));
@@ -734,7 +737,7 @@ function tick(now) {
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
   // `floorSeat`: where on a big screen the region's one floor stays. It holds still when you jump, so waves and rock shadows stay in sight. Phones show less height: 0.68 is their bottom
   const low = !shot && activeRoom && activeRoom.floorSeat && player.y > activeRoom.grave.floor - 700;
-  const targetCamY = low ? activeRoom.grave.floor - VIRTUAL_H * (mobileGfx ? 0.68 : activeRoom.floorSeat) : maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
+  const targetCamY = low ? activeRoom.grave.floor - VIRTUAL_H * (mobileGfx ? 0.68 : activeRoom.floorSeat) : maxCamY > 0 ? clamp(focusY - VIRTUAL_H * (shot ? 0.68 : storySeat(focusY)), 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
   if (shot && scene.film) { // films hold their subject clear of the black bars; a phone shows less height, so it sits higher there
     const seat = mobileGfx ? 0.545 : activeRoom && activeRoom.floorSeat ? 0.77 : 0.68, y = clamp(focusY - VIRTUAL_H * seat, 0, maxCamY + (mobileGfx ? 190 : 0)); cameraY = shot.snap ? y : lerp(cameraY, y, Math.min(1, rawDt * 8));
   } else cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * (low ? 4 : 8)));
