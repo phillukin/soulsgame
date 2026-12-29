@@ -271,7 +271,7 @@ const CREATURE_AI = {
     const v = Math.hypot(e.vx, e.vy); if (v > 1500) { e.vx *= 1500 / v; e.vy *= 1500 / v; } // a long frame never flings it
     e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = Math.max(top, e.y + e.vy * dt);
     if (e.state === 'slam' && floor !== null && e.stateTime > 0.5 && e.y >= floor) {
-      e.y = floor; const spent = e.hitApplied; startAction(e, 'slammed'); e.hitApplied = spent; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 30, floor, e.facing, 1.1);
+      e.y = floor; const spent = e.hitApplied; startAction(e, 'slammed'); e.hitApplied = spent; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 40, floor, e.facing, 1.25);
     } else if (e.state === 'slammed' && floor !== null && e.stateTime < 0.8) e.y = floor;
     else if (e.state !== 'slam' && e.y > low) e.y = low;
     e.tilt = lerp(e.tilt || 0, e.state === 'dive' ? tilt : clamp(e.vx * e.facing / 900, -0.16, 0.2), 1 - Math.exp(-12 * dt)); e.onGround = true;
@@ -287,7 +287,7 @@ const CREATURE_AI = {
     else if (m) {
       const before = e.boomed, t = runMove(e, m); drag();
       if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150 * e.size) e.vx = e.facing * 260; // steps into it
-      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70 * e.size, floor, e.facing, 1.4 * e.size); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); acidLands(e.x + e.facing * 95 * e.size, floor, false); }
+      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 95 * e.size, floor, e.facing, 1.6 * Math.min(e.size, 1.35)); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); acidLands(e.x + e.facing * 95 * e.size, floor, false); }
     } else {
       const near = player.state !== 'death' && player.x > e.minX - 420 && player.x < e.maxX + 420 && Math.abs(player.y - e.y) < 230;
       if (near && adx < (e.title ? 760 : 640)) e.awake = true; else if (!near) e.awake = false;

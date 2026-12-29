@@ -325,6 +325,13 @@ function updateSpecialEntities(dt, hasPvpConn) {
   }
 }
 
+// The crater frames touch the sides of their cells: fade those sides, or big ones show a straight cut
+const softSmashes = new WeakMap();
+function softSmash(img) {
+  let c = softSmashes.get(img); if (c) return c;
+  c = makeCanvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); fadeEdges(c, { l: 0.16, r: 0.16 });
+  softSmashes.set(img, c); return c;
+}
 function renderSpecialEntities() {
   // Active one-shot & follow VFX from swordeffects.png (Q1, Q2, Q4, Q6, Q8, Q9, Q10)
   activeVfx.forEach(v => {
@@ -334,9 +341,10 @@ function renderSpecialEntities() {
     const eF = v.fEnd !== null && v.fEnd !== undefined ? Math.min(frames.length - 1, v.fEnd) : (frames.length - 1);
     const span = Math.max(1, eF - sF + 1);
     const fi = Math.min(eF, sF + Math.floor((v.t / v.dur) * span));
-    const img = frames[fi];
+    const img = v.pivot ? softSmash(frames[fi]) : frames[fi];
     ctx.save();
     ctx.translate(v.x, v.y);
+    if (v.slope) { ctx.translate(0, v.pivot); ctx.rotate(v.slope); ctx.translate(0, -v.pivot); } // a crater lies along the ground
     ctx.scale(v.facing, 1);
     ctx.drawImage(img, -v.w * 0.5, -v.h * 0.5, v.w, v.h);
     ctx.restore();

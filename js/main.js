@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.47-GROUNDED';
+const BUILD_VERSION = 'v3.48-QUAKE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -521,9 +521,9 @@ function updatePlayer(dt) {
             shake = 24;
             AUDIO.playAttack('quake_slam_land');
             castQuake({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
-            castVfx(8, player.x, landY - 68, player.facing, 0.62, 260, 170);
+            groundSmash(player.x, landY, player.facing, 270, true);
             castParticles(player.x, landY - 6, '#d4a373', 36, 320);
-          }
+          } else groundSmash(player.x + player.facing * 60, landY, player.facing, 180, true);
         } else if (player.state === 'jump') {
           player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
         }

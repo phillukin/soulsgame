@@ -935,7 +935,15 @@ function spawnDust(x, y, dir, n, size = 1) {
 function spawnSparks(x, y, dx, dy, n, col = '#ffd9a0') {
   for (let i = 0; i < n; i++) { const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.7, v = 180 + Math.random() * 560; particles.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.05 + Math.random() * 0.17, maxLife: 0.20, size: 0.8 + Math.random() * 1.2, color: col, floor: 1e9 }); }
 }
+// The Earthquake Slam art (Q8) on the floor: used by EVERYTHING that smashes the ground. `w` is how wide the crater is.
+// `tell` also shows it to a PvP opponent; leave it off for moves their own game already plays.
+function groundSmash(x, y, dir, w, tell = false) {
+  const g = groundUnder(x, y - 30); if (!g || Math.abs(g.y - y) > 60) return; // past the edge there is no floor to break
+  const h = w * 180 / 185; (tell ? castVfx : spawnVfx)(8, x, g.y - h * 0.335, dir, 0.62, w, h); // native shape, the crater's middle on the ground line
+  Object.assign(activeVfx[activeVfx.length - 1], { slope: Math.atan(g.slope), pivot: h * 0.335 });
+}
 function groundStrike(x, y, dir, sc = 1) {
+  groundSmash(x, y, dir, 150 * sc);
   spawnDust(x, y, dir, 9, 1.3 * sc); spawnSparks(x, y - 4, dir * 0.6, -1, 12);
   for (let i = 0; i < 8; i++) particles.push({ kind: 'chip', x, y: y - 4, vx: (Math.random() - 0.3) * 300 * dir, vy: -120 - Math.random() * 260, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: 2 + Math.random() * 3.5, color: '#4b443f', floor: y });
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
