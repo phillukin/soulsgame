@@ -66,7 +66,7 @@ for f in range(FRAMES):
         p = (f / FRAMES + phase) % 1; step = STEP * (0.7 if knee[0] in OUTER else 1) if front else STEP * 0.4
         if p < GROUND: dx, high = step * (1 - 2 * p / GROUND), 0.0
         else: q = (p - GROUND) / (1 - GROUND); dx, high = -step * math.cos(math.pi * q), math.sin(math.pi * q)
-        piece = lift(one, mask(poly))
+        piece = lift(one, mask(poly)); long = 1.4 if not front else 1.1 if knee[0] in OUTER else 1   # the outer and far legs were drawn too short to reach the floor
         if ankle:
             shin, claw = math.dist(knee, ankle), math.dist(ankle, foot); a = -dx / (shin + 0.4 * claw); b = -0.6 * a + 0.30 * high
         else: a, b = -dx / math.dist(knee, foot) * 0.8, 0.0
@@ -79,6 +79,7 @@ for f in range(FRAMES):
             moved_low = warp(lift(piece, low), matrix((joint[0], joint[1] + lifted), b) @ m); moved_up = warp(lift(piece, 255 - low), m)
             drawn = over(moved_low, moved_up)
         else: drawn = warp(piece, m)
+        if long > 1: drawn = warp(drawn, np.array([[1, 0, 0], [0, long, knee[1] * (1 - long)], [0, 0, 1.0]]))
         if front: near = over(near, drawn)
         else: far = over(far, drawn)
     frame = over(over(over(far, warp(body, up)), near), warp(covers, up)); r, c = divmod(f, 4)

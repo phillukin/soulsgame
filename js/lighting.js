@@ -99,7 +99,8 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     // stop at the edge of the ground instead of hanging in the air
     const reach = dir => { let d = 0; while (d < 260) { const n = groundUnder(ch.x + dir * (d + 20), g.y + g.slope * dir * (d + 20) - 12); if (!n || Math.abs(n.y - (g.y + g.slope * dir * (d + 20))) > 26) break; d += 20; } return d; }, rl = reach(-1), rr = reach(1);
     ctx.save(); ctx.beginPath(); ctx.rect(ch.x - rl - 6, g.y - 200, rl + rr + 12, 400); ctx.clip();
-    const cast = (kx, a, flat) => { ctx.save(); ctx.translate(ch.x, g.y + 1); ctx.transform(1, g.slope, -kx, flat - g.slope * kx, 0, 0); ctx.globalAlpha = a * fade; ctx.drawImage(castCv, 0, 0, cw, chh, -BOX.l, -BOX.t - air, BOX.l + BOX.r, BOX.t + BOX.b); ctx.restore(); };
+    const low = ch.kind === 'spider' ? 0.35 : 1; // a wide, low body: its shadow stays under it, on the floor
+    const cast = (kx, a, flat) => { kx *= low; flat *= low; ctx.save(); ctx.translate(ch.x, g.y + 1); ctx.transform(1, g.slope, -kx, flat - g.slope * kx, 0, 0); ctx.globalAlpha = a * fade; ctx.drawImage(castCv, 0, 0, cw, chh, -BOX.l, -BOX.t - air, BOX.l + BOX.r, BOX.t + BOX.b); ctx.restore(); };
     let own = 0;
     lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
     if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
