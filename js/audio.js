@@ -43,6 +43,16 @@ const AUDIO = (() => {
     q15: 'sfx_q13_thunder_strike.mp3' // no Q15 file; shares thunder strike
   };
 
+  // The dragon's own sounds. Not fetched with the rest at the start: loadWyrm() gets them as the player reaches the gate before him.
+  // Each file is already cut to its attack and balanced against the others, because iPhones ignore `volume`.
+  const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
+  const CORE_SFX = Object.keys(SFX_FILES);
+  WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
+  const loadWyrm = () => WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
+  const wyrmVoices = new Set(); // still sounding, so an attack that is broken off can be silenced
+  function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
+  function hushWyrm(names = null) { wyrmVoices.forEach(v => { if (!names || names.includes(v.name)) { try { v.n.pause(); } catch (_) {} wyrmVoices.delete(v); } }); }
+
   function getTemplate(key) {
     const file = SFX_FILES[key];
     if (!file) return null;
@@ -64,6 +74,7 @@ const AUDIO = (() => {
       node.playbackRate = rate;
       const p = node.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
+      return node;
     } catch (_) {}
   }
 
@@ -84,7 +95,7 @@ const AUDIO = (() => {
   }
 
   function unlock() {
-    Object.keys(SFX_FILES).forEach(k => getTemplate(k));
+    CORE_SFX.forEach(k => getTemplate(k));
     if (musicOn) startBgm();
   }
 
@@ -197,7 +208,8 @@ const AUDIO = (() => {
       'heavy', 'crouch_heavy', 'jump_heavy', 'sprint_heavy',
       'wave', 'quake', 'stalagmite', 'lava', 'laser'
     ]);
-    if (heavyKinds.has(hitKind)) {
+    if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
+    else if (heavyKinds.has(hitKind)) {
       playMp3('hit_heavy', 0.98, 1.0);
     } else {
       playMp3('hit_light', 0.95, hitKind === 'fury' ? (0.98 + (opts.step || 1) * 0.05) : 1.0);
@@ -206,5 +218,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { unlock, startBgm, setMusic, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn };
+  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn };
 })();

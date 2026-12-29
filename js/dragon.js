@@ -122,7 +122,7 @@ function wyrmDamage(e, dmg, c) {
 }
 function fellWyrm(e) {
   if (e.state === 'fall') return;
-  e.hp = 0; wyrmGo(e, 'fall'); e.jet = null; e.flames.length = e.waves.length = e.rocks.length = 0; hitstop = Math.max(hitstop, 0.22); shake = 22; AUDIO.playAttack('explode');
+  e.hp = 0; AUDIO.hushWyrm(); wyrmGo(e, 'fall'); e.jet = null; e.flames.length = e.waves.length = e.rocks.length = 0; hitstop = Math.max(hitstop, 0.22); shake = 22; AUDIO.playWyrm('death');
   defeatedBosses.add(e.id); document.getElementById('bossBarWrap')?.classList.remove('show'); saveCurrentProgress();
 }
 
@@ -149,34 +149,34 @@ function updateWyrm(e, dt) {
   poseWyrm(e, dt); const G = e.geo;
   if (e.state === 'idle') {
     if (player.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
-    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); AUDIO.playAttack(e.state === 'breath' ? 'vine_erupt' : 'enemy_swing'); }
+    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); const cry = { claw: 'claw_raise', bite: 'bite_windup', quake: 'rear_up' }[e.state]; if (cry) AUDIO.playWyrm(cry); }
   } else if (e.state === 'claw') {
-    if (hit(0.91)) { AUDIO.playAttack('quake_slam_land'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
+    if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
     if (!e.struck && t > 0.85 && t < 1.0 && wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34)) e.struck = true;
   } else if (e.state === 'bite') {
-    if (hit(0.88)) { AUDIO.playAttack('block'); AUDIO.playAttack('heavy'); shake = Math.max(shake, 8); spawnDust(G.mouth.x, e.y, -1, 7, 1.6); }
-    if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') { wyrmGo(e, 'stun'); shake = 16; hitstop = 0.16; } }
-    if (e.state === 'bite' && e.raged && hit(1.3) && player.state !== 'death') { wyrmGo(e, 'claw'); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
+    if (hit(0.79)) AUDIO.playWyrm('bite_snap'); // a rush of air first: the crack comes 0.09 in, as the jaws meet
+    if (hit(0.88)) { shake = Math.max(shake, 8); spawnDust(G.mouth.x, e.y, -1, 7, 1.6); }
+    if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') { AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; } }
+    if (e.state === 'bite' && e.raged && hit(1.3) && player.state !== 'death') { wyrmGo(e, 'claw'); AUDIO.playWyrm('claw_raise', 1.15); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
   } else if (e.state === 'breath') {
     const [f0, f1] = m.fire, q = clamp((t - f0) / (f1 - f0), 0, 1);
-    if (hit(0.55) || hit(0.95)) AUDIO.playAttack('vine_stab');
-    if (hit(f0)) { AUDIO.playAttack('lava_explode'); shake = Math.max(shake, 9); }
+    if (hit(0.1)) AUDIO.playWyrm('fire_charge');
+    if (hit(f0)) { AUDIO.playWyrm('fire_breath'); shake = Math.max(shake, 9); }
     if (t > f0 && t < f1) {
       const gx = wyrmX(e, lerp(2130, 4700, q)); e.jet = { x0: G.mouth.x, y0: G.mouth.y, x1: gx, y1: e.y - 12, t: t - f0 }; shake = Math.max(shake, 5);
-      if (Math.random() < dt * 9) AUDIO.playAttack('vine_erupt');
       const lastF = e.flames[e.flames.length - 1]; if (!lastF || Math.abs(lastF.x - gx) > 105) e.flames.push({ x: gx, t: 0, life: 1.0 + Math.random() * 0.3, s: 0.8 + Math.random() * 0.4, f: Math.random() < 0.5 });
       if (e.burn <= 0) { const u = clamp((player.y - 95 - e.jet.y0) / Math.max(1, e.jet.y1 - e.jet.y0), 0, 1), jx = lerp(e.jet.x0, gx, u); if ((Math.abs(player.x - jx) < 62 && u > 0) || Math.abs(player.x - gx) < 95) if (wyrmHits(e, jx - 400, e.y - 240, jx + 400, e.y + 6, 26)) e.burn = 0.8; }
     } else e.jet = null;
   } else if (e.state === 'quake') {
     if (hit(1.23)) {
-      AUDIO.playAttack('explode'); AUDIO.playAttack('quake_slam_land'); groundStrike(wyrmX(e, 1530), e.y, -1, 2.8); groundStrike(wyrmX(e, 1900), e.y, -1, 2); shake = 26; kickCamera(0, 14, 0.012);
+      AUDIO.playWyrm('ground_slam'); AUDIO.playWyrm('shockwave'); groundStrike(wyrmX(e, 1530), e.y, -1, 2.8); groundStrike(wyrmX(e, 1900), e.y, -1, 2); shake = 26; kickCamera(0, 14, 0.012);
       e.waves.push({ x: wyrmX(e, 1800), hit: false, t: 0 }); if (e.raged) e.waves.push({ x: wyrmX(e, 1800) + 330, hit: false, t: -0.0 });
       wyrmRocks(e, e.raged ? 6 : 4); wyrmHits(e, wyrmX(e, 2000), e.y - 120, e.x + 60, e.y + 8, 28);
     }
-  } else if (e.state === 'roar') { if (hit(0.5)) { AUDIO.playAttack('explode'); shake = 18; wyrmRocks(e, 3); } }
+  } else if (e.state === 'roar') { if (hit(0.38)) AUDIO.playWyrm('roar'); if (hit(0.5)) { shake = 18; wyrmRocks(e, 3); } }
   else if (e.state === 'fall') {
     if (t > 0.3 && t < 1.7 && Math.random() < dt * 30) { const p = Math.random() < 0.5 ? G.belly : G.throat; castParticles(p.x + (Math.random() - 0.5) * 200, p.y + (Math.random() - 0.5) * 90, '#b377ff', 3, 260); }
-    if (hit(1.72)) { groundStrike(wyrmX(e, 2350), e.y, -1, 2.6); groundStrike(wyrmX(e, 1300), e.y, -1, 2.8); spawnDust(wyrmX(e, 1800), e.y, -1, 18, 3.4); shake = 28; hitstop = 0.12; AUDIO.playAttack('explode'); AUDIO.playAttack('quake_slam_land'); }
+    if (hit(1.72)) { groundStrike(wyrmX(e, 2350), e.y, -1, 2.6); groundStrike(wyrmX(e, 1300), e.y, -1, 2.8); spawnDust(wyrmX(e, 1800), e.y, -1, 18, 3.4); shake = 28; hitstop = 0.12; AUDIO.playWyrm('ground_slam'); }
     if (hit(2.3)) showWorldToast(e.def.felled, 4200);
   }
   if (m && e.state !== 'fall' && t >= m.end) { const was = e.state; wyrmGo(e, 'idle'); e.jet = null; e.rest = was === 'roar' ? 0.35 : e.raged ? 0.55 + Math.random() * 0.4 : 0.9 + Math.random() * 0.6; }
@@ -189,7 +189,7 @@ function updateWyrm(e, dt) {
   for (let i = e.rocks.length - 1; i >= 0; i--) {
     const r = e.rocks[i]; r.t += dt; if (r.t < 0) continue; r.vy += 2300 * dt; r.y += r.vy * dt; r.a += dt * 4;
     if (r.y > e.y - 170 && !r.hit && wyrmHits(e, r.x - r.r, r.y - r.r, r.x + r.r, r.y + r.r, 14, false)) r.hit = true;
-    if (r.y > e.y - r.r * 0.4) { groundStrike(r.x, e.y, 1, 0.9); AUDIO.playAttack('jump_heavy_land'); e.rocks.splice(i, 1); }
+    if (r.y > e.y - r.r * 0.4) { groundStrike(r.x, e.y, 1, 0.9); AUDIO.playWyrm('rock_fall', 0.88 + Math.random() * 0.26, 0.8); e.rocks.splice(i, 1); }
   }
 }
 

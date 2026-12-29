@@ -39,6 +39,7 @@ function landInGrave() { // the end state, however you got here
   Object.assign(player, { x: G.land, y: G.floor, vx: 0, vy: 0, facing: 1, onGround: true, jumpsRemaining: 2, spin: 0, state: 'idle', stateTime: 0 });
 }
 function startLedgeFall(b) {
+  AUDIO.loadWyrm();
   const again = getFlag('fell_to_grave'), G = REGIONS.violet_grave.grave, EDGE = 22684, STAND = EDGE - 34;
   const W = buildBossInstance(b.def), P = player, FL = b.y; let part = again ? 'fade' : 'walk', t = 0, spinV = 0, dust = 0;
   W.gate = null; W.x = EDGE - 196; W.y = -260; W.facing = 1; W.state = 'jump'; W.vy = 400; W.onGround = false;
@@ -95,7 +96,7 @@ function startWyrmIntro(e) {
   const quick = getFlag('seen_wyrm'), P = player, k = quick ? 0.55 : 1, T0 = 1.5 * k, T1 = T0 + 0.75, T2 = T1 + (quick ? 0.7 : 2.0), X = e.def.x; let t = 0;
   const ready = () => { e.hide = 0; e.burst = true; e.awake = true; wyrmGo(e, 'idle'); e.rest = 0.9; poseWyrm(e, 0.016); setFlags({ seen_wyrm: true }); };
   const burst = () => {
-    e.burst = true; AUDIO.playAttack('explode'); AUDIO.playAttack('lava_explode'); shake = 30; hitstop = 0.08; kickCamera(-18, 6, 0.03); graveGust = 1; graveGustX = X - 60;
+    e.burst = true; AUDIO.hushWyrm(); AUDIO.playWyrm('burst'); shake = 30; hitstop = 0.08; kickCamera(-18, 6, 0.03); graveGust = 1; graveGustX = X - 60;
     for (let i = 0; i < 15; i++) graveChunks.push({ x: X - 60 + Math.random() * 90, y: e.y - 60 - Math.random() * 640, vx: -160 - Math.random() * 620, vy: -340 + Math.random() * 380, a: Math.random() * 6, va: (Math.random() - 0.5) * 11, r: 22 + Math.random() * 46, t: 0, k: i % 3 ? 'rock_cluster_low' : 'boulder_cluster', floor: e.y });
     for (let i = 0; i < 5; i++) spawnDust(X - 60, e.y - i * 130, -1, 8, 3.2); if (P.x > 1330) P.x = 1330;
   };
@@ -103,18 +104,18 @@ function startWyrmIntro(e) {
     update(dt) {
       const before = t; t += dt; e.clock += dt; P.stateTime += dt; const hit = at => before < at && t >= at;
       if (P.state !== 'idle' && P.state !== 'hurt_heavy') startAction(P, 'idle'); P.facing = 1;
-      if (t < T0) { shake = Math.max(shake, 2 + t * 5 / T0); filmCam(lerp(P.x, X - 200, 0.72), e.y - 60, 1.12, dt, 2.2); if (Math.random() < dt * 34) particles.push({ kind: 'chip', x: X - 130 + Math.random() * 60, y: e.y - Math.random() * 700, vx: -60 - Math.random() * 160, vy: 40, life: 0.9, maxLife: 0.9, size: 3 + Math.random() * 5, color: '#57515c', floor: e.y }); if (hit(0.05) || hit(0.8 * k)) AUDIO.playAttack('jump_heavy_land'); return; }
+      if (t < T0) { shake = Math.max(shake, 2 + t * 5 / T0); filmCam(lerp(P.x, X - 200, 0.72), e.y - 60, 1.12, dt, 2.2); if (Math.random() < dt * 34) particles.push({ kind: 'chip', x: X - 130 + Math.random() * 60, y: e.y - Math.random() * 700, vx: -60 - Math.random() * 160, vy: 40, life: 0.9, maxLife: 0.9, size: 3 + Math.random() * 5, color: '#57515c', floor: e.y }); if (hit(0.02)) AUDIO.playWyrm('rumble'); return; }
       if (hit(T0) || !e.burst) { burst(); e.state = 'idle'; e.stateTime = 0; e.pose = { ...WYRM_REST, hy: 900, jaw: 0.4, eye: 2.5 }; }
       e.hide = 1500 * (1 - WYRM_EASE.out(clamp((t - T0) / 0.75, 0, 1))); e.stateTime += dt;
       if (hit(T0 + 0.35)) groundStrike(wyrmX(e, 1500), e.y, -1, 2);
-      if (hit(T1 - 0.1)) { wyrmGo(e, 'roar'); if (quick) e.stateTime = 0.2; }
+      if (hit(T1 - 0.1)) { wyrmGo(e, 'roar'); if (quick) e.stateTime = 0.2; AUDIO.playWyrm('roar'); }
       if (e.state === 'roar' && e.stateTime > 1.4 && t < T2) e.stateTime = Math.min(e.stateTime, 1.45);
-      if (hit(T1 + 0.25)) { AUDIO.playAttack('explode'); shake = 20; } if (t > T1 + 0.2 && t < T2 - 0.2) shake = Math.max(shake, 7);
+      if (hit(T1 + 0.25)) shake = 20; if (t > T1 + 0.2 && t < T2 - 0.2) shake = Math.max(shake, 7);
       if (hit(T1 + 0.4) && !quick) showWorldToast(e.name, 1900);
       poseWyrm(e, dt); filmCam(lerp(P.x, X - 330, 0.72), e.y - 70, 1.0, dt, 3.4);
       if (t > T2) { ready(); endFilm(); }
     },
-    skip() { if (!e.burst) burst(); ready(); endFilm(); }
+    skip() { AUDIO.hushWyrm(); if (!e.burst) burst(); ready(); endFilm(); }
   }, { x: cameraX + viewW / 2, y: cameraY + VIRTUAL_H * 0.68, zoom: camZoom })) return;
   startAction(P, 'idle');
 }

@@ -159,6 +159,7 @@ let activeRegion = START_REGION;
 let CAVE_LEN = activeRegion.openFrom || 0; // where the open cavern begins in the active region
 const leftBehind = new Map(); // who is dead or alive in the regions you have left, until you rest or load a save
 function setRegion(r) {
+  AUDIO.hushWyrm();
   if (r === activeRegion) return;
   const from = activeRegion;
   activeRegion = r; CAVE_LEN = r.openFrom || 0;
