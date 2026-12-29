@@ -619,50 +619,116 @@ function applyMobileMode() {
 }
 applyMobileMode();
 
-function bindHoldButton(id, onDown, onUp) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const start = e => {
-    e.preventDefault();
-    e.stopPropagation();
-    AUDIO.unlock();
-    if (isModalBlockingInput()) return;
-    el.classList.add('active');
-    onDown();
-  };
-  const end = e => {
-    e.preventDefault();
-    e.stopPropagation();
-    el.classList.remove('active');
-    if (onUp) onUp();
-  };
-  el.addEventListener('pointerdown', start);
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('pointerleave', end);
-}
+// ---- Touch controller: floating stick on the left, action cluster on the right ----
+// Touches only ever press the same `keys` the keyboard does, so combat and movement rules live in one place.
+const buzz = ms => { try { navigator.vibrate?.(ms); } catch (_) {} };
+const touchReleases = []; // one per control: lets go of it, whatever finger is still down
 
-function bindTapButton(id, onTap) {
-  const el = document.getElementById(id);
+// Follows one finger from press to lift, even if it slides off the button
+function bindTouch(el, onDown, onUp, onMove) {
   if (!el) return;
+  let finger = null;
+  const letGo = () => { if (finger === null) return; finger = null; onUp?.(); };
   el.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
     AUDIO.unlock();
-    el.classList.add('active');
-    onTap();
+    if (finger !== null || isModalBlockingInput()) return;
+    finger = e.pointerId;
+    try { el.setPointerCapture(finger); } catch (_) {}
+    onDown(e);
   });
-  const clear = () => el.classList.remove('active');
-  el.addEventListener('pointerup', clear);
-  el.addEventListener('pointercancel', clear);
-  el.addEventListener('pointerleave', clear);
+  if (onMove) el.addEventListener('pointermove', e => { if (e.pointerId === finger) onMove(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => el.addEventListener(type, e => {
+    if (e.pointerId !== finger) return;
+    e.preventDefault();
+    letGo();
+  }));
+  touchReleases.push(letGo);
+}
+function bindHoldButton(id, onDown, onUp) {
+  const el = document.getElementById(id);
+  bindTouch(el, () => { el.classList.add('active'); buzz(8); onDown(); }, () => { el.classList.remove('active'); onUp?.(); });
+}
+const bindTapButton = (id, onTap) => bindHoldButton(id, onTap);
+
+// Called by clearHeldKeys(): nothing stays pressed across a menu, a scene or a lost window
+function releaseTouchControls() { touchReleases.forEach(letGo => letGo()); setTouchSprint(false); }
+
+// Sprint: tap once to run, and it lasts until the stick is let go (or stamina runs out), so the same thumb can attack mid-sprint
+let touchSprint = false;
+const stickEl = document.getElementById('mStick');
+function setTouchSprint(on) {
+  if (on === touchSprint) return;
+  touchSprint = on;
+  keys['ShiftLeft'] = on;
+  stickEl.classList.toggle('sprint', on);
+  document.getElementById('mBtnSprint').classList.toggle('on', on);
 }
 
-bindHoldButton('mBtnLeft',   () => { keys['KeyA'] = true; }, () => { keys['KeyA'] = false; });
-bindHoldButton('mBtnRight',  () => { keys['KeyD'] = true; }, () => { keys['KeyD'] = false; });
-bindHoldButton('mBtnSprint', () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
-bindHoldButton('mBtnCrouch', () => { keys['KeyS'] = true; }, () => { keys['KeyS'] = false; });
+const STICK_DEAD = 0.28;   // share of the stick's radius before it counts as a push
+const STICK_VERTICAL = 0.5; // up and down need a firmer push, so running never turns into a crouch
+const stickZone = document.getElementById('mStickZone'), stickKnob = document.getElementById('mStickKnob');
+const stickDirs = { KeyA: 'mBtnLeft', KeyD: 'mBtnRight', KeyW: 'mStickUp', KeyS: 'mBtnCrouch' };
+Object.keys(stickDirs).forEach(code => { stickDirs[code] = { el: document.getElementById(stickDirs[code]), on: false }; });
+const stick = { x: 0, y: 0, r: 1 };
+function setStickDir(code, on) {
+  const dir = stickDirs[code];
+  if (dir.on === on) return;
+  dir.on = on; keys[code] = on;
+  dir.el.classList.toggle('active', on);
+}
+// Finger position inside the stick zone, also when the page is turned sideways for a phone held in portrait
+function stickPoint(e) {
+  const turned = document.body.classList.contains('force-landscape-rotate');
+  return {
+    x: (turned ? e.clientY : e.clientX) - stickZone.offsetLeft,
+    y: (turned ? window.innerWidth - e.clientX : e.clientY) - stickZone.offsetTop
+  };
+}
+function moveStick(e) {
+  const p = stickPoint(e);
+  let dx = p.x - stick.x, dy = p.y - stick.y;
+  const dist = Math.hypot(dx, dy), reach = stick.r * 1.35;
+  if (dist > reach) { // the base trails a thumb that drifts away, so turning around is always a short move
+    const pull = 1 - reach / dist;
+    stick.x += dx * pull; stick.y += dy * pull; dx -= dx * pull; dy -= dy * pull;
+  }
+  stickEl.style.left = `${stick.x}px`; stickEl.style.top = `${stick.y}px`;
+  const cap = Math.min(1, stick.r / Math.max(1, Math.hypot(dx, dy)));
+  stickKnob.style.transform = `translate(${dx * cap}px, ${dy * cap}px)`;
+  const nx = dx / stick.r, ny = dy / stick.r, steep = Math.abs(ny) > Math.abs(nx) && Math.abs(ny) > STICK_VERTICAL;
+  const side = steep ? STICK_VERTICAL : STICK_DEAD; // pulling straight down should not also walk
+  setStickDir('KeyA', nx < -side); setStickDir('KeyD', nx > side);
+  setStickDir('KeyW', steep && ny < 0); setStickDir('KeyS', steep && ny > 0);
+}
+bindTouch(stickZone, e => {
+  const p = stickPoint(e);
+  stick.r = stickEl.offsetWidth * 0.5;
+  // Leave room to pull left and down even when the thumb lands right at the edge
+  stick.x = Math.max(p.x, stick.r * 0.7); stick.y = Math.min(p.y, stickZone.offsetHeight - stick.r * 0.6);
+  stickEl.classList.add('held');
+  moveStick(e);
+}, () => {
+  Object.keys(stickDirs).forEach(code => setStickDir(code, false));
+  setTouchSprint(false);
+  stickEl.classList.remove('held');
+  stickEl.style.left = stickEl.style.top = stickKnob.style.transform = '';
+}, moveStick);
+
+bindTapButton('mBtnSprint', () => { if (player.state !== 'death' && !player.exhausted) setTouchSprint(!touchSprint); });
 bindHoldButton('mBtnBlock',  () => { keys['KeyF'] = true; }, () => { keys['KeyF'] = false; });
+// A near miss between two buttons does nothing, instead of reaching the canvas and swinging the sword
+document.querySelector('.mobile-right-pad').addEventListener('pointerdown', e => e.preventDefault());
+
+let shownFlasks = null;
+function syncTouchHud() {
+  if (player.flasks === shownFlasks) return;
+  shownFlasks = player.flasks;
+  document.getElementById('mFlaskCount').textContent = shownFlasks;
+  document.getElementById('mBtnHeal').classList.toggle('empty', shownFlasks <= 0);
+}
+document.body.classList.add('controls-off'); // the game opens on a menu; syncGameFlow() takes over from here
 
 bindTapButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerLightAttack(); });
 bindTapButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeavyAttack(); });

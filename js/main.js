@@ -76,10 +76,10 @@ const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 let gameFlowMode = 'menu';
 const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal'];
 const isMenuOpen = () => inventoryOpen || MENU_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
-function clearHeldKeys() { for (const k in keys) keys[k] = false; player.comboQueued = false; }
+function clearHeldKeys() { for (const k in keys) keys[k] = false; player.comboQueued = false; releaseTouchControls(); }
 function syncGameFlow() {
   const mode = isMenuOpen() ? 'menu' : (narrativeMode() || 'gameplay');
-  if (mode !== gameFlowMode) { gameFlowMode = mode; clearHeldKeys(); } // nothing held or queued carries across a change
+  if (mode !== gameFlowMode) { gameFlowMode = mode; document.body.classList.toggle('controls-off', mode !== 'gameplay'); clearHeldKeys(); } // nothing held or queued carries across a change
   return mode;
 }
 function isModalBlockingInput() { return syncGameFlow() !== 'gameplay'; }
@@ -358,7 +358,7 @@ function updatePlayer(dt) {
     if (gameMode !== 'story') player.y = groundY;
     return;
   }
-  if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; }
+  if (player.stamina <= 0.01) { player.stamina = 0; player.exhausted = true; player.sprintLocked = true; setTouchSprint(false); }
   if (player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) { player.exhausted = false; player.sprintLocked = false; }
   const shiftHeld = !isModalBlockingInput() && Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
   if (!shiftHeld && !player.exhausted && player.stamina >= player.maxStamina * STAMINA_RECOVERY_RATIO) player.sprintLocked = false;
@@ -688,6 +688,7 @@ function tick(now) {
   stamBarEl.style.width = `${stamPct}%`; stamBarEl.classList.toggle('exhausted', player.exhausted);
   stamThresholdEl.classList.toggle('show', player.exhausted); stamRechargeBadgeEl.classList.toggle('show', player.exhausted);
   document.getElementById('stamPctLabel').textContent = player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`;
+  syncTouchHud();
   const buffTags = [];
   if (player.buffs.redLightning > 0) buffTags.push(`RED LIGHTNING ${Math.ceil(player.buffs.redLightning)}s`);
   if (player.buffs.fire > 0) buffTags.push(`FIRE ${Math.ceil(player.buffs.fire)}s`);
