@@ -1090,9 +1090,13 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
         const fg = ctx.createLinearGradient(0, pl.y + 42, 0, pl.y + 145);
         fg.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
         fg.addColorStop(0.58, 'rgba(5, 6, 10, 0.78)');
-        fg.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+        const under = world.passage && !pl.deep && pl.x < world.passage.mouth && pl.x + pl.w > world.passage.x0 ? passageShow : 0;
+        fg.addColorStop(1.0, `rgba(5, 6, 10, ${1 - under})`); // over an open passage it melts into the rock below instead of stopping at a line
         ctx.fillStyle = fg;
-        ctx.fillRect(fadeL, pl.y + 42, fadeR - fadeL, 125);
+        const soft = pl.deep ? 160 : 0; // the lip of a passage: its shadow comes in gradually from the slope
+        for (let i = 0; i < soft; i += 8) { ctx.globalAlpha = smoothstep((i + 4) / soft); ctx.fillRect(fadeL + i, pl.y + 42, 8, 125); }
+        ctx.globalAlpha = 1;
+        ctx.fillRect(fadeL + soft, pl.y + 42, fadeR - fadeL - soft, 125);
       }
 
       // 4) Crisp tapered cliff end caps (native aspect ratio, flush top alignment)
