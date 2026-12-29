@@ -1,6 +1,6 @@
 'use strict';
 
-// COLLISION: bodies in the way of bodies, story mode only. Floors, cliffs and gates are elsewhere (js/main.js, holdAtGate()).
+// COLLISION: bodies in the way of bodies, in story mode and (softer, at the end of this file) in PvP. Floors, cliffs and gates are elsewhere (js/main.js, holdAtGate()).
 // The player cannot walk, run or lunge through a living enemy. Rolling goes through everybody, and a jump goes over.
 // Bats fly, so they are never in the way; the dragon's chest has its own stop (js/dragon.js); the dead are no obstacle.
 const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
@@ -44,4 +44,27 @@ function spreadBodies(dt) {
     const over = bodyHalf(e) + BODY.player - Math.abs(e.x - player.x);
     if (over > 0 && inTheWay(e)) move(e, (e.x >= player.x ? 1 : -1) * Math.min(over, BODY.ease * 0.5 * dt));
   });
+}
+
+// PvP. Your opponent is seen a moment late, so each game moves only its own fighter and sends nothing extra: walking up to him you stop,
+// and where lag has put you inside each other both slide apart. A few px of overlap are left alone, or lag would make you tremble.
+// Which side of him you are on is remembered: at a sprint, lag can show him behind you before he was ever seen to touch you.
+const RIVAL = { slack: 8, ease: 130, patience: 0.4 };
+const rival = { side: 0, sure: false, over: 0 }; // over: how long you have been inside each other
+const slipsBy = c => c.state === 'roll' || c.state === 'death' || c.hp <= 0 || c.exploded;
+function holdAtRival(fromX, dt) {
+  const r = pvp.remote, room = BODY.player * 2;
+  // An invisible opponent is not solid: bumping into him would give him away
+  if (pvp.mode !== 'matched' || pvp.linkDown || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r)) { rival.side = 0; rival.over = 0; return; }
+  if (!rival.side) { rival.side = Math.sign(fromX - r.tx) || -player.facing; rival.sure = Math.abs(fromX - r.tx) >= room - RIVAL.slack; }
+  const gap = (fromX - r.x) * rival.side; // below 0: past each other
+  if (gap >= room - RIVAL.slack) {
+    rival.over = 0; rival.sure = true; const least = Math.min(room, gap);
+    if ((player.x - r.x) * rival.side < least) { player.x = r.x + rival.side * least; if (player.vx * rival.side < 0) player.vx = 0; }
+    return;
+  }
+  // Both may believe they are on the left (a roll that ended inside him), and would drift off together: then the host goes left, the guest right
+  rival.over += dt; if (rival.over > RIVAL.patience * (rival.sure ? 4 : 1)) { rival.side = pvp.role === 'p1' ? -1 : 1; rival.sure = false; }
+  const step = (RIVAL.ease + 3 * Math.max(0, -gap)) * dt;
+  player.x = fromX + rival.side * Math.max((player.x - fromX) * rival.side, step); if (player.vx * rival.side < 0) player.vx = 0;
 }

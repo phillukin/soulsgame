@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.58-COLLISION';
+const BUILD_VERSION = 'v3.59-PVP-COLLISION';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -471,6 +471,7 @@ function updatePlayer(dt) {
   const prevPlayerX = player.x;
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
   if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); } // before the walls, so nobody is pushed into one
+  else { holdAtRival(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
     const deep = inPassage();
