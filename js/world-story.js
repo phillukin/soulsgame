@@ -160,7 +160,7 @@ let CAVE_LEN = activeRegion.openFrom || 0; // where the open cavern begins in th
 function setRegion(r) {
   if (r === activeRegion) return;
   activeRegion = r; CAVE_LEN = r.openFrom || 0;
-  lightList = null; roomEnemies = []; dungeonBoss = null; regionBosses = [];
+  lightList = null; passageShow = 0; roomEnemies = []; dungeonBoss = null; regionBosses = [];
   [slopeCache, flatFloorCache].forEach(c => { for (const k in c) delete c[k]; }); // floors are cached by position in their list
 }
 
@@ -283,14 +283,15 @@ function drawTunnel() {
 // ---- The cave-in -------------------------------------------------------------------------------------
 function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * 40, vx: 40 + Math.random() * 160, vy: -30 + Math.random() * 90, life: 0.5 + Math.random() * 0.6, maxLife: 1.1, size: 22 + Math.random() * 34, color: '#777', floor: 1e9 }); }
 function updateHollow(dt) {
-  if (activeRegion.tunnel) keepInTunnel(); if (activeRegion.tunnel && player.state !== 'death' && fellInPit()) { killPlayer(false, 1); return; }
+  updatePassage(dt); const deep = inPassage();
+  if (activeRegion.tunnel && !deep) keepInTunnel(); if (activeRegion.tunnel && !deep && player.state !== 'death' && fellInPit()) { killPlayer(false, 1); return; }
   updateRockfall(dt); updateAltar(dt); updateImpacts(dt);
   if (activeRegion.tunnel && !introEscaped) updateCaveIn(dt);
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
   const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
-  roofed(player); roomEnemies.forEach(roofed);
+  roofed(player); roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
   player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
 }
 function updateCaveIn(dt) {
@@ -349,7 +350,7 @@ function updateCaveCamera(dt) {
 // ---- Rocks shaken loose from the open cavern's roof -----------------------------------------------------
 const fallers = []; let rockTimer = 1.2;
 function updateRockfall(dt) {
-  const z = player.state !== 'death' && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
+  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
   if (z && (rockTimer -= dt) <= 0) {
     const add = (x, wait, r, k) => { const g = groundUnder(x, 200); fallers.push({ x, y: Math.min(40, cameraY - 40), g: g ? g.y : 1650, open: !g, ledge: Boolean(z[2]), vy: 0, wait, r, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, k, hit: new Set() }); };
     AUDIO.playAttack('jump_heavy_land');
@@ -504,9 +505,11 @@ function isOverFloorGap(room, x) {
   return room.floorGaps.some(g => x > g.x1 + 8 && x < g.x2 - 8);
 }
 
-function getSlopeYAt(room, x) {
+// Two levels can share an x: `deep` picks the slopes of the passage underneath
+function getSlopeYAt(room, x, deep = inPassage()) {
   if (!room || !room.slopes) return null;
   for (const s of room.slopes) {
+    if (Boolean(s.deep) !== deep) continue;
     const minX = Math.min(s.x1, s.x2), maxX = Math.max(s.x1, s.x2);
     if (x >= minX && x <= maxX) {
       const t = (x - s.x1) / Math.max(1, s.x2 - s.x1);
@@ -519,7 +522,7 @@ function getSlopeYAt(room, x) {
 function buildEnemyInstance(spec, floorY) {
   if (spec.kind) return buildCreature(spec, floorY);
   return {
-    id: spec.id, x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
+    id: spec.id, deep: Boolean(spec.deep), x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
     minX: typeof spec.minX === 'number' ? spec.minX : (spec.x - 260),
     maxX: typeof spec.maxX === 'number' ? spec.maxX : (spec.x + 260),
     hp: spec.hp, maxHp: spec.hp, state: 'idle', stateTime: 0, gaitPhase: 0,
@@ -580,8 +583,9 @@ function holdAtGate(fromX) {
     if (inside ? pastGate(g, player.x) < GATE_STOP : pastGate(g, player.x) > -GATE_STOP) { player.x = stop; player.vx = 0; }
   });
 }
-// Nothing on the other side of a closed gate can be hurt, and a gated boss only during its fight
+// Nothing on the other side of a closed gate, or on the other level of a passage, can be hurt, and a gated boss only during its fight
 function gateShields(e) {
+  if (Boolean(e.deep) !== inPassage()) return true; // rock between you
   if (e.gate && e.hp > 0 && e.gate.phase !== 'fight') return true;
   return regionBosses.some(({ gate: g }) => g && g.phase !== 'fading' && besideGate(g, player.y) && pastGate(g, player.x) * pastGate(g, e.x) < 0);
 }
@@ -687,6 +691,7 @@ function drawGateGlow(now) {
   });
 }
 
+const livingEnemies = (r, floorY) => (r.enemies || []).filter(s => !(s.title && defeatedBosses.has(s.id))).map(s => buildEnemyInstance(s, floorY)); // a titled creature falls once
 function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawnY = null) {
   cancelNarrative(); resetNpcs(); rearmCutsceneTriggers(); clearCreatureShots();
   setRegion(findRegion(roomId) || START_REGION);
@@ -700,12 +705,13 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
   roomFadeAlpha = 0.55;
   if (forceRespawnMobs || !roomEnemies._loaded) {
-    roomEnemies = (world.enemies || []).map(s => buildEnemyInstance(s, rfY));
+    roomEnemies = livingEnemies(world, rfY);
     roomEnemies._loaded = true;
   }
+  roomEnemies.forEach((e, i) => { if (e.title && !defeatedBosses.has(e.id)) roomEnemies[i] = buildEnemyInstance(e.def, rfY); }); // back to full strength after you die
   regionBosses = world.bosses.filter(b => !defeatedBosses.has(b.id)).map(buildBossInstance);
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
-  lastZoneName = (world.zones.find(z => player.x >= z.x0 && player.x <= z.x1) || world.zones[0]).name;
+  lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
   saveCurrentProgress();
 }
@@ -721,22 +727,26 @@ function restAtBonfire() {
   checkpointX = player.x;
   checkpointY = player.y;
   const rfY = getRoomFloorY(activeRegion);
-  roomEnemies = (activeRegion.enemies || []).map(s => buildEnemyInstance(s, rfY));
+  roomEnemies = livingEnemies(activeRegion, rfY);
   roomEnemies._loaded = true;
   AUDIO.playAttack('heal');
   lightAltar();
   saveCurrentProgress();
 }
 
-function collectLootItem(item) {
-  if (!item || collectedLootIds.has(item.id)) return;
+// Into the bag and the save, without a word
+function giveLoot(item) {
   collectedLootIds.add(item.id);
   if (!ownedInventory) ownedInventory = makeStarterInventory();
   const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
   if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
+  saveCurrentProgress();
+}
+function collectLootItem(item) {
+  if (!item || collectedLootIds.has(item.id)) return;
+  giveLoot(item);
   AUDIO.playAttack('parry_success');
   showWorldToast(`Acquired: ${item.label}`);
-  saveCurrentProgress();
 }
 
 function triggerInteract() {
@@ -751,11 +761,12 @@ function triggerInteract() {
 // =========================================================================
 // Per-frame story updates and cave rendering, called in this order from tick() in main.js
 // =========================================================================
+const zoneHere = r => { const deep = inPassage(); return r.zones.find(z => Boolean(z.deep) === deep && player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1); };
 // Zone banners, interaction target and prompt
 function updateExploration() {
   const world = activeRegion;
   // Seamless zone name banner as you explore (NO loading, NO camera jump!)
-  const curZone = (world.zones || []).find(z => player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1);
+  const curZone = zoneHere(world);
   if (curZone && curZone.name !== lastZoneName) {
     lastZoneName = curZone.name;
     showZoneToast(curZone.name, 2000);
@@ -792,7 +803,9 @@ function updateExploration() {
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   updateAcid(sdt);
+  const deep = inPassage();
   roomEnemies.forEach(re => {
+    claimFelled(re); if (re.deep !== deep) return; // the other level of a passage stands still
     re.stateTime += sdt;
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
@@ -924,10 +937,12 @@ function updateBoss(sdt) {
       }
     }
   } else {
-    bossWrap.classList.remove('show');
+    const big = titledFight(); bossWrap.classList.toggle('show', Boolean(big));
+    if (big) { document.getElementById('bossNameLabel').textContent = big.title; document.getElementById('bossBarFill').style.width = `${clamp(big.hp / big.maxHp * 100, 0, 100)}%`; }
   }
 }
 
+const paintedGround = q => q.style === 'tunnel' || q.style === 'passage'; // drawn by drawTunnel() and drawPassage()
 // Everything behind the player
 function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   const world = activeRegion;
@@ -939,7 +954,7 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     const bw = painting.width * bgScale;
     const bh = painting.height * bgScale;
     const px = maxCam > 0 ? -clamp((cameraX - CAVE_LEN) / Math.max(1, maxCam - CAVE_LEN), 0, 1) * Math.max(0, bw - viewW) : -(bw - viewW) * 0.5;
-    const py = maxCamY > 0 ? -(cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
+    const py = maxCamY > 0 ? -Math.min(1, cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
     ctx.drawImage(painting, px, py, bw, bh);
     if (world.paintedFalls && cameraX + viewW > CAVE_LEN - 700) drawPaintedFalls(painting, px, py, bgScale, now);
     // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
@@ -977,7 +992,7 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
   if (arenaLayers.caveReady) {
     (world.platforms || []).forEach(pl => {
-if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
+if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
       if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
 
       const coreX = pl.x;
@@ -1014,7 +1029,7 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
 
   // PASS E: Solid black underground fill beneath slopes (always behind flat floors & feathered slopes)
   (world.slopes || []).forEach(sl => {
-    if (sl.style === 'tunnel') return;
+    if (paintedGround(sl)) return;
     const sx = Math.min(sl.x1, sl.x2);
     const sw = Math.abs(sl.x2 - sl.x1);
     if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -1033,13 +1048,14 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
 
   drawTunnel();
   drawCaveIn(now);
+  drawPassage();
 
   // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
   (world.platforms || []).forEach((pl, pIdx) => {
     if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
     if (!arenaLayers.caveReady) { ctx.fillStyle = '#33303a'; ctx.fillRect(pl.x, pl.y, pl.w, 22); return; }
 
-    if (pl.style === 'tunnel') return; // painted by drawTunnel
+    if (paintedGround(pl)) return;
     if (pl.solid) {
       const isVine = pl.style === 'vine_slab';
       const isFlag = pl.style === 'flagstone_slab';
@@ -1114,7 +1130,7 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
   // PASS F2: Feathered Slopes + Subtle Joint Mist (blends seamlessly into flat floors with ZERO hard vertical lines!)
   if (arenaLayers.caveReady) {
     (world.slopes || []).forEach((sl, sIdx) => {
-      if (sl.style === 'tunnel') return;
+      if (paintedGround(sl)) return;
       const sx = Math.min(sl.x1, sl.x2);
       const sw = Math.abs(sl.x2 - sl.x1);
       if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -1133,6 +1149,8 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
       });
     });
   }
+
+  drawPassageCover();
 
   // PASS G: Continuous Organic Cave Ceiling Overhang (using under_bridge_arch + stalactites fading to black!)
   if (arenaLayers.caveReady) {
@@ -1205,10 +1223,13 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
 
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
   roomEnemies.forEach(re => {
-    if (re.x < cameraX - 260 || re.x > cameraX + viewW + 260) return;
+    if (re.x < cameraX - 260 * (re.size || 1) || re.x > cameraX + viewW + 260 * (re.size || 1) || (re.deep && passageShow <= 0)) return;
     const rPose = re.kind ? creaturePose(re) : animateCharacter(re, simDt), barY = re.y - (re.kind ? CREATURES[re.kind].barY : 176);
+    const z = re.size || 1;
+    if (z !== 1) { ctx.save(); ctx.translate(re.x, re.y); ctx.scale(z, z); ctx.translate(-re.x, -re.y); }
     renderCharacter(re, rPose, debugMode, re.y, false);
-    if (re.hp > 0) {
+    if (z !== 1) ctx.restore();
+    if (re.hp > 0 && !re.title) {
       ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, barY, 64, 6);
       ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, barY + 1, 62 * (re.hp / re.maxHp), 4);
     }
@@ -1254,7 +1275,7 @@ function renderStoryForeground(now) {
   ctx.save();
   ctx.translate(cameraX, cameraY);
   const steamSec = now * 0.001;
-  const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700);
+  const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700) * (1 - passageShow);
   for (let i = 0; i < 14 && openAir > 0.01; i++) {
     const cycle = (steamSec * (0.045 + (i % 5) * 0.008) + i * 0.37) % 1, fw = 760 + (i % 4) * 190;
     const sx = ((i * 233 - cameraX * 0.45 + steamSec * (8 + i % 3 * 5)) % (viewW + fw) + (viewW + fw)) % (viewW + fw) - fw;

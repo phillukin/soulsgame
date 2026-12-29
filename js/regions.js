@@ -22,6 +22,11 @@
 //   }
 // The gate closes one side only: the arena's other end needs a cliff or wall. Keep bonfires outside the arena.
 //
+// A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).
+//   x0, mouth: its two ends. height: how deep the camera may go. ceil, walk: outline of the rock, left to right.
+//   Mark its platforms, slopes and enemies `deep: true` (inside floors use style 'passage'). The cliff above the mouth needs a short `wallH`.
+// A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
+//
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
 // Boss, loot, bonfire and enemy ids must be unique across the whole game: saves remember them by id alone.
 const REGIONS = {};

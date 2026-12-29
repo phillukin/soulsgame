@@ -1339,7 +1339,7 @@ function regionPacks(r = START_REGION) { // everything that can appear in a regi
     ...r.art.packs, ...vfxPacks(),
     ...r.enemies.flatMap(e => e.kind ? creaturePacks(e.kind) : gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
     ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
-    ...r.loot.map(l => item[l.slot] + l.itemId)
+    ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].map(l => item[l.slot] + l.itemId)
   ];
 }
 const ownedPacks = o => !o ? [] : [

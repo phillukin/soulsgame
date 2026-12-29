@@ -9,7 +9,8 @@ function drawCaveAtmosphere(now) {
   {
     const q = 0.25, W2 = Math.ceil(vw * q), H2 = Math.ceil(vh * q); if (!darkCv || darkCv.width !== W2 || darkCv.height !== H2) darkCv = makeCanvas(W2, H2);
     const d = darkCv.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W2, H2); d.setTransform(q, 0, 0, q, -left * q, -topY * q);
-    if (activeRegion.tunnel) { const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; } else d.fillStyle = activeRegion.gloom || 'rgba(2,3,8,0.27)'; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
+    if (activeRegion.tunnel) { const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; } else d.fillStyle = activeRegion.gloom || 'rgba(2,3,8,0.27)'; d.globalAlpha = 1 - passageShow * 0.999; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
+    if (passageShow > 0) { const m = activeRegion.passage.mouth, g = d.createLinearGradient(m - 500, 0, m + 60, 0); g.addColorStop(0, 'rgba(2,3,6,0.80)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.globalAlpha = passageShow; d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20); } d.globalAlpha = 1;
     d.globalCompositeOperation = 'destination-out';
     const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -22,7 +23,7 @@ function drawCaveAtmosphere(now) {
     if (mobileGfx) { if (!caveGlowCv || caveGlowCv.width !== W2 || caveGlowCv.height !== H2) caveGlowCv = makeCanvas(W2, H2); L = caveGlowCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W2, H2); L.globalCompositeOperation = 'lighter'; L.setTransform(q, 0, 0, q, -left * q, -topY * q); }
     allLights().forEach((l, i) => { if (buried(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = L.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = h; L.fillRect(l.x - r, l.y - r, r * 2, r * 2);
       if (l.g) { L.save(); L.translate(l.x, l.g - 6); L.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = L.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = e; L.beginPath(); L.arc(0, 0, q, 0, 7); L.fill(); L.restore(); } });
-    if (activeRegion.tunnel && left < CAVE_LEN + 700) {
+    if (activeRegion.tunnel && left < CAVE_LEN + 700 && passageShow < 0.5) {
     // cold daylight pouring in through the mouth
     for (let i = 0; i < 4; i++) { const a = 0.016 + Math.sin(t * 0.6 + i * 1.9) * 0.005, x = 4290 + LONGER + i * 30, len = 560 + i * 70, y = 330 + i * 70; for (let q = 1; q <= 5; q++) { const e = q * 13, h = L.createLinearGradient(x, y, x - len, y + len * 0.62); h.addColorStop(0, 'rgba(150,196,222,0)'); h.addColorStop(0.2, `rgba(150,196,222,${a})`); h.addColorStop(1, 'rgba(150,196,222,0)'); L.fillStyle = h; L.beginPath(); L.moveTo(x, y - e * 0.5); L.lineTo(x, y + e * 0.5); L.lineTo(x - len, y + len * 0.62 + e * 1.3); L.lineTo(x - len, y + len * 0.62 - e * 1.3); L.closePath(); L.fill(); } }
     // motes and drips
@@ -32,15 +33,16 @@ function drawCaveAtmosphere(now) {
     if (mobileGfx) ctx.drawImage(caveGlowCv, left, topY, W2 / q, H2 / q);
     ctx.restore();
     // ground fog rolling along the tunnel
-    for (let i = 0; activeRegion.tunnel && i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (CAVE_LEN + 700) / 17 + t * 17) % (CAVE_LEN + 700)) - 300; if (x + w < left || x > left + vw) continue; const room = smoothstep((x - 20) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1;
+    for (let i = 0; activeRegion.tunnel && passageShow < 0.5 && i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (CAVE_LEN + 700) / 17 + t * 17) % (CAVE_LEN + 700)) - 300; if (x + w < left || x > left + vw) continue; const room = smoothstep((x - 20) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1;
+    drawPassageFog(t);
   }
   // Large dark rocks between the camera and the action, moving faster than the world for depth
   const mid = left + vw / 2, zoomPad = (1 - 1 / camZoom) * vh * 0.34;
-  (activeRegion.nearRocks || []).forEach(r => {
-    if (r.rest === undefined) { let low = 0; for (let d = -360; d <= 360; d += 60) activeRegion.platforms.forEach(q => { if (q.solid && r.x + d >= q.x && r.x + d <= q.x + q.w) low = Math.max(low, q.y); }); r.rest = clamp((low || 820) - vh * 0.68, 0, activeRegion.height - vh); } // where the camera rests when you stand near this rock
+  if (passageShow < 1) (activeRegion.nearRocks || []).forEach(r => {
+    if (r.rest === undefined) { let low = 0; for (let d = -360; d <= 360; d += 60) activeRegion.platforms.forEach(q => { if (q.solid && !q.deep && r.x + d >= q.x && r.x + d <= q.x + q.w) low = Math.max(low, q.y); }); r.rest = clamp((low || 820) - vh * 0.68, 0, activeRegion.height - vh); } // where the camera rests when you stand near this rock
     const x = mid + (r.x - mid) * 1.12, img = dressed(r.k, 'near'); if (!img) return; const w = r.h * img.width / img.height; if (x + w < left - 60 || x - w > left + vw + 60) return;
     const dy = Math.max((r.rest - topY) * 0.10, -r.h * 0.2) + Math.max(0, r.rest - topY), y = topY + vh - zoomPad - r.h * 0.74 + dy; if (y > topY + vh) return;
-    drawCaveSprite(img, x - w / 2, y, w, r.h, r.flipX, false, 0.97); });
+    drawCaveSprite(img, x - w / 2, y, w, r.h, r.flipX, false, 0.97 * (1 - passageShow)); });
 }
 
 // ---- Light and shadow on characters ----------------------------------------------------------------------
@@ -54,13 +56,13 @@ function groundUnder(x, y) {
 }
 // Enemies walk, land and fall on the real terrain, slopes included
 function mobFloor(e) { const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 70); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
-const buried = l => (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
+const buried = l => !l.deep && (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
 let lightList = null;
 function allLights() {
   if (!lightList) {
     lightList = (activeRegion.tunnel ? CAVE.lights : []).map(l => ({ ...l, g: l.f && l.y > 740 ? lineAt(CAVE.walk, l.x) : 0 }));
     activeRegion.props.forEach(p => { if (p.k === 'prop_brazier') lightList.push({ x: p.x, y: p.bottomY - 100, r: 360, c: '255,150,70', a: 0.85, f: 1, g: p.bottomY - 10 }); if (p.k === 'prop_cage_hang') lightList.push({ x: p.x, y: p.y + 95, r: 250, c: '255,170,90', a: 0.5, f: 1 }); });
-    lightList.push(altar.light);
+    lightList.push(...passageLights(), altar.light);
     activeRegion.bonfires.forEach(b => { if (b.x > CAVE_LEN) lightList.push({ x: b.x, y: b.y - 75, r: 380, c: '255,185,95', a: 0.9, f: 1, g: b.y }); });
     regionBosses.forEach(b => { if (b.gate) lightList.push(b.gate.light); }); // updateGates() moves its strength; last, so no other flame changes its flicker
   }

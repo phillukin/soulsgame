@@ -86,7 +86,7 @@ function buildCreature(spec, floorY) {
   return {
     id: spec.id, kind: spec.kind, x: spec.x, y: ground - alt, baseY: ground, homeX: spec.x, homeY: ground, alt, vx: 0, vy: 0, facing: -1, onGround: true,
     minX: typeof spec.minX === 'number' ? spec.minX : spec.x - 260, maxX: typeof spec.maxX === 'number' ? spec.maxX : spec.x + 260,
-    hp, maxHp: hp, state: 'idle', stateTime: 0, clock: (spec.x * 0.0137) % 5, aiTimer: 0.5 + (spec.x % 7) * 0.12, awake: false, girth: def.girth || 0, floorY: ground, landed: false,
+    hp, maxHp: hp, state: 'idle', stateTime: 0, clock: (spec.x * 0.0137) % 5, aiTimer: 0.5 + (spec.x % 7) * 0.12, awake: false, girth: (def.girth || 0) * (spec.size || 1), size: spec.size || 1, power: spec.power || 1, deep: Boolean(spec.deep), title: spec.title || '', def: spec, floorY: ground, landed: false,
     hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false, gear: null, buffs: { redLightning: 0, fire: 0, invisible: 0 }
   };
 }
@@ -116,7 +116,7 @@ function drawCreature(e) {
   ctx.scale(e.facing * s, s); ctx.drawImage(img, f[0] - f[4], f[1] - f[5]);
   ctx.restore();
 }
-const creatureBoxes = e => CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1, e.y + y1], b: [e.x + e.facing * x2, e.y + y2], r }));
+const creatureBoxes = e => CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1 * e.size, e.y + y1 * e.size], b: [e.x + e.facing * x2 * e.size, e.y + y2 * e.size], r: r * e.size }));
 
 // ---- Taking hits ---------------------------------------------------------------------------------------------
 const hurtTime = e => (e.stagger || 0) > 0 ? e.stagger : e.state === 'hurt_heavy' ? 0.42 : 0.28;
@@ -161,10 +161,12 @@ function creatureStrikes(e, from, dmg, heavy, shot = false) {
 // ---- Acid --------------------------------------------------------------------------------------------------------
 const acidShots = [], acidSplashes = [];
 function clearCreatureShots() { acidShots.length = acidSplashes.length = 0; }
-function spitAcid(e, s) {
-  const x = e.x + e.facing * s.x, y = e.y + s.y, tx = player.x + clamp(player.vx, -160, 160) * 0.25, ty = player.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
+// A giant spits three at once: one at you, one short, one long
+function spitAcid(e, s) { (e.size > 1.4 ? [0, -210, 210] : [0]).forEach(off => throwAcid(e, s, off)); }
+function throwAcid(e, s, off) {
+  const x = e.x + e.facing * s.x * e.size, y = e.y + s.y * e.size, tx = player.x + off + clamp(player.vx, -160, 160) * 0.25, ty = player.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
   const vx = clamp((tx - x) / fly, -700, 700); if (vx * e.facing < 60 && !CREATURES[e.kind].flies) return;
-  acidShots.push({ x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: s.dmg });
+  acidShots.push({ x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power) });
   AUDIO.playAttack('vine_stab');
 }
 function acidLands(x, y, onFloor) {
@@ -202,8 +204,8 @@ const beginMove = (e, state) => { startAction(e, state); e.spat = false; e.facin
 function runMove(e, m) {
   const t = e.stateTime;
   if (m.hit && !e.hitApplied && t >= m.hit.t0 && t <= m.hit.t1) {
-    const [x0, y0, x1, y1] = m.hit.box, a = e.x + e.facing * x0, b = e.x + e.facing * x1;
-    if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, m.hit.dmg, Boolean(m.hit.heavy))) e.hitApplied = true;
+    const [x0, y0, x1, y1] = m.hit.box.map(v => v * e.size), a = e.x + e.facing * x0, b = e.x + e.facing * x1;
+    if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, Math.round(m.hit.dmg * e.power), Boolean(m.hit.heavy))) e.hitApplied = true;
   }
   if (creatureMove(e) !== m) return t; // parried
   if (m.spit && !e.spat && t >= m.spit.at) { e.spat = true; spitAcid(e, m.spit); }
@@ -220,7 +222,7 @@ const CREATURE_AI = {
       return;
     }
     const slow = e.chillTimer > 0 ? 0.5 : 1, rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = player.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
-    const top = (floor ?? e.homeY) - 340, low = floor !== null ? floor - 22 : e.homeY + 60;
+    const top = Math.max((floor ?? e.homeY) - 340, e.deep ? passageRoof(e.x) + 165 : -1e9), low = floor !== null ? floor - 22 : e.homeY + 60;
     const steer = (tx, ty, sp) => { const k = 1 - Math.exp(-4.5 * dt), vx = clamp((tx - e.x) * 2.6, -sp, sp), vy = clamp((ty - e.y) * 3.2, -sp, sp); e.vx = lerp(e.vx, rooted ? 0 : vx * slow, k); e.vy = lerp(e.vy, rooted ? 0 : vy * slow, k); };
     let tilt = 0;
     if (e.state.startsWith('hurt')) {
@@ -274,25 +276,33 @@ const CREATURE_AI = {
     else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.min(e.aiTimer, 0.3); } }
     else if (m) {
       const before = e.boomed, t = runMove(e, m); drag();
-      if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150) e.vx = e.facing * 260; // steps into it
-      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70, floor, e.facing, 1.4); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); }
+      if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150 * e.size) e.vx = e.facing * 260; // steps into it
+      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70 * e.size, floor, e.facing, 1.4 * e.size); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); }
     } else {
       const near = player.state !== 'death' && player.x > e.minX - 420 && player.x < e.maxX + 420 && Math.abs(player.y - e.y) < 230;
-      if (near && adx < 640) e.awake = true; else if (!near) e.awake = false;
+      if (near && adx < (e.title ? 760 : 640)) e.awake = true; else if (!near) e.awake = false;
       if (!e.awake || !e.onGround) { drag(); e.state = 'idle'; }
       else {
         e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow;
-        const run = adx > 380, sp = (run ? 215 : 105) * slow, atEdge = (e.facing < 0 && e.x <= e.minX + 4) || (e.facing > 0 && e.x >= e.maxX - 4), level = Math.abs(player.y - e.y) < 130;
+        const z = e.size, run = adx > 380 * z, sp = (run ? 215 : 105) * slow * (z > 1 ? 1.12 : 1), atEdge = (e.facing < 0 && e.x <= e.minX + 4) || (e.facing > 0 && e.x >= e.maxX - 4), level = Math.abs(player.y - e.y) < 130;
         const go = (state) => { e.boomed = false; beginMove(e, state); };
-        if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx < 235 && level) { go(adx < 170 && Math.random() < 0.42 ? 'slam' : 'stab'); AUDIO.playAttack(e.state === 'slam' ? 'heavy' : 'light2'); }
-        else if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx > 270 && adx < 620 && (atEdge || !level || Math.random() < 0.02 * dt * 60)) go('spit');
-        else if (adx > 165 && !atEdge && e.vineTimer <= 0) { e.state = run ? 'run' : 'walk'; e.vx = lerp(e.vx, e.facing * sp, 1 - Math.exp(-8 * dt)); }
+        if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx < 235 * z && level) { go(adx < 170 * z && Math.random() < 0.42 ? 'slam' : 'stab'); AUDIO.playAttack(e.state === 'slam' ? 'heavy' : 'light2'); }
+        else if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx > 270 * z && adx < 620 * z && (atEdge || !level || Math.random() < 0.02 * dt * 60)) go('spit');
+        else if (adx > 165 * z && !atEdge && e.vineTimer <= 0) { e.state = run ? 'run' : 'walk'; e.vx = lerp(e.vx, e.facing * sp, 1 - Math.exp(-8 * dt)); }
         else { drag(); e.state = 'idle'; }
       }
     }
     e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); fall();
   }
 };
+// Once-only creatures (a `title` in the region file): health bar, and a drop that is kept for good
+const titledFight = () => roomEnemies.find(e => e.title && e.hp > 0 && e.awake && e.deep === inPassage() && player.state !== 'death') || null;
+function claimFelled(e) {
+  if (!e.title || e.hp > 0 || defeatedBosses.has(e.id)) return;
+  defeatedBosses.add(e.id); showWorldToast(e.def.felled || `${e.title} FELLED`, 2300);
+  const d = e.def.drop; if (!d) { saveCurrentProgress(); return; }
+  giveLoot(d); setTimeout(() => { if (gameMode === 'story') { AUDIO.playAttack('parry_success'); showWorldToast(`Acquired: ${d.label}`, 3600); } }, 2500);
+}
 function updateCreature(e, dt) {
   e.clock += dt; if (Math.abs(e.x - player.x) > 2200) return; // too far off to matter
   if (e.hp <= 0 && e.state !== 'death') startAction(e, 'death');

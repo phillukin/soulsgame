@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.42-CREATURES';
+const BUILD_VERSION = 'v3.43-BROODMOTHER';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -250,7 +250,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     if (opts.chill) stTarget.chillTimer = Math.max(stTarget.chillTimer || 0, 4.0);
     if (!opts.contact || opts.color !== '#c92a2a') spawnParticles(stTarget.x, stTarget.y - 100, opts.color || '#c92a2a', 14, 180);
     const kbMult = opts.kbMult || 1;
-    const bossPoise = stTarget === dungeonBoss ? 0.55 : 1.0;
+    const bossPoise = stTarget === dungeonBoss ? 0.55 : stTarget.title ? 0.3 : 1.0;
     if (opts.contact) bladeBite(player, stTarget, opts.contact, heavy);
     else { hitstop = heavy ? 0.055 : 0.025; shake = heavy ? 9 : 4; }
     if (stTarget.hp <= 0) {
@@ -447,9 +447,10 @@ function updatePlayer(dt) {
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
-    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
+    const deep = inPassage();
+    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0 && (deep ? pl.deep : !pl.deep || pl.edgeR));
     for (const sp of solidPlats) {
-      const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + sp.fillH;
+      const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + (sp.wallH || sp.fillH);
       if (withinWallY) {
         if (prevPlayerX <= sp.x - 16 && player.x > sp.x - 20) { player.x = sp.x - 20; player.vx = 0; }
         else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
@@ -459,7 +460,7 @@ function updatePlayer(dt) {
   }
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
   const curRoom = gameMode === 'story' ? activeRegion : null;
-  const roomFloor = curRoom ? getRoomFloorY(curRoom) : groundY;
+  const deepNow = inPassage(), roomFloor = deepNow ? 1e9 : curRoom ? getRoomFloorY(curRoom) : groundY; // a passage has no floor but its own
 
   // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
   let onLadder = false;
@@ -540,7 +541,7 @@ function updatePlayer(dt) {
         }
       }
       // Abyssal chasm / big cliff drop-off death check
-      if (curRoom && player.y > curRoom.height + 140 && player.state !== 'death') {
+      if (curRoom && !deepNow && player.y > curRoom.height + 140 && player.state !== 'death') {
         killPlayer(false, 1);
         return;
       }
@@ -668,8 +669,8 @@ function tick(now) {
   const shot = cutsceneCam(), focusX = shot ? shot.x : player.x, focusY = shot ? shot.y : player.y;
   const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
-  const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
-  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : (gameMode === 'story' ? 0 : arenaCamY);
+  const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
+  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
   cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
