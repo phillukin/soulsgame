@@ -58,9 +58,11 @@ const GROUND_W = 640, groundTiles = {}; let groundStrips = {}, groundOf = null;
 function groundTexture(kind) { // tiles melting into each other, sinking into the dark below. `line`: how far down the walking line is
   if (groundTiles[kind]) return groundTiles[kind];
   const img = caveParts[kind === 'flag' ? 'f_ground_flag' : 'f_ground_mid']; if (!img) return null; const S = FOREST_GROUND, x0 = img.width * 0.14, w = img.width * 0.72, soft = 0.24, step = Math.round(w * S * (1 - soft)), n = 4, c = makeCanvas(step * n, img.height * S), x = c.getContext('2d');
-  for (let i = 0; i <= n; i++) { const t = makeCanvas(w * S, img.height * S), q = t.getContext('2d'); if (i % 2 && kind !== 'flag') { q.translate(t.width, 0); q.scale(-1, 1); } q.drawImage(img, x0, 0, w, img.height, 0, 0, t.width, t.height); fadeEdges(t, { l: soft }); x.drawImage(t, i * step - (i === n ? 0 : 0), 0); if (i === n - 1) x.drawImage(t, (i - n) * step, 0); }
+  const lay = (i, at) => { const t = makeCanvas(w * S, img.height * S), q = t.getContext('2d'); if (((i % 2) + 2) % 2 && kind !== 'flag') { q.translate(t.width, 0); q.scale(-1, 1); } q.drawImage(img, x0, 0, w, img.height, 0, 0, t.width, t.height); fadeEdges(t, { l: soft }); x.drawImage(t, at * step, 0); };
+  for (let i = -1; i < n; i++) lay(i, i); // the piece before the first is the last one (n is even), so the repeat melts together like every other join
   x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, c.height * 0.42, 0, c.height * 0.97); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(0.55, 'rgba(5,6,10,0.62)'); g.addColorStop(1, 'rgba(5,6,10,1)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-  return (groundTiles[kind] = { c, line: c.height * (kind === 'flag' ? 0.235 : 0.30) });
+  const wrap = makeCanvas(c.width + 4, c.height), q = wrap.getContext('2d'); q.drawImage(c, 0, 0); q.drawImage(c, c.width, 0); // a little of its start again at its end, so reading across the repeat finds no gap
+  return (groundTiles[kind] = { c: wrap, period: c.width, line: c.height * (kind === 'flag' ? 0.235 : 0.30) });
 }
 function bakeGround(i) {
   const soil = groundTexture('soil'), flag = groundTexture('flag'); if (!soil || !flag) return null;
@@ -73,7 +75,7 @@ function bakeGround(i) {
     const edge = Math.min(...activeRegion.floorGaps.map(g => x <= g.x1 ? g.x1 - x : x >= g.x2 ? x - g.x2 : 0)), solid = clamp(edge / 145, 0, 1), show = clamp((edge - 150) / 130, 0, 1); // the cliff ends have pictures of their own
     if (solid > 0) { d.globalAlpha = solid; d.fillStyle = FOREST_DARK; d.fillRect(u, y - y0 + 24, step, c.height); }
     const stone = Math.max(0, ...F.paved.map(([a, b]) => Math.min(1, clamp((x - a) / 90, 0, 1), clamp((b - x) / 90, 0, 1))));
-    [[soil, 1], [flag, stone]].forEach(([t, a]) => { if (a * show <= 0) return; d.globalAlpha = a * show; d.drawImage(t.c, ((x % t.c.width) + t.c.width) % t.c.width | 0, 0, step, t.c.height, u, y - y0 - t.line, step, t.c.height); });
+    [[soil, 1], [flag, stone]].forEach(([t, a]) => { if (a * show <= 0) return; d.globalAlpha = a * show; d.drawImage(t.c, ((x % t.period) + t.period) % t.period | 0, 0, step, t.c.height, u, y - y0 - t.line, step, t.c.height); });
   }
   return { c, x: X0, y: y0 };
 }
