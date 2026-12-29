@@ -184,7 +184,7 @@ function cancelNarrative() { if (!scene && !talk) return; closeLine(); if (scene
 function rearmCutsceneTriggers() { Object.values(dialogueData.cutscenes).forEach(c => { if (c) c._inside = false; }); }
 function checkCutsceneTriggers() {
   for (const id in dialogueData.cutscenes) {
-    const c = dialogueData.cutscenes[id], z = c && c.trigger;
+    const c = dialogueData.cutscenes[id], z = c && inRegion(c) && c.trigger;
     if (z && player.onGround && player.state !== 'death' && player.x >= z.x0 && player.x <= z.x1) {
       if (scene || c._inside) return; c._inside = true; if (startCutscene(id)) return; // re-arms only after you leave the zone
     } else if (c && c._inside) c._inside = false;

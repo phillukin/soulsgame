@@ -17,17 +17,25 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.37-PRECUT`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.38-REGIONS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
+- Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
+- Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
 - P2P packet shapes and PeerJS reconnect/heartbeat behavior
+
+## Regions
+- One region = one file in `js/regions/`, with its own coordinates from x = 0. Fields are described in `js/regions.js`; copy `undead-caves.js` for shapes. Add its `<script>` after the other regions.
+- `activeRegion` is where the player is; change it only through `enterDungeonRoom(roomId, x, respawn, y)`. Never assume the caves: tunnel, cave-in and pit code must check `activeRegion.tunnel`.
+- Each boss needs a unique `id` and an `arena`. NPCs and cutscenes take an optional `region`.
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
 - Keep `ctx` swaps inside `renderCharacter()` strictly inside `try/finally`.
 - Reuse `bodyCv`, `castCv`, `rimCv`, and `darkCv` (resize on `resize()`, never per frame).
+- Springs and other physics must stay stable at 20 fps (`rawDt` is capped at 0.05); split long steps as `updateKick()` does.
 - Keep `renderLighting()` toggleable and watch mobile fill-rate/particle counts.
 
 ## Cave & Art Rules

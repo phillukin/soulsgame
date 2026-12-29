@@ -1,0 +1,258 @@
+'use strict';
+
+// UNDEAD CAVES: everything placed in the first region. Positions are final: what you read is where it is.
+// Left to right: the Buried Hollow tunnel (x 0 to 8400), the open caverns, the Broken Causeway, the Gravewarden, the Great Cliff.
+// List order is drawing order, so add new things at the end of a list unless they must sit behind something.
+defineRegion({
+  id: 'undead_caves',
+  roomId: 'cave_mouth', // what saves have always stored for this region
+  oldRoomIds: ['sunken_chasm', 'crystal_spire', 'weeping_falls', 'abyssal_descent', 'cathedral_nave', 'boss_chamber'],
+  name: 'Undead Caves',
+  width: 23420,
+  height: 1500,
+  start: { x: 260, y: 1000 },
+  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['caveBg'] },
+  backdrop: 'caveBg',
+  paintedFalls: true,       // the waterfalls in the backdrop painting move
+  camMinX: -1100,           // how far left the camera may look
+  openFrom: 8400,           // the tunnel ends and the open cavern (ceiling, haze) begins here
+  zones: [
+    { name: 'The Buried Hollow', x0: 0, x1: 2960, y0: 0, y1: 1500 },
+    { name: 'Failing Passage', x0: 2960, x1: 8400, y0: 0, y1: 1500 },
+    { name: 'Cavern Trail — The Rim', x0: 8400, x1: 10820, y0: 0, y1: 1500 },
+    { name: 'Weeping Chasm — First Crossing', x0: 10820, x1: 12580, y0: 0, y1: 1500 },
+    { name: 'Vine-Woven Gallery', x0: 12580, x1: 14640, y0: 0, y1: 1500 },
+    { name: 'Shattered Abyss — High Crossing', x0: 14640, x1: 16820, y0: 0, y1: 1500 },
+    { name: 'Sunken Overlook — The Great Cliff', x0: 16820, x1: 17440, y0: 0, y1: 1500 },
+    { name: 'The Broken Causeway', x0: 17440, x1: 21440, y0: 0, y1: 1500 },
+    { name: 'The Great Cliff', x0: 21440, x1: 23420, y0: 0, y1: 1500 }
+  ],
+  floorGaps: [
+    { x1: 8000, x2: 8095 }, { x1: 7200, x2: 7320 }, { x1: 5675, x2: 5785 }, { x1: 5415, x2: 5525 },
+    { x1: 5100, x2: 5215 }, { x1: 3980, x2: 4090 }, { x1: 10820, x2: 12580 }, { x1: 14640, x2: 16820 },
+    { x1: 22680, x2: 23420 }, { x1: 18880, x2: 19550 }
+  ],
+  platforms: [
+    // The Buried Hollow
+    { x: 0, y: 1000, w: 520, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 900, y: 930, w: 600, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 1760, y: 1030, w: 400, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 2520, y: 940, w: 780, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    // Failing Passage
+    { x: 3560, y: 880, w: 420, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 4090, y: 880, w: 380, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 4680, y: 960, w: 420, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 5215, y: 930, w: 200, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 5525, y: 900, w: 150, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 5785, y: 930, w: 420, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 6460, y: 1010, w: 300, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 6940, y: 940, w: 260, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 7320, y: 980, w: 180, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 7760, y: 880, w: 240, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 8095, y: 850, w: 125, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: 8300, y: 820, w: 120, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    // Cavern Trail — The Rim
+    { x: 8400, y: 820, w: 780, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720 },
+    { x: 9520, y: 960, w: 440, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 580 },
+    { x: 10280, y: 820, w: 540, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720, edgeR: true },
+    { x: 9450, y: 745, w: 230, style: 'floating_ledge', solid: false, oneWay: true },
+    { x: 9770, y: 605, w: 240, style: 'crystal_ledge', solid: false, oneWay: true },
+    // Weeping Chasm — First Crossing
+    { x: 10940, y: 800, w: 240, style: 'floating_ledge', solid: false, oneWay: true },
+    { x: 11290, y: 740, w: 240, style: 'crystal_ledge', solid: false, oneWay: true },
+    { x: 11640, y: 660, w: 230, style: 'grey_ledge', solid: false, oneWay: true },
+    { x: 11960, y: 585, w: 240, style: 'crystal_ledge', solid: false, oneWay: true },
+    { x: 11640, y: 445, w: 220, style: 'stalact_ledge', solid: false, oneWay: true },
+    { x: 12280, y: 710, w: 240, style: 'floating_ledge', solid: false, oneWay: true },
+    // Vine-Woven Gallery
+    { x: 12580, y: 800, w: 760, style: 'vine_slab', solid: true, oneWay: false, fillH: 740, edgeL: true },
+    { x: 13660, y: 910, w: 460, style: 'vine_slab', solid: true, oneWay: false, fillH: 630 },
+    { x: 14300, y: 830, w: 340, style: 'vine_slab', solid: true, oneWay: false, fillH: 710, edgeR: true },
+    // Shattered Abyss — High Crossing
+    { x: 14810, y: 810, w: 185, style: 'grey_ledge', solid: false, oneWay: true },
+    { x: 15160, y: 695, w: 175, style: 'crystal_ledge', solid: false, oneWay: true },
+    { x: 15495, y: 565, w: 170, style: 'stalact_ledge', solid: false, oneWay: true },
+    { x: 15850, y: 455, w: 175, style: 'grey_ledge', solid: false, oneWay: true },
+    { x: 15860, y: 310, w: 165, style: 'crystal_ledge', solid: false, oneWay: true },
+    { x: 16215, y: 605, w: 175, style: 'floating_ledge', solid: false, oneWay: true },
+    { x: 16535, y: 745, w: 180, style: 'grey_ledge', solid: false, oneWay: true },
+    // Sunken Overlook — The Great Cliff
+    { x: 16820, y: 800, w: 620, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740, edgeL: true },
+    // The Great Cliff
+    { x: 21660, y: 880, w: 1020, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 660, edgeR: true },
+    // The Broken Causeway
+    { x: 17680, y: 900, w: 620, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 640 },
+    { x: 18460, y: 830, w: 420, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 710, edgeR: true },
+    { x: 18990, y: 790, w: 200, style: 'floating_ledge', solid: false, oneWay: true },
+    { x: 19280, y: 740, w: 190, style: 'crystal_ledge', solid: false, oneWay: true },
+    { x: 19550, y: 800, w: 670, style: 'vine_slab', solid: true, oneWay: false, fillH: 740, edgeL: true },
+    { x: 20420, y: 890, w: 620, style: 'vine_slab', solid: true, oneWay: false, fillH: 650 },
+    { x: 21200, y: 800, w: 260, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 }
+  ],
+  slopes: [
+    // The Buried Hollow
+    { x1: 500, y1: 1000, x2: 920, y2: 930, style: 'tunnel' },
+    { x1: 1480, y1: 930, x2: 1780, y2: 1030, style: 'tunnel' },
+    { x1: 2140, y1: 1030, x2: 2540, y2: 940, style: 'tunnel' },
+    // Failing Passage
+    { x1: 3280, y1: 940, x2: 3580, y2: 880, style: 'tunnel' },
+    { x1: 4450, y1: 880, x2: 4700, y2: 960, style: 'tunnel' },
+    { x1: 6185, y1: 930, x2: 6480, y2: 1010, style: 'tunnel' },
+    { x1: 6740, y1: 1010, x2: 6960, y2: 940, style: 'tunnel' },
+    { x1: 7480, y1: 980, x2: 7780, y2: 880, style: 'tunnel' },
+    { x1: 8200, y1: 850, x2: 8320, y2: 820, style: 'tunnel' },
+    // Cavern Trail — The Rim
+    { x1: 9160, y1: 820, x2: 9540, y2: 960, style: 'flagstone_slab' },
+    { x1: 9940, y1: 960, x2: 10300, y2: 820, style: 'flagstone_slab' },
+    // Vine-Woven Gallery
+    { x1: 13320, y1: 800, x2: 13680, y2: 910, style: 'vine_slab' },
+    { x1: 14100, y1: 910, x2: 14320, y2: 830, style: 'vine_slab' },
+    // The Great Cliff
+    { x1: 21440, y1: 800, x2: 21680, y2: 880, style: 'flagstone_slab' },
+    // Sunken Overlook — The Great Cliff
+    { x1: 17420, y1: 800, x2: 17700, y2: 900, style: 'flagstone_slab' },
+    // The Broken Causeway
+    { x1: 18280, y1: 900, x2: 18480, y2: 830, style: 'flagstone_slab' },
+    { x1: 20200, y1: 800, x2: 20440, y2: 890, style: 'vine_slab' },
+    { x1: 21020, y1: 890, x2: 21220, y2: 800, style: 'vine_slab' }
+  ],
+  bonfires: [
+    { id: 'bf_hollow', x: 2700, y: 940, h: 150 },
+    { id: 'bf_start', x: 8740, y: 820 },
+    { id: 'bf_gallery', x: 12860, y: 800 },
+    { id: 'bf_overlook', x: 17080, y: 800 },
+    { id: 'bf_causeway', x: 19820, y: 800 }
+  ],
+  loot: [
+    { id: 'loot_chest_2', x: 9890, y: 605, slot: 'chest', itemId: 2, label: 'Rogue Leather Chest (#2)' },
+    { id: 'loot_sword_2', x: 11750, y: 445, slot: 'sword', itemId: 2, label: 'Orcish Cleaver (Sword #2)' },
+    { id: 'loot_sword_5', x: 15942, y: 310, slot: 'sword', itemId: 5, label: 'Brass Broadsword (Sword #5)' }
+  ],
+  enemies: [
+    // The Buried Hollow
+    { id: 'hollow1', x: 1330, y: 930, minX: 1010, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
+    { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80 },
+    // Cavern Trail — The Rim
+    { id: 'sk1', x: 9760, y: 960, minX: 9550, maxX: 9930, chest: 1, arms: 1, legs: 1, hp: 90 },
+    { id: 'sk2', x: 10550, y: 820, minX: 10320, maxX: 10780, chest: 2, arms: 1, legs: 1, hp: 100 },
+    // Vine-Woven Gallery
+    { id: 'sk3', x: 13120, y: 800, minX: 12660, maxX: 13300, chest: 2, arms: 2, legs: 1, hp: 110 },
+    { id: 'sk4', x: 13890, y: 910, minX: 13690, maxX: 14090, chest: 3, arms: 2, legs: 2, hp: 120 },
+    // The Great Cliff
+    { id: 'sk5', x: 21900, y: 880, minX: 21700, maxX: 22160, chest: 3, arms: 2, legs: 2, hp: 125 },
+    // The Broken Causeway
+    { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115 },
+    { id: 'sk7', x: 18690, y: 830, minX: 18500, maxX: 18830, chest: 3, arms: 1, legs: 2, hp: 115 },
+    { id: 'sk8', x: 20640, y: 890, minX: 20460, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125 },
+    { id: 'sk9', x: 20920, y: 890, minX: 20460, maxX: 21010, chest: 2, arms: 2, legs: 1, hp: 110 }
+  ],
+  bosses: [
+    {
+      id: 'gravewarden', name: 'GRAVEWARDEN SENTINEL', felled: 'GRAVEWARDEN FELLED',
+      x: 22440, y: 880, minX: 21700, maxX: 22620, hp: 520, scale: 1.35,
+      gear: { head: 'orc', helmet: 25, chest: 25, arms: 25, legs: 25, sword: 5, shield: 'none', weight: 'heavy' },
+      arena: { x0: 21570, x1: 22740, yMax: 1180 } // it wakes, and its health bar shows, while you are in here
+    }
+  ],
+  // Loose ceilings: [from x, to x, 1 = over jumping platforms]
+  rockfalls: [
+    [9530, 9950], [13670, 14110], [17710, 18280], [20450, 21020], [10870, 12560, 1], [14730, 16790, 1], [18900, 19540, 1]
+  ],
+  waterfalls: [
+    { x: 11600, yTop: -30, yBottom: 1460, w: 340 },
+    { x: 15750, yTop: -30, yBottom: 1460, w: 360 },
+    { x: 22960, yTop: -30, yBottom: 1480, w: 280 }
+  ],
+  fogBands: [
+    { x: 9360, y: 780, w: 960, h: 420, color: 'rgba(115, 160, 195, 0.14)' },
+    { x: 10820, y: 660, w: 1780, h: 860, color: 'rgba(135, 195, 225, 0.20)' },
+    { x: 14640, y: 620, w: 2200, h: 900, color: 'rgba(125, 185, 220, 0.22)' },
+    { x: 22540, y: 680, w: 1120, h: 880, color: 'rgba(110, 165, 205, 0.22)' },
+    { x: 18880, y: 660, w: 680, h: 860, color: 'rgba(125, 185, 220, 0.20)' }
+  ],
+  // Rocks are either big and BEHIND the floor, or big and dark in FRONT of the camera; nothing small on the walking line
+  props: [
+    { k: 'rock_cluster_crystal', x: 8590, bottomY: 834, h: 300, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_low', x: 9060, bottomY: 834, h: 210, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_stalagmite_group', x: 9690, bottomY: 974, h: 330, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_stepped_outcrop', x: 10360, bottomY: 834, h: 270, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_spire_cluster', x: 10615, bottomY: 834, h: 200, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_vine', x: 12730, bottomY: 814, h: 230, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_stalagmite_group', x: 13880, bottomY: 924, h: 320, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_cluster_vine', x: 14400, bottomY: 844, h: 210, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_cluster_crystal', x: 16980, bottomY: 814, h: 240, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_spire_cluster', x: 17850, bottomY: 914, h: 330, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_low', x: 18120, bottomY: 914, h: 220, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_stepped_outcrop', x: 18630, bottomY: 844, h: 230, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_vine', x: 20040, bottomY: 814, h: 250, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_stalagmite_group', x: 20600, bottomY: 904, h: 330, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_cluster_crystal', x: 20900, bottomY: 904, h: 260, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_low', x: 21330, bottomY: 814, h: 190, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_spire_cluster', x: 21750, bottomY: 894, h: 330, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_cluster_low', x: 22500, bottomY: 894, h: 190, layer: 'bg', centerX: true, flipX: false },
+    { k: 'ruin_arch_gothic', x: 19820, bottomY: 828, h: 470, layer: 'bg', centerX: true },
+    { k: 'ruin_pillar_cap', x: 17960, bottomY: 926, h: 400, layer: 'bg', centerX: true },
+    { k: 'ruin_pillar_cap', x: 21060, bottomY: 900, h: 380, layer: 'bg', centerX: true, flipX: true },
+    { k: 'ruin_arch_gothic', x: 12940, bottomY: 828, h: 490, layer: 'bg', flipX: false, centerX: true },
+    { k: 'prop_cage_hang', x: 12940, y: 465, h: 170, layer: 'bg', flipX: false, centerX: true },
+    { k: 'ruin_arch_gothic', x: 17180, bottomY: 828, h: 490, layer: 'bg', flipX: false, centerX: true },
+    { k: 'prop_cage_hang', x: 17180, y: 465, h: 170, layer: 'bg', flipX: false, centerX: true },
+    { k: 'ruin_arch_gothic', x: 22160, bottomY: 908, h: 560, layer: 'bg', flipX: false, centerX: true },
+    { k: 'prop_cage_hang', x: 22160, y: 490, h: 185, layer: 'bg', flipX: false, centerX: true },
+    { k: 'ruin_pillar_cap', x: 21805, bottomY: 908, h: 430, layer: 'bg', flipX: false, centerX: true },
+    { k: 'ruin_pillar_cap', x: 22495, bottomY: 908, h: 430, layer: 'bg', flipX: true, centerX: true },
+    { k: 'prop_brazier', x: 8895, bottomY: 830, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 10460, bottomY: 830, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 13090, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 14410, bottomY: 840, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 17340, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 18160, bottomY: 910, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 18750, bottomY: 840, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 20100, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 20730, bottomY: 900, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 21330, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 21980, bottomY: 890, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 22345, bottomY: 890, h: 140, layer: 'bg', centerX: true }
+  ],
+  // Foreground silhouettes: x in the world, h on screen
+  nearRocks: [
+    { k: 'rock_spire_cluster', x: 8700, h: 380, flipX: false }, { k: 'rock_cluster_low', x: 9520, h: 250, flipX: true }, { k: 'rock_stalagmite_group', x: 10450, h: 390, flipX: false },
+    { k: 'rock_cluster_vine', x: 11480, h: 270, flipX: true }, { k: 'rock_cluster_crystal', x: 12750, h: 340, flipX: false }, { k: 'rock_stepped_outcrop', x: 13650, h: 270, flipX: true },
+    { k: 'rock_spire_cluster', x: 14550, h: 400, flipX: false }, { k: 'rock_cluster_low', x: 15750, h: 270, flipX: true }, { k: 'rock_stalagmite_group', x: 16900, h: 390, flipX: false },
+    { k: 'rock_cluster_crystal', x: 17750, h: 320, flipX: true }, { k: 'rock_spire_cluster', x: 18550, h: 380, flipX: false }, { k: 'rock_cluster_low', x: 19350, h: 260, flipX: true },
+    { k: 'rock_stalagmite_group', x: 20200, h: 390, flipX: false }, { k: 'rock_cluster_crystal', x: 21100, h: 320, flipX: true }, { k: 'rock_spire_cluster', x: 22100, h: 380, flipX: false },
+    { k: 'rock_cluster_low', x: 250, h: 250, flipX: true }, { k: 'rock_spire_cluster', x: 900, h: 330, flipX: false }, { k: 'rock_rubble_scatter', x: 1650, h: 270, flipX: true },
+    { k: 'rock_stalagmite_group', x: 2350, h: 330, flipX: false }, { k: 'rock_cluster_low', x: 3150, h: 260, flipX: true }, { k: 'rock_spire_cluster', x: 3800, h: 300, flipX: false },
+    { k: 'rock_rubble_scatter', x: 4600, h: 270, flipX: true }, { k: 'rock_stalagmite_group', x: 5320, h: 320, flipX: false }, { k: 'rock_cluster_low', x: 6050, h: 260, flipX: true },
+    { k: 'rock_spire_cluster', x: 6800, h: 330, flipX: false }, { k: 'rock_cluster_low', x: 7550, h: 260, flipX: true }
+  ],
+  ceilingStalactites: [
+    { k: 'stalactite_cluster', x: 8480, y: -10, h: 230, flipX: false }, { k: 'stalactite_crystal', x: 9260, y: -15, h: 245, flipX: false },
+    { k: 'stalactite_needle', x: 10020, y: -10, h: 270, flipX: false }, { k: 'stalactite_cluster', x: 10620, y: -15, h: 235, flipX: true },
+    { k: 'stalactite_crystal', x: 11460, y: -15, h: 250, flipX: false }, { k: 'stalactite_needle', x: 12220, y: -10, h: 265, flipX: true },
+    { k: 'stalactite_cluster', x: 12860, y: -15, h: 240, flipX: false }, { k: 'stalactite_crystal', x: 13740, y: -15, h: 245, flipX: true },
+    { k: 'stalactite_needle', x: 14520, y: -10, h: 275, flipX: false }, { k: 'stalactite_cluster', x: 15340, y: -15, h: 245, flipX: true },
+    { k: 'stalactite_crystal', x: 16180, y: -15, h: 255, flipX: false }, { k: 'stalactite_needle', x: 17020, y: -10, h: 270, flipX: true },
+    { k: 'stalactite_cluster', x: 21900, y: -15, h: 245, flipX: false }, { k: 'stalactite_needle', x: 22740, y: -10, h: 285, flipX: false },
+    { k: 'stalactite_needle', x: 17550, y: -14, h: 270, flipX: true }, { k: 'stalactite_cluster', x: 18220, y: -14, h: 240, flipX: false },
+    { k: 'stalactite_crystal', x: 18820, y: -14, h: 250, flipX: true }, { k: 'stalactite_needle', x: 19580, y: -14, h: 275, flipX: false },
+    { k: 'stalactite_cluster', x: 20300, y: -14, h: 245, flipX: true }, { k: 'stalactite_crystal', x: 21040, y: -14, h: 250, flipX: false }
+  ],
+  // The Buried Hollow: rock outline, walking line, pits and lamps of the tunnel. Only this region has one.
+  tunnel: {
+    ceil: [[172, 960], [148, 905], [171, 850], [138, 790], [160, 730], [196, 676], [260, 640], [420, 655], [560, 705], [740, 690], [905, 715], [1090, 712], [1290, 698], [1480, 716], [1640, 670], [1790, 600], [1960, 560], [2110, 610], [2260, 700], [2400, 716], [2540, 650], [2690, 575], [2830, 620], [2960, 712], [3140, 722], [3320, 706], [3500, 660], [3800, 560], [3980, 530], [4150, 545], [4330, 640], [4600, 700], [4830, 716], [5000, 630], [5150, 580], [5420, 565], [5700, 565], [5880, 630], [6140, 690], [6400, 764], [6600, 788], [6800, 756], [7000, 660], [7180, 590], [7340, 600], [7500, 706], [7660, 690], [7820, 610], [7920, 535], [8050, 480], [8180, 440], [8280, 390], [8380, 300], [8490, 190], [8600, 40], [8680, -90]],
+    walk: [[160, 1000], [500, 1000], [920, 930], [1480, 930], [1780, 1030], [2140, 1030], [2540, 940], [3280, 940], [3580, 880], [3980, 880], [4090, 880], [4450, 880], [4700, 960], [5100, 960], [5215, 930], [5415, 930], [5525, 900], [5675, 900], [5785, 930], [6185, 930], [6480, 1010], [6740, 1010], [6960, 940], [7200, 940], [7320, 980], [7480, 980], [7780, 880], [8000, 880], [8095, 850], [8200, 850], [8320, 820], [9000, 834]],
+    pits: [[3980, 880, 4090, 880], [5100, 960, 5215, 930], [5415, 930, 5525, 900], [5675, 900, 5785, 930], [7200, 940, 7320, 980], [8000, 880, 8095, 850]], // left x, y, right x, y
+    // a: strength, c: colour, f: flicker
+    lights: [
+      { x: 330, y: 720, r: 330, c: '255,170,90', a: 0.8, f: 1 }, { x: 700, y: 905, r: 230, c: '90,215,255', a: 0.62 },
+      { x: 1180, y: 800, r: 300, c: '255,150,70', a: 0.9, f: 1 }, { x: 1930, y: 930, r: 360, c: '90,215,255', a: 0.85 },
+      { x: 2360, y: 900, r: 220, c: '90,215,255', a: 0.45 }, { x: 2700, y: 845, r: 400, c: '255,180,95', a: 0.95, f: 1 },
+      { x: 3130, y: 890, r: 220, c: '90,215,255', a: 0.5 }, { x: 3470, y: 830, r: 260, c: '255,150,70', a: 0.7, f: 1 },
+      { x: 4250, y: 815, r: 260, c: '90,215,255', a: 0.6 }, { x: 4900, y: 830, r: 300, c: '255,150,70', a: 0.85, f: 1 },
+      { x: 5610, y: 850, r: 260, c: '90,215,255', a: 0.75 }, { x: 5990, y: 800, r: 300, c: '255,150,70', a: 0.85, f: 1 },
+      { x: 6600, y: 950, r: 300, c: '90,215,255', a: 0.75 }, { x: 7060, y: 810, r: 290, c: '255,150,70', a: 0.8, f: 1 },
+      { x: 7420, y: 920, r: 260, c: '90,215,255', a: 0.7 }, { x: 7850, y: 750, r: 280, c: '255,150,70', a: 0.7, f: 1 }
+    ]
+  }
+});

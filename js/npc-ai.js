@@ -6,7 +6,8 @@
 //
 //   {
 //     id: 'hermit', name: 'The Hermit',
-//     x: 8900, y: 820,                    // world position; feet snap to the nearest ground
+//     region: 'undead_caves',             // optional, the caves if left out
+//     x: 8900, y: 820,                    // position in that region; feet snap to the nearest ground
 //     patrol: { minX: 8840, maxX: 8980, speed: 60, pause: 2.5 },   // optional, stands still without it
 //     talkRange: 110,                     // optional
 //     if: { met_hermit: false },          // optional: only present while these flags match
@@ -19,6 +20,8 @@
 //   }
 // =========================================================================
 const NPC_DEFS = [];
+// NPCs and cutscene triggers belong to one region
+const inRegion = (def, r = activeRegion) => (def.region || START_REGION.id) === r.id;
 
 const NPC_GEAR = { head: 'elder_beard', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 'none', weight: 'light' };
 
@@ -45,7 +48,7 @@ function buildNpc(def) {
     buffs: { redLightning: 0, fire: 0, invisible: 0 }, gear: { ...NPC_GEAR, ...def.gear }
   };
 }
-const allNpcs = () => npcs || (npcs = NPC_DEFS.map(buildNpc));
+const allNpcs = () => npcs || (npcs = NPC_DEFS.filter(d => inRegion(d)).map(buildNpc));
 const presentNpcs = () => allNpcs().filter(n => flagsMatch(n.def.if));
 const findNpc = id => allNpcs().find(n => n.id === id) || null;
 function resetNpcs() { npcs = null; }

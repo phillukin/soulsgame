@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.37-PRECUT';
+const BUILD_VERSION = 'v3.38-REGIONS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -97,7 +97,7 @@ function resize() {
     pvp.remote.y = pvp.remote.ty = groundY;
   }
   const activeWorldW = (typeof gameMode !== 'undefined' && gameMode === 'story')
-    ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800)
+    ? activeRegion.width
     : WORLD_W;
   const maxCam = Math.max(0, activeWorldW - viewW);
   cameraX = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
@@ -262,9 +262,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
       }
       if (stTarget === dungeonBoss) {
-        bossDefeated = true;
+        defeatedBosses.add(dungeonBoss.id);
         document.getElementById('bossBarWrap')?.classList.remove('show');
-        showWorldToast('GRAVEWARDEN FELLED');
+        showWorldToast(dungeonBoss.def.felled || `${dungeonBoss.name} FELLED`);
         saveCurrentProgress();
       }
     } else {
@@ -356,7 +356,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyK') triggerHeavyAttack();
   else if (e.code === 'Space') {
     if (player.onGround && isCrouchingInput() && gameMode === 'story') {
-      const room = DUNGEON_ROOMS[currentRoomId];
+      const room = activeRegion;
       const onPlat = (room?.platforms || []).some(pl => pl.oneWay && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
       if (onPlat) {
         player.dropThroughTimer = 0.24;
@@ -385,7 +385,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 function updatePlayer(dt) {
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
   player.stateTime += dt; if (player.invuln > 0) player.invuln -= dt;
-  const activeMaxW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 6800) : W;
+  const activeMaxW = gameMode === 'story' ? activeRegion.width : W;
   if (player.state === 'death') {
     player.vx *= Math.pow(0.002, dt);
     player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70);
@@ -441,12 +441,12 @@ function updatePlayer(dt) {
   else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
   else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 447.81; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 234.6; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
   else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
-  const pWorldW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800) : W;
+  const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
-    const solidPlats = (UNIFIED_WORLD.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
+    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
     for (const sp of solidPlats) {
       const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + sp.fillH;
       if (withinWallY) {
@@ -456,7 +456,7 @@ function updatePlayer(dt) {
     }
   }
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
-  const curRoom = gameMode === 'story' ? DUNGEON_ROOMS[currentRoomId] : null;
+  const curRoom = gameMode === 'story' ? activeRegion : null;
   const roomFloor = curRoom ? getRoomFloorY(curRoom) : groundY;
 
   // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
@@ -646,7 +646,7 @@ function tick(now) {
       if (pt.life <= 0) particles.splice(i, 1);
     }
   }
-  const activeRoom = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId] || DUNGEON_ROOMS.cave_mouth) : null;
+  const activeRoom = gameMode === 'story' ? activeRegion : null;
   const activeWorldW = activeRoom ? activeRoom.width : WORLD_W;
   const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
   if (roomFadeAlpha > 0) roomFadeAlpha = Math.max(0, roomFadeAlpha - rawDt * 2.4);
@@ -664,7 +664,7 @@ function tick(now) {
   }
   const maxCam = Math.max(0, activeWorldW - viewW);
   const shot = cutsceneCam(), focusX = shot ? shot.x : player.x, focusY = shot ? shot.y : player.y;
-  const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? -1100 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
+  const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
   const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : 0;

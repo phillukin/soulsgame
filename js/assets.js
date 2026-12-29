@@ -1318,14 +1318,13 @@ function wantGear(g) {
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
 const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
-function regionPacks() { // everything that can appear in the caves
-  const w = UNIFIED_WORLD, b = w.boss, item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
+function regionPacks(r = START_REGION) { // everything that can appear in a region
+  const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
   return [
-    ...Object.keys(artPacks || {}).filter(n => n.startsWith('cave_')), ...vfxPacks(),
-    ...(w.enemies || []).flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)),
-    ...(b ? gearPacks({ head: 'orc', helmet: 25, chest: b.chest, arms: b.arms, legs: b.legs, sword: b.sword }) : []),
-    ...NPC_DEFS.flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
-    ...(w.loot || []).map(l => item[l.slot] + l.itemId)
+    ...r.art.packs, ...vfxPacks(),
+    ...r.enemies.flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.flatMap(b => gearPacks(b.gear)),
+    ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
+    ...r.loot.map(l => item[l.slot] + l.itemId)
   ];
 }
 const ownedPacks = o => !o ? [] : [
@@ -1383,7 +1382,7 @@ async function loadGameArt(fresh = false) {
   artFresh = fresh;
   whenArtReady(basePacks(), ['bg', 'fg'], () => {
     initialLoadDone = true; mainMenuEl.classList.remove('hidden'); renderCharacterCreationGrid();
-    requestPacks(regionPacks()); loadLayer('caveBg');
+    requestPacks(regionPacks()); START_REGION.art.layers.forEach(loadLayer);
   });
 }
 // Inspector "Reload": fetch again whatever is loaded now
