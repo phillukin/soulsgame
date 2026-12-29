@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-world.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.60-KNOCKBACK-KEYS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.61-MULTIPLAYER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -67,6 +67,18 @@
 - Anything that can be parried: test `isParrying(player)`, then call `parryStun(attacker, player)` (the dragon: `stunWyrm()`). The stunned one glows blue (`stunGlow()`) and stays stunned through hits. The parry itself deals no damage: a hit would interrupt the very swing it should turn aside.
 - One light attack per jump (`player.airCut`).
 - A dive slam (`jump_heavy`) holds its pose until `finishLanding()` runs: anything new that puts the player on the ground must go through it, slopes included.
+
+## Multiplayer in the Story World
+- `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
+- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- `invasionsOn()` is the switch. The menu promises more experience per kill while it is on: hook the experience system up to it when that is built.
+- The host's game alone moves enemies and bosses. Enemy brains aim at `quarry` (set by `aimAt(e)`), never at `player`; code that decides whether a blow HITS uses `player`, because every game judges that for its own player.
+- `visiting()`: in somebody else's world. `invading()`: as an invader. `hosting()`: others are in yours. Alone all three are false, and the game must behave exactly as without this file.
+- A new enemy attack must also work through `puppetEnemy()` (guests): put its hit in `moveHits()`/a function of its own, and anything random or thrown must be sent with `tellAll()`. A new boss attack that uses chance, the same.
+- A felled boss goes through `bossFell(id)`, never straight into `defeatedBosses`. As a guest that set is the host's, and `saveVisit()` saves only what is the guest's own.
+- Menus do not pause the world while others are in it. Films start together (`tellAll({ k: 'gate' | 'wyrm' })`) and invaders are sent home before a boss.
+- Players on different builds cannot join each other: the menu tells them to reload.
+- Test with 2 to 4 browser windows and 150 ms of lag, and once alone.
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.

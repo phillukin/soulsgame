@@ -14,7 +14,7 @@
 const WYRM = { scale: 0.5, floor: 1475, wall: 480, far: 0.78 };
 const WYRM_REST = { hx: 1930, hy: 640, ha: 0.02, jaw: 0.22, px: 1300, py: 1311, pr: 0, fx: 1660, fy: 1311, fr: 0, bx: 0, by: 0, br: 0, glow: 0.4, throat: 0, eye: 1 };
 const wyrmX = (e, x) => e.ox - x * WYRM.scale, wyrmY = (e, y) => e.y + (y - WYRM.floor) * WYRM.scale;
-const wyrmSees = e => (e.ox - player.x) / WYRM.scale; // the player, in art pixels
+const wyrmSees = e => (e.ox - (quarry || player).x) / WYRM.scale; // whoever he is after, in art pixels
 
 const WYRM_MOVES = {
   // One arm rises and hangs, then buries itself in the floor. Roll through it, or parry it; it stays stuck.
@@ -69,11 +69,11 @@ const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && player.st
 
 // ---- Posing ----------------------------------------------------------------------------------------------------
 const WYRM_EASE = { in: q => q * q * q, out: q => 1 - Math.pow(1 - q, 3), io: q => smoothstep(q) };
-function wyrmGo(e, state) { e.from = { ...e.pose }; e.state = state; e.stateTime = 0; e.struck = false; e.boomed = false; e.aim = wyrmSees(e); if (state !== 'idle') e.last = state; }
+function wyrmGo(e, state) { e.from = { ...e.pose }; e.state = state; e.stateTime = 0; e.struck = false; e.boomed = false; e.aim = wyrmSees(e); e.turn = (e.turn || 0) + 1; if (state !== 'idle') e.last = state; }
 function poseWyrm(e, dt) {
   const m = WYRM_MOVES[e.state], t = e.stateTime, c = e.clock, out = {}; let P;
   if (m) {
-    if (t < m.lock) e.aim = lerp(e.aim, wyrmSees(e), 1 - Math.exp(-dt * 14));
+    if (t < m.lock && !visiting()) e.aim = lerp(e.aim, wyrmSees(e), 1 - Math.exp(-dt * 14));
     let a = e.from, ta = 0; P = { ...WYRM_REST };
     for (const [tb, change, ease] of m.keys(e.aim)) {
       const b = { ...WYRM_REST, ...change };
@@ -123,7 +123,7 @@ function wyrmDamage(e, dmg, c) {
 function fellWyrm(e) {
   if (e.state === 'fall') return;
   e.hp = 0; AUDIO.hushWyrm(); wyrmGo(e, 'fall'); e.jet = null; e.flames.length = e.waves.length = e.rocks.length = 0; hitstop = Math.max(hitstop, 0.22); shake = 22; AUDIO.playWyrm('death');
-  defeatedBosses.add(e.id); document.getElementById('bossBarWrap')?.classList.remove('show'); saveCurrentProgress();
+  bossFell(e.id); document.getElementById('bossBarWrap')?.classList.remove('show'); saveCurrentProgress();
 }
 
 // ---- The fight ---------------------------------------------------------------------------------------------------
@@ -134,24 +134,29 @@ function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
   return creatureStrikes(e, from, dmg, heavy, true) ? (parry ? 'parry' : 'hit') : null;
 }
 // His claw or his jaws turned aside: his head comes down, glowing blue, and stays down
-function stunWyrm(e) { AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; }
+function stunWyrm(e) { tellStun(e); AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; }
 function wyrmRocks(e, n) {
+  if (visiting()) return; // the host's rocks arrive by themselves
+  const from = e.rocks.length;
   // The first falls where you stand, the rest to either side with room between them
-  for (let i = 0; i < n; i++) e.rocks.push({ x: clamp(player.x + (i ? (i % 2 ? 1 : -1) * (70 + Math.ceil(i / 2) * 125 + Math.random() * 50) : player.vx * 0.3), 640, e.x - 60), t: -(0.85 + i * 0.16), y: e.y - 1010, vy: 0, a: Math.random() * 6, r: 34 + Math.random() * 16, k: i % 2 ? 'rock_cluster_low' : 'boulder_cluster' });
+  for (let i = 0; i < n; i++) e.rocks.push({ x: clamp(quarry.x + (i ? (i % 2 ? 1 : -1) * (70 + Math.ceil(i / 2) * 125 + Math.random() * 50) : quarry.vx * 0.3), 640, e.x - 60), t: -(0.85 + i * 0.16), y: e.y - 1010, vy: 0, a: Math.random() * 6, r: 34 + Math.random() * 16, k: i % 2 ? 'rock_cluster_low' : 'boulder_cluster' });
+  tellAll({ k: 'rocks', id: e.id, l: e.rocks.slice(from) });
 }
+const wyrmCry = e => { const cry = { claw: 'claw_raise', bite: 'bite_windup', quake: 'rear_up' }[e.state]; if (cry) AUDIO.playWyrm(cry); };
 function wyrmChoose(e) {
   const p = wyrmSees(e), w = p < 1900 ? { claw: 5, quake: 3, bite: p > 1720 ? 3 : 0 } : p < 2750 ? { bite: 5, claw: p < 2150 ? 3 : 0, breath: 3, quake: 2 } : { breath: 5, quake: 4, bite: p < 3050 ? 2 : 0 };
   if (w[e.last]) w[e.last] *= 0.2; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) <= 0) return k; return 'quake';
 }
 function updateWyrm(e, dt) {
+  const puppet = visiting(); if (puppet) quarry = player; else aimAt(e); // in somebody else's world his choices come from the host
   e.clock += dt; e.stateTime += dt; e.burn = Math.max(0, e.burn - dt);
-  if (!e.awake) { if (e.hp > 0 && player.onGround && player.state !== 'death' && player.x > e.def.wakeAt) startWyrmIntro(e); return; }
+  if (!e.awake) { if (!puppet && e.hp > 0 && quarry.onGround && quarry.state !== 'death' && quarry.x > e.def.wakeAt) startWyrmIntro(e); return; }
   const t = e.stateTime, m = WYRM_MOVES[e.state], before = t - dt, hit = at => before < at && t >= at;
   if (e.state !== 'fall') { const stop = e.x - 26; if (player.x > stop) { player.x = stop; player.vx = Math.min(0, player.vx); } } // his chest fills the way
   poseWyrm(e, dt); const G = e.geo;
   if (e.state === 'idle') {
-    if (player.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
-    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); const cry = { claw: 'claw_raise', bite: 'bite_windup', quake: 'rear_up' }[e.state]; if (cry) AUDIO.playWyrm(cry); }
+    if (puppet) { /* waits for the host */ } else if (quarry.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
+    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
   } else if (e.state === 'claw') {
     if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
     if (!e.struck && t > 0.85 && t < 1.0) { const r = wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
@@ -159,7 +164,7 @@ function updateWyrm(e, dt) {
     if (hit(0.79)) AUDIO.playWyrm('bite_snap'); // a rush of air first: the crack comes 0.09 in, as the jaws meet
     if (hit(0.88)) { shake = Math.max(shake, 8); spawnDust(G.mouth.x, e.y, -1, 7, 1.6); }
     if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
-    if (e.state === 'bite' && e.raged && hit(1.3) && player.state !== 'death') { wyrmGo(e, 'claw'); AUDIO.playWyrm('claw_raise', 1.15); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
+    if (!puppet && e.state === 'bite' && e.raged && hit(1.3) && quarry.state !== 'death') { wyrmGo(e, 'claw'); AUDIO.playWyrm('claw_raise', 1.15); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
   } else if (e.state === 'breath') {
     const [f0, f1] = m.fire, q = clamp((t - f0) / (f1 - f0), 0, 1);
     if (hit(0.1)) AUDIO.playWyrm('fire_charge');

@@ -361,6 +361,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
 document.getElementById('btnConfirmCreate').addEventListener('click', () => {
   document.getElementById('charCreateModal').classList.add('hidden');
   if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
+    leaveParty();
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);
     saves[pendingNewSaveSlot] = created;
@@ -403,6 +404,7 @@ btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(opti
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
 function escapeToOptions(e) {
+  if (partyMenuOpen()) { e.preventDefault(); setPartyMenuOpen(false); return true; }
   const open = !optionsModal.classList.contains('hidden');
   if (!open && (syncGameFlow() === 'menu' || scene)) return false;
   e.preventDefault();
@@ -444,7 +446,7 @@ document.getElementById('btnMenuStartGame').addEventListener('click', () => {
   saveSelectModal.classList.remove('hidden');
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
-  AUDIO.unlock();
+  AUDIO.unlock(); leaveParty();
   whenArtReady([...vfxPacks(), ...gearPacks(player.gear)], [], () => {
   cancelNarrative(); restoreFlags(null);
   gameMode = 'sandbox';
@@ -455,7 +457,7 @@ document.getElementById('btnMenuSandbox').addEventListener('click', () => {
   });
 });
 document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
-  cancelNarrative();
+  leaveParty(); cancelNarrative();
   setOptionsOpen(false);
   mainMenuEl.classList.remove('hidden');
 });
@@ -479,6 +481,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     const s = saves[i];
     const known = findRegion(s.checkpointRoom || s.roomId || START_REGION.roomId), region = known || START_REGION; // unknown: a save from a newer build
     whenArtReady([...regionPacks(region), ...gearPacks(s.gear)], region.art.layers, () => {
+    leaveParty();
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
@@ -784,6 +787,7 @@ bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !
 bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
+bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });
 bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerInteract(); });
 bindTapButton('mBtnJump',  () => {
   if (isModalBlockingInput() || player.state === 'death') return;

@@ -27,7 +27,7 @@ function startFilm(film, cam = null) {
   letterboxEl.classList.remove('hidden'); btnCutsceneSkip.classList.remove('hidden'); document.body.classList.add('cutscene-active');
   syncGameFlow(); return true;
 }
-function endFilm() { player.puppet = false; player.spin = 0; player.vx = 0; player.vy = 0; if (['peer', 'walk', 'jump', 'hurt_heavy', 'crouch'].includes(player.state)) { player.state = 'idle'; player.stateTime = 0; } endCutscene(false); }
+function endFilm() { player.puppet = false; player.spin = 0; player.vx = 0; player.vy = 0; if (['peer', 'walk', 'jump', 'hurt_heavy', 'crouch'].includes(player.state)) { player.state = 'idle'; player.stateTime = 0; } if (visiting()) player.x = Math.max(80, player.x - 64); endCutscene(false); tellAll({ k: 'filmDone' }); }
 // Move to another region without the cutscene code letting go of the scene
 function filmCut(x, y) { const s = scene; scene = null; enterDungeonRoom('violet_grave', x, false, y); scene = s; roomFadeAlpha = 0; document.getElementById('worldToast')?.classList.remove('show'); lastZoneName = ''; }
 const filmWalk = (c, v, dt) => { c.state = 'walk'; c.x += c.facing * v * dt; c.gaitPhase = (c.gaitPhase + v * dt / 121.43) % 1; };
@@ -40,7 +40,7 @@ function landInGrave() { // the end state, however you got here
 }
 function startLedgeFall(b) {
   AUDIO.loadWyrm();
-  const again = getFlag('fell_to_grave'), G = REGIONS.violet_grave.grave, EDGE = 22684, STAND = EDGE - 34;
+  const again = filmShort('fell_to_grave'), G = REGIONS.violet_grave.grave, EDGE = 22684, STAND = EDGE - 34;
   const W = buildBossInstance(b.def), P = player, FL = b.y; let part = again ? 'fade' : 'walk', t = 0, spinV = 0, dust = 0;
   W.gate = null; W.x = EDGE - 196; W.y = -260; W.facing = 1; W.state = 'jump'; W.vy = 400; W.onGround = false;
   const go = p => { part = p; t = 0; };
@@ -93,7 +93,8 @@ function startLedgeFall(b) {
 }
 
 function startWyrmIntro(e) {
-  const quick = getFlag('seen_wyrm'), P = player, k = quick ? 0.55 : 1, T0 = 1.5 * k, T1 = T0 + 0.75, T2 = T1 + (quick ? 0.7 : 2.0), X = e.def.x; let t = 0;
+  tellAll({ k: 'wyrm', short: getFlag('seen_wyrm') });
+  const quick = filmShort('seen_wyrm'), P = player, k = quick ? 0.55 : 1, T0 = 1.5 * k, T1 = T0 + 0.75, T2 = T1 + (quick ? 0.7 : 2.0), X = e.def.x; let t = 0;
   const ready = () => { e.hide = 0; e.burst = true; e.awake = true; wyrmGo(e, 'idle'); e.rest = 0.9; poseWyrm(e, 0.016); setFlags({ seen_wyrm: true }); };
   const burst = () => {
     e.burst = true; AUDIO.hushWyrm(); AUDIO.playWyrm('burst'); shake = 30; hitstop = 0.08; kickCamera(-18, 6, 0.03); graveGust = 1; graveGustX = X - 60;

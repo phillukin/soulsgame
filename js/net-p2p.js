@@ -348,6 +348,27 @@ function applyRemoteState(s, snapNow = false) {
   if (s.gear) r.gear = { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 1, shield: 's2', weight: 'medium', ...s.gear };
 }
 
+// Another player says his blow reached you; what becomes of it is decided here. `reply` tells him. Used by the arena and by invasions.
+function takeRivalBlow(ev, foe, reply) {
+  ghostImpact(ev.hitKind);
+  if (player.invuln > 0) return;
+  const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
+  const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
+  if (player.state === 'parry') {
+    parryFx(player);
+    reply({ kind: 'parried' });
+  } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== foe.facing) {
+    player.stamina = Math.max(0, player.stamina - Math.round(dmg * 1.8)); player.vx = foe.facing * 120;
+    AUDIO.playAttack('block'); bladeClash(foe, player, Boolean(ev.heavy));
+  } else {
+    player.hp = Math.max(0, player.hp - dmg);
+    if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
+    else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
+      const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
+      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); } }
+  }
+}
+
 function handlePvpPacket(msg) {
   if (!msg || msg.sender === pvp.clientId) return;
   pvp.rxCount++;
@@ -360,25 +381,8 @@ function handlePvpPacket(msg) {
     const ev = msg.event;
     if (typeof ev.seq === 'number') { if (ev.seq <= pvp.lastRemoteSeq) return; pvp.lastRemoteSeq = ev.seq; }
     if (ev.kind === 'fx') { receiveFx(ev.t, ev.d); return; }
-    if (ev.kind === 'hit') {
-      ghostImpact(ev.hitKind);
-      if (player.invuln > 0) return;
-      const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
-      const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
-      if (player.state === 'parry') {
-        parryFx(player);
-        sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'parried' } });
-      } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== pvp.remote.facing) {
-        player.stamina = Math.max(0, player.stamina - Math.round(dmg * 1.8)); player.vx = pvp.remote.facing * 120;
-        AUDIO.playAttack('block'); bladeClash(pvp.remote, player, Boolean(ev.heavy));
-      } else {
-        player.hp = Math.max(0, player.hp - dmg);
-        if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, pvp.remote.facing); if (exp) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'exploded', dir: pvp.remote.facing } }); }
-        else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = pvp.remote.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
-          const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
-          if (ev.melee) bladeBite(pvp.remote, player, { x: player.x - pvp.remote.facing * 6, y: player.y - 104, dx: pvp.remote.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, pvp.remote.facing, ev.heavy ? 1.4 : 0.8); } }
-      }
-    } else if (ev.kind === 'parried') {
+    if (ev.kind === 'hit') takeRivalBlow(ev, pvp.remote, e => sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...e } }));
+    else if (ev.kind === 'parried') {
       parryStun(player, pvp.remote);
     } else if (ev.kind === 'exploded') {
       explodeCharacter(pvp.remote, ev.dir || player.facing);
@@ -397,10 +401,11 @@ pvpCodeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preve
 btnDummy.addEventListener('click', () => { enemy.enabled = !enemy.enabled; syncDummyUi(); });
 
 function updateGhosts(dt) {
-  const me = player, r = pvp.remote;
+  const me = player;
   if (ghosts.laser && (ghosts.laser.life -= dt) <= 0) ghosts.laser = null;
   const b = ghosts.boomerang;
   if (b) {
+    const r = b.owner || pvp.remote;
     b.age += dt; b.rot += dt * 18 * Math.sign(b.vx || 1);
     if (!b.returning) {
       b.vy += 680 * dt; b.x += b.vx * dt; b.y = Math.min(getFloorYAt(b.x, b.y) - 18, b.y + b.vy * dt);
@@ -415,14 +420,15 @@ function updateGhosts(dt) {
     const p = ghosts.shots[i]; if (p.delay > 0) { p.delay -= dt; continue; }
     p.life -= dt; p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.kind === 'lava' && p.y >= getFloorYAt(p.x, p.y)) {
-      const f = getFloorYAt(p.x, p.y); shake = Math.max(shake, 8); AUDIO.playAttack('lava_explode'); spawnVfx(14, p.x, f - 62, r.facing, 0.45, 165, 155, false, 0, 0, 4, 6); spawnParticles(p.x, f - 6, '#ff5500', 26, 250); p.life = 0;
+      const f = getFloorYAt(p.x, p.y); shake = Math.max(shake, 8); AUDIO.playAttack('lava_explode'); spawnVfx(14, p.x, f - 62, Math.sign(p.vx) || 1, 0.45, 165, 155, false, 0, 0, 4, 6); spawnParticles(p.x, f - 6, '#ff5500', 26, 250); p.life = 0;
     }
     if (p.life <= 0 || p.x < -60 || p.x > getActiveWorldW() + 60) ghosts.shots.splice(i, 1);
   }
   for (let i = ghosts.quakes.length - 1; i >= 0; i--) { const q = ghosts.quakes[i]; q.life -= dt; q.radius += 520 * dt; if (q.life <= 0) ghosts.quakes.splice(i, 1); }
   for (let i = ghosts.allies.length - 1; i >= 0; i--) {
     const a = ghosts.allies[i]; a.life -= dt; a.attackCd -= dt; a.swingTimer -= dt;
-    if (me.hp > 0) { const dx = me.x - a.x; a.facing = dx >= 0 ? 1 : -1; if (Math.abs(dx) > 78) { a.x += a.facing * 135 * dt; a.y = getFloorYAt(a.x, a.y); } else if (a.attackCd <= 0) { a.attackCd = 1.15; a.swingTimer = 0.28; } }
+    const prey = partyLive() ? allyPrey(a) : me;
+    if (prey && prey.hp > 0) { const dx = prey.x - a.x; a.facing = dx >= 0 ? 1 : -1; if (Math.abs(dx) > 78) { a.x += a.facing * 135 * dt; a.y = getFloorYAt(a.x, a.y); } else if (a.attackCd <= 0) { a.attackCd = 1.15; a.swingTimer = 0.28; } }
     if (a.life <= 0) { spawnParticles(a.x, a.y - 55, '#dee2e6', 14, 150); ghosts.allies.splice(i, 1); }
   }
 }
@@ -433,8 +439,7 @@ function ghostImpact(kind) {
   if (best >= 0) ghosts.shots.splice(best, 1);
 }
 // Hear and see the opponent's ordinary actions as they start
-function remoteActed(st, vy) {
-  const r = pvp.remote;
+function remoteActed(st, vy, r = pvp.remote) {
   if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'roll', 'parry', 'heal'].includes(st)) AUDIO.playAttack(st);
   else if (st === 'jump') { if (vy < -350) AUDIO.playAttack('jump'); }
   else if (st === 'death') setTimeout(() => { if (r.state === 'death' && !r.exploded) { AUDIO.playAttack('death'); spawnParticles(r.x, r.y - 100, '#a81414', 32, 240); shake = Math.max(shake, 8); } }, 90);

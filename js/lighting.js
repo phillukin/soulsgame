@@ -15,6 +15,7 @@ function drawCaveAtmosphere(now) {
     const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
     hole(player.x + player.facing * 26, player.y - 95, 285, 0.74);
+    partyHere().forEach(a => hole(a.x, a.y - 95, a.role === 'foe' ? 170 : 250, 0.7));
     allLights().forEach((l, i) => { if (buried(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
     ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';

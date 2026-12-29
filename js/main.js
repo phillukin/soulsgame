@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.60-KNOCKBACK-KEYS';
+const BUILD_VERSION = 'v3.61-MULTIPLAYER';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -109,7 +109,7 @@ const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 // ---- Game flow: the one place that decides who gets the controls ------------------------------------------
 // gameplay | dialogue | cutscene | menu. Only syncGameFlow() writes it. A menu always wins, and pauses any scene under it.
 let gameFlowMode = 'menu';
-const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal'];
+const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal'];
 const isMenuOpen = () => inventoryOpen || MENU_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
 function clearHeldKeys() { for (const k in keys) keys[k] = false; player.comboQueued = false; releaseTouchControls(); }
 function syncGameFlow() {
@@ -135,7 +135,7 @@ function musicScene() {
 }
 function isModalBlockingInput() { return syncGameFlow() !== 'gameplay'; }
 // Input is off, but the body still falls and settles: during scenes, and in a live match where the opponent can see you
-const bodyKeepsMoving = () => gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene' || pvp.mode === 'matched';
+const bodyKeepsMoving = () => gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene' || pvp.mode === 'matched' || partyLive();
 window.addEventListener('blur', clearHeldKeys); // keyup never arrives once another window has focus
 
 
@@ -148,6 +148,14 @@ function killPlayer(explode = false, blastDir = 1) {
   }
   deathOverlay.classList.add('show');
   if (pvp.conn?.open) sendPvpPacket(buildStatePacket());
+  partyDeath(explode, blastDir);
+}
+// Story mode: back at the last bonfire, or, from somebody else's world, back in your own
+function respawnInStory() {
+  if (visiting()) { goHome(); return; }
+  player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
+  player.state = 'idle'; player.stateTime = 0; deathOverlay.classList.remove('show');
+  enterDungeonRoom(checkpointRoom, checkpointX, false, checkpointY);
 }
 function respawnPlayer() {
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
@@ -163,11 +171,7 @@ if (btnRespawn) {
     btnRespawn.blur();
     if (player.state !== 'death') return;
     AUDIO.unlock();
-    if (gameMode === 'story') {
-      player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
-      player.state = 'idle'; player.stateTime = 0; deathOverlay.classList.remove('show');
-      enterDungeonRoom(checkpointRoom, checkpointX, false, checkpointY);
-    } else {
+    if (gameMode === 'story') respawnInStory(); else {
       respawnPlayer();
     }
   });
@@ -208,16 +212,16 @@ function triggerHeavyAttack() {
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
   if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
+  if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
 function getOpponentTarget(hasPvpConn) {
   if (hasPvpConn) return pvp.remote;
   if (gameMode === 'story') {
-    const candidates = [];
-    roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
-    if (dungeonBoss && dungeonBoss.hp > 0 && !gateShields(dungeonBoss)) candidates.push(dungeonBoss);
+    const candidates = rivalsHere();
+    if (!invading()) roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
+    if (!invading() && dungeonBoss && dungeonBoss.hp > 0 && !gateShields(dungeonBoss)) candidates.push(dungeonBoss);
     if (!candidates.length) return null;
     candidates.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
     return candidates[0];
@@ -225,6 +229,56 @@ function getOpponentTarget(hasPvpConn) {
   return enemy.enabled ? enemy : null;
 }
 
+// A blow landing on something that lives in the caves. `by` is you, or in co-op a guest whose game says he hit it.
+function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
+  if (stTarget.kind === 'dragon') hitAudioOpts.bone = true;
+  AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+  const visit = visiting(); if (visit) tellHost({ k: 'mob', id: stTarget.id, d: finalDmg, h: heavy, ...blowPacket(opts) }); // the host takes it off his health
+  else stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
+  if (opts.lifesteal) {
+    by.hp = Math.min(by.maxHp, by.hp + Math.round(finalDmg * 0.7));
+    spawnParticles(by.x, by.y - 100, '#ff3b5c', 16, 140);
+  }
+  if (opts.vine) stTarget.vineTimer = Math.max(stTarget.vineTimer || 0, 3.5);
+  if (opts.chill) stTarget.chillTimer = Math.max(stTarget.chillTimer || 0, 4.0);
+  if (!opts.contact || opts.color !== '#c92a2a') spawnParticles(stTarget.x, stTarget.y - 100, opts.color || '#c92a2a', 14, 180);
+  const kbMult = opts.kbMult || 1;
+  const bossPoise = stTarget === dungeonBoss ? 0.55 : stTarget.title ? 0.3 : 1.0;
+  if (opts.contact) bladeBite(by, stTarget, opts.contact, heavy);
+  else {
+    if (stTarget.kind) { const c = { x: stTarget.x - by.facing * 30, y: stTarget.y - 95, dx: by.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
+    hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
+  }
+  if (visit) return;
+  if (stTarget.hp <= 0) tellAll({ k: 'felled', id: stTarget.id, boom: Boolean(heavy || opts.special), dir: by.facing });
+  if (stTarget.kind === 'dragon') { if (stTarget.hp <= 0) fellWyrm(stTarget); return; } // too big to push or stagger
+  if (stTarget.hp <= 0) {
+    startAction(stTarget, 'death');
+    stTarget.vx = by.facing * 200 * kbMult * bossPoise;
+    if (heavy || opts.special) {
+      explodeCharacter(stTarget, by.facing);
+    } else {
+      AUDIO.playAttack('death');
+      spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
+    }
+    if (stTarget === dungeonBoss) {
+      bossFell(dungeonBoss.id);
+      document.getElementById('bossBarWrap')?.classList.remove('show');
+      showWorldToast(dungeonBoss.def.felled || `${dungeonBoss.name} FELLED`);
+      saveCurrentProgress();
+    }
+  } else {
+    stTarget.vx = by.facing * (heavy ? 240 : 120) * kbMult * bossPoise;
+    if (opts.kbUp) {
+      stTarget.vy = -opts.kbUp * bossPoise;
+      stTarget.onGround = false;
+    }
+    if (isStunned(stTarget)) { /* a parried enemy stays stunned through every blow */ }
+    else if (stTarget !== dungeonBoss || stTarget.telegraphTimer <= 0) {
+      if (stTarget.kind) creatureHurt(stTarget, heavy); else startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
+    }
+  }
+}
 function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   let finalDmg = dmg;
   const hadRed = player.buffs.redLightning > 0;
@@ -240,10 +294,12 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   }
   const hitAudioOpts = { redLightning: hadRed, fire: hadFire, crit: wasCrit, step: opts.step, returning: opts.returning };
 
-  if (hasPvpConn) {
-    if (pvp.remote.hp <= 0 || pvp.linkDown) return; // no free hits on someone who is reconnecting
-const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
-    sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill) } });
+  const aim = gameMode === 'story' && partyLive() ? opts.target || getOpponentTarget(false) : null, rivalHit = hasPvpConn ? pvp.remote : aim && aim.pid ? aim : null;
+  if (rivalHit) {
+    if (rivalHit.hp <= 0 || (hasPvpConn ? pvp.linkDown : rivalHit.away)) return; // no free hits on someone who is reconnecting
+    const foe = rivalHit, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
+    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill) };
+    if (hasPvpConn) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...blow } }); else tellRival(foe, blow);
     // Show what the other player is actually doing about it: shield up = clash, rolling or parrying = their call
     if (evading) return;
     if (guarding) { AUDIO.playAttack('block'); if (opts.contact) bladeClash(player, foe, heavy); else { spawnSparks(foe.x + foe.facing * 36, foe.y - 115, foe.facing, -0.4, 14); wardHit(foe); } return; }
@@ -256,51 +312,8 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
   if (gameMode === 'story') {
     const stTarget = opts.target || getOpponentTarget(false);
     if (!stTarget || stTarget.hp <= 0) return;
-    if (stTarget.kind === 'dragon') hitAudioOpts.bone = true;
-    AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
     if (stTarget.kind === 'dragon') finalDmg = wyrmDamage(stTarget, finalDmg, opts.contact);
-    stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
-    if (opts.lifesteal) {
-      player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.7));
-      spawnParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
-    }
-    if (opts.vine) stTarget.vineTimer = Math.max(stTarget.vineTimer || 0, 3.5);
-    if (opts.chill) stTarget.chillTimer = Math.max(stTarget.chillTimer || 0, 4.0);
-    if (!opts.contact || opts.color !== '#c92a2a') spawnParticles(stTarget.x, stTarget.y - 100, opts.color || '#c92a2a', 14, 180);
-    const kbMult = opts.kbMult || 1;
-    const bossPoise = stTarget === dungeonBoss ? 0.55 : stTarget.title ? 0.3 : 1.0;
-    if (opts.contact) bladeBite(player, stTarget, opts.contact, heavy);
-    else {
-      if (stTarget.kind) { const c = { x: stTarget.x - player.facing * 30, y: stTarget.y - 95, dx: player.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
-      hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
-    }
-    if (stTarget.kind === 'dragon') { if (stTarget.hp <= 0) fellWyrm(stTarget); return; } // too big to push or stagger
-    if (stTarget.hp <= 0) {
-      startAction(stTarget, 'death');
-      stTarget.vx = player.facing * 200 * kbMult * bossPoise;
-      if (heavy || opts.special) {
-        explodeCharacter(stTarget, player.facing);
-      } else {
-        AUDIO.playAttack('death');
-        spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
-      }
-      if (stTarget === dungeonBoss) {
-        defeatedBosses.add(dungeonBoss.id);
-        document.getElementById('bossBarWrap')?.classList.remove('show');
-        showWorldToast(dungeonBoss.def.felled || `${dungeonBoss.name} FELLED`);
-        saveCurrentProgress();
-      }
-    } else {
-      stTarget.vx = player.facing * (heavy ? 240 : 120) * kbMult * bossPoise;
-      if (opts.kbUp) {
-        stTarget.vy = -opts.kbUp * bossPoise;
-        stTarget.onGround = false;
-      }
-      if (isStunned(stTarget)) { /* a parried enemy stays stunned through every blow */ }
-      else if (stTarget !== dungeonBoss || stTarget.telegraphTimer <= 0) {
-        if (stTarget.kind) creatureHurt(stTarget, heavy); else startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
-      }
-    }
+    hurtMob(stTarget, finalDmg, heavy, opts, player, hitAudioOpts);
     return;
   }
   if (!enemy.enabled || enemy.state === 'death') return;
@@ -356,7 +369,7 @@ window.addEventListener('beforeunload', e => {
 
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && !inventoryOpen && escapeToOptions(e)) return;
-  if (document.activeElement === pvpCodeInput) return;
+  if (document.activeElement === pvpCodeInput || document.activeElement === partyCodeInput) return;
   if (e.code === 'KeyI' && !e.repeat) {
     if (inventoryOpen || syncGameFlow() === 'gameplay') {
       e.preventDefault();
@@ -373,12 +386,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
   if (e.repeat) return; keys[e.code] = true; if (inspectAnim) return;
   if (e.code === 'KeyG' && gameMode === 'story') { triggerInteract(); return; }
+  if (e.code === 'KeyX' && canOpenPartyMenu()) { e.preventDefault(); setPartyMenuOpen(true); return; }
   if (e.code === 'KeyR' && player.state === 'death') {
-    if (gameMode === 'story') {
-      player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
-      player.state = 'idle'; player.stateTime = 0; deathOverlay.classList.remove('show');
-      enterDungeonRoom(checkpointRoom, checkpointX, false, checkpointY);
-    } else {
+    if (gameMode === 'story') respawnInStory(); else {
       respawnPlayer();
     }
     return;
@@ -487,7 +497,7 @@ function updatePlayer(dt) {
   const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
-  if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); } // before the walls, so nobody is pushed into one
+  if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); } // before the walls, so nobody is pushed into one
   else { holdAtRival(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
@@ -661,7 +671,7 @@ let lastT = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
   if (mobileGfx) {
-    if (gameFlowMode === 'menu' && pvp.mode !== 'matched' && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
+    if (gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
     watchMobileSpeed(now - lastT);
   }
   const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
@@ -673,12 +683,12 @@ function tick(now) {
   syncGameFlow(); if (gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene') updateNarrative(rawDt);
   AUDIO.setScene(musicScene());
   motionFrame++; updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
-  [player, enemy, pvp.remote, dungeonBoss].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
+  [player, enemy, pvp.remote, dungeonBoss, ...party.others.values()].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
   {
     const dt = rawDt * timeScale * simScale; if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
     if (inspectAnim) { if (!inspectPaused) inspectTime += dt; player.x = W * 0.50; player.y = groundY; player.facing = 1; pPose = animateCharacter(player, dt, inspectAnim, inspectTime); }
     else {
-      updatePlayer(dt); if (inPvp) recordLocalSnapshot(now);
+      updatePlayer(dt); if (inPvp || partyLive()) recordLocalSnapshot(now); if (partyLive()) updateParty(now, rawDt, dt);
       if (hasPvpConn) {
         pvp.remote.x = lerp(pvp.remote.x, pvp.remote.tx, Math.min(1, rawDt * 18)); pvp.remote.y = clamp(lerp(pvp.remote.y, pvp.remote.ty, Math.min(1, rawDt * 18)), 80, groundY); pvp.remote.stateTime += dt;
         ePose = animateCharacter(pvp.remote, dt); if (now - pvp.lastSyncSend > 40) { pvp.lastSyncSend = now; sendPvpPacket(buildStatePacket()); }
@@ -705,10 +715,11 @@ function tick(now) {
     updateRoomEnemies(simDt);
     spreadBodies(simDt);
     updateBoss(simDt);
-    checkCutsceneTriggers();
+    if (!visiting()) checkCutsceneTriggers();
   } else {
     document.getElementById('bossBarWrap').classList.remove('show');
     document.getElementById('interactPrompt')?.classList.remove('show');
+    if (partyLive() && gameMode === 'story' && !scene && !inspectAnim) { updateHollow(simDt); updateRoomEnemies(simDt); spreadBodies(simDt); updateBoss(simDt); } // others are playing: a menu does not stop this world
   }
   const maxCam = Math.max(0, activeWorldW - viewW);
   const shot = cutsceneCam(), focusX = shot ? shot.x : player.x + wyrmCamera(), focusY = shot ? shot.y : player.y;
@@ -760,13 +771,14 @@ function tick(now) {
   }
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
+  if (gameMode === 'story') drawParty(simDt);
   renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
   if (gameMode === 'story' && arenaLayers.caveReady) renderStoryForeground(now);
   renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
-  drawHitBursts();
+  drawHitBursts(); if (gameMode === 'story') drawPartyMarks();
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);

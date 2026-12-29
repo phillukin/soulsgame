@@ -8,7 +8,7 @@ const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
 const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
 const isSolidBody = e => e.hp > 0 && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
 // Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
-const bodiesCollide = () => gameMode === 'story' && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
+const bodiesCollide = () => gameMode === 'story' && !invading() && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
 const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;
 
 // After the player's step from `fromX`. Goes by the side you came from, so no speed or frame rate gets through.
@@ -29,7 +29,7 @@ function holdAtBodies(fromX, dt) {
 // Of two in a heap the one nearer to you steps in. Pushing the far one back would keep it out of reach, walking on the spot.
 const canShuffle = e => ['idle', 'walk', 'run'].includes(e.state) && e.onGround;
 function spreadBodies(dt) {
-  if (!bodiesCollide()) return;
+  if (!bodiesCollide() || visiting()) return; // guests: the host moves the enemies
   const solid = roomEnemies.filter(isSolidBody), move = (e, d) => { e.x = clamp(e.x + d, Math.min(e.x, e.minX), Math.max(e.x, e.maxX)); };
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
     const a = solid[i], b = solid[j], over = bodyHalf(a) + bodyHalf(b) - Math.abs(a.x - b.x);
@@ -50,12 +50,12 @@ function spreadBodies(dt) {
 // and where lag has put you inside each other both slide apart. A few px of overlap are left alone, or lag would make you tremble.
 // Which side of him you are on is remembered: at a sprint, lag can show him behind you before he was ever seen to touch you.
 const RIVAL = { slack: 8, ease: 130, patience: 0.4 };
-const rival = { side: 0, sure: false, over: 0 }; // over: how long you have been inside each other
+const newRival = () => ({ side: 0, sure: false, over: 0 }), pvpRival = newRival(); // over: how long you have been inside each other
 const slipsBy = c => c.state === 'roll' || c.state === 'death' || c.hp <= 0 || c.exploded;
-function holdAtRival(fromX, dt) {
-  const r = pvp.remote, room = BODY.player * 2;
+function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mode === 'matched' && !pvp.linkDown, first = pvp.role === 'p1') {
+  const room = BODY.player * 2;
   // An invisible opponent is not solid: bumping into him would give him away
-  if (pvp.mode !== 'matched' || pvp.linkDown || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r)) { rival.side = 0; rival.over = 0; return; }
+  if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r)) { rival.side = 0; rival.over = 0; return; }
   if (!rival.side) { rival.side = Math.sign(fromX - r.tx) || -player.facing; rival.sure = Math.abs(fromX - r.tx) >= room - RIVAL.slack; }
   const gap = (fromX - r.x) * rival.side; // below 0: past each other
   if (gap >= room - RIVAL.slack) {
@@ -64,7 +64,14 @@ function holdAtRival(fromX, dt) {
     return;
   }
   // Both may believe they are on the left (a roll that ended inside him), and would drift off together: then the host goes left, the guest right
-  rival.over += dt; if (rival.over > RIVAL.patience * (rival.sure ? 4 : 1)) { rival.side = pvp.role === 'p1' ? -1 : 1; rival.sure = false; }
+  rival.over += dt; if (rival.over > RIVAL.patience * (rival.sure ? 4 : 1)) { rival.side = first ? -1 : 1; rival.sure = false; }
   const step = (RIVAL.ease + 3 * Math.max(0, -gap)) * dt;
   player.x = fromX + rival.side * Math.max((player.x - fromX) * rival.side, step); if (player.vx * rival.side < 0) player.vx = 0;
+}
+// The same against invaders, or as one, in story mode
+function holdAtRivals(fromX, dt) {
+  if (partyLive() && !player.puppet) rivalsHere().forEach(r => {
+    if (Math.abs(r.x - player.x) > 300) { r.rival = null; return; } // which side you are on is only worth remembering up close: people arrive and are moved here
+    holdAtRival(fromX, dt, r, r.rival || (r.rival = newRival()), !r.away, party.pid < r.pid);
+  });
 }

@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.60-KNOCKBACK-KEYS)</title>
-<link rel="stylesheet" href="css/styles.css?v=3.60">
-<link rel="stylesheet" href="css/menus.css?v=3.60">
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.61-MULTIPLAYER)</title>
+<link rel="stylesheet" href="css/styles.css?v=3.61">
+<link rel="stylesheet" href="css/menus.css?v=3.61">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,7 +40,7 @@
 <body>
 
 <canvas id="game"></canvas>
-<div class="version-tag" id="versionTag" aria-hidden="true">v3.60-KNOCKBACK-KEYS</div>
+<div class="version-tag" id="versionTag" aria-hidden="true">v3.61-MULTIPLAYER</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -125,6 +125,41 @@
   </div>
 </div>
 
+<div class="save-backdrop hidden" id="partyModal">
+  <div class="save-modal party-modal" role="dialog" aria-label="Multiplayer">
+    <div class="options-header">
+      <h2>MULTIPLAYER</h2>
+      <button type="button" class="btn" id="btnPartyClose">Close</button>
+    </div>
+    <p class="party-status" id="partyStatus" aria-live="polite">You are alone in your world.</p>
+    <div class="save-slot party-row">
+      <div class="save-slot-meta">
+        <div class="save-slot-title">Co-op</div>
+        <span>Whoever starts searching first is the host. To play with a friend, both enter the same code.</span>
+      </div>
+      <div class="party-actions">
+        <input class="pvp-code-input party-code" id="partyCodeInput" maxlength="8" placeholder="FRIEND CODE" aria-label="Friend code, optional" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button type="button" class="btn pvp-find" id="btnPartyCoop">Find a Partner</button>
+      </div>
+    </div>
+    <div class="save-slot party-row">
+      <div class="save-slot-meta">
+        <div class="save-slot-title">Invade</div>
+        <span>Enter another player's world and hunt the host.</span>
+      </div>
+      <div class="party-actions"><button type="button" class="btn pvp-find" id="btnPartyInvade">Invade a World</button></div>
+    </div>
+    <label class="save-slot party-row party-check" for="chkInvasions">
+      <input type="checkbox" id="chkInvasions">
+      <div class="save-slot-meta">
+        <div class="save-slot-title">Invasions On</div>
+        <span>Other players can invade your world. While this is on, you get more experience per kill.</span>
+      </div>
+    </label>
+    <button type="button" class="btn pvp-cancel hidden" id="btnPartyLeave">Return to Your World</button>
+  </div>
+</div>
+
 <input type="file" id="fileInput" class="hidden-input" accept="image/png,image/webp,image/jpeg" multiple>
 
 <div class="hud-top-left">
@@ -137,6 +172,8 @@
   </div>
   <div class="hud-meta" id="stateReadout">STATE: IDLE | ROLL: MEDIUM | FLASKS: 5</div>
 </div>
+
+<button type="button" class="party-tag hidden" id="partyTag"></button>
 
 <div class="death-overlay" id="deathOverlay">
   <div class="death-banner">
@@ -171,7 +208,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.60-KNOCKBACK-KEYS</span>
+        <span class="build-tag" id="buildTag">v3.61-MULTIPLAYER</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -304,29 +341,31 @@
     <button type="button" class="m-btn m-parry" id="mBtnParry" aria-label="Parry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l12.5 12.5M20 4L7.5 16.5"/><path d="M14 19l5-5M10 19l-5-5M17.5 17.5L20 20M6.5 17.5L4 20"/></svg></button>
     <button type="button" class="m-btn m-q" id="mBtnQ" aria-label="Weapon skill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/></svg></button>
     <button type="button" class="m-btn m-heal" id="mBtnHeal" aria-label="Heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v5.5a6.5 6.5 0 1 0 3 0V3"/><path d="M12 12v5M9.5 14.5h5"/></svg><span class="m-badge" id="mFlaskCount">5</span></button>
+    <button type="button" class="m-btn m-party" id="mBtnParty" aria-label="Multiplayer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2.5 19.5c0-3.6 2.4-6 5.5-6s5.5 2.4 5.5 6M15 13.8c3.4-.6 6.5 1.6 6.5 5.7"/></svg></button>
     <button type="button" class="m-btn m-interact" id="mBtnInteract" aria-label="Use"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.3 7-6 7-3 0-4.5-1.5-6-4.5L3.3 13c-.6-1.5 1.2-2.4 2.2-1.2z"/></svg></button>
   </div>
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js?v=3.60"></script>
-<script src="js/assets.js?v=3.60"></script>
-<script src="js/combat-ik.js?v=3.60"></script>
-<script src="js/vfx-special.js?v=3.60"></script>
-<script src="js/lighting.js?v=3.60"></script>
-<script src="js/creatures.js?v=3.60"></script>
-<script src="js/dragon.js?v=3.60"></script>
-<script src="js/npc-ai.js?v=3.60"></script>
-<script src="js/cutscene.js?v=3.60"></script>
-<script src="js/net-p2p.js?v=3.60"></script>
-<script src="js/regions.js?v=3.60"></script>
-<script src="js/regions/undead-caves.js?v=3.60"></script>
-<script src="js/regions/violet-grave.js?v=3.60"></script>
-<script src="js/passages.js?v=3.60"></script>
-<script src="js/ledge-scene.js?v=3.60"></script>
-<script src="js/collision.js?v=3.60"></script>
-<script src="js/world-story.js?v=3.60"></script>
-<script src="js/ui-modals.js?v=3.60"></script>
-<script src="js/main.js?v=3.60"></script>
+<script src="js/audio.js?v=3.61"></script>
+<script src="js/assets.js?v=3.61"></script>
+<script src="js/combat-ik.js?v=3.61"></script>
+<script src="js/vfx-special.js?v=3.61"></script>
+<script src="js/lighting.js?v=3.61"></script>
+<script src="js/creatures.js?v=3.61"></script>
+<script src="js/dragon.js?v=3.61"></script>
+<script src="js/npc-ai.js?v=3.61"></script>
+<script src="js/cutscene.js?v=3.61"></script>
+<script src="js/net-p2p.js?v=3.61"></script>
+<script src="js/net-world.js?v=3.61"></script>
+<script src="js/regions.js?v=3.61"></script>
+<script src="js/regions/undead-caves.js?v=3.61"></script>
+<script src="js/regions/violet-grave.js?v=3.61"></script>
+<script src="js/passages.js?v=3.61"></script>
+<script src="js/ledge-scene.js?v=3.61"></script>
+<script src="js/collision.js?v=3.61"></script>
+<script src="js/world-story.js?v=3.61"></script>
+<script src="js/ui-modals.js?v=3.61"></script>
+<script src="js/main.js?v=3.61"></script>
 </body>
 </html>
