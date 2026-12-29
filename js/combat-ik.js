@@ -925,6 +925,7 @@ function getBloodOverlay(key) {
 let hitRamp = 1; const kick = { x: 0, y: 0, vx: 0, vy: 0, z: 0, zv: 0 };
 function kickCamera(dx, dy, zoom = 0) { kick.vx += dx * 60; kick.vy += dy * 60; kick.zv += zoom * 60; }
 function updateKick(dt) {
+  if (dt > 0.02) { const n = Math.ceil(dt / 0.02); for (let i = 0; i < n; i++) updateKick(dt / n); return; } // slow frames: smaller steps, or this spring blows up below 23 fps
   const w = 26, z = 0.62; for (const [p, v] of [['x', 'vx'], ['y', 'vy'], ['z', 'zv']]) { kick[v] += (-w * w * kick[p] - 2 * z * w * kick[v]) * dt; kick[p] += kick[v] * dt; }
 }
 function spawnDust(x, y, dir, n, size = 1) {
@@ -1020,6 +1021,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 }
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
+  wantGear(ch.gear); // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
   const legsSet = ch.gear.legs || 1;

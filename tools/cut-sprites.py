@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Cut the big art sheets into small ready-made sprite packs. Run after changing any sheet in character/, background/ or effects/.
+
+    python3 tools/cut-sprites.py          (needs: pip install playwright pillow, and a Chromium for playwright)
+
+It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
+    character/parts, background/parts, effects/parts   one lossless WebP per piece of gear, skill effect or cave set
+    data/sprite-packs.json                             where each sprite sits in its pack, plus a hash so browsers notice changes
+"""
+import base64, functools, hashlib, http.server, io, json, os, re, shutil, threading
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THUMB = 112
+GRAB = '''() => {
+  const seen = new Map(), out = { names: {}, pixels: [], cave: CAVE_SHEET_DEFS.map(d => d.keys) };
+  for (const [kind, set] of [['s', spriteParts], ['c', caveParts]]) for (const name in set) {
+    const c = set[name]; if (!c || !c.width) continue;
+    if (!seen.has(c)) { seen.set(c, out.pixels.length); out.pixels.push(c.toDataURL('image/png')); }
+    out.names[kind + ':' + name] = seen.get(c);
+  }
+  return out;
+}'''
+
+def grab():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    Quiet.extensions_map['.webp'] = 'image/webp'
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with sync_playwright() as p:
+        b = p.chromium.launch(); pg = b.new_page()
+        pg.route('**/sprite-packs.json*', lambda r: r.abort())
+        pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit')
+        pg.wait_for_function('typeof initialLoadDone !== "undefined" && initialLoadDone', timeout=300000, polling=250)
+        assert pg.evaluate('Object.keys(sourceSheetImgs).length === Object.keys(SHEET_FILES).length'), 'a sheet is missing'
+        r = pg.evaluate(GRAB); b.close()
+    srv.shutdown()
+    r['pixels'] = [Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGBA') for u in r['pixels']]
+    return r
+
+def pack_of(name, cave):
+    kind, n = name.split(':', 1)
+    if kind == 'c':
+        return next((f'background/parts/cave_{i + 1}' for i, keys in enumerate(cave) if n in keys), None)
+    if n.startswith('blood_'): return 'effects/parts/blood'
+    m = re.match(r'vfx_q(\d+)_', n)
+    if m: return f'effects/parts/vfx_{m[1]}'
+    m = re.match(r'(arms|legs)_(\d+)_', n)
+    if m: return f'character/parts/{m[1]}_{m[2]}'
+    m = re.match(r'(?:chest|chestside)_(\d+)$', n)
+    if m: return f'character/parts/chest_{m[1]}'
+    m = re.match(r'(?:sprint)?head_(.+?)(?:_dead)?$', n)
+    if m: return f'character/parts/head_{m[1]}'
+    if re.match(r'(sword|helmet)_\d+$|shield_s\d+$', n): return 'character/parts/' + n
+    return None
+
+def atlas(sprites):
+    """Shelf-pack {key: image}; returns the sheet and {key: [x, y, w, h]}"""
+    order = sorted(sprites, key=lambda k: (-sprites[k].height, k))
+    limit = max(max(i.width for i in sprites.values()), min(2048, int(sum((i.width + 1) * (i.height + 1) for i in sprites.values()) ** 0.5 * 1.15)))
+    x = y = row = 0; at = {}
+    for k in order:
+        i = sprites[k]
+        if x and x + i.width > limit: x, y, row = 0, y + row + 1, 0
+        at[k] = [x, y, i.width, i.height]; x += i.width + 1; row = max(row, i.height)
+    sheet = Image.new('RGBA', (max(a[0] + a[2] for a in at.values()), max(a[1] + a[3] for a in at.values())))
+    for k, a in at.items(): sheet.paste(sprites[k], (a[0], a[1]))
+    return sheet, at
+
+def main():
+    r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
+    home = {}                                   # picture -> the pack that owns it
+    for n, i in sorted(names.items()):
+        p = pack_of(n, cave)
+        if p and (i not in home or p.endswith('/sword_1')): home[i] = p
+    packs = {}
+    for n, i in names.items():
+        assert i in home, 'no pack for ' + n
+        packs.setdefault(home[i], {}).setdefault(i, []).append(n.split(':', 1)[1])
+    for d in ('character', 'background', 'effects'):
+        shutil.rmtree(f'{ROOT}/{d}/parts', ignore_errors=True); os.makedirs(f'{ROOT}/{d}/parts')
+    def build(item):
+        path, pics = item
+        sheet, at = atlas({i: px[i] for i in pics}); buf = io.BytesIO()
+        sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue()
+        open(f'{ROOT}/{path}.webp', 'wb').write(data)
+        return path, {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data),
+                      'parts': [[*at[i], *sorted(pics[i])] for i in sorted(at)]}
+    with ThreadPoolExecutor(4) as ex: built = dict(ex.map(build, sorted(packs.items())))
+    # Small pictures for the inventory and character creation, so the menus never need the full art
+    small = {}
+    for n in names:
+        k = n[2:]
+        if n[0] == 's' and re.match(r'(sword|helmet|chest)_\d+$|shield_s\d+$|head_(?!.*_dead$)|arms_\d+_(upper_arm|forearm)_fg$|legs_\d+_(hips|shin_fg)$', k):
+            i = px[names[n]].copy(); i.thumbnail((THUMB, THUMB), Image.LANCZOS); small[k] = i
+    sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
+    open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
+    built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
+    manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
+    assert len(manifest) == len(built)
+    with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
+        f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in manifest.items()) + '\n}\n')
+    print(len(manifest), 'packs,', len(names), 'sprites,', round(sum(v['bytes'] for v in manifest.values()) / 1e6, 1), 'MB')
+
+if __name__ == '__main__': main()

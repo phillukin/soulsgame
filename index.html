@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.35-ROCKFALL)</title>
-<link rel="stylesheet" href="css/styles.css">
-<link rel="stylesheet" href="css/menus.css">
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.41-ARENA)</title>
+<link rel="stylesheet" href="css/styles.css?v=3.41">
+<link rel="stylesheet" href="css/menus.css?v=3.41">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,6 +40,7 @@
 <body>
 
 <canvas id="game"></canvas>
+<div class="version-tag" id="versionTag" aria-hidden="true">v3.41-ARENA</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -47,7 +48,7 @@
   <div class="loading-bar-outer">
     <div class="loading-bar-inner" id="loadingBarFill"></div>
   </div>
-  <div class="loading-meta" id="loadingMeta">Loading assets... 0% (0 / 21)</div>
+  <div class="loading-meta" id="loadingMeta">Loading... 0%</div>
 </div>
 
 <div class="main-menu hidden" id="mainMenu">
@@ -70,10 +71,10 @@
     </div>
     <div id="saveSlotList" style="display:flex;flex-direction:column;gap:10px;"></div>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #352f29;padding-top:10px;">
-      <span class="char-create-sub">Saves locally • Export/Import JSON to back up to your drive</span>
+      <span class="char-create-sub" id="backupNote">Saves are kept in this browser only.</span>
       <div style="display:flex;gap:8px;">
-        <button type="button" class="btn" id="btnExportSave">Export JSON</button>
-        <button type="button" class="btn" id="btnImportSave">Import JSON</button>
+        <button type="button" class="btn" id="btnExportSave">Back Up Saves</button>
+        <button type="button" class="btn" id="btnImportSave">Restore</button>
         <input type="file" id="importSaveInput" class="hidden-input" accept="application/json">
       </div>
     </div>
@@ -170,7 +171,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.35-ROCKFALL</span>
+        <span class="build-tag" id="buildTag">v3.41-ARENA</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -217,9 +218,9 @@
 
     <div class="options-pane" id="optPaneInspector">
       <div class="panel-section">
-        <h3>Sprite Auto-Loader (20 Sheets)</h3>
+        <h3>Sprite Loader</h3>
         <div class="panel-row">
-          <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
+          <span id="spriteStatusLabel" style="color:#a99e8e;">Loading art packs...</span>
           <button class="btn" id="reloadBtn">Reload</button>
         </div>
         <div class="panel-row">
@@ -307,16 +308,18 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/combat-ik.js"></script>
-<script src="js/vfx-special.js"></script>
-<script src="js/lighting.js"></script>
-<script src="js/npc-ai.js"></script>
-<script src="js/cutscene.js"></script>
-<script src="js/net-p2p.js"></script>
-<script src="js/world-story.js"></script>
-<script src="js/ui-modals.js"></script>
-<script src="js/main.js"></script>
+<script src="js/audio.js?v=3.41"></script>
+<script src="js/assets.js?v=3.41"></script>
+<script src="js/combat-ik.js?v=3.41"></script>
+<script src="js/vfx-special.js?v=3.41"></script>
+<script src="js/lighting.js?v=3.41"></script>
+<script src="js/npc-ai.js?v=3.41"></script>
+<script src="js/cutscene.js?v=3.41"></script>
+<script src="js/net-p2p.js?v=3.41"></script>
+<script src="js/regions.js?v=3.41"></script>
+<script src="js/regions/undead-caves.js?v=3.41"></script>
+<script src="js/world-story.js?v=3.41"></script>
+<script src="js/ui-modals.js?v=3.41"></script>
+<script src="js/main.js?v=3.41"></script>
 </body>
 </html>

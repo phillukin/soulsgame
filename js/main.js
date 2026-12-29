@@ -2,7 +2,11 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.35-ROCKFALL';
+const BUILD_VERSION = 'v3.41-ARENA';
+{ // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
+  const tag = document.getElementById('versionTag');
+  if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
+}
 
 const canvas = document.getElementById('game');
 let ctx = canvas.getContext('2d'); // swapped while a character is drawn on its own layer
@@ -12,7 +16,7 @@ let ctx = canvas.getContext('2d'); // swapped while a character is drawn on its 
 // =========================================================================
 const WORLD_W = 3840, VIRTUAL_H = 1080;
 let W = WORLD_W, H = VIRTUAL_H, groundY = 918, dpr = 1;
-let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraY = 0, roomFadeAlpha = 0;
+let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraY = 0, arenaCamY = 0, roomFadeAlpha = 0;
 
 const keys = {};
 const player = {
@@ -84,6 +88,7 @@ function resize() {
   const isMobileZoom = document.body.classList.contains('mobile-mode');
   viewScale = (vh / VIRTUAL_H) * (isMobileZoom ? 1.38 : 1.0);
   viewW = vw / viewScale;
+  arenaCamY = isMobileZoom ? VIRTUAL_H - vh / viewScale : 0; // the phone zoom shows less height: keep the arena floor in view
   W = WORLD_W;
   H = VIRTUAL_H;
   if (typeof gameMode === 'undefined' || gameMode !== 'story') {
@@ -93,7 +98,7 @@ function resize() {
     pvp.remote.y = pvp.remote.ty = groundY;
   }
   const activeWorldW = (typeof gameMode !== 'undefined' && gameMode === 'story')
-    ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800)
+    ? activeRegion.width
     : WORLD_W;
   const maxCam = Math.max(0, activeWorldW - viewW);
   cameraX = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
@@ -187,7 +192,7 @@ function triggerHeavyAttack() {
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
   if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
+  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
@@ -195,8 +200,8 @@ function getOpponentTarget(hasPvpConn) {
   if (hasPvpConn) return pvp.remote;
   if (gameMode === 'story') {
     const candidates = [];
-    roomEnemies.forEach(re => { if (re.hp > 0) candidates.push(re); });
-    if (dungeonBoss && dungeonBoss.hp > 0) candidates.push(dungeonBoss);
+    roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
+    if (dungeonBoss && dungeonBoss.hp > 0 && !gateShields(dungeonBoss)) candidates.push(dungeonBoss);
     if (!candidates.length) return null;
     candidates.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
     return candidates[0];
@@ -258,9 +263,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
       }
       if (stTarget === dungeonBoss) {
-        bossDefeated = true;
+        defeatedBosses.add(dungeonBoss.id);
         document.getElementById('bossBarWrap')?.classList.remove('show');
-        showWorldToast('GRAVEWARDEN FELLED');
+        showWorldToast(dungeonBoss.def.felled || `${dungeonBoss.name} FELLED`);
         saveCurrentProgress();
       }
     } else {
@@ -352,7 +357,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyK') triggerHeavyAttack();
   else if (e.code === 'Space') {
     if (player.onGround && isCrouchingInput() && gameMode === 'story') {
-      const room = DUNGEON_ROOMS[currentRoomId];
+      const room = activeRegion;
       const onPlat = (room?.platforms || []).some(pl => pl.oneWay && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
       if (onPlat) {
         player.dropThroughTimer = 0.24;
@@ -381,10 +386,10 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 function updatePlayer(dt) {
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
   player.stateTime += dt; if (player.invuln > 0) player.invuln -= dt;
-  const activeMaxW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 6800) : W;
+  const activeMaxW = gameMode === 'story' ? activeRegion.width : W;
   if (player.state === 'death') {
     player.vx *= Math.pow(0.002, dt);
-    player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70);
+    const fromX = player.x; player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70); holdAtGate(fromX);
     if (gameMode !== 'story') player.y = groundY;
     return;
   }
@@ -437,12 +442,12 @@ function updatePlayer(dt) {
   else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
   else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 447.81; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 234.6; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
   else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
-  const pWorldW = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId]?.width || 2800) : W;
+  const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
   player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70);
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
-    const solidPlats = (UNIFIED_WORLD.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
+    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0);
     for (const sp of solidPlats) {
       const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + sp.fillH;
       if (withinWallY) {
@@ -450,9 +455,10 @@ function updatePlayer(dt) {
         else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
       }
     }
+    holdAtGate(prevPlayerX);
   }
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
-  const curRoom = gameMode === 'story' ? DUNGEON_ROOMS[currentRoomId] : null;
+  const curRoom = gameMode === 'story' ? activeRegion : null;
   const roomFloor = curRoom ? getRoomFloorY(curRoom) : groundY;
 
   // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
@@ -642,12 +648,12 @@ function tick(now) {
       if (pt.life <= 0) particles.splice(i, 1);
     }
   }
-  const activeRoom = gameMode === 'story' ? (DUNGEON_ROOMS[currentRoomId] || DUNGEON_ROOMS.cave_mouth) : null;
+  const activeRoom = gameMode === 'story' ? activeRegion : null;
   const activeWorldW = activeRoom ? activeRoom.width : WORLD_W;
   const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
   if (roomFadeAlpha > 0) roomFadeAlpha = Math.max(0, roomFadeAlpha - rawDt * 2.4);
 
-  if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) updateNpcs(simDt);
+  if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) { updateNpcs(simDt); updateGates(simDt); }
   if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
     updateHollow(simDt);
     updateExploration();
@@ -660,10 +666,10 @@ function tick(now) {
   }
   const maxCam = Math.max(0, activeWorldW - viewW);
   const shot = cutsceneCam(), focusX = shot ? shot.x : player.x, focusY = shot ? shot.y : player.y;
-  const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? -1100 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
+  const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
-  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : 0;
+  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : (gameMode === 'story' ? 0 : arenaCamY);
   cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -681,10 +687,10 @@ function tick(now) {
     const bgOffset = maxCam > 0
       ? (camRatio * maxCam * bgParallax + maxCam * (1 - bgParallax) * 0.5)
       : cameraX;
-    ctx.drawImage(arenaLayers.bg, -bgOffset, 0, WORLD_W, VIRTUAL_H);
+    ctx.drawImage(arenaLayers.bg, -bgOffset, -arenaCamY, WORLD_W, VIRTUAL_H);
   } else if (!arenaLayers.fgReady) {
     ctx.save();
-    ctx.translate(-cameraX, 0);
+    ctx.translate(-cameraX, -arenaCamY);
     drawBackdrop();
     ctx.restore();
   }
@@ -709,7 +715,7 @@ function tick(now) {
   renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
-  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawImpacts(); drawAltarGlow(now); }
+  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -739,4 +745,4 @@ window.addEventListener('orientationchange', () => { setTimeout(() => { applyMob
 setPvpUi('idle', 'PVP: IDLE', '1v1 P2P Arena');
 syncDummyUi();
 loadDialogueData();
-resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); autoLoadAll(); requestAnimationFrame(tick);
+resize(); syncFullscreenButton(); syncHeadButtonLabel(); renderCharacterCreationGrid(); loadGameArt(); requestAnimationFrame(tick);

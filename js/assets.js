@@ -6,26 +6,26 @@
 // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
 // =========================================================================
 const SHEET_FILES = {
-  head: 'character/head.png',
-  sprinthead: 'character/sprinthead.png',
-  death: 'character/death.png',
-  shields: 'character/shields.png',
-  blood: 'effects/blood.png',
-  swords: 'character/swords.png',
-  swordeffects: 'effects/swordeffects.png',
-  helmets1: 'character/helmets1.png',
-  chest1: 'character/chest1.png',
-  chest2: 'character/chest2.png', // side-on torsos, used when the body turns (optional)
-  arms1: 'character/arms1.png',
-  arms2: 'character/arms2.png',
-  arms3: 'character/arms3.png',
-  arms4: 'character/arms4.png',
-  arms5: 'character/arms5.png',
-  legs1: 'character/legs1.png',
-  legs2: 'character/legs2.png',
-  legs3: 'character/legs3.png',
-  legs4: 'character/legs4.png',
-  legs5: 'character/legs5.png'
+  head: 'character/head.webp',
+  sprinthead: 'character/sprinthead.webp',
+  death: 'character/death.webp',
+  shields: 'character/shields.webp',
+  blood: 'effects/blood.webp',
+  swords: 'character/swords.webp',
+  swordeffects: 'effects/swordeffects.webp',
+  helmets1: 'character/helmets1.webp',
+  chest1: 'character/chest1.webp',
+  chest2: 'character/chest2.webp', // side-on torsos, used when the body turns (optional)
+  arms1: 'character/arms1.webp',
+  arms2: 'character/arms2.webp',
+  arms3: 'character/arms3.webp',
+  arms4: 'character/arms4.webp',
+  arms5: 'character/arms5.webp',
+  legs1: 'character/legs1.webp',
+  legs2: 'character/legs2.webp',
+  legs3: 'character/legs3.webp',
+  legs4: 'character/legs4.webp',
+  legs5: 'character/legs5.webp'
 };
 
 // Exact 6x3 grid order matching head.png and death.png (18 unique heads)
@@ -138,7 +138,7 @@ let initialLoadDone = false;
 
 const CAVE_SHEET_DEFS = [
   {
-    file: 'background/2-1.png',
+    file: 'background/2-1.webp',
     keys: [
       'left_cap', 'center_floor', 'right_cap',
       'crystal_floor', 'stairs_up_right', 'stairs_up_left',
@@ -146,7 +146,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-2.png',
+    file: 'background/2-2.webp',
     keys: [
       'stalactite_cluster', 'stalactite_needle', 'stalactite_crystal',
       'stalagmite_tall', 'stalagmite_cluster', 'boulder_cluster',
@@ -154,7 +154,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-3.png',
+    file: 'background/2-3.webp',
     keys: [
       'rope_bridge', 'wood_scaffold', 'mining_crane',
       'gothic_arch', 'ruined_pillar', 'ruined_stone_bridge',
@@ -162,7 +162,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-4.png',
+    file: 'background/2-4.webp',
     keys: [
       'cap_cliff_l', 'cap_cliff_r', 'floor_vine_slab',
       'cap_vine_l', 'cap_vine_r', 'floor_flagstone_slab',
@@ -170,8 +170,8 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-5.png',
-    altFile: 'background/2.5.png',
+    file: 'background/2-5.webp',
+    altFile: 'background/2.5.webp',
     rowBounds: [0.0, 0.445, 0.730, 1.0],
     keys: [
       'fill_bedrock_crystal', 'fill_rock_earth', 'fill_crystal_veins',
@@ -180,8 +180,8 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-6.png',
-    altFile: 'background/2.6.png',
+    file: 'background/2-6.webp',
+    altFile: 'background/2.6.webp',
     keys: [
       'rock_cluster_crystal', 'rock_cluster_low', 'rock_spire_cluster',
       'rock_cluster_vine', 'rock_stalagmite_group', 'rock_stepped_outcrop',
@@ -190,22 +190,24 @@ const CAVE_SHEET_DEFS = [
   }
 ];
 
-function loadArenaLayers(onItemSettled) {
-  const ts = Date.now();
+// Plain addresses let the browser reuse its saved copy; `fresh` (the Reload button) forces a new download.
+const assetUrl = (file, fresh) => fresh ? `${file}?t=${Date.now()}` : file;
+
+function loadArenaLayers(onItemSettled, fresh = false) {
   const bgImg = new Image();
   bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; if (onItemSettled) onItemSettled('1-1.webp'); };
   bgImg.onerror = () => { arenaLayers.bgReady = false; if (onItemSettled) onItemSettled('1-1.webp'); };
-  bgImg.src = `background/1-1.webp?t=${ts}`;
+  bgImg.src = assetUrl('background/1-1.webp', fresh);
 
   const fgImg = new Image();
   fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; if (onItemSettled) onItemSettled('1-0.webp'); };
   fgImg.onerror = () => { arenaLayers.fgReady = false; if (onItemSettled) onItemSettled('1-0.webp'); };
-  fgImg.src = `background/1-0.webp?t=${ts}`;
+  fgImg.src = assetUrl('background/1-0.webp', fresh);
 
   const caveBgImg = new Image();
   caveBgImg.onload = () => { arenaLayers.caveBg = caveBgImg; arenaLayers.caveBgReady = true; if (onItemSettled) onItemSettled('2-0.jpeg'); };
   caveBgImg.onerror = () => { arenaLayers.caveBgReady = false; if (onItemSettled) onItemSettled('2-0.jpeg'); };
-  caveBgImg.src = `background/2-0.jpeg?t=${ts}`;
+  caveBgImg.src = assetUrl('background/2-0.jpeg', fresh);
 
   CAVE_SHEET_DEFS.forEach(def => {
     const im = new Image();
@@ -218,15 +220,15 @@ function loadArenaLayers(onItemSettled) {
     im.onerror = () => {
       if (!triedAlt && def.altFile) {
         triedAlt = true;
-        im.src = `${def.altFile}?t=${ts}`;
+        im.src = assetUrl(def.altFile, fresh);
         return;
       }
       if (onItemSettled) onItemSettled(def.file);
     };
-    im.src = `${def.file}?t=${ts}`;
+    im.src = assetUrl(def.file, fresh);
   });
 }
-let bgTolerance = 42;
+let bgTolerance = 42, sheetsAsked = false;
 let uiRefreshTimer = null;
 
 const statusBanner = document.getElementById('statusBanner');
@@ -774,6 +776,7 @@ function scheduleUiRefresh() {
   if (uiRefreshTimer) clearTimeout(uiRefreshTimer);
   uiRefreshTimer = setTimeout(() => {
     uiRefreshTimer = null;
+    if (artPacks) spriteStatusLabel.textContent = `Loaded ${Object.values(packState).filter(v => v === 'ready').length}/${Object.keys(artPacks).length} packs`;
     rebuildSliceGrid();
     renderCharacterCreationGrid();
     if (inventoryOpen) renderInventoryModal();
@@ -795,7 +798,8 @@ function processSheet(sheetKey, img) {
   scheduleUiRefresh();
 }
 
-function autoLoadAll() {
+// Slices the original sheets. Only used by tools/cut-sprites.py, the inspector, and when the ready-cut packs cannot be read.
+function autoLoadAll(fresh = false) {
   const missing = [];
   const sheetEntries = Object.entries(SHEET_FILES);
   const totalAssets = sheetEntries.length + 9;
@@ -820,7 +824,7 @@ function autoLoadAll() {
     }
   };
 
-  loadArenaLayers(onAssetSettled);
+  loadArenaLayers(onAssetSettled, fresh);
   sheetEntries.forEach(([sheetKey, fileName]) => {
     const img = new Image();
     img.onload = () => {
@@ -837,7 +841,7 @@ function autoLoadAll() {
       }
       onAssetSettled(fileName);
     };
-    img.src = `${fileName}?t=${Date.now()}`;
+    img.src = assetUrl(fileName, fresh);
   });
 }
 
@@ -868,10 +872,11 @@ document.getElementById('fileInput').addEventListener('change', e => {
 });
 document.getElementById('pickSpriteBtn').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('uploadAltBtn').addEventListener('click', () => document.getElementById('fileInput').click());
-document.getElementById('reloadBtn').addEventListener('click', autoLoadAll);
+document.getElementById('reloadBtn').addEventListener('click', reloadGameArt);
 document.getElementById('bgTolSlider').addEventListener('input', e => {
   bgTolerance = parseInt(e.target.value, 10);
   document.getElementById('bgTolVal').textContent = bgTolerance;
+  if (!Object.keys(sourceSheetImgs).length) { if (!sheetsAsked) { sheetsAsked = true; autoLoadAll(); } return; } // the full sheets are only needed for re-cutting
   Object.entries(sourceSheetImgs).forEach(([k, im]) => processSheet(k, im));
 });
 window.addEventListener('dragover', e => e.preventDefault());
@@ -1232,4 +1237,172 @@ function fogSprite(i) {
     fogArt.push(c);
   }
   return fogArt[i % 3];
+}
+
+// =========================================================================
+// ART PACKS: small ready-cut files made from the sheets above by tools/cut-sprites.py.
+//   1. `basePacks()` and the arena load first, then the menu appears.
+//   2. The cave and skill effects follow quietly while the player is on the menu.
+//   3. `whenArtReady(packs, go)` holds New Game / Continue / Sandbox only if something is still missing.
+//   4. Any gear drawn for the first time (inventory, PvP opponent, NPC) is fetched by `wantGear()`.
+//   5. A boss behind a gate is fetched by updateGates() as the player comes near.
+// If the pack list cannot be read (game opened straight from disk) the original sheets are sliced instead.
+// =========================================================================
+let artPacks = null, artFresh = false;     // name -> { file, hash, bytes, parts: [[x, y, w, h, ...names]] }
+const packState = {}, thumbParts = {};     // packState: undefined | 'queued' | 'loading' | 'ready' | 'failed'
+const packQueue = [], artWaiters = new Set();
+let packsActive = 0;
+const isPack = name => Boolean(artPacks) && Object.prototype.hasOwnProperty.call(artPacks, name);
+const packSettled = name => packState[name] === 'ready';
+
+function fetchImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img)); // decoded off the main thread, so no hitch in play
+    img.onerror = () => reject(new Error(url));
+    img.src = url;
+  });
+}
+async function fetchImageRetry(url) {
+  for (let i = 0; ; i++) {
+    try { return await fetchImage(url); }
+    catch (err) { if (i >= 2) throw err; await new Promise(r => setTimeout(r, 500 * (i + 1) * (i + 1))); }
+  }
+}
+function unpackArt(name, img) {
+  const thumbs = name === 'thumbs', cave = name.startsWith('cave_');
+  artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+    names.forEach(n => {
+      if (thumbs) { thumbParts[n] = c; return; }
+      if (cave) { caveParts[n] = c; return; }
+      spriteParts[n] = c;
+      const fx = /^vfx_q(\d+)_(\d+)$/.exec(n);
+      if (fx) (vfxFrames[fx[1]] = vfxFrames[fx[1]] || [])[Number(fx[2])] = c;
+    });
+  });
+}
+function pumpPacks() {
+  while (packsActive < 6 && packQueue.length) {
+    const name = packQueue.shift(), p = artPacks[name];
+    packsActive++; packState[name] = 'loading';
+    fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
+      .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
+      .then(() => { packsActive--; if (name !== 'thumbs') scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
+  }
+}
+// `urgent` jumps the queue. Failed packs are tried again only when `retry` is set, so drawing never hammers a dead link.
+function requestPacks(names, urgent = false, retry = false) {
+  names.forEach(name => {
+    if (!isPack(name)) return;
+    const st = packState[name];
+    if (st === 'queued') { if (urgent) { packQueue.splice(packQueue.indexOf(name), 1); packQueue.unshift(name); } return; }
+    if (st && !(st === 'failed' && retry)) return;
+    packState[name] = 'queued';
+    if (urgent) packQueue.unshift(name); else packQueue.push(name);
+  });
+  pumpPacks();
+}
+
+const gearPacks = g => !g ? [] : [
+  'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
+  'sword_' + (g.sword || 1), 'shield_' + g.shield // sword 0 is the same art as sword 1
+].filter(isPack);
+// Called for every figure drawn, so it only does work when the gear object holds something new
+function wantGear(g) {
+  if (!artPacks || !g) return;
+  const missing = n => isPack(n) && !packState[n];
+  if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
+    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
+}
+const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
+// Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
+const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+const bossPacks = b => gearPacks({ shield: 'none', ...b.gear });
+// How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
+const bossArtIn = new Set();
+function bossArtShare(b) {
+  if (bossArtIn.has(b.id)) return 1;
+  const need = bossPacks(b), share = artPacks ? need.filter(packSettled).length / Math.max(1, need.length) : Number(initialLoadDone);
+  if (share >= 1 || (artPacks && !need.length)) { bossArtIn.add(b.id); return 1; }
+  return share;
+}
+// Fetch a region ahead of time, behind anything more pressing. Unknown ids do nothing.
+function preloadRegion(id) {
+  const r = REGIONS[id]; if (!r) return;
+  requestPacks(regionPacks(r), false, true); r.art.layers.forEach(loadLayer);
+}
+function regionPacks(r = START_REGION) { // everything that can appear in a region
+  const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
+  return [
+    ...r.art.packs, ...vfxPacks(),
+    ...r.enemies.flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
+    ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
+    ...r.loot.map(l => item[l.slot] + l.itemId)
+  ];
+}
+const ownedPacks = o => !o ? [] : [
+  ...(o.swords || []).map(i => 'sword_' + (i || 1)), ...(o.shields || []).map(i => 'shield_' + i), ...(o.helmets || []).map(i => 'helmet_' + i),
+  ...(o.chests || []).map(i => 'chest_' + i), ...(o.arms || []).map(i => 'arms_' + i), ...(o.legs || []).map(i => 'legs_' + i)
+];
+
+// Big single pictures that are not cut up
+const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg' }, layerJobs = {};
+function loadLayer(key) {
+  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
+}
+
+function setLoadingBar(pct, text) {
+  if (loadingBarFillEl) loadingBarFillEl.style.width = pct + '%';
+  if (loadingMetaEl) loadingMetaEl.textContent = text;
+}
+let artHold = false; // one wait at a time: a double tap must not start the game twice
+// Run `go` once every pack and layer is in. Shows the loading screen only if there is something to wait for.
+function whenArtReady(names, layers, go) {
+  if (!artPacks) { go(); return; }
+  if (artHold) return;
+  const need = [...new Set(names)].filter(isPack), size = n => artPacks[n].bytes;
+  const settle = () => { if (need.some(n => n.startsWith('cave_'))) arenaLayers.caveReady = true; go(); };
+  const done = () => need.every(packSettled) && layers.every(k => arenaLayers[k + 'Ready']);
+  if (done()) { settle(); return; }
+  artHold = true;
+  const ask = retry => { requestPacks([...need].reverse(), true, retry); layers.forEach(loadLayer); };
+  loadingScreenEl.classList.remove('hidden', 'fade-out'); setLoadingBar(0, 'Loading... 0%');
+  const total = need.reduce((s, n) => s + size(n), 0) + layers.length * 2e6;
+  const check = () => {
+    const got = need.reduce((s, n) => s + (packSettled(n) ? size(n) : 0), 0) + layers.filter(k => arenaLayers[k + 'Ready']).length * 2e6;
+    const pct = Math.min(100, Math.round(got / Math.max(1, total) * 100)), left = need.filter(n => !packSettled(n));
+    if (done()) {
+      artWaiters.delete(check); setLoadingBar(100, 'Ready — 100%'); artHold = false; settle();
+      // let the first frame paint behind the screen before lifting it
+      requestAnimationFrame(() => requestAnimationFrame(() => { loadingScreenEl.classList.add('fade-out'); setTimeout(() => { if (!artHold) loadingScreenEl.classList.add('hidden'); }, 450); }));
+    } else if (left.every(n => packState[n] === 'failed') && layers.every(k => arenaLayers[k + 'Ready'] || !layerJobs[k])) {
+      setLoadingBar(pct, 'Connection problem — tap here to try again');
+      loadingScreenEl.addEventListener('click', () => { setLoadingBar(pct, `Loading... ${pct}%`); ask(true); }, { once: true });
+    } else setLoadingBar(pct, `Loading... ${pct}%`);
+  };
+  artWaiters.add(check); ask(true); check();
+}
+
+async function loadGameArt(fresh = false) {
+  if (location.protocol !== 'file:') {
+    try {
+      const res = await fetch('data/sprite-packs.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      artPacks = await res.json();
+    } catch (err) { console.warn('data/sprite-packs.json not loaded, slicing the full sheets:', err.message); }
+  }
+  if (!artPacks) { autoLoadAll(fresh); return; }
+  artFresh = fresh;
+  whenArtReady(basePacks(), ['bg', 'fg'], () => {
+    initialLoadDone = true; mainMenuEl.classList.remove('hidden'); renderCharacterCreationGrid();
+    requestPacks(regionPacks()); START_REGION.art.layers.forEach(loadLayer);
+  });
+}
+// Inspector "Reload": fetch again whatever is loaded now
+function reloadGameArt() {
+  if (!artPacks) { autoLoadAll(true); return; }
+  artFresh = true; const names = Object.keys(packState).filter(n => packState[n] === 'ready' || packState[n] === 'failed');
+  names.forEach(n => { delete packState[n]; }); requestPacks(names);
 }

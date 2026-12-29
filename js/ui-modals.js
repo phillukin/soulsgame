@@ -67,6 +67,7 @@ function drawCompositeThumb(c, imgA, imgB) {
   }
 }
 
+const thumbOf = key => spriteParts[key] || thumbParts[key];
 function renderInventoryModal() {
   const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
   const chestMeta = getArmorSetMeta(player.gear.chest);
@@ -148,7 +149,7 @@ function renderInventoryModal() {
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
       const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = spriteParts['sword_' + sw.id] || spriteParts['sword'];
+      const src = thumbOf('sword_' + (sw.id || 1));
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
       const skill = document.createElement('span'); skill.className = 'inv-item-skill'; skill.textContent = `Q: ${sw.skill}`;
@@ -191,7 +192,7 @@ function renderInventoryModal() {
       btn.type = 'button';
       btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
       const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = spriteParts['shield_' + sh.id] || spriteParts['shield_s1'];
+      const src = thumbOf('shield_' + sh.id);
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
@@ -212,7 +213,7 @@ function renderInventoryModal() {
     noneBtn.type = 'button';
     noneBtn.className = 'inv-item' + (!player.gear.helmet ? ' equipped' : '');
     const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-    drawThumbnailToCanvas(c, spriteParts['head_' + player.gear.head]);
+    drawThumbnailToCanvas(c, thumbOf('head_' + player.gear.head));
     const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = 'No Helmet (Show Head)';
     const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = 'Unequip';
     noneBtn.appendChild(c); noneBtn.appendChild(name); noneBtn.appendChild(tag);
@@ -236,13 +237,13 @@ function renderInventoryModal() {
     const c = document.createElement('canvas'); c.width = 72; c.height = 72;
 
     if (activeInvTab === 'helmet') {
-      drawThumbnailToCanvas(c, spriteParts['helmet_' + set.id]);
+      drawThumbnailToCanvas(c, thumbOf('helmet_' + set.id));
     } else if (activeInvTab === 'chest') {
-      drawThumbnailToCanvas(c, spriteParts['chest_' + set.id]);
+      drawThumbnailToCanvas(c, thumbOf('chest_' + set.id));
     } else if (activeInvTab === 'arms') {
-      drawCompositeThumb(c, spriteParts[`arms_${set.id}_upper_arm_fg`], spriteParts[`arms_${set.id}_forearm_fg`]);
+      drawCompositeThumb(c, thumbOf(`arms_${set.id}_upper_arm_fg`), thumbOf(`arms_${set.id}_forearm_fg`));
     } else if (activeInvTab === 'legs') {
-      drawCompositeThumb(c, spriteParts[`legs_${set.id}_hips`], spriteParts[`legs_${set.id}_shin_fg`]);
+      drawCompositeThumb(c, thumbOf(`legs_${set.id}_hips`), thumbOf(`legs_${set.id}_shin_fg`));
     }
 
     const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
@@ -315,7 +316,7 @@ function renderCharacterCreationGrid() {
     btn.className = 'head-option' + (player.gear.head === h.id ? ' selected' : '');
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
-    const src = spriteParts['head_' + h.id];
+    const src = thumbOf('head_' + h.id);
     if (src) {
       const cx = c.getContext('2d');
       const scale = Math.min(60 / Math.max(1, src.width), 60 / Math.max(1, src.height));
@@ -359,7 +360,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
 });
 document.getElementById('btnConfirmCreate').addEventListener('click', () => {
   document.getElementById('charCreateModal').classList.add('hidden');
-  if (pendingNewSaveSlot !== null) {
+  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);
     saves[pendingNewSaveSlot] = created;
@@ -370,12 +371,12 @@ document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     ownedInventory = created.owned;
     player.gear = { ...created.gear };
     collectedLootIds.clear();
-    bossDefeated = false; restoreFlags(created.flags);
-    checkpointRoom = 'cave_mouth';
-    checkpointX = CAVE_START.x; checkpointY = CAVE_START.y; introEscaped = false;
+    restoreBosses(created); restoreFlags(created.flags);
+    checkpointRoom = created.checkpointRoom;
+    checkpointX = created.checkpointX; checkpointY = created.checkpointY; introEscaped = false;
     player.hp = player.maxHp; player.flasks = 5;
-    enterDungeonRoom('cave_mouth', CAVE_START.x, true, CAVE_START.y);
-  }
+    enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
+  });
 });
 document.getElementById('btnNewCharacter').addEventListener('click', () => {
   setInventoryOpen(false);
@@ -420,12 +421,13 @@ function renderSaveSlots() {
     const row = document.createElement('div');
     row.className = 'save-slot';
     row.innerHTML = s
-      ? `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: ${s.head}</div><span>${(DUNGEON_ROOMS[s.roomId]?.name || s.roomId)} • Saved ${s.updatedAt}</span></div>
+      ? `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: ${s.head}</div><span>${(findRegion(s.roomId) || START_REGION).name} • Saved ${s.updatedAt}</span></div>
            <div style="display:flex;gap:6px;"><button class="btn pvp-find" data-act="load" data-i="${i}">Continue</button><button class="btn pvp-cancel" data-act="del" data-i="${i}">Delete</button></div>`
       : `<div class="save-slot-meta"><div class="save-slot-title">Slot ${i + 1}: Empty</div><span>New Journey (Starter sword, chest 1, arms 1, legs 1, shield s1, no helmet)</span></div>
            <button class="btn pvp-find" data-act="new" data-i="${i}">New Game</button>`;
     list.appendChild(row);
   }
+  syncBackupNote();
 }
 document.getElementById('btnMenuStartGame').addEventListener('click', () => {
   AUDIO.unlock();
@@ -435,12 +437,14 @@ document.getElementById('btnMenuStartGame').addEventListener('click', () => {
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
   AUDIO.unlock();
+  whenArtReady([...vfxPacks(), ...gearPacks(player.gear)], [], () => {
   cancelNarrative(); restoreFlags(null);
   gameMode = 'sandbox';
   ownedInventory = null;
   activeSaveSlot = null;
   document.getElementById('bossBarWrap').classList.remove('show');
   mainMenuEl.classList.add('hidden');
+  });
 });
 document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
   cancelNarrative();
@@ -465,39 +469,60 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     document.getElementById('charCreateModal').classList.remove('hidden');
   } else if (act === 'load' && saves[i]) {
     const s = saves[i];
+    const known = findRegion(s.checkpointRoom || s.roomId || START_REGION.roomId), region = known || START_REGION; // unknown: a save from a newer build
+    whenArtReady([...regionPacks(region), ...gearPacks(s.gear)], region.art.layers, () => {
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
     player.gear = { ...s.gear };
     collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
-    bossDefeated = Boolean(s.bossDefeated); restoreFlags(s.flags); // older saves have none
-    checkpointRoom = s.checkpointRoom || 'cave_mouth';
+    restoreBosses(s); restoreFlags(s.flags); // older saves have none
+    checkpointRoom = region.roomId;
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
-    checkpointX = migrateSaveX(s.checkpointX || 380, v); checkpointY = s.checkpointY || 820;
+    checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y;
     player.hp = player.maxHp; player.flasks = 5;
     saveSelectModal.classList.add('hidden');
-    enterDungeonRoom(s.roomId || 'cave_mouth', checkpointX, true, checkpointY);
+    enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
+    requestPacks(ownedPacks(ownedInventory)); // the rest of the bag, in the background
+    });
   }
 });
-document.getElementById('btnExportSave').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(loadAllSaves(), null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'ashen_duel_saves.json'; a.click();
-  URL.revokeObjectURL(url);
+// ---- Back up and restore. Saves live only in this browser, and phones can clear them after a while without a visit. ----
+const LAST_BACKUP_KEY = 'ashen_duel_last_backup', BEFORE_RESTORE_KEY = 'ashen_duel_saves_before_restore';
+const readStored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+const store = (key, v) => { try { localStorage.setItem(key, v); } catch (_) {} };
+function syncBackupNote() {
+  const el = document.getElementById('backupNote'), at = Number(readStored(LAST_BACKUP_KEY)) || 0, days = Math.floor((Date.now() - at) / 86400000);
+  const any = loadAllSaves().some(Boolean), due = any && (!at || days >= 7);
+  el.textContent = !any ? 'Saves are kept in this browser only.' : !at ? 'Not backed up yet. Saves are kept in this browser only.' : `Last backup: ${days < 1 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'}`;
+  el.style.color = due ? '#ffb86b' : '';
+}
+document.getElementById('btnExportSave').addEventListener('click', async () => {
+  const saves = loadAllSaves(); if (!saves.some(Boolean)) { showWorldToast('Nothing to back up yet'); return; }
+  const file = new File([JSON.stringify(saves, null, 2)], `ashen-duel-saves-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  const done = () => { store(LAST_BACKUP_KEY, String(Date.now())); syncBackupNote(); };
+  if (document.body.classList.contains('mobile-mode') && navigator.canShare && navigator.canShare({ files: [file] })) { // phones: Save to Files, AirDrop, mail...
+    try { await navigator.share({ files: [file] }); done(); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000); done();
 });
 const importSaveInput = document.getElementById('importSaveInput');
 document.getElementById('btnImportSave').addEventListener('click', () => importSaveInput.click());
-importSaveInput.addEventListener('change', e => {
-  const f = e.target.files?.[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      const parsed = JSON.parse(r.result);
-      if (Array.isArray(parsed)) { persistAllSaves(parsed.slice(0, 3)); renderSaveSlots(); showWorldToast('Save Data Imported'); }
-    } catch (_) {}
-  };
-  r.readAsText(f);
+importSaveInput.addEventListener('change', async e => {
+  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  let list = null; try { list = JSON.parse(await f.text()); } catch (_) {}
+  const good = s => s === null || (typeof s === 'object' && !Array.isArray(s) && s.gear && typeof s.gear === 'object');
+  if (!Array.isArray(list) || !list.slice(0, 3).every(good) || !list.slice(0, 3).some(Boolean)) { window.alert('That file is not an Ashen Duel backup. Your saves have not been changed.'); return; }
+  list = [0, 1, 2].map(i => list[i] || null);
+  const now = loadAllSaves();
+  if (now.some(Boolean)) {
+    const line = (a, i) => `Slot ${i + 1}: ${a[i] ? `${a[i].head || 'saved'} (${a[i].updatedAt || 'no date'})` : 'empty'}`, all = a => [0, 1, 2].map(i => line(a, i)).join('\n');
+    if (!window.confirm(`Replace your current saves with this backup?\n\nNOW\n${all(now)}\n\nBACKUP\n${all(list)}`)) return;
+    store(BEFORE_RESTORE_KEY, JSON.stringify(now)); // one step back, just in case
+  }
+  persistAllSaves(list); renderSaveSlots(); showWorldToast('Saves Restored');
 });
 // =========================================================================
 // 6. FULLSCREEN (DESKTOP & MOBILE) + GUARDED MOBILE TOUCH CONTROLS
