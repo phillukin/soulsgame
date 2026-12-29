@@ -80,6 +80,10 @@ function drawCaveProp(p, alpha = 1) {
 // ---- Altars you have rested at, for good. Two players can only meet at one they have both used (js/net-world.js). ----
 const litAltars = new Set();
 const altarAt = (room, x, y) => ((room && room.bonfires) || []).find(b => Math.hypot(b.x - x, b.y - y) < 115) || null;
+function altarsOf(save) { // the same for a save that is not being played: player 2's, in local co-op
+  if (Array.isArray(save.altars)) return save.altars;
+  const b = altarAt(findRegion(save.checkpointRoom), migrateSaveX(save.checkpointX || 380, save.worldV || 1), save.checkpointY || 820); return b ? [b.id] : [];
+}
 function restoreAltars(save) { // saves from before v3.62 never kept a list: the altar they wake up at is the one we know of
   litAltars.clear(); if (Array.isArray(save.altars)) { save.altars.forEach(id => litAltars.add(id)); return; }
   const b = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); if (b) litAltars.add(b.id);
@@ -140,10 +144,9 @@ function saveCurrentProgress() {
   cur.flags = { ...storyFlags };
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
-  if (couch.on) { // player 2: only what is his own. Where he is in his own world stays as it was
+  if (couch.on) { // player 2's own save: only what is his own. Where he is in his own world stays as it was
     const gear = { ...bodyOf(1).gear }, owned = JSON.parse(JSON.stringify(bagOf(1)));
-    if (couch.slot === null) cur.p2 = { ...gear, owned, loot: [...couch.loot] };
-    else saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], bossDefeated: couch.bosses.has('gravewarden'), updatedAt: cur.updatedAt });
+    saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], altars: [...couch.altars], bossDefeated: couch.bosses.has('gravewarden'), updatedAt: cur.updatedAt });
   }
   persistAllSaves(saves);
 }
@@ -781,7 +784,7 @@ function restAtBonfire() {
   checkpointRoom = activeRegion.roomId;
   checkpointX = player.x;
   checkpointY = player.y;
-  const here = altarAt(activeRegion, player.x, player.y); if (here) { litAltars.add(here.id); if (party.seeking === 'host') party.meet = here.id; }
+  const here = altarAt(activeRegion, player.x, player.y); if (here) { litAltars.add(here.id); if (couch.on && upright(bodyOf(1))) couch.altars.add(here.id); if (party.seeking === 'host') party.meet = here.id; }
   const rfY = getRoomFloorY(activeRegion);
   roomEnemies = livingEnemies(activeRegion, rfY);
   roomEnemies._loaded = true; leftBehind.clear(); tellAll({ k: 'rest' });
@@ -792,20 +795,17 @@ function restAtBonfire() {
 
 // Into the bag and the save, without a word
 function giveLoot(item) {
-  collectedLootIds.add(item.id); if (couch.on) couch.loot.add(item.id);
-  const pack = () => {
-    if (!ownedInventory) ownedInventory = makeStarterInventory();
-    const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
-    if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
-  };
-  pack(); if (couch.on) asMate(pack); // local co-op: one each, even for the fallen
+  lootOf(couch.cur).add(item.id);
+  if (!ownedInventory) ownedInventory = makeStarterInventory();
+  const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
+  if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
   saveCurrentProgress();
 }
 function collectLootItem(item) {
   if (!item || lootGone(item.id)) return;
   giveLoot(item);
   AUDIO.playAttack('parry_success');
-  showWorldToast(`Acquired: ${item.label}`);
+  showWorldToast(`${couch.on ? `Player ${couch.cur + 1} acquired` : 'Acquired'}: ${item.label}`);
 }
 
 // What `player` himself can reach: the prompt may be about the other one
@@ -1302,7 +1302,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 
   // PASS I: Glowing Loot Pickups
   (world.loot || []).forEach(it => {
-    if (lootGone(it.id)) return;
+    if (lootGoneForAll(it.id)) return;
     if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
     const pulse = 16 + Math.sin(now * 0.008) * 4;
     const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);
