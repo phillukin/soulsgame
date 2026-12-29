@@ -821,6 +821,7 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
   else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
+  else if (activeInteractTarget.kind === 'cave') useDoor(activeInteractTarget.hole);
   else if (activeInteractTarget.kind === 'sign') showWorldToast(activeInteractTarget.sign.text, 4200);
 }
 
@@ -872,6 +873,11 @@ function updateExploration(banner = true) {
   if (sign) {
     activeInteractTarget = { kind: 'sign', sign };
     if (promptEl) { promptEl.textContent = cap('KeyG') + ' Read the Sign'; promptEl.classList.add('show'); }
+  }
+  const hole = activeInteractTarget ? null : doorInReach();
+  if (hole) {
+    activeInteractTarget = { kind: 'cave', hole };
+    if (promptEl) { promptEl.textContent = cap('KeyG') + (inPassage() ? ' Leave the Cave' : ' Enter the Cave'); promptEl.classList.add('show'); }
   }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
@@ -1170,7 +1176,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
     if (!arenaLayers.caveReady) { ctx.fillStyle = '#33303a'; ctx.fillRect(pl.x, pl.y, pl.w, 22); return; }
 
-    if (paintedGround(pl)) return;
+    if (paintedGround(pl) || (pl.deep && pl.oneWay && passageShow <= 0)) return; // ledges inside a cave show only from inside
     if (pl.solid) {
       const isVine = pl.style === 'vine_slab';
       const isFlag = pl.style === 'flagstone_slab';

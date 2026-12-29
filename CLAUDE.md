@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.67-HUB`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.68-CAVES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -47,10 +47,14 @@
 - Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
 - Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
 - The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
+- `FOREST_HOUSES` fronts outline ONLY wood. Floor or back wall inside an outline cuts holes in people and corpses (the user noticed). Check with a flat color between house and front.
+- Bridges and anything else that joins must reach under what they join: draw them about 60 px past the edge (the user noticed gaps).
+- Caves you walk into: `cavern({ walk, roof, ... })` in `hub.js` plus one entry in `DOORS` per mouth, and a `cave_mouth` in `decor`. Two doors to one cavern is a way through. Slopes no steeper than about 0.6, or you get stuck at the top.
 - The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
 
 ## Hidden Passages
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
+- A region may have several: `passages: [...]`, `closed: true` for one that is entered by `doors` (`useDoor()`). `activeRegion.passage` is then the one nearest the player; for anybody else ask `passageAt(x)`.
 - Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
 - A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
 

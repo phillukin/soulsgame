@@ -26,6 +26,8 @@
 // A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).
 //   x0, mouth: its two ends. height: how deep the camera may go. ceil, walk: outline of the rock, left to right.
 //   Mark its platforms, slopes and enemies `deep: true` (inside floors use style 'passage'). The cliff above the mouth needs a short `wallH`.
+// Several: `passages: [...]` instead, which must not overlap in x. `closed: true`: no open end; you get in and out by `doors` in the region:
+//   { x, y, px, py }   a cave mouth on the surface and where it comes out below. Two doors to one passage make a way through.
 // A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
 //
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
@@ -37,6 +39,7 @@ function defineRegion(r) {
   claim('region', r.id); [r.roomId, ...(r.oldRoomIds || [])].forEach(id => claim('room', id));
   ['zones', 'platforms', 'slopes', 'floorGaps', 'ladders', 'bonfires', 'waterfalls', 'fogBands', 'loot', 'enemies', 'bosses', 'props', 'ceilingStalactites', 'nearRocks', 'rockfalls'].forEach(k => { r[k] = r[k] || []; });
   r.art = { packs: [], layers: [], ...r.art };
+  if (r.passages) Object.defineProperty(r, 'passage', { get: () => passageAt(player.x, r) }); // the one you are in, or nearest to (js/passages.js)
   r.bosses.forEach(b => claim('boss', b.id)); r.loot.forEach(l => claim('loot', l.id)); r.bonfires.forEach(b => claim('bonfire', b.id)); r.enemies.forEach(e => claim('enemy', e.id));
   REGIONS[r.id] = r;
 }

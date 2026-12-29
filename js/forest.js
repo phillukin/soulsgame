@@ -107,7 +107,7 @@ function undergrowth() {
   if (growthOf === activeRegion) return growth; growthOf = activeRegion; growth = []; const R = activeRegion, F = R.forest;
   const size = { dry_grass: [60, 60], fern: [70, 60], litter: [34, 22], leaf_pile: [50, 46], thorn: [90, 60], mushrooms: [38, 16], leaf_heap: [0, 0] };
   for (let i = 0, x = 60; x < R.width - 420; x += 62 + seeded(i + 0.11) * 95, i++) {
-    if (R.bonfires.some(b => Math.abs(b.x - x) < 190) || R.floorGaps.some(g => x > g.x1 - 330 && x < g.x2 + 330) || F.houses.some(h => h.y > 2000 && Math.abs(h.x - x) < 480)) continue;
+    if (R.bonfires.some(b => Math.abs(b.x - x) < 190) || R.floorGaps.some(g => x > g.x1 - 330 && x < g.x2 + 330) || F.houses.some(h => h.y > 2000 && Math.abs(h.x - x) < 480) || (R.doors || []).some(d => Math.abs(d.x - x) < 210)) continue;
     const calm = x > F.calm[0] && x < F.calm[1], r = seeded(i + 0.37); if (calm && r > 0.42) continue;
     const k = r < 0.30 ? 'dry_grass' : r < 0.46 ? 'litter' : r < 0.62 ? 'fern' : r < 0.76 ? 'leaf_pile' : r < 0.90 ? 'dry_grass' : r < 0.96 ? 'mushrooms' : 'thorn', [a, b] = size[k];
     const near = !['thorn', 'mushrooms'].includes(k) && seeded(i + 0.71) < 0.30; growth.push({ k, x, h: (a + b * seeded(i + 0.53)) * (near ? 0.8 : 1), flip: seeded(i + 0.9) < 0.5, near });
@@ -143,7 +143,7 @@ function drawForestBack(now) {
   drawForestGround();
   F.decor.forEach(([k, x, h, f]) => drawStanding(k, x, h, f));
   undergrowth().forEach(g => { if (!g.near) drawStanding(g.k, g.x, g.h, g.flip); });
-  activeRegion.loot.forEach(it => { if (it.chest && !it.deep && inPassage({ x: it.x, y: it.y }) === inPassage() && !(it.after && !inPassage())) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
+  activeRegion.loot.forEach(it => { if (it.chest && !inPassage(it)) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
   ctx.restore();
 }
 function drawForestFront(now) {
