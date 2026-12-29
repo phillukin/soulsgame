@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.53-ASH-WARD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.54-ASH-SWIPE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -51,7 +51,7 @@
 - His sounds are `sfx/sfx_wyrm_*.mp3`, played with `AUDIO.playWyrm(name)` and fetched by `AUDIO.loadWyrm()` at the gate, not at startup. Balance loudness inside the files (iPhones ignore `volume`), start impacts at 0, and call `AUDIO.hushWyrm()` when an attack is broken off.
 
 ## Guard & Parry
-- Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. `drawGuardGlow()` is the white flash of a parry attempt.
+- Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. Every parry attempt shows a silver ash swipe from the same sheet (`drawParrySwipe()`); gold only when it lands. The user does not want the plain white crescent: it is only a stand-in while the art loads.
 - Block costs live in `BLOCK_COST` (`js/combat-ik.js`); use `spendGuard(heavy)` for anything that can be blocked.
 - Anything that can be parried: test `isParrying(player)`, then call `parryStun(attacker, player)` (the dragon: `stunWyrm()`). The stunned one glows blue (`stunGlow()`) and stays stunned through hits. The parry itself deals no damage: a hit would interrupt the very swing it should turn aside.
 - One light attack per jump (`player.airCut`).

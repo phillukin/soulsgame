@@ -414,6 +414,16 @@ function drawWard(ch) {
   }
   ctx.restore();
 }
+// Every parry attempt: a swipe of ash thrown forward with the shield, breaking up into flecks. Silver only: gold means the parry landed.
+function drawParrySwipe(ch) {
+  const t = ch.stateTime - 0.05, u = t / 0.40; if (ch.state !== 'parry' || u <= 0 || u >= 1 || (ch.buffs && ch.buffs.invisible > 0) || parryBursts.some(b => b.who === ch)) return;
+  const out = 1 - Math.pow(1 - u, 3), S = 150 + 75 * out, k = smoothstep(u / 0.14) * smoothstep((1 - u) / 0.62);
+  ctx.save(); ctx.translate(ch.x + ch.facing * (34 + 52 * out), ch.y - 116 - 6 * out); ctx.scale(ch.facing, 1); ctx.rotate(0.30 - 0.42 * out); // follows the shield: out and up
+  guardFrame(0, 1, k, S); ctx.globalCompositeOperation = 'lighter'; guardFrame(0, 1, k * 0.9, S);
+  ctx.translate(-16 * (1 - u), 0); guardFrame(0, 1, k * 0.4 * (1 - u), S * 0.86); // trailing edge
+  ctx.translate(26 * u, 0); guardFrame(0, 0, smoothstep(u / 0.3) * smoothstep((1 - u) / 0.4), S * (1 + 0.25 * u));
+  ctx.restore();
+}
 function drawParryBursts() {
   for (let i = parryBursts.length - 1; i >= 0; i--) {
     const b = parryBursts[i], t = fxClock - b.at, n = PARRY_STEPS.findIndex(s => t < s); if (n < 0) { parryBursts.splice(i, 1); continue; }
@@ -421,11 +431,10 @@ function drawParryBursts() {
     guardFrame(3, n, n === 3 ? (0.45 - t) / 0.18 : 1, 250 + t * 90); ctx.restore();
   }
 }
-// White light in front of the shield: a quick flash on every parry attempt. On a guard it only stands in until the ward art has loaded
+// Block and parry light for one figure. The plain white crescent below only stands in until the art has loaded
 function drawGuardGlow(ch) {
-  if (spriteParts.guard_3_3) drawWard(ch);
-  const parry = ch.state === 'parry'; if (spriteParts.guard_3_3 && (!parry || parryBursts.some(b => b.who === ch))) return; // a parry that lands has the gold burst instead
-  if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
+  if (spriteParts.guard_3_3) { drawWard(ch); drawParrySwipe(ch); return; }
+  const parry = ch.state === 'parry'; if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
   const im = rigOf(ch).imp, t = ch.stateTime, hit = parry ? 0 : clamp(Math.abs(im.guard) / 12, 0, 1), R = 74 + hit * 10;
   const k = parry ? smoothstep((t - 0.06) / 0.08) * smoothstep((0.40 - t) / 0.16) : smoothstep(t / 0.12) * (0.62 + 0.06 * Math.sin(t * 4) + 0.38 * hit); if (k < 0.01) return;
   ctx.save(); ctx.translate(ch.x + ch.facing * (parry ? 56 : 36), ch.y - (parry ? 122 : 104)); ctx.scale(ch.facing, 1); ctx.globalCompositeOperation = 'lighter';
