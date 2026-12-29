@@ -283,30 +283,26 @@
 </div>
 
 <div class="mobile-controls" id="mobileControls" aria-label="Mobile touch controls">
-  <div class="mobile-left-pad">
-    <div class="mobile-dpad-row">
-      <button type="button" class="m-btn pill" id="mBtnSprint">SPRINT</button>
-      <button type="button" class="m-btn pill" id="mBtnCrouch">CROUCH</button>
-      <button type="button" class="m-btn pill" id="mBtnInteract">USE [G]</button>
-    </div>
-    <div class="mobile-dpad-row">
-      <button type="button" class="m-btn" id="mBtnLeft">◀</button>
-      <button type="button" class="m-btn" id="mBtnRight">▶</button>
+  <div class="mobile-left-pad" id="mStickZone">
+    <div class="m-stick" id="mStick" aria-label="Move. Pull down to crouch, up to climb.">
+      <span class="m-stick-dir up" id="mStickUp"></span>
+      <span class="m-stick-dir down" id="mBtnCrouch"></span>
+      <span class="m-stick-dir left" id="mBtnLeft"></span>
+      <span class="m-stick-dir right" id="mBtnRight"></span>
+      <div class="m-stick-knob" id="mStickKnob"></div>
     </div>
   </div>
   <div class="mobile-right-pad">
-    <div class="mobile-action-row">
-      <button type="button" class="m-btn secondary" id="mBtnQ">Q<br>SKILL</button>
-      <button type="button" class="m-btn secondary" id="mBtnParry">PARRY</button>
-      <button type="button" class="m-btn secondary" id="mBtnHeal">HEAL</button>
-      <button type="button" class="m-btn secondary" id="mBtnJump">JUMP</button>
-    </div>
-    <div class="mobile-action-row">
-      <button type="button" class="m-btn" id="mBtnBlock">BLOCK</button>
-      <button type="button" class="m-btn" id="mBtnRoll">ROLL</button>
-      <button type="button" class="m-btn" id="mBtnHeavy">HEAVY</button>
-      <button type="button" class="m-btn primary" id="mBtnLight">LIGHT</button>
-    </div>
+    <button type="button" class="m-btn m-light" id="mBtnLight" aria-label="Light attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-9.5 9.5M20 4l-4 .6-8 8 3.4 3.4 8-8z"/><path d="M6 11l7 7M8.5 15.5L4 20"/></svg></button>
+    <button type="button" class="m-btn m-heavy" id="mBtnHeavy" aria-label="Heavy attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3l-5.5 1-7 7 4.5 4.5 7-7z"/><path d="M5.5 10.5l8 8M8 16l-4.5 4.5"/><path d="M3 7a9 9 0 0 1 6-4M21 15a9 9 0 0 1-5 6"/></svg></button>
+    <button type="button" class="m-btn m-roll" id="mBtnRoll" aria-label="Roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 9A8 8 0 1 0 20 13.5"/><path d="M20.5 4v5.5H15"/><circle cx="12" cy="12" r="2"/></svg></button>
+    <button type="button" class="m-btn m-jump" id="mBtnJump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+    <button type="button" class="m-btn m-sprint" id="mBtnSprint" aria-label="Sprint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l7 7-7 7M12.5 5l7 7-7 7"/></svg></button>
+    <button type="button" class="m-btn m-block" id="mBtnBlock" aria-label="Block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.5V12c0 4.5-3.2 7.5-7.5 9-4.3-1.5-7.5-4.5-7.5-9V5.5z"/><path d="M12 7v9.5M8.5 10.5h7"/></svg></button>
+    <button type="button" class="m-btn m-parry" id="mBtnParry" aria-label="Parry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l12.5 12.5M20 4L7.5 16.5"/><path d="M14 19l5-5M10 19l-5-5M17.5 17.5L20 20M6.5 17.5L4 20"/></svg></button>
+    <button type="button" class="m-btn m-q" id="mBtnQ" aria-label="Weapon skill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/></svg></button>
+    <button type="button" class="m-btn m-heal" id="mBtnHeal" aria-label="Heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v5.5a6.5 6.5 0 1 0 3 0V3"/><path d="M12 12v5M9.5 14.5h5"/></svg><span class="m-badge" id="mFlaskCount">5</span></button>
+    <button type="button" class="m-btn m-interact" id="mBtnInteract" aria-label="Use"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.3 7-6 7-3 0-4.5-1.5-6-4.5L3.3 13c-.6-1.5 1.2-2.4 2.2-1.2z"/></svg></button>
   </div>
 </div>
 
