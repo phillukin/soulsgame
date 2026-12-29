@@ -1316,7 +1316,7 @@ function wantGear(g) {
   if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
     || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
 }
-const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
+const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_') || n === 'guard');
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
 const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
 const bossPacks = b => b.kind ? creaturePacks(b.kind).filter(isPack) : [...gearPacks({ shield: 'none', ...b.gear }), ...(b.ambush ? regionPacks(REGIONS[b.gate.next]).filter(isPack) : [])]; // an ambush carries you straight into the next region, so that must be in too

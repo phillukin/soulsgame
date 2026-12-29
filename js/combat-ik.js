@@ -394,9 +394,38 @@ function makeBlockPose(t) {
   p.fgHandX = 14; p.fgHandY = -84 + breath * 0.7; p.swordAng = -0.82;
   return p;
 }
-// White light in front of a raised shield: steady on a guard and flaring when a blow lands, a quick flash on a parry
+// Block and parry art: effects/guard.webp, frames guard_<row>_<column>. Rows: 0 ward rising, 1 ward held (loop), 2 blow caught, 3 parry burst.
+const WARD_RISE = 0.20, WARD_HIT = 0.34, WARD_FADE = 0.18, PARRY_STEPS = [0.05, 0.15, 0.27, 0.45], parryBursts = [];
+const wardHit = ch => { ch.wardHitAt = fxClock; };
+const guardFrame = (row, col, alpha, size) => { const f = spriteParts[`guard_${row}_${col}`]; if (f && alpha > 0.01) { ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(f, -size / 2, -size / 2, size, size); } };
+// The ward of ash in front of a raised shield. It rises, drifts while the guard is held, bursts when a blow lands and thins out when the shield drops.
+function drawWard(ch) {
+  if (ch.buffs && ch.buffs.invisible > 0) return;
+  const up = ch.state === 'block', hitT = fxClock - (ch.wardHitAt ?? -9), hit = hitT >= 0 && hitT < WARD_HIT;
+  if (up) ch.wardAt = fxClock;
+  const gone = (fxClock - (ch.wardAt ?? -9)) / WARD_FADE; if (gone >= 1 || ch.state === 'death') return;
+  const k = 1 - gone, S = 206 * (1 + gone * 0.12), t = up ? ch.stateTime : 9;
+  ctx.save(); ctx.translate(ch.x + ch.facing * 70, ch.y - 108); ctx.scale(ch.facing, 1);
+  if (hit) { const n = hitT / WARD_HIT * 4; guardFrame(2, Math.floor(n), k, S); if (n > 3) guardFrame(1, 0, k * (n - 3), S); }
+  else if (t < WARD_RISE) guardFrame(0, Math.floor(t / WARD_RISE * 4), k, S);
+  else { // each held frame melts into the next, so the loop has no steps in it
+    const n = fxClock * 5, f = n % 1, sway = Math.sin(fxClock * 2.1); ctx.rotate(sway * 0.012); ctx.scale(1 + sway * 0.012, 1 - sway * 0.018);
+    guardFrame(1, Math.floor(n) % 4, k, S); ctx.globalCompositeOperation = 'lighter'; guardFrame(1, Math.floor(n) % 4, k * 0.35 * (1 - f), S); ctx.globalCompositeOperation = 'source-over'; guardFrame(1, (Math.floor(n) + 1) % 4, k * f * 0.6, S);
+  }
+  ctx.restore();
+}
+function drawParryBursts() {
+  for (let i = parryBursts.length - 1; i >= 0; i--) {
+    const b = parryBursts[i], t = fxClock - b.at, n = PARRY_STEPS.findIndex(s => t < s); if (n < 0) { parryBursts.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(b.facing, 1); ctx.globalCompositeOperation = 'lighter';
+    guardFrame(3, n, n === 3 ? (0.45 - t) / 0.18 : 1, 250 + t * 90); ctx.restore();
+  }
+}
+// White light in front of the shield: a quick flash on every parry attempt. On a guard it only stands in until the ward art has loaded
 function drawGuardGlow(ch) {
-  const parry = ch.state === 'parry'; if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
+  if (spriteParts.guard_3_3) drawWard(ch);
+  const parry = ch.state === 'parry'; if (spriteParts.guard_3_3 && (!parry || parryBursts.some(b => b.who === ch))) return; // a parry that lands has the gold burst instead
+  if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
   const im = rigOf(ch).imp, t = ch.stateTime, hit = parry ? 0 : clamp(Math.abs(im.guard) / 12, 0, 1), R = 74 + hit * 10;
   const k = parry ? smoothstep((t - 0.06) / 0.08) * smoothstep((0.40 - t) / 0.16) : smoothstep(t / 0.12) * (0.62 + 0.06 * Math.sin(t * 4) + 0.38 * hit); if (k < 0.01) return;
   ctx.save(); ctx.translate(ch.x + ch.facing * (parry ? 56 : 36), ch.y - (parry ? 122 : 104)); ctx.scale(ch.facing, 1); ctx.globalCompositeOperation = 'lighter';
@@ -1018,6 +1047,7 @@ function updateHitFx(rawDt, dt) {
   }
 }
 function drawHitBursts() {
+  drawParryBursts();
   if (!hitBursts.length) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const b of hitBursts) {
@@ -1067,8 +1097,9 @@ function stunGlow(ch) {
 }
 function parryFx(ch) {
   const x = ch.x + ch.facing * 44, y = ch.y - 114;
-  AUDIO.playAttack('parry_success'); spawnSparks(x, y, ch.facing, -0.4, 26, '#9fd0ff'); spawnSparks(x, y, ch.facing, -0.9, 10, '#ffffff');
-  hitBurst(x, y, ch.facing, -0.2, true, true); holdHit(0.13); shake = Math.max(shake, 9); kickCamera(ch.facing * 6, 0, 0.008);
+  AUDIO.playAttack('parry_success'); spawnSparks(x, y, ch.facing, -0.4, 26, '#ffc46b'); spawnSparks(x, y, ch.facing, -0.9, 10, '#fff1d6');
+  parryBursts.push({ who: ch, x: ch.x + ch.facing * 72, y: ch.y - 118, facing: ch.facing, at: fxClock });
+  holdHit(0.13); shake = Math.max(shake, 9); kickCamera(ch.facing * 6, 0, 0.008);
 }
 // `by` turned aside the blow of `att`, who now stands stunned. The dragon has his own stun (js/dragon.js).
 function parryStun(att, by) {
@@ -1081,9 +1112,10 @@ function parryStun(att, by) {
 function bladeClash(att, tgt, heavy) {
   const x = tgt.x + tgt.facing * 40, y = tgt.y - 112;
   spawnSparks(x, y, tgt.facing, -0.5, heavy ? 26 : 15); jolt(tgt, att.facing, heavy ? 1.1 : 0.7, y); jolt(att, -att.facing, 0.55, y);
-  rigOf(tgt).imp.guardV -= heavy ? 520 : 380;
+  rigOf(tgt).imp.guardV -= heavy ? 520 : 380; wardHit(tgt);
   const a = ANIMS[att.state]; if (a && a.contact) { rigOf(att).rebound = { t: att.stateTime }; att.hitApplied = true; }
-  hitBurst(x, y, -tgt.facing, 0, heavy, true); holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
+  if (!spriteParts.guard_3_3) hitBurst(x, y, -tgt.facing, 0, heavy, true); // the ward has its own flash
+  holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
 }
 function drawParticle(pt) {
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;

@@ -166,8 +166,8 @@ function creatureStrikes(e, from, dmg, heavy, shot = false) {
   if (isParrying(player) && facingIt) {
     if (shot) parryFx(player); else parryStun(e, player); // a missile is only knocked away: nobody to stun
   } else if (player.state === 'block' && facingIt) {
-    spendGuard(heavy); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
-    spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
+    spendGuard(heavy); wardHit(player); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
+    spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; if (!spriteParts.guard_3_3) hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
   } else {
     player.hp = Math.max(0, player.hp - dmg); AUDIO.playHit(heavy ? 'heavy' : 'light1');

@@ -2,6 +2,7 @@
 """Cut the big art sheets into small ready-made sprite packs. Run after changing any sheet in character/, background/, effects/ or creatures/.
 
     python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
+    python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
@@ -102,6 +103,14 @@ def cut_creatures():
         built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in cut]}
     return built
 
+def cut_guard():
+    """effects/guard.webp, 4 x 4 equal frames -> effects/parts/guard.webp as guard_<row>_<column>. Whole frames, so they all share one centre"""
+    im = Image.open(f'{ROOT}/effects/guard.webp').convert('RGBa'); c = im.width // 4
+    sheet, at = atlas({f'guard_{r}_{i}': im.crop((i * c, r * c, i * c + c, r * c + c)).resize((384, 384), Image.LANCZOS).convert('RGBA') for r in range(4) for i in range(4)})
+    buf = io.BytesIO(); sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue()
+    open(f'{ROOT}/effects/parts/guard.webp', 'wb').write(data)
+    return {'effects/parts/guard': {'file': 'effects/parts/guard.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in sorted(at)]}}
+
 def write_manifest(manifest):
     with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
         f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(manifest.items(), key=lambda kv: kv[1]['file'][:-5])) + '\n}\n')
@@ -111,6 +120,8 @@ def main():
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('creature_')}
         new = {p.split('/')[-1]: v for p, v in cut_creatures().items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])} frames, {v['bytes'] / 1e6:.1f} MB" for k, v in new.items())); return
+    if 'guard' in sys.argv[1:]:
+        write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
     r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
     home = {}                                   # picture -> the pack that owns it
     for n, i in sorted(names.items()):
@@ -139,7 +150,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures())
+    built.update(cut_creatures()); built.update(cut_guard())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)
