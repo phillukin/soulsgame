@@ -129,17 +129,45 @@ function useDoor(d) { // each player goes for himself, online too; in local co-o
   Object.assign(player, { x, y, vx: 0, vy: 0, onGround: true, jumpsRemaining: 2 }); passageShow = down ? 1 : 0; allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
   couchGather(true); roomFadeAlpha = 1; cameraX = clamp(x - viewW / 2, 0, Math.max(0, activeRegion.width - viewW)); cameraY = clamp(y - VIRTUAL_H * storySeat(y), 0, (down ? activeRegion.passage.height : activeRegion.height) - VIRTUAL_H);
 }
-// Seen from below: a ragged hole in the rock with the evening outside
+// Seen from below: an opening in the rock with the evening outside. Its foot is on the BACK edge of the floor, with rubble along it, and the cave's
+// own rocks lie all round it, pointing inwards. Painted once per door.
+const DAY = { w: 640, h: 470, floor: 400, back: 20, scale: 1.5 }; // back: how far behind the walking line the wall meets the floor
+const dayArt = new Map();
+function paintDaylight(n) {
+  if (!caveParts.boulder_cluster || !caveParts.rock_cluster_low || !caveParts.debris_boulders || !arenaLayers.forestBg) return null;
+  const { w, h, floor, back, scale: S } = DAY, cv = () => { const c = makeCanvas(w * S, h * S), x = c.getContext('2d'); x.scale(S, S); x.translate(w / 2, floor); return [c, x]; };
+  let sd = 31 + n * 97; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const [vc, v] = cv(); // the view, fading out behind the rocks so no edge of it ever shows
+  v.drawImage(arenaLayers.forestBg, 700 + n * 170, 60, 560, 560, -150, -265, 300, 300);
+  const tree = caveParts.f_maple, oak = caveParts.f_oak; if (tree) drawOn(v, tree, n % 2 ? -72 : 74, -back + 6, 200, n % 2); if (oak) drawOn(v, oak, n % 2 ? 98 : -104, -back + 4, 150, !(n % 2));
+  const dusk = v.createLinearGradient(0, -110, 0, -back); dusk.addColorStop(0, 'rgba(70,34,22,0)'); dusk.addColorStop(1, 'rgba(64,34,22,0.85)'); v.fillStyle = dusk; v.fillRect(-160, -110, 320, 130);
+  v.globalCompositeOperation = 'destination-in'; v.save(); v.translate(0, -100); v.scale(1, 1.12); const m = v.createRadialGradient(0, 0, 96, 0, 0, 136); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); v.fillStyle = m; v.fillRect(-400, -400, 800, 800); v.restore();
+  const [rc, r] = cv(), place = (k, x, y, size, turn, flip) => { // one rock, its peak towards the opening
+    const im = caveParts[k]; if (!im) return; const rw = size, rh = size * im.height / im.width; r.save(); r.translate(x, y); r.rotate(turn); r.scale(flip ? -1 : 1, 1); r.drawImage(im, -rw / 2, -rh * 0.62, rw, rh); r.restore();
+  };
+  const kinds = ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop', 'debris_boulders'];
+  for (const [ring, count, size] of [[1.34, 11, 150], [1.10, 13, 118]]) for (let i = 0; i <= count; i++) { // two courses of stone over the arch, the big ones behind
+    const a = Math.PI * (0.96 + 1.08 * i / count), x = Math.cos(a) * 118 * ring * (0.97 + rnd() * 0.07), y = -92 + Math.sin(a) * 134 * ring * (0.97 + rnd() * 0.07); place(kinds[(rnd() * 4) | 0], x, y, size * (0.8 + rnd() * 0.45), Math.atan2(-Math.cos(a), Math.sin(a)) + (rnd() - 0.5) * 0.5, rnd() < 0.5);
+  }
+  drawOn(r, caveParts.rock_spire_cluster, -168, -back + 16, 178, false); drawOn(r, caveParts.rock_cluster_low, 172, -back + 18, 138, true); // standing on the floor at either side
+  r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgba(12,16,23,0.50)'; r.fillRect(-w / 2, -floor, w, h);
+  const far = r.createRadialGradient(0, -90, 105, 0, -90, 262); far.addColorStop(0, 'rgba(6,8,12,0)'); far.addColorStop(1, 'rgba(6,8,12,0.94)'); r.fillStyle = far; r.fillRect(-w / 2, -floor, w, h);
+  const lit = r.createRadialGradient(0, -90, 70, 0, -90, 170); lit.addColorStop(0, 'rgba(255,176,96,0.50)'); lit.addColorStop(0.45, 'rgba(240,140,70,0.20)'); lit.addColorStop(1, 'rgba(220,110,50,0)'); r.fillStyle = lit; r.fillRect(-w / 2, -floor, w, h);
+  r.globalCompositeOperation = 'destination-in'; const out = r.createRadialGradient(0, -90, 190, 0, -90, 285); out.addColorStop(0, '#000'); out.addColorStop(1, 'rgba(0,0,0,0)'); r.fillStyle = out; r.fillRect(-w / 2, -floor, w, h);
+  const [c, x] = cv(); x.drawImage(vc, -w / 2, -floor, w, h); x.drawImage(rc, -w / 2, -floor, w, h);
+  x.globalCompositeOperation = 'destination-out'; const foot = x.createLinearGradient(0, -back - 3, 0, -back + 6); foot.addColorStop(0, 'rgba(0,0,0,0)'); foot.addColorStop(1, '#000'); x.fillStyle = foot; x.fillRect(-122, -back - 3, 244, 80); const under = x.createLinearGradient(0, -8, 0, 0); under.addColorStop(0, 'rgba(0,0,0,0)'); under.addColorStop(1, '#000'); x.fillStyle = under; x.fillRect(-w / 2, -8, w, 90); x.globalCompositeOperation = 'source-over'; // the floor itself begins here
+  const [gc, g] = cv(); // rubble along the foot, over the seam
+  [[-104, 74], [-62, 40], [-24, 26], [22, 30], [60, 44], [104, 70]].forEach(([px, size], i) => { const im = caveParts[i % 2 ? 'debris_boulders' : 'base_rubble_mound'] || caveParts.boulder_cluster; drawOn(g, im, px + (rnd() - 0.5) * 12, -back + 7, size * im.height / im.width, i % 2 > 0); });
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,14,16,0.42)'; g.fillRect(-w / 2, -floor, w, h); const warm = g.createLinearGradient(0, -56, 0, -8); warm.addColorStop(0, 'rgba(255,170,90,0.42)'); warm.addColorStop(1, 'rgba(255,150,80,0)'); g.fillStyle = warm; g.fillRect(-w / 2, -floor, w, h);
+  x.drawImage(gc, -w / 2, -floor, w, h); return c;
+}
+function drawOn(x, im, cx, foot, h, flip) { if (!im) return; const w = h * im.width / im.height; x.save(); x.translate(cx, foot); x.scale(flip ? -1 : 1, 1); x.drawImage(im, -w / 2, -h, w, h); x.restore(); }
 function drawDaylight(P) {
   (activeRegion.doors || []).forEach((d, n) => {
     if (passageAt(d.px) !== P || d.px < cameraX - 400 || d.px > cameraX + viewW + 400) return;
-    const rim = []; for (let i = 0; i <= 26; i++) { const a = Math.PI * (1 + i / 26), r = 1 + 0.045 * Math.sin(i * 1.9 + n * 2) + 0.03 * Math.sin(i * 4.3 + n); rim.push([Math.cos(a) * 92 * r, -78 + Math.sin(a) * 132 * r]); }
-    const hole = k => { ctx.beginPath(); ctx.moveTo(-98 * k, 16); rim.forEach(([a, b]) => ctx.lineTo(a * k, -78 + (b + 78) * k)); ctx.lineTo(98 * k, 16); ctx.closePath(); };
-    ctx.save(); ctx.translate(d.px, d.py); ctx.lineJoin = 'round'; hole(1); ctx.save(); ctx.clip();
-    const view = arenaLayers.forestBg; if (view) ctx.drawImage(view, 820 + n * 130, 60, 460, 560, -112, -232, 224, 273); else { ctx.fillStyle = '#c98046'; ctx.fillRect(-130, -240, 260, 260); }
-    const tree = caveParts.f_maple; if (tree) { ctx.globalAlpha = 0.9; ctx.drawImage(tree, n % 2 ? -150 : 6, -196, 150, 210); ctx.globalAlpha = 1; }
-    const g = ctx.createLinearGradient(0, -60, 0, 14); g.addColorStop(0, 'rgba(60,28,20,0)'); g.addColorStop(1, 'rgba(38,20,16,0.95)'); ctx.fillStyle = g; ctx.fillRect(-130, -60, 260, 80);
-    [[70, 0.16], [44, 0.24], [24, 0.38], [10, 0.7]].forEach(([w, a]) => { hole(1); ctx.lineWidth = w; ctx.strokeStyle = `rgba(9,8,10,${a})`; ctx.stroke(); }); ctx.restore(); // thick, dark rock round the light
-    ctx.globalCompositeOperation = 'lighter'; const l = ctx.createRadialGradient(0, -90, 20, 0, -90, 300); l.addColorStop(0, 'rgba(255,180,100,0.20)'); l.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = l; ctx.fillRect(-300, -390, 600, 420); ctx.restore();
+    if (!dayArt.get(d)) { const c = paintDaylight(n); if (!c) return; dayArt.set(d, c); } ctx.drawImage(dayArt.get(d), d.px - DAY.w / 2, d.py - DAY.floor, DAY.w, DAY.h);
+    ctx.save(); ctx.translate(d.px, d.py - 8); ctx.globalCompositeOperation = 'lighter'; // evening light: a haze in the opening and a long patch on the floor
+    const l = ctx.createRadialGradient(0, -100, 10, 0, -100, 270); l.addColorStop(0, 'rgba(255,180,100,0.22)'); l.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = l; ctx.fillRect(-280, -380, 560, 400);
+    ctx.scale(1, 0.13); const f = ctx.createRadialGradient(0, 40, 0, 0, 40, 210); f.addColorStop(0, 'rgba(255,184,104,0.55)'); f.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = f; ctx.fillRect(-220, -180, 440, 440); ctx.restore();
   });
 }
