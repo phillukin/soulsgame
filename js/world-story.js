@@ -44,7 +44,7 @@ let activeSaveSlot = null;
 let pendingNewSaveSlot = null;
 let ownedInventory = null; // null = unrestricted Sandbox; object = Story progression
 const collectedLootIds = new Set();
-const defeatedBosses = new Set(); // ids of every boss beaten on this save, in any region
+const defeatedBosses = new Set(); // ids of every boss beaten in the world you are in (as a guest: the host's), in any region
 let checkpointRoom = REGIONS.undead_caves.roomId;
 let checkpointX = 340;
 let roomEnemies = [];
@@ -77,6 +77,18 @@ function drawCaveProp(p, alpha = 1) {
   drawCaveSprite(img, drawX, drawY, dw, dh, Boolean(p.flipX), Boolean(p.flipY), alpha);
 }
 
+// ---- Altars you have rested at, for good. Two players can only meet at one they have both used (js/net-world.js). ----
+const litAltars = new Set();
+const altarAt = (room, x, y) => ((room && room.bonfires) || []).find(b => Math.hypot(b.x - x, b.y - y) < 115) || null;
+function altarsOf(save) { // the same for a save that is not being played: player 2's, in local co-op
+  if (Array.isArray(save.altars)) return save.altars;
+  const b = altarAt(findRegion(save.checkpointRoom), migrateSaveX(save.checkpointX || 380, save.worldV || 1), save.checkpointY || 820); return b ? [b.id] : [];
+}
+function restoreAltars(save) { // saves from before v3.62 never kept a list: the altar they wake up at is the one we know of
+  litAltars.clear(); if (Array.isArray(save.altars)) { save.altars.forEach(id => litAltars.add(id)); return; }
+  const b = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); if (b) litAltars.add(b.id);
+}
+
 function loadAllSaves() {
   try { return JSON.parse(localStorage.getItem(SAVE_STORAGE_KEY) || '[null,null,null]'); }
   catch (_) { return [null, null, null]; }
@@ -101,6 +113,7 @@ function createSaveObject(headId) {
     collectedLoot: [],
     bosses: [],
     bossDefeated: false,
+    altars: [],
     flags: {},
     updatedAt: new Date().toLocaleString()
   };
@@ -113,22 +126,28 @@ function restoreBosses(save) {
 }
 function saveCurrentProgress() {
   if (gameMode !== 'story' || activeSaveSlot === null) return;
-  const saves = loadAllSaves();
-  const cur = saves[activeSaveSlot] || createSaveObject(player.gear.head);
-  cur.head = player.gear.head;
+  if (visiting()) { saveVisit(); return; } // somebody else's world: only what is yours is kept
+  const one = bodyOf(0), saves = loadAllSaves(); // local co-op: the save is player 1's
+  const cur = saves[activeSaveSlot] || createSaveObject(one.gear.head);
+  cur.head = one.gear.head;
   cur.roomId = activeRegion.roomId;
   cur.checkpointRoom = checkpointRoom;
   cur.checkpointX = checkpointX;
   cur.checkpointY = checkpointY;
   cur.worldV = 3; cur.introEscaped = introEscaped;
-  cur.gear = { ...player.gear };
-  cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : makeStarterInventory();
+  cur.gear = { ...one.gear };
+  cur.owned = bagOf(0) ? JSON.parse(JSON.stringify(bagOf(0))) : makeStarterInventory();
   cur.collectedLoot = Array.from(collectedLootIds);
   cur.bosses = Array.from(defeatedBosses);
   cur.bossDefeated = defeatedBosses.has('gravewarden'); // older builds only know this one
+  cur.altars = Array.from(litAltars);
   cur.flags = { ...storyFlags };
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
+  if (couch.on) { // player 2's own save: only what is his own. Where he is in his own world stays as it was
+    const gear = { ...bodyOf(1).gear }, owned = JSON.parse(JSON.stringify(bagOf(1)));
+    saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], altars: [...couch.altars], bossDefeated: couch.bosses.has('gravewarden'), updatedAt: cur.updatedAt });
+  }
   persistAllSaves(saves);
 }
 
@@ -286,43 +305,60 @@ function drawTunnel() {
 // ---- The cave-in -------------------------------------------------------------------------------------
 function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * 40, vx: 40 + Math.random() * 160, vy: -30 + Math.random() * 90, life: 0.5 + Math.random() * 0.6, maxLife: 1.1, size: 22 + Math.random() * 34, color: '#777', floor: 1e9 }); }
 function updateHollow(dt) {
-  updatePassage(dt); const deep = inPassage();
-  if (activeRegion.tunnel && !deep) keepInTunnel(); if (activeRegion.tunnel && !deep && player.state !== 'death' && fellInPit()) { killPlayer(false, 1); return; }
+  updatePassage(dt); let pit = false;
+  eachHero(() => {
+    holdInPassage(); if (!activeRegion.tunnel || inPassage()) return;
+    keepInTunnel(); if (player.state !== 'death' && fellInPit()) { killPlayer(false, 1); pit = true; }
+  });
+  if (pit && player.state === 'death') return;
   updateRockfall(dt); updateAltar(dt); updateImpacts(dt);
   if (activeRegion.tunnel && !introEscaped) updateCaveIn(dt);
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
   const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
-  roofed(player); roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
+  roofed(player); if (!visiting()) roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
   player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
 }
+// `by` set it off: you, or in co-op your partner. Whoever is still behind lands beside them (user's rule), or the rocks would have them at once.
+const CAVE_BEHIND = 200;
+function startCaveIn(by) {
+  Object.assign(caveIn, { on: true, x: 2560, v: 250, t: 0, drop: 0.5 }); shake = 26; AUDIO.playAttack('explode');
+  if (!visiting()) { checkpointRoom = activeRegion.roomId; checkpointX = 2700; checkpointY = 940; saveCurrentProgress(); }
+  showWorldToast('THE CAVE IS COMING DOWN. RUN!', 2600);
+  eachHero(() => { if (by !== player && player.state !== 'death' && player.x < by.x - CAVE_BEHIND) standBeside(by.x, by.y); });
+}
+function sealCaveIn() {
+  introEscaped = true; caveIn.x = CAVE_LEN - 170; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
+  if (!visiting()) { checkpointRoom = activeRegion.roomId; checkpointX = CAVE_LEN + 340; checkpointY = 820; }
+  shake = 20; AUDIO.playAttack('explode'); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
+}
 function updateCaveIn(dt) {
-  if (!caveIn.on && player.x > 3040 && player.state !== 'death') {
-    Object.assign(caveIn, { on: true, x: 2560, v: 250, t: 0, drop: 0.5 }); shake = 26; AUDIO.playAttack('explode'); checkpointRoom = activeRegion.roomId; checkpointX = 2700; checkpointY = 940; saveCurrentProgress(); showWorldToast('THE CAVE IS COMING DOWN. RUN!', 2600);
+  if (!caveIn.on && !visiting()) { // a guest hears of it from the host
+    const by = caveRunners().find(c => c.x > 3040);
+    if (by) { tellAll({ k: 'cave', x: by.x, y: by.y, pid: by.pid || 'h' }); startCaveIn(by); }
   }
   if (!caveIn.on) return;
-  caveIn.t += dt; { const want = clamp(255 + (player.x - caveIn.x - 300) * 0.4, 255, 440); caveIn.v += clamp(want - caveIn.v, -260 * dt, 120 * dt); } // never lets up, never unfair
-  if (player.state !== 'death') { player.stamina = Math.max(player.stamina, 45); player.exhausted = false; player.sprintLocked = false; } // running for your life
+  const last = caveRunners().reduce((m, c) => Math.min(m, c.x), player.state === 'death' ? 1e9 : player.x), chased = last < 1e9 ? last : player.x; // the rocks keep pace with whoever is furthest back
+  caveIn.t += dt; { const want = clamp(255 + (chased - caveIn.x - 300) * 0.4, 255, 440); caveIn.v += clamp(want - caveIn.v, -260 * dt, 120 * dt); } // never lets up, never unfair
+  eachHero(() => { if (player.state !== 'death') { player.stamina = Math.max(player.stamina, 45); player.exhausted = false; player.sprintLocked = false; } }); // running for your life
   const stop = CAVE_LEN - 170; if (player.state !== 'death') caveIn.x = Math.min(stop, caveIn.x + caveIn.v * dt);
   const gap = player.x - caveIn.x; shake = Math.max(shake, caveIn.x >= stop ? 0 : clamp(15 - gap * 0.018, 4, 14));
   if (caveIn.x < stop) {
     if (Math.random() < dt * 26) caveDust(caveIn.x + 30, lerp(lineAt(CAVE.ceil, caveIn.x), 900, Math.random()), 2);
     if ((caveIn.thud -= dt) <= 0) { caveIn.thud = 0.32 + Math.random() * 0.2; AUDIO.playAttack('jump_heavy_land'); }
-    if ((caveIn.drop -= dt) <= 0 && player.x < 3990 + LONGER) { caveIn.drop = 0.62 + Math.random() * 0.45; const x = Math.min(4020 + LONGER, player.x + 60 + Math.random() * 430); caveIn.rocks.push({ x, y: lineAt(CAVE.ceil, x) - 20, vy: 0, wait: 0.38, r: 20 + Math.random() * 18, a: Math.random() * 6, va: (Math.random() - 0.5) * 7, k: Math.random() < 0.5 ? 'rock_cluster_low' : 'boulder_cluster', hit: false }); }
+    if ((caveIn.drop -= dt) <= 0 && player.x < 3990 + LONGER) { caveIn.drop = 0.62 + Math.random() * 0.45; const up = heroesUp(), over = up[Math.floor(Math.random() * up.length)], x = Math.min(4020 + LONGER, over.x + 60 + Math.random() * 430); caveIn.rocks.push({ x, y: lineAt(CAVE.ceil, x) - 20, vy: 0, wait: 0.38, r: 20 + Math.random() * 18, a: Math.random() * 6, va: (Math.random() - 0.5) * 7, k: Math.random() < 0.5 ? 'rock_cluster_low' : 'boulder_cluster', hit: false }); }
   }
   for (let i = caveIn.rocks.length - 1; i >= 0; i--) {
     const r = caveIn.rocks[i];
     if (r.wait > 0) { r.wait -= dt; if (Math.random() < dt * 40) particles.push({ kind: 'chip', x: r.x + (Math.random() - 0.5) * 30, y: r.y + 24, vx: 0, vy: 40, life: 0.5, maxLife: 0.5, size: 2 + Math.random() * 3, color: '#6a6660', floor: 1e9 }); continue; }
     r.vy += 1500 * dt; r.y += r.vy * dt; r.a += r.va * dt;
-    if (!r.hit && player.invuln <= 0 && player.state !== 'death' && Math.abs(r.x - player.x) < r.r + 16 && r.y > player.y - 170 && r.y < player.y) { r.hit = true; if (rockHitsPlayer(r, 6, 'chase')) return; caveIn.rocks.splice(i, 1); continue; }
+    eachHero(() => { if (!r.hit && player.invuln <= 0 && player.state !== 'death' && Math.abs(r.x - player.x) < r.r + 16 && r.y > player.y - 170 && r.y < player.y) { r.hit = true; rockHitsPlayer(r, 6, 'chase'); } });
+    if (player.state === 'death') return; if (r.hit) { caveIn.rocks.splice(i, 1); continue; }
     const fl = caveFloor(r.x); if (r.y > Math.min(fl, 1300) - r.r * 0.5) { if (fl < 1200) { spawnDust(r.x, fl, 1, 6, 1.4); for (let j = 0; j < 7; j++) particles.push({ kind: 'chip', x: r.x, y: fl - 6, vx: (Math.random() - 0.5) * 420, vy: -100 - Math.random() * 240, life: 0.6, maxLife: 0.8, size: 3 + Math.random() * 4, color: '#4c4a49', floor: fl }); shake = Math.max(shake, 7); } caveIn.rocks.splice(i, 1); }
   }
-  if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); return; }
-  if (player.x > CAVE_LEN + 60) { // out into the open
-    introEscaped = true; checkpointRoom = activeRegion.roomId; checkpointX = CAVE_LEN + 340; checkpointY = 820; caveIn.x = stop; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
-    shake = 20; AUDIO.playAttack('explode'); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
-  }
+  eachHero(() => { if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); } }); if (player.state === 'death') return;
+  if (!visiting() && player.state !== 'death' && caveRunners().every(c => c.x > CAVE_LEN + 60)) { tellAll({ k: 'escaped' }); sealCaveIn(); } // out into the open, all of you
 }
 function drawCaveIn(now) {
   if (!caveIn.on && !caveIn.sealed) return; const X = caveIn.x;
@@ -374,11 +410,9 @@ function updateRockfall(dt) {
     if (r.wait > 0) { r.wait -= dt; if (Math.random() < dt * 45) particles.push({ kind: 'chip', x: r.x + (Math.random() - 0.5) * 46, y: Math.max(cameraY, 60) + 20, vx: 0, vy: 160, life: 1.3, maxLife: 1.3, size: 2 + Math.random() * 4, color: '#77726b', floor: r.g }); continue; }
     r.vy = Math.min(1250, r.vy + 1700 * dt); r.y += r.vy * dt; r.a += r.va * dt;
     const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
-    if (strikes(player) && player.invuln <= 0 && player.state !== 'death') {
-      r.hit.add(player); if (rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open')) return;
-      fallers.splice(i, 1); continue;
-    }
-    roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 900; e.vy = -430; e.onGround = false; } }); // they are not safe either
+    let landed = false; eachHero(() => { if (!landed && strikes(player) && player.invuln <= 0 && player.state !== 'death') { landed = true; r.hit.add(player); rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open'); } });
+    if (landed) { fallers.splice(i, 1); if (player.state === 'death') return; continue; }
+    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 900; e.vy = -430; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
       spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playAttack('jump_heavy_land'); shake = Math.max(shake, 9);
@@ -548,7 +582,7 @@ function buildBossInstance(b) {
     gear: { shield: 'none', weight: 'heavy', ...b.gear }
   };
 }
-const inArenaBox = b => player.x > b.def.arena.x0 && player.x < b.def.arena.x1 && player.y < b.def.arena.yMax;
+const inArenaBox = b => heroesUp().some(c => c.x > b.def.arena.x0 && c.x < b.def.arena.x1 && c.y < b.def.arena.yMax);
 const inArena = b => !b.def.ambush && (b.kind !== 'dragon' || b.awake) && inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
 function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.filter(b => !b.def.ambush).reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
 
@@ -597,6 +631,7 @@ function gateShields(e) {
 const gateInReach = () => (player.onGround && player.state !== 'death' ? gatedBosses().find(({ gate: g }) => g.phase === 'open' && Math.abs(player.y - g.y) < 90 && pastGate(g, player.x) <= 0 && pastGate(g, player.x) > -125) : null) || null;
 function enterGate(b) {
   if (b.gate.phase !== 'open') return;
+  if (visiting()) { showWorldToast('ONLY THE HOST CAN OPEN THE GATE'); return; }
   Object.assign(b.gate, { phase: 'entering', t: 0 }); player.state = 'idle'; player.stateTime = 0; player.vx = 0; player.facing = b.gate.dir;
   AUDIO.playAttack('parry_success'); syncGameFlow();
 }
@@ -604,6 +639,7 @@ function lockGate(b) {
   const g = b.gate; Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); player.vx = 0;
   shake = Math.max(shake, 9); AUDIO.playAttack('block'); gateSparks(g, 18); syncGameFlow();
   if (b.def.gate.next) preloadRegion(b.def.gate.next);
+  partyThroughGate(b); couchGather(true);
   if (b.def.ambush) startLedgeFall(b);
 }
 function gateSparks(g, n) { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: g.x + (Math.random() - 0.5) * 50, y: g.y - 10 - Math.random() * 260, vx: (Math.random() - 0.5) * 340, vy: -60 - Math.random() * 240, life: 0.4 + Math.random() * 0.5, maxLife: 0.9, size: 1.5 + Math.random() * 2, color: Math.random() < 0.5 ? '#d8f6ff' : '#5ad7ff', floor: g.y }); }
@@ -733,22 +769,25 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
   lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
-  saveCurrentProgress();
+  couchGather(); saveCurrentProgress();
 }
 
 function restAtBonfire() {
   if (altar.t < 1.3) return;
+  if (rivalsHere().length) { showWorldToast('YOU CANNOT REST WHILE INVADED'); return; }
   player.hp = player.maxHp;
   player.stamina = player.maxStamina;
   player.flasks = 5;
   player.exhausted = false;
   player.sprintLocked = false;
+  const two = mateUp(); if (two) Object.assign(two, { hp: two.maxHp, stamina: two.maxStamina, flasks: 5, exhausted: false, sprintLocked: false });
   checkpointRoom = activeRegion.roomId;
   checkpointX = player.x;
   checkpointY = player.y;
+  const here = altarAt(activeRegion, player.x, player.y); if (here) { litAltars.add(here.id); if (couch.on && upright(bodyOf(1))) couch.altars.add(here.id); if (party.seeking === 'host') party.meet = here.id; }
   const rfY = getRoomFloorY(activeRegion);
   roomEnemies = livingEnemies(activeRegion, rfY);
-  roomEnemies._loaded = true; leftBehind.clear();
+  roomEnemies._loaded = true; leftBehind.clear(); tellAll({ k: 'rest' });
   AUDIO.playAttack('heal');
   lightAltar();
   saveCurrentProgress();
@@ -756,22 +795,25 @@ function restAtBonfire() {
 
 // Into the bag and the save, without a word
 function giveLoot(item) {
-  collectedLootIds.add(item.id);
+  lootOf(couch.cur).add(item.id);
   if (!ownedInventory) ownedInventory = makeStarterInventory();
   const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
   if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
   saveCurrentProgress();
 }
 function collectLootItem(item) {
-  if (!item || collectedLootIds.has(item.id)) return;
+  if (!item || lootGone(item.id)) return;
   giveLoot(item);
   AUDIO.playAttack('parry_success');
-  showWorldToast(`Acquired: ${item.label}`);
+  showWorldToast(`${couch.on ? `Player ${couch.cur + 1} acquired` : 'Acquired'}: ${item.label}`);
 }
 
+// What `player` himself can reach: the prompt may be about the other one
+function lookAround() { if (gameMode !== 'story' || player.state === 'death') return null; updateExploration(false); return activeInteractTarget; }
+function useHere() { if (couch.on) { if (!lookAround()) return; setLead(couch.cur); } triggerInteract(); }
 function triggerInteract() {
   if (!activeInteractTarget || gameMode !== 'story') return;
-  if (activeInteractTarget.kind === 'bonfire') restAtBonfire();
+  if (activeInteractTarget.kind === 'bonfire') { if (visiting()) setPartyMenuOpen(true); else restAtBonfire(); }
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
@@ -784,11 +826,11 @@ function triggerInteract() {
 // =========================================================================
 const zoneHere = r => { const deep = inPassage(); return r.zones.find(z => Boolean(z.deep) === deep && player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1); };
 // Zone banners, interaction target and prompt
-function updateExploration() {
+function updateExploration(banner = true) {
   const world = activeRegion;
   // Seamless zone name banner as you explore (NO loading, NO camera jump!)
   const curZone = zoneHere(world);
-  if (curZone && curZone.name !== lastZoneName) {
+  if (banner && curZone && curZone.name !== lastZoneName) {
     lastZoneName = curZone.name;
     showZoneToast(curZone.name, 2000);
   }
@@ -799,43 +841,66 @@ function updateExploration() {
   const nearBf = (world.bonfires || []).find(bf => !(caveIn.on && bf.x < CAVE_LEN) && Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
   if (nearBf) {
     activeInteractTarget = { kind: 'bonfire' };
-    if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = (visiting() ? '' : cap('KeyG') + ' Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)   |   ') + cap('KeyX') + ' Multiplayer'; promptEl.classList.add('show'); }
   } else if (world.loot) {
-    const nearLoot = world.loot.find(it => !collectedLootIds.has(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
+    const nearLoot = world.loot.find(it => !lootGone(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
       activeInteractTarget = { kind: 'loot', item: nearLoot };
-      if (promptEl) { promptEl.textContent = `[G] Pick Up: ${nearLoot.label}`; promptEl.classList.add('show'); }
+      if (promptEl) { promptEl.textContent = `${cap('KeyG')} Pick Up: ${nearLoot.label}`; promptEl.classList.add('show'); }
     }
   }
+  if (promptEl) promptEl.classList.toggle('shrine', Boolean(nearBf)); // phones: brings up the multiplayer button
   const npc = nearestTalkableNpc(), here = nearBf || (activeInteractTarget && activeInteractTarget.item);
   if (npc && (!here || Math.hypot(player.x - npc.x, player.y - npc.y) < Math.hypot(player.x - here.x, player.y - here.y))) {
     activeInteractTarget = { kind: 'npc', npc };
-    if (promptEl) { promptEl.textContent = `[G] Talk to ${npc.name}`; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = `${cap('KeyG')} Talk to ${npc.name}`; promptEl.classList.add('show'); }
   }
   const gated = activeInteractTarget ? null : gateInReach();
   if (gated) {
     activeInteractTarget = { kind: 'gate', boss: gated };
-    if (promptEl) { promptEl.textContent = '[G] Enter the Gate'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = cap('KeyG') + ' Enter the Gate'; promptEl.classList.add('show'); }
   }
   const door = world.grave && world.grave.door;
   if (!activeInteractTarget && door && Math.abs(player.x - door.x) < 95 && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0)) {
     activeInteractTarget = { kind: 'locked' };
-    if (promptEl) { promptEl.textContent = '[G] Open the Door'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = cap('KeyG') + ' Open the Door'; promptEl.classList.add('show'); }
   }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
 
+// A skeleton's swing against you. In co-op every game judges this for its own player.
+function skeletonBlow(re) {
+  const a = ANIMS[re.state]; let bite = null; if (invading()) return;
+  if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
+    if (player.state !== 'death' && player.invuln <= 0) {
+      re.hitApplied = true;
+      const dmg = re.state === 'heavy' ? 28 : 15;
+      if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
+      else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
+      else {
+        player.hp = Math.max(0, player.hp - dmg);
+        AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
+        bladeBite(re, player, bite, re.state === 'heavy');
+        if (player.hp <= 0) killPlayer();
+        else { startAction(player, re.state === 'heavy' ? 'hurt_heavy' : 'hurt_light'); player.vx = re.facing * (re.state === 'heavy' ? 230 : 120); shake = Math.max(shake, re.state === 'heavy' ? 8 : 4); }
+      }
+    }
+  }
+}
 // Skeletons
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   updateAcid(sdt);
   const deep = inPassage();
   roomEnemies.forEach(re => {
-    claimFelled(re); if (re.deep !== deep) return; // the other level of a passage stands still
+    claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
+    if (re.deep !== deep && !partnerOn(re.deep)) return; // the other level of a passage stands still
+    aimAt(re);
     re.stateTime += sdt;
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
     if (re.kind) { updateCreature(re, sdt); return; }
+    if (slipStep(re, sdt) || trySlip(re, sdt)) return; // rolls to your other side (js/creatures.js)
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
       if (re.state !== 'death') startAction(re, 'death');
@@ -847,27 +912,12 @@ function updateRoomEnemies(sdt) {
       }
       return;
     }
-    const ddx = player.x - re.x, ddy = Math.abs(player.y - re.y), adx = Math.abs(ddx);
+    const ddx = quarry.x - re.x, ddy = Math.abs(quarry.y - re.y), adx = Math.abs(ddx);
     if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
-      const a = ANIMS[re.state]; let bite = null;
-      if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
-        if (player.state !== 'death' && player.invuln <= 0) {
-          re.hitApplied = true;
-          const dmg = re.state === 'heavy' ? 28 : 15;
-          if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
-          else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
-          else {
-            player.hp = Math.max(0, player.hp - dmg);
-            AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
-            bladeBite(re, player, bite, re.state === 'heavy');
-            if (player.hp <= 0) killPlayer();
-            else { startAction(player, re.state === 'heavy' ? 'hurt_heavy' : 'hurt_light'); player.vx = re.facing * (re.state === 'heavy' ? 230 : 120); shake = Math.max(shake, re.state === 'heavy' ? 8 : 4); }
-          }
-        }
-      }
+      const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re));
       if (a && re.stateTime >= a.dur && re.onGround) { re.state = 'idle'; re.stateTime = 0; re.hitApplied = false; }
-    } else if (re.onGround && player.state !== 'death' && ddy < 160 && adx < 680) {
+    } else if (re.onGround && quarry.state !== 'death' && ddy < 160 && adx < 680) {
       re.facing = ddx >= 0 ? 1 : -1;
       re.aiTimer -= sdt;
       if (re.vineTimer > 0) {
@@ -905,6 +955,22 @@ function updateRoomEnemies(sdt) {
   });
 }
 
+function bossBlow() {
+  const a = ANIMS[dungeonBoss.state]; let bite = null;
+  if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && player.state !== 'death' && player.invuln <= 0) {
+    dungeonBoss.hitApplied = true;
+    const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
+    if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
+    else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
+    else {
+      player.hp = Math.max(0, player.hp - dmg);
+      AUDIO.playHit('heavy');
+      bladeBite(dungeonBoss, player, bite, true);
+      if (player.hp <= 0) killPlayer();
+      else { startAction(player, 'hurt_heavy'); player.vx = dungeonBoss.facing * (dungeonBoss.state === 'heavy' ? 290 : 165); shake = Math.max(shake, 11); }
+    }
+  }
+}
 // Bosses: knockback physics and weighty poise
 function updateBoss(sdt) {
   if (regionBosses.length > 1) pickBoss();
@@ -912,8 +978,11 @@ function updateBoss(sdt) {
   const wyrm = theWyrm(); if (wyrm) { updateWyrm(wyrm, sdt); const on = wyrm.awake && wyrm.hp > 0 && !scene; bossWrap.classList.toggle('show', on); bossWrap.classList.add('high'); if (on) { document.getElementById('bossNameLabel').textContent = wyrm.name; document.getElementById('bossBarFill').style.width = `${clamp(wyrm.hp / wyrm.maxHp * 100, 0, 100)}%`; } return; }
   bossWrap.classList.remove('high');
   const inSanctum = Boolean(dungeonBoss) && inArena(dungeonBoss);
-  if (dungeonBoss && inSanctum) {
-    dungeonBoss.stateTime += sdt;
+  if (dungeonBoss && inSanctum && visiting()) { // the host moves him
+    puppetEnemy(dungeonBoss, sdt); if (dungeonBoss.telegraphTimer > 0) dungeonBoss.telegraphTimer -= sdt; const on = dungeonBoss.hp > 0; bossWrap.classList.toggle('show', on);
+    if (on) { document.getElementById('bossNameLabel').textContent = dungeonBoss.name; document.getElementById('bossBarFill').style.width = `${clamp((dungeonBoss.hp / dungeonBoss.maxHp) * 100, 0, 100)}%`; }
+  } else if (dungeonBoss && inSanctum) {
+    aimAt(dungeonBoss); dungeonBoss.stateTime += sdt;
     const bFloor = typeof dungeonBoss.baseY === 'number' ? dungeonBoss.baseY : groundY;
     if (dungeonBoss.hp <= 0) {
       if (dungeonBoss.state !== 'death') startAction(dungeonBoss, 'death');
@@ -924,7 +993,7 @@ function updateBoss(sdt) {
       bossWrap.classList.add('show');
       document.getElementById('bossNameLabel').textContent = dungeonBoss.name;
       document.getElementById('bossBarFill').style.width = `${clamp((dungeonBoss.hp / dungeonBoss.maxHp) * 100, 0, 100)}%`;
-      const bdx = player.x - dungeonBoss.x, badx = Math.abs(bdx);
+      const bdx = quarry.x - dungeonBoss.x, badx = Math.abs(bdx);
       if (dungeonBoss.telegraphTimer > 0) {
         dungeonBoss.vx *= Math.pow(0.002, sdt);
         dungeonBoss.telegraphTimer -= sdt;
@@ -932,22 +1001,9 @@ function updateBoss(sdt) {
         if (dungeonBoss.telegraphTimer <= 0) { startAction(dungeonBoss, 'heavy'); AUDIO.playAttack('heavy'); shake = Math.max(shake, 14); }
       } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy', 'parried'].includes(dungeonBoss.state)) {
         dungeonBoss.vx *= Math.pow(dungeonBoss.onGround ? 0.002 : 0.35, sdt);
-        const a = ANIMS[dungeonBoss.state]; let bite = null;
-        if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && player.state !== 'death' && player.invuln <= 0) {
-          dungeonBoss.hitApplied = true;
-          const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
-          if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
-          else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
-          else {
-            player.hp = Math.max(0, player.hp - dmg);
-            AUDIO.playHit('heavy');
-            bladeBite(dungeonBoss, player, bite, true);
-            if (player.hp <= 0) killPlayer();
-            else { startAction(player, 'hurt_heavy'); player.vx = dungeonBoss.facing * (dungeonBoss.state === 'heavy' ? 290 : 165); shake = Math.max(shake, 11); }
-          }
-        }
+        const a = ANIMS[dungeonBoss.state]; swingAtHeroes(dungeonBoss, bossBlow);
         if (a && dungeonBoss.stateTime >= a.dur && dungeonBoss.onGround) { dungeonBoss.state = 'idle'; dungeonBoss.stateTime = 0; dungeonBoss.hitApplied = false; }
-      } else if (dungeonBoss.onGround && player.state !== 'death') {
+      } else if (dungeonBoss.onGround && quarry.state !== 'death') {
         dungeonBoss.facing = bdx >= 0 ? 1 : -1;
         dungeonBoss.aiTimer -= sdt;
         if (badx > 180) {
@@ -1246,7 +1302,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 
   // PASS I: Glowing Loot Pickups
   (world.loot || []).forEach(it => {
-    if (collectedLootIds.has(it.id)) return;
+    if (lootGoneForAll(it.id)) return;
     if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
     const pulse = 16 + Math.sin(now * 0.008) * 4;
     const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);
@@ -1287,17 +1343,17 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   ctx.restore();
 }
 
-// Where the player's shadow falls
-function storyFloorBelowPlayer() {
+// Where a fighter's shadow falls
+function storyFloorBelowPlayer(c = player) {
   let bestY = null;
-  const sY = getSlopeYAt(activeRegion, player.x);
-  if (sY !== null && sY >= player.y - 10) bestY = sY;
+  const sY = getSlopeYAt(activeRegion, c.x, inPassage(c));
+  if (sY !== null && sY >= c.y - 10) bestY = sY;
   (activeRegion.platforms || []).forEach(pl => {
-    if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && pl.y >= player.y - 10) {
+    if (c.x >= pl.x - 16 && c.x <= pl.x + pl.w + 16 && pl.y >= c.y - 10) {
       if (bestY === null || pl.y < bestY) bestY = pl.y;
     }
   });
-  return bestY !== null ? bestY : (player.y + 420);
+  return bestY !== null ? bestY : (c.y + 420);
 }
 
 // Foreground rocks, steam and vignette

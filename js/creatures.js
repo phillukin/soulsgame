@@ -39,6 +39,7 @@ const CREATURES = {
   },
   spider: {
     name: 'Spider Abomination', scale: 0.32, hp: 210, barY: 224, girth: 46, cutTo: 0.66,
+    slip: { style: 'dart', tell: 0.20, go: 0.36, settle: 0.22, reach: 235, past: 62, far: 480, rest: 6, whim: 0.35, react: 5 }, // see SLIPPING PAST YOU below
     sheets: { idle: 'creatures/spider/idle.webp', walk: 'creatures/spider/walk.webp', spit: 'creatures/spider/spit.webp', stab: 'creatures/spider/stab.webp', slam: 'creatures/spider/slam.webp', hurt: 'creatures/spider/hurt.webp', death: 'creatures/spider/death.webp', glob: 'creatures/spider/acid.webp' },
     frames: {
       idle: [[147, 93, 1074, 614, 674, 679, 1], [1351, 76, 1080, 629, 1882, 676, 1.011], [146, 762, 1081, 649, 678, 1381, 1.012], [1353, 810, 1085, 599, 1886, 1379, 1.003]],
@@ -118,6 +119,9 @@ function creatureFrame(e) {
   if (e.state === 'hurt_light' || e.state === 'hurt_heavy') { const n = CREATURES[e.kind].frames.hurt.length, u = t / hurtTime(e); if (e.parried) return 'hurt_' + (t < 0.12 ? 0 : t > hurtTime(e) - 0.2 ? n - 1 : 1); return 'hurt_' + (n > 2 ? Math.min(n - 1, Math.floor(u * n)) : u < 0.6 ? 0 : 1); }
   if (m) { let left = t; for (const [f, d] of m.play) { if (left < d) return f; left -= d; } return m.play[m.play.length - 1][0]; }
   if (e.state === 'walk' || e.state === 'run') return 'walk_' + Math.floor((e.gait || 0) * 8) % 8; // turned by the ground it covers, so the feet do not slide
+  if (e.state === 'slip') { // legs racing on the way through, its resting pose before and after
+    const s = slipPhase(e), legs = CREATURES[e.kind].frames.walk; return s.moving && legs ? 'walk_' + Math.floor(t * 30) % legs.length : 'idle_0';
+  }
   if (e.state === 'fly') return loop('fly', [0, 1, 2, 3], 11);
   return CREATURES[e.kind].flies ? loop('idle', [0, 1, 2, 3], 7) : loop('idle', [3, 0, 1, 2, 2, 1, 0, 3], 5);
 }
@@ -133,6 +137,7 @@ function drawCreature(e) {
     const g = groundUnder(e.x, e.y - 20), r = 80 * e.size, a = groundUnder(e.x - r, e.y - 60), b = groundUnder(e.x + r, e.y - 60);
     if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
   }
+  if (e.state === 'slip') { const q = slipPhase(e).low; ctx.scale(1 + 0.07 * q, 1 - 0.3 * q); } // flat to the ground: the warning, and how it gets under your blade
   const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
@@ -161,7 +166,7 @@ function touchesPlayer(x0, y0, x1, y1) {
 }
 // `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
 function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
-  if (player.state === 'death' || player.invuln > 0) return false;
+  if (player.state === 'death' || player.invuln > 0 || invading()) return false; // nothing in the caves touches an invader
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
   if (!player.onGround) push *= 0.35; // nothing slows him down in the air
   if (isParrying(player) && facingIt) {
@@ -185,9 +190,10 @@ function clearCreatureShots() { acidShots.length = acidSplashes.length = 0; }
 // A giant spits three at once: one at you, one short, one long
 function spitAcid(e, s) { (e.size > 1.4 ? [0, -210, 210] : [0]).forEach(off => throwAcid(e, s, off)); }
 function throwAcid(e, s, off) {
-  const x = e.x + e.facing * s.x * e.size, y = e.y + s.y * e.size, tx = player.x + off + clamp(player.vx, -160, 160) * 0.25, ty = player.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
+  const x = e.x + e.facing * s.x * e.size, y = e.y + s.y * e.size, tx = quarry.x + off + clamp(quarry.vx, -160, 160) * 0.25, ty = quarry.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
   const vx = clamp((tx - x) / fly, -700, 700); if (vx * e.facing < 60 && !CREATURES[e.kind].flies) return;
-  acidShots.push({ x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power) });
+  const shot = { x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power) };
+  acidShots.push(shot); tellAll({ k: 'acid', a: shot });
   AUDIO.playAttack('vine_stab');
 }
 function acidLands(x, y, onFloor) {
@@ -198,7 +204,8 @@ function updateAcid(dt) {
   for (let i = acidShots.length - 1; i >= 0; i--) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
-    if (touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
+    if (spent) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
     else if (a.life <= 0 || a.y > activeRegion.height + 80) acidShots.splice(i, 1);
   }
@@ -217,22 +224,30 @@ function drawAcid() {
   });
 }
 
+// In the brains below `quarry` is whoever this one is after: you, or in co-op the nearer of you two (aimAt() in js/net-world.js).
+// Hits are different: every game decides only what hits its own player, so those always ask about `player`.
 // ---- Brains --------------------------------------------------------------------------------------------------------
 // In a crowd only two creatures commit to an attack at once; the rest circle and wait their turn
 const creaturesBusy = () => roomEnemies.reduce((n, e) => n + (e.kind && e.hp > 0 && creatureMove(e) ? 1 : 0), 0);
-const beginMove = (e, state) => { startAction(e, state); e.spat = false; e.facing = player.x >= e.x ? 1 : -1; };
+const beginMove = (e, state) => { startAction(e, state); e.spat = false; e.facing = quarry.x >= e.x ? 1 : -1; };
 // Shared by every attack: the blow, the shot, and going back to idle at the end. Returns seconds since it began.
-function runMove(e, m) {
+function moveHits(e, m) {
   const t = e.stateTime;
   if (m.hit && !e.hitApplied && t >= m.hit.t0 && t <= m.hit.t1) {
     const [x0, y0, x1, y1] = m.hit.box.map(v => v * e.size), a = e.x + e.facing * x0, b = e.x + e.facing * x1;
     if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, Math.round(m.hit.dmg * e.power), Boolean(m.hit.heavy), false, (m.hit.push || 0) * (e.size > 1 ? 1.2 : 1))) e.hitApplied = true;
   }
+}
+function runMove(e, m) {
+  const t = e.stateTime; swingAtHeroes(e, () => { if (creatureMove(e) === m) moveHits(e, m); });
   if (creatureMove(e) !== m) return t; // parried
   if (m.spit && !e.spat && t >= m.spit.at) { e.spat = true; spitAcid(e, m.spit); }
   if (t >= m.play.reduce((s, f) => s + f[1], 0)) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = m.rest * (0.8 + Math.random() * 0.5); }
   return t;
 }
+// The spider's slam reaching the floor: the hit itself is in its move, this is what you see and hear
+function spiderBoom(e, floor) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 95 * e.size, floor, e.facing, 1.6 * Math.min(e.size, 1.35)); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); acidLands(e.x + e.facing * 95 * e.size, floor, false); }
+const batBoom = (e, floor) => { AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 40, floor, e.facing, 1.25); };
 const SPIDER_STRIDE = 57; // ground covered by one turn of the walk frames (tools/spider-gait.py)
 const CREATURE_AI = {
   bat(e, dt) {
@@ -243,7 +258,7 @@ const CREATURE_AI = {
       if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; spawnDust(e.x, floor, 1, 6, 1.2); spawnDust(e.x, floor, -1, 6, 1.2); shake = Math.max(shake, 4); }
       return;
     }
-    const slow = e.chillTimer > 0 ? 0.5 : 1, rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = player.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
+    const slow = e.chillTimer > 0 ? 0.5 : 1, rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = quarry.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
     const top = Math.max((floor ?? e.homeY) - 340, e.deep ? passageRoof(e.x) + 165 : -1e9), low = floor !== null ? floor - 22 : e.homeY + 60;
     const steer = (tx, ty, sp) => { const k = 1 - Math.exp(-4.5 * dt), vx = clamp((tx - e.x) * 2.6, -sp, sp), vy = clamp((ty - e.y) * 3.2, -sp, sp); e.vx = lerp(e.vx, rooted ? 0 : vx * slow, k); e.vy = lerp(e.vy, rooted ? 0 : vy * slow, k); };
     let tilt = 0;
@@ -254,27 +269,27 @@ const CREATURE_AI = {
       if (e.state === 'dive') {
         if (t < 0.42) { steer(e.x - e.facing * 50, e.y - 36, 130); e.swoop = null; } // draws back: the warning
         else {
-          if (!e.swoop) { const x1 = clamp(player.x + e.facing * Math.max(150, Math.abs(player.x - e.x)), e.minX, e.maxX); e.swoop = { x: e.x, y: e.y, x1, dip: Math.max(0, Math.min(player.y + 4, low) - e.y) }; AUDIO.playAttack('sprint_attack'); }
+          if (!e.swoop) { const x1 = clamp(quarry.x + e.facing * Math.max(150, Math.abs(quarry.x - e.x)), e.minX, e.maxX); e.swoop = { x: e.x, y: e.y, x1, dip: Math.max(0, Math.min(quarry.y + 4, low) - e.y) }; AUDIO.playAttack('sprint_attack'); }
           const w = e.swoop, u = clamp((t - 0.42) / 0.64, 0, 1), nx = lerp(w.x, w.x1, u), ny = w.y + Math.sin(Math.PI * u) * w.dip;
           tilt = clamp((ny - e.y) / Math.max(1, Math.abs(nx - e.x)), -0.7, 0.9) * 0.6; e.vx = (nx - e.x) / Math.max(dt, 0.001); e.vy = (ny - e.y) / Math.max(dt, 0.001);
           if (u >= 1) { e.vx = e.facing * 60; e.vy = -40; }
         }
       } else if (e.state === 'slam') {
-        if (t < 0.5) steer(player.x, (floor ?? e.homeY) - 290, 330);
+        if (t < 0.5) steer(quarry.x, (floor ?? e.homeY) - 290, 330);
         else { e.vx *= Math.pow(0.02, dt); e.vy = 1150; if (floor === null) { e.state = 'idle'; e.vy = 0; } }
       } else if (e.state === 'slammed') { e.vx = 0; e.vy = t < 0.8 ? 0 : -320; }
-      else steer(e.state === 'claw' && t < 0.44 ? player.x - e.facing * 70 : e.x, e.state === 'claw' ? Math.min(player.y - 8, low) : e.y, 260);
+      else steer(e.state === 'claw' && t < 0.44 ? quarry.x - e.facing * 70 : e.x, e.state === 'claw' ? Math.min(quarry.y - 8, low) : e.y, 260);
     } else {
-      const near = player.state !== 'death' && player.x > e.minX - 260 && player.x < e.maxX + 260 && Math.abs(player.y - e.y) < 420;
+      const near = quarry.state !== 'death' && quarry.x > e.minX - 260 && quarry.x < e.maxX + 260 && Math.abs(quarry.y - e.y) < 420;
       if (near && adx < 560) e.awake = true; else if (!near || adx > 900) e.awake = false;
       if (!e.awake) { // drifts around its perch
         const tx = e.homeX + Math.sin(e.clock * 0.55) * Math.min(90, (e.maxX - e.minX) * 0.3); steer(tx, e.homeY - e.alt + bob, 80); e.state = 'idle'; if (Math.abs(e.vx) > 14) e.facing = Math.sign(e.vx);
       } else {
         e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow;
-        const side = e.x < player.x ? -1 : 1, spot = 165 + (e.homeX % 5) * 22; // each keeps its own distance, so a flock spreads out
-        steer(player.x + side * spot, Math.min(player.y, low) - 78 - (e.homeX % 3) * 26 + bob, 250); e.state = Math.hypot(e.vx, e.vy) > 70 ? 'fly' : 'idle';
+        const side = e.x < quarry.x ? -1 : 1, spot = 165 + (e.homeX % 5) * 22; // each keeps its own distance, so a flock spreads out
+        steer(quarry.x + side * spot, Math.min(quarry.y, low) - 78 - (e.homeX % 3) * 26 + bob, 250); e.state = Math.hypot(e.vx, e.vy) > 70 ? 'fly' : 'idle';
         if (!rooted && e.aiTimer <= 0 && adx < 430 && creaturesBusy() < 2) {
-          const r = Math.random(), overGround = floor !== null && Math.abs(floor - player.y) < 60;
+          const r = Math.random(), overGround = floor !== null && Math.abs(floor - quarry.y) < 60;
           beginMove(e, adx < 200 && r < 0.42 ? 'claw' : r < 0.58 && overGround ? 'slam' : r < 0.78 && adx > 130 ? 'spit' : 'dive');
           if (e.state === 'claw') AUDIO.playAttack('light1');
         }
@@ -283,7 +298,7 @@ const CREATURE_AI = {
     const v = Math.hypot(e.vx, e.vy); if (v > 1500) { e.vx *= 1500 / v; e.vy *= 1500 / v; } // a long frame never flings it
     e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = Math.max(top, e.y + e.vy * dt);
     if (e.state === 'slam' && floor !== null && e.stateTime > 0.5 && e.y >= floor) {
-      e.y = floor; const spent = e.hitApplied; startAction(e, 'slammed'); e.hitApplied = spent; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 40, floor, e.facing, 1.25);
+      e.y = floor; const spent = e.hitApplied; startAction(e, 'slammed'); e.hitApplied = spent; batBoom(e, floor);
     } else if (e.state === 'slammed' && floor !== null && e.stateTime < 0.8) e.y = floor;
     else if (e.state !== 'slam' && e.y > low) e.y = low;
     e.tilt = lerp(e.tilt || 0, e.state === 'dive' ? tilt : clamp(e.vx * e.facing / 900, -0.16, 0.2), 1 - Math.exp(-12 * dt)); e.onGround = true;
@@ -293,20 +308,20 @@ const CREATURE_AI = {
     const floor = mobFloor(e); e.floorY = floor;
     const fall = () => { if (!e.onGround || e.vy < 0) { e.onGround = false; e.vy += 1380 * dt; e.y += e.vy * dt; if (e.y >= floor) { e.y = floor; e.vy = 0; e.onGround = true; } } else e.y = floor; };
     const drag = () => { e.vx *= Math.pow(e.onGround ? 0.002 : 0.35, dt); };
-    const dx = player.x - e.x, adx = Math.abs(dx), slow = e.chillTimer > 0 ? 0.5 : 1, m = e.hp > 0 && creatureMove(e);
+    const dx = quarry.x - e.x, adx = Math.abs(dx), slow = e.chillTimer > 0 ? 0.5 : 1, m = e.hp > 0 && creatureMove(e);
     if (e.hp <= 0) drag();
     else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.min(e.aiTimer, 0.3); } }
     else if (m) {
       const before = e.boomed, t = runMove(e, m); drag();
       if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150 * e.size) e.vx = e.facing * 260; // steps into it
-      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 95 * e.size, floor, e.facing, 1.6 * Math.min(e.size, 1.35)); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); acidLands(e.x + e.facing * 95 * e.size, floor, false); }
+      if (e.state === 'slam' && t >= 0.74 && !before) spiderBoom(e, floor);
     } else {
-      const near = player.state !== 'death' && player.x > e.minX - 420 && player.x < e.maxX + 420 && Math.abs(player.y - e.y) < 230;
+      const near = quarry.state !== 'death' && quarry.x > e.minX - 420 && quarry.x < e.maxX + 420 && Math.abs(quarry.y - e.y) < 230;
       if (near && adx < (e.title ? 760 : 640)) e.awake = true; else if (!near) e.awake = false;
       if (!e.awake || !e.onGround) { drag(); e.state = 'idle'; }
       else {
         e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow;
-        const z = e.size, run = adx > 380 * z, sp = (run ? 215 : 105) * slow * (z > 1 ? 1.12 : 1), atEdge = (e.facing < 0 && e.x <= e.minX + 4) || (e.facing > 0 && e.x >= e.maxX - 4), level = Math.abs(player.y - e.y) < 130;
+        const z = e.size, run = adx > 380 * z, sp = (run ? 215 : 105) * slow * (z > 1 ? 1.12 : 1), atEdge = (e.facing < 0 && e.x <= e.minX + 4) || (e.facing > 0 && e.x >= e.maxX - 4), level = Math.abs(quarry.y - e.y) < 130;
         const go = (state) => { e.boomed = false; beginMove(e, state); };
         if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx < 235 * z && level) { go(adx < 170 * z && Math.random() < 0.42 ? 'slam' : 'stab'); AUDIO.playAttack(e.state === 'slam' ? 'heavy' : 'light2'); }
         else if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx > 270 * z && adx < 620 * z && (atEdge || !level || Math.random() < 0.02 * dt * 60)) go('spit');
@@ -317,16 +332,69 @@ const CREATURE_AI = {
     const x0 = e.x; e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.gait = ((e.gait || 0) + Math.abs(e.x - x0) / (SPIDER_STRIDE * e.size)) % 1; fall();
   }
 };
+// ---- SLIPPING PAST YOU: how anything that lives in the caves gets to your other side (user's rule: every mob can) --------
+// Skeletons roll, the spider darts through flat to the ground. A new ground creature leaps over without a line of code; give it its own
+// `slip` in CREATURES to change that. Fliers cross with an attack of their own (the bat's dive).
+//   style: 'roll' (rig figures) | 'dart' | 'leap'      tell, go, settle: seconds of warning, crossing, and standing open afterwards
+//   reach: how near you must be    past: room left behind you    far: longest crossing    high: top of a leap
+//   rest: seconds between two      whim: chance per second       react: the same just as you swing at it
+// It never hurts you. Blows miss while it crosses, but not during the warning or afterwards. Lengths grow with `size`.
+const RIG_SLIP = { style: 'roll', tell: 0, go: 0.44, settle: 0.06, reach: 165, past: 46, far: 380, rest: 5.5, whim: 0.35, react: 5 };
+const LEAP_SLIP = { style: 'leap', tell: 0.24, go: 0.52, settle: 0.24, reach: 230, past: 60, far: 480, high: 190, rest: 6, whim: 0.35, react: 4 };
+const slipOf = e => e.kind ? CREATURES[e.kind].slip || LEAP_SLIP : RIG_SLIP;
+const slipState = e => e.kind ? 'slip' : 'roll';
+const inSlip = e => e.hp > 0 && !e.pid && e.state === slipState(e);
+function slipPhase(e) { // from the time alone, so a guest's copy looks the same
+  const p = slipOf(e), go = p.go * Math.sqrt(e.size || 1), t = e.stateTime, u = clamp((t - p.tell) / go, 0, 1), end = p.tell + go;
+  return { p, u, moving: t >= p.tell && t < end, done: t >= end + p.settle, low: p.style === 'dart' ? clamp(t / Math.max(0.01, p.tell * 0.7), 0, 1) * clamp((end + p.settle * 0.6 - t) / (p.settle * 0.6), 0, 1) : 0 };
+}
+const slipsAway = e => inSlip(e) && slipPhase(e).moving; // no body to bump into and nothing to hit
+// Where it would come out, or null: never off its own ground, over a gap or up a wall
+function slipEnd(e, p, dir) {
+  const x = quarry.x + dir * (bodyHalf(e) + BODY.player + p.past * (e.size || 1)); if (x < e.minX || x > e.maxX) return null;
+  return [x, (x + e.x) / 2].every(q => { const g = groundUnder(q, e.y - 80); return g && Math.abs(g.y - e.y) < 80; }) ? x : null;
+}
+function trySlip(e, dt) {
+  if (e.kind && CREATURES[e.kind].flies) return false;
+  if (e.slipWait === undefined) e.slipWait = 1 + Math.random() * 2;
+  const p = slipOf(e), dx = quarry.x - e.x, near = Math.abs(dx) < p.reach * (e.size || 1) && Math.abs(quarry.y - e.y) < 80; if (near) e.slipWait -= dt;
+  if (!near || e.slipWait > 0 || e.hp <= 0 || !['idle', 'walk', 'run'].includes(e.state) || !e.onGround || e.vineTimer > 0 || e.chillTimer > 0 || (e.kind && !e.awake)) return false;
+  if (quarry.hp <= 0 || !quarry.onGround || ['death', 'roll'].includes(quarry.state) || roomEnemies.some(inSlip)) return false; // one at a time
+  const dir = dx >= 0 ? 1 : -1, swung = SWING_STATES.has(quarry.state) && quarry.stateTime < 0.25 && quarry.facing === -dir;
+  if (Math.random() >= 1 - Math.exp(-(swung ? p.react : p.whim) * dt)) return false;
+  const x1 = slipEnd(e, p, dir); if (x1 === null) return false;
+  startAction(e, slipState(e)); e.facing = dir; e.slip = { x0: e.x, x1, dir, off: false }; AUDIO.playAttack('roll'); return true;
+}
+function slipStep(e, dt) {
+  if (!inSlip(e)) return false;
+  const s = slipPhase(e), w = e.slip, p = s.p, floor = mobFloor(e); if (e.kind) e.floorY = floor;
+  if (!w || s.done) {
+    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
+    return true;
+  }
+  if (s.moving) {
+    if (!w.off) { w.off = true; w.x0 = e.x; spawnDust(e.x, floor, -w.dir, 6, 1.2); }
+    if (s.u < 0.5) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
+    const x = clamp(lerp(w.x0, w.x1, smoothstep(s.u)), e.minX, e.maxX); e.vx = (x - e.x) / Math.max(dt, 0.001); e.x = x;
+    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
+  } else {
+    e.vx = 0; e.vy = 0; e.y = floor; e.onGround = true;
+    if (w.off && !w.down) { w.down = true; spawnDust(e.x, floor, w.dir, 5, 1.1); if (e.kind) e.facing = quarry.x >= e.x ? 1 : -1; }
+  }
+  return true;
+}
 // Once-only creatures (a `title` in the region file): health bar, and a drop that is kept for good
 const titledFight = () => roomEnemies.find(e => e.title && e.hp > 0 && e.awake && e.deep === inPassage() && player.state !== 'death') || null;
 function claimFelled(e) {
-  if (!e.title || e.hp > 0 || defeatedBosses.has(e.id)) return;
-  defeatedBosses.add(e.id); showWorldToast(e.def.felled || `${e.title} FELLED`, 2300);
-  const d = e.def.drop; if (!d) { saveCurrentProgress(); return; }
-  giveLoot(d); setTimeout(() => { if (gameMode === 'story') { AUDIO.playAttack('parry_success'); showWorldToast(`Acquired: ${d.label}`, 3600); } }, 2500);
+  if (!e.title || e.hp > 0 || defeatedBosses.has(e.id) || invading()) return;
+  bossFell(e.id); showWorldToast(e.def.felled || `${e.title} FELLED`, 2300);
+  const d = e.def.drop, claim = () => { if (!d || lootGone(d.id)) return false; giveLoot(d); return true; }; let got = claim(); if (couch.on) got = asMate(claim) || got; // one each
+  if (!got) { saveCurrentProgress(); return; }
+  setTimeout(() => { if (gameMode === 'story') { AUDIO.playAttack('parry_success'); showWorldToast(`Acquired: ${d.label}`, 3600); } }, 2500);
 }
 function updateCreature(e, dt) {
-  e.clock += dt; if (Math.abs(e.x - player.x) > 2200) return; // too far off to matter
+  e.clock += dt; if (Math.abs(e.x - quarry.x) > 2200) return; // too far off to matter
   if (e.hp <= 0 && e.state !== 'death') startAction(e, 'death');
+  if (slipStep(e, dt) || trySlip(e, dt)) return;
   CREATURE_AI[e.kind](e, dt);
 }

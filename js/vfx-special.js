@@ -2,9 +2,10 @@
 
 // VFX-SPECIAL: unique (Q) attacks, projectiles, allies, and effects shared with the opponent.
 
-const projectiles = [];
-const allies = [];
-const quakeWaves = [];
+// These belong to `player`: in local co-op each of the two has a set of his own (js/couch.js)
+let projectiles = [];
+let allies = [];
+let quakeWaves = [];
 const activeVfx = [];
 let activeBoomerang = null;
 let activeLaser = null;
@@ -14,9 +15,9 @@ let activeLaser = null;
 // decided by the caster and arrives separately, so nothing can hit twice.
 const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
 const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; };
-const liveLasers = () => [activeLaser, ghosts.laser].filter(Boolean);
-const liveBoomerangs = () => [activeBoomerang, ghosts.boomerang].filter(Boolean);
-function tellFx(t, d) { if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
+const liveLasers = () => [activeLaser, otherCasts().laser, ghosts.laser].filter(Boolean);
+const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
+function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
 const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
 const castShot = o => { projectiles.push(o); tellFx('shot', o); };
@@ -26,27 +27,27 @@ const castLaser = o => { activeLaser = o; tellFx('laser', o); };
 const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
 const castSkillSound = sw => { AUDIO.playUnique(sw); tellFx('snd', sw); };
 
-function receiveFx(t, d) {
+function receiveFx(t, d, who = pvp.remote) {
   const N = (v, lo, hi, def = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : def, big = 20000, col = c => /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#ffffff';
   if (d === null || d === undefined) return;
   const lag = Math.min(0.12, (pvp.pingMs || 0) / 2000); // start where it already is on the caster's screen
   const base = o => ({ x: N(o.x, -big, big), y: N(o.y, -big, big), vx: N(o.vx, -3000, 3000), vy: N(o.vy, -3000, 3000) });
   if (t === 'vfx' && Array.isArray(d) && activeVfx.length < 40) {
     spawnVfx(N(d[0], 1, 15, 1), N(d[1], -big, big), N(d[2], -big, big), d[3] < 0 ? -1 : 1, N(d[4], 0.05, 3, 0.5), N(d[5], 10, 600, 150), N(d[6], 10, 600, 150), Boolean(d[7]), N(d[8], -400, 400), N(d[9], -400, 400), N(d[10], 0, 6), Number.isFinite(d[11]) ? N(d[11], 0, 6) : null);
-    activeVfx[activeVfx.length - 1].owner = pvp.remote;
+    activeVfx[activeVfx.length - 1].owner = who;
   } else if (t === 'bits' && Array.isArray(d)) spawnParticles(N(d[0], -big, big), N(d[1], -big, big), col(d[2]), N(d[3], 0, 60), N(d[4], 0, 600, 180));
   else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice'].includes(d.kind)) {
     const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color) };
     if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
   } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playAttack('quake_slam_land'); }
-  else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
+  else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
   else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
-  else if (t === 'boom') ghosts.boomerang = { ...base(d), rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
+  else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
   else if (t === 'snd') AUDIO.playUnique(N(d, 0, 15));
 }
 
 function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer = false, ox = 0, oy = 0, fStart = 0, fEnd = null) {
-  activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd });
+  activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd, owner: player });
 }
 
 function triggerUniqueAttack() {
@@ -188,15 +189,13 @@ function triggerUniqueAttack() {
   }
 }
 
-function updateSpecialEntities(dt, hasPvpConn) {
-  updateGhosts(dt);
+// What `player` has cast, and what is on him
+function updateCasts(dt, hasPvpConn) {
   if (player.vineTimer > 0) player.vineTimer -= dt;
   if (player.chillTimer > 0) player.chillTimer -= dt;
   if (player.buffs.redLightning > 0) player.buffs.redLightning = Math.max(0, player.buffs.redLightning - dt);
   if (player.buffs.fire > 0) player.buffs.fire = Math.max(0, player.buffs.fire - dt);
   if (player.buffs.invisible > 0) player.buffs.invisible = Math.max(0, player.buffs.invisible - dt);
-  if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
-  if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
 
   const target = getOpponentTarget(hasPvpConn);
 
@@ -312,6 +311,12 @@ function updateSpecialEntities(dt, hasPvpConn) {
     }
   }
 
+}
+// Once a frame, whoever cast it
+function updateSharedFx(dt) {
+  updateGhosts(dt);
+  if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
+  if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
   for (let i = activeVfx.length - 1; i >= 0; i--) {
     const v = activeVfx[i];
     v.t += dt;
@@ -392,7 +397,7 @@ function renderSpecialEntities() {
   }
 
   // Projectiles (Q5 Wave, Q11 Stalagmites, Q12 Vine, Q14 Lava, Q15 Ice)
-  [...projectiles, ...ghosts.shots].forEach(p => {
+  [...projectiles, ...otherCasts().projectiles, ...ghosts.shots].forEach(p => {
     if (p.delay && p.delay > 0) return;
     ctx.save();
     const d = Math.sign(p.vx || player.facing || 1);
@@ -451,7 +456,7 @@ function renderSpecialEntities() {
   });
 
   // Q8: Earthquake Waves
-  [...quakeWaves, ...ghosts.quakes].forEach(q => {
+  [...quakeWaves, ...otherCasts().quakes, ...ghosts.quakes].forEach(q => {
     const a = clamp(q.life / q.maxLife, 0, 1);
     ctx.save();
     ctx.globalAlpha = a;
@@ -462,7 +467,7 @@ function renderSpecialEntities() {
   });
 
   // Q13: Summoned Skeletons
-  [...allies, ...ghosts.allies].forEach(a => {
+  [...allies, ...otherCasts().allies, ...ghosts.allies].forEach(a => {
     const frames = vfxFrames[13];
     ctx.save();
     ctx.translate(a.x, a.y);

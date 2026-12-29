@@ -1084,7 +1084,7 @@ function drawHitBursts() {
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
 function lungeRoom(ch) {
   let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
-  if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } else if (enemy.enabled) look(enemy);
+  if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { rivalsHere().forEach(look); if (!invading()) { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } } else if (enemy.enabled) look(enemy);
   return clamp((gap - 98) / 34, 0, 1);
 }
 // Knock a body around from a blow travelling in world direction `dir`
@@ -1125,6 +1125,7 @@ function parryStun(att, by) {
   if (att.kind) { startAction(att, 'hurt_heavy'); att.parried = true; att.stagger = ANIMS.parried.dur; }
   else startAction(att, 'parried');
   att.vx = dir * 190; att.hitApplied = true;
+  if (by === player) tellStun(att);
 }
 // Steel on shield: the swing is stopped dead and both fighters feel it
 function bladeClash(att, tgt, heavy) {
@@ -1219,7 +1220,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
 
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
-  const swordThrown = (ch === player && activeBoomerang !== null) || (ch === pvp.remote && ghosts.boomerang !== null);
+  const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
   const drawSword = () => {
     if (swordThrown) return;
     const pw = rig.power || 0;

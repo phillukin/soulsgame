@@ -127,3 +127,46 @@
 .cutscene-skip.hidden { display: none; }
 body.cutscene-active .hud-top-left, body.cutscene-active .hud-bottom,
 body.cutscene-active .interact-prompt, body.cutscene-active.mobile-mode .mobile-controls { display: none; }
+
+/* Multiplayer: the menu at a shrine, and the small tag while searching or not alone */
+.party-modal { width: min(620px, 96vw); max-height: 94vh; overflow-y: auto; }
+.party-status { margin: 0; font-size: 14px; line-height: 1.45; color: #f0dfc4; }
+.party-row .save-slot-meta { flex: 1; min-width: 0; line-height: 1.4; }
+.party-actions { display: flex; gap: 8px; align-items: center; }
+.party-actions .btn { min-width: 128px; min-height: 36px; }
+.party-actions .btn:disabled, .party-code:disabled { opacity: 0.4; cursor: default; }
+.party-code.party-code { width: 128px; height: 36px; box-sizing: border-box; text-transform: uppercase; }
+.party-check { justify-content: flex-start; cursor: pointer; }
+.party-check input { color-scheme: dark; width: 22px; height: 22px; margin: 0; flex: none; accent-color: #d4884a; cursor: pointer; }
+.party-check input:focus-visible { outline: 2px solid #e5b567; outline-offset: 2px; }
+#btnPartyLeave.hidden { display: none; }
+.party-tag {
+  position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 30; cursor: pointer;
+  font: 12px/1.2 Georgia, 'Times New Roman', serif; letter-spacing: 2px; color: #f0dfc4; white-space: nowrap;
+  background: rgba(14, 14, 20, 0.85); border: 1px solid #6b5a46; border-radius: 4px; padding: 6px 12px;
+}
+.party-tag.foe { border-color: #a5322a; color: #ffb9ac; }
+.party-tag.hidden, body.cutscene-active .party-tag { display: none; }
+@media (max-width: 560px) { .party-row:not(.party-check) { flex-direction: column; align-items: stretch; } }
+@media (max-height: 460px) { .party-modal { padding: 10px 16px; gap: 7px; } .party-modal .save-slot { padding: 7px 12px; } .party-modal .save-slot-meta { font-size: 11px; } }
+
+/* Two players on one screen, and controllers */
+.hud2.hud2 { left: auto; right: max(20px, env(safe-area-inset-right)); top: max(62px, calc(env(safe-area-inset-top) + 48px)); align-items: flex-end; }
+.hud2.hidden, .btn.hidden { display: none; }
+.hud2 .hp-fill, .hud2 .stamina-fill { margin-left: auto; }
+.hud2 .hud-meta { color: #a9cdf0; }
+body.cutscene-active .hud2 { display: none; }
+body.mobile-mode .hud2.hud2 { top: max(50px, calc(env(safe-area-inset-top) + 44px)); }
+#btnPartyHost, #btnPartyJoin { min-width: 84px; }
+body.mobile-mode .hud2 .bar-wrap { width: 150px !important; }
+.hud-bottom.hud-pad, body.pad-mode .hud-bottom:not(.hud-pad) { display: none; }
+body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
+.pad-focus.pad-focus { outline: 2px solid #ffd166; outline-offset: 2px; box-shadow: 0 0 14px rgba(255, 209, 102, 0.45); }
+.device-pick { flex-wrap: wrap; justify-content: flex-end; }
+.device-pick .btn { min-width: 0; }
+.pad-help { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #cfc3b0; }
+.pad-help #padCount { flex-basis: 100%; font-size: 12px; color: #f0dfc4; }
+.char-create-modal .party-check { flex: none; }
+.couch-slots { display: flex; flex-direction: column; gap: 10px; }
+.char-create-modal .party-check.hidden { display: none; }
+@media (max-height: 460px) { .couch-slots { gap: 6px; } }

@@ -14,7 +14,8 @@ function drawCaveAtmosphere(now) {
     d.globalCompositeOperation = 'destination-out';
     const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
-    hole(player.x + player.facing * 26, player.y - 95, 285, 0.74);
+    heroBodies().forEach(c => hole(c.x + c.facing * 26, c.y - 95, 285, 0.74));
+    partyHere().forEach(a => hole(a.x, a.y - 95, a.role === 'foe' ? 170 : 250, 0.7));
     allLights().forEach((l, i) => { if (buried(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
     ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -125,7 +126,10 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   const stun = stunGlow(ch); // parried: blue through the body and a halo round it
   if (stun > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(58,140,255,${0.40 * stun})`; off.fillRect(0, 0, W2, H2); }
+  const foe = unseen === 1 ? foeGlow(ch) * (1 - dead) : 0; // an invader: red on his body and burning round his outline (user's rule)
+  if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
+  if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
   drawGuardGlow(ch); drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);

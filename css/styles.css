@@ -879,6 +879,7 @@ body.controls-off .mobile-controls *,
 .m-heal   { --s: 0.88; --x: 0.8;  --y: 3.25; }
 /* Only there while something is in reach to use, take or talk to */
 .m-interact { --x: 4.15; --y: 2.2; opacity: 0; pointer-events: none; transform: scale(0.7); }
+.m-party { --x: 4.15; --y: 3.35; opacity: 0; pointer-events: none; transform: scale(0.7); } /* at a shrine only */
 
 .m-light {
   color: #fff3dc;
@@ -903,7 +904,7 @@ body.controls-off .mobile-controls *,
   background: #ffd166;
   pointer-events: none;
 }
-.interact-prompt.show ~ .mobile-controls .m-interact {
+.interact-prompt.show ~ .mobile-controls .m-interact, .interact-prompt.show.shrine ~ .mobile-controls .m-party {
   opacity: 1;
   pointer-events: auto;
   transform: none;
@@ -917,7 +918,7 @@ body.controls-off .mobile-controls *,
   background: radial-gradient(circle at 50% 28%, rgba(240, 146, 60, 0.94), rgba(130, 48, 18, 0.94) 78%);
   box-shadow: 0 0 16px rgba(255, 132, 48, 0.6);
 }
-.m-btn.active, .interact-prompt.show ~ .mobile-controls .m-interact.active {
+.m-btn.active, .interact-prompt.show ~ .mobile-controls .m-interact.active, .interact-prompt.show.shrine ~ .mobile-controls .m-party.active {
   transform: scale(0.9);
   color: #fff;
   border-color: #ffd166;

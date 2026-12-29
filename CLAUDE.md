@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.60-KNOCKBACK-KEYS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.66-COUCH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -68,6 +68,31 @@
 - One light attack per jump (`player.airCut`).
 - A dive slam (`jump_heavy`) holds its pose until `finishLanding()` runs: anything new that puts the player on the ground must go through it, slopes included.
 
+## Multiplayer in the Story World
+- `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
+- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Every new `bonfires` entry needs its own unique `id`.
+- Invaders burn red (user's rule): `foeGlow()`, on their own screen too.
+- Co-op is Host or Join (user's rule): `hostCoop()` stays and brings the other into his world, `joinCoop()` only ever travels. Never let the game swap the two.
+- Invasions are on by default, and ticked again for every new character (user's rule).
+- `invasionsOn()` is the switch. The menu promises more experience per kill while it is on: hook the experience system up to it when that is built.
+- The host's game alone moves enemies and bosses. Enemy brains aim at `quarry` (set by `aimAt(e)`), never at `player`; code that decides whether a blow HITS uses `player`, because every game judges that for its own player.
+- `visiting()`: in somebody else's world. `invading()`: as an invader. `hosting()`: others are in yours. Alone all three are false, and the game must behave exactly as without this file.
+- A new enemy attack must also work through `puppetEnemy()` (guests): put its hit in `moveHits()`/a function of its own, and anything random or thrown must be sent with `tellAll()`. A new boss attack that uses chance, the same.
+- A felled boss goes through `bossFell(id)`, never straight into `defeatedBosses`. As a guest that set is the host's, and `saveVisit()` saves only what is the guest's own.
+- Menus do not pause the world while others are in it. Films start together (`tellAll({ k: 'gate' | 'wyrm' })`) and invaders are sent home before a boss.
+- Players on different builds cannot join each other: the menu tells them to reload.
+- Test with 2 to 4 browser windows and 150 ms of lag, and once alone.
+
+## Local Co-op & Controllers
+- `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
+- Anything new that hurts, holds or moves `player` must go through `eachHero()`; an enemy's melee swing through `swingAtHeroes(e, f)`; a wave, rock or boss blow through `hitHeroesOnce(o, f)`. Alone these just run `f`.
+- User's rules: whoever dies waits until the other is dead too, then both respawn. Any death refills the flasks and brings back every monster, alone as well.
+- Player 2 is a new character or one from any save except player 1's (user's rule), picked in `couchPickModal`. `couch.slot` is his slot. No guests, ever (user's rule): two players are always two save files. `p2` in old saves is a leftover; ignore it.
+- World, checkpoint and story belong to player 1. An altar rested at together is lit in both saves (user's rule; `couch.altars`), without moving player 2's own checkpoint. Gear, bag, loot and boss kills are each one's own and go into each one's save. Loot is personal, as online (user's rule): each picks up his own copy. Check `lootGone(id)` for `player`, `lootGoneForAll(id)` for drawing, never `collectedLootIds`. `ownedInventory` is lent like `player`: the save must use `bodyOf(i)` and `bagOf(i)`.
+- `js/input.js`: the first key or button pressed decides player 1's device (user's rule). A gamepad calls `pressKey(code)` like the keyboard does: put new actions there, and new menus in `PAD_MENUS`. Prompts use `cap('KeyG')`.
+- Test with fake pads (`navigator.getGamepads`) and two players: cave-in, passage, gate, film, dragon.
+
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
 - Esc opens the options and must not end fullscreen (user's rule): `escapeToOptions()`, `lockGameKeys()`. Browser shortcuts are blocked while playing, never in menus or text boxes; F11 and F12 always work.
@@ -90,6 +115,7 @@
 - The spider's walk and run are built from one still pose by `tools/spider-gait.py`; its feet follow the ground it covers. The Broodmother uses the same art, so check her too.
 - Use every row of the sheet (idle, move, each attack, hit, death). Keep row labels, divider lines and neighbouring poses out of the boxes. Sheets face right; the game flips them.
 - Give it attacks in `CREATURE_MOVES` (each with a readable wind-up; roll, block and parry must all work) and a brain in `CREATURE_AI`. A new creature that needs another one's art (shared acid) must list both in `creaturePacks()`.
+- EVERY mob needs a way to roll, dart or jump to the player's other side (user's rule): "Slipping past you" in `js/creatures.js`. Skeletons roll and the spider darts; a new ground creature leaps automatically, tune it with `slip` in `CREATURES`. A flier needs an attack that crosses over (the bat's dive); a boss needs its own.
 - Place it in a region's `enemies` with a `kind` and a new unique id. Retired ids, never reuse: `sk2`, `sk4`, `sk5`, `sk9`.
 - Mix enemies and pace them: quiet stretches, then the odd big group. Swap out skeletons where it gets crowded. Keep them away from bonfires, jumping platforms and boss arenas.
 - Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.

@@ -263,8 +263,10 @@ function renderInventoryModal() {
   });
 }
 
+// Opened by one of the players: in local co-op it shows and changes that one's gear
+function openBag(i) { if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
 function setInventoryOpen(open) {
-  inventoryOpen = open;
+  inventoryOpen = open; document.getElementById('invTitle').textContent = couch.on ? `PLAYER ${couch.cur + 1} EQUIPMENT` : 'EQUIPMENT INVENTORY';
   invModal.classList.toggle('hidden', !open);
   btnInventory.classList.toggle('active', open);
   if (open) {
@@ -273,7 +275,7 @@ function setInventoryOpen(open) {
   }
 }
 
-btnInventory.addEventListener('click', () => setInventoryOpen(!inventoryOpen));
+btnInventory.addEventListener('click', () => { if (inventoryOpen) setInventoryOpen(false); else openBag(couch.cur); });
 btnCloseInv.addEventListener('click', () => setInventoryOpen(false));
 invTabs.addEventListener('click', e => {
   const tab = e.target.closest('.inv-tab');
@@ -303,8 +305,28 @@ document.getElementById('btnStepBack').addEventListener('click', () => { if (!in
 
 function syncHeadButtonLabel() {
   const entry = HEAD_ROSTER.find(h => h.id === player.gear.head) || HEAD_ROSTER[0];
+  if (couchDraft) { document.getElementById('charCreateSelected').textContent = 'Selected: ' + (HEAD_ROSTER.find(h => h.id === couchDraft.head) || entry).label; return; }
   document.getElementById('btnHead').textContent = 'Head: ' + entry.label;
   document.getElementById('charCreateSelected').textContent = 'Selected: ' + entry.label;
+}
+// Invasions start switched on for every new character; for a mere change of head the box shows what is set (user's rule)
+const chkCreateInvasions = document.getElementById('chkCreateInvasions');
+// Local co-op: the same screen makes player 2's character. While `couchDraft` is set, nothing here touches player 1.
+let couchDraft = null; // { slot, head }
+const btnConfirmCreate = document.getElementById('btnConfirmCreate'), btnCancelCreate = document.getElementById('btnCancelCreate');
+function dressCreation() {
+  document.getElementById('charCreateTitle').textContent = couchDraft ? 'PLAYER 2: NEW CHARACTER' : 'CHARACTER CREATION'; btnConfirmCreate.textContent = couchDraft ? 'Join Game' : 'Enter Arena';
+  btnCancelCreate.classList.toggle('hidden', !couchDraft); chkCreateInvasions.closest('label').classList.toggle('hidden', Boolean(couchDraft)); syncHeadButtonLabel();
+}
+function openCouchCreation(slot) {
+  couchDraft = { slot, head: HEAD_ROSTER.find(h => h.id !== player.gear.head).id }; dressCreation(); renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden'); syncGameFlow();
+}
+function closeCouchCreation() { couchDraft = null; dressCreation(); document.getElementById('charCreateModal').classList.add('hidden'); syncGameFlow(); }
+btnCancelCreate.addEventListener('click', () => { if (couchDraft) { closeCouchCreation(); setCouchPickOpen(true); } });
+function openCharacterCreation() {
+  chkCreateInvasions.checked = pendingNewSaveSlot !== null || invasionsOn(); renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden');
 }
 function renderCharacterCreationGrid() {
   const grid = document.getElementById('charHeadGrid');
@@ -313,7 +335,7 @@ function renderCharacterCreationGrid() {
   HEAD_ROSTER.forEach(h => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'head-option' + (player.gear.head === h.id ? ' selected' : '');
+    btn.className = 'head-option' + ((couchDraft || player.gear).head === h.id ? ' selected' : '');
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const src = thumbOf('head_' + h.id);
@@ -327,7 +349,7 @@ function renderCharacterCreationGrid() {
     lbl.textContent = h.label;
     btn.appendChild(c); btn.appendChild(lbl);
     btn.addEventListener('click', () => {
-      player.gear.head = h.id;
+      (couchDraft || player.gear).head = h.id;
       syncHeadButtonLabel();
       renderCharacterCreationGrid();
     });
@@ -345,8 +367,7 @@ document.getElementById('btnMenuCreate').addEventListener('click', () => {
   AUDIO.unlock();
   if (!isFullscreenActive()) toggleFullscreen();
   mainMenuEl.classList.add('hidden');
-  renderCharacterCreationGrid();
-  document.getElementById('charCreateModal').classList.remove('hidden');
+  openCharacterCreation();
 });
 document.getElementById('btnMusic').addEventListener('click', e => {
   const on = AUDIO.setMusic(!AUDIO.isMusicOn());
@@ -358,9 +379,11 @@ document.getElementById('btnSfx').addEventListener('click', e => {
   e.target.textContent = 'SFX: ' + (on ? 'ON' : 'OFF');
   e.target.classList.toggle('active', on);
 });
-document.getElementById('btnConfirmCreate').addEventListener('click', () => {
-  document.getElementById('charCreateModal').classList.add('hidden');
+btnConfirmCreate.addEventListener('click', () => {
+  if (couchDraft) { const { slot, head } = couchDraft; closeCouchCreation(); couchStart(slot, head); return; }
+  document.getElementById('charCreateModal').classList.add('hidden'); setInvasions(chkCreateInvasions.checked);
   if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
+    leaveParty();
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);
     saves[pendingNewSaveSlot] = created;
@@ -373,15 +396,14 @@ document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     collectedLootIds.clear();
     restoreBosses(created); restoreFlags(created.flags);
     checkpointRoom = created.checkpointRoom;
-    checkpointX = created.checkpointX; checkpointY = created.checkpointY; introEscaped = false;
-    player.hp = player.maxHp; player.flasks = 5;
+    checkpointX = created.checkpointX; checkpointY = created.checkpointY; introEscaped = false; restoreAltars(created);
+    freshBody(player);
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
   });
 });
 document.getElementById('btnNewCharacter').addEventListener('click', () => {
   setInventoryOpen(false);
-  renderCharacterCreationGrid();
-  document.getElementById('charCreateModal').classList.remove('hidden');
+  openCharacterCreation();
 });
 
 document.getElementById('btnShield').addEventListener('click', e => { const o = [...SHIELD_ROSTER.map(s => s.id), 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; const sh = SHIELD_ROSTER.find(s => s.id === player.gear.shield); e.target.textContent = 'Shield: ' + (sh ? sh.name : 'None'); });
@@ -397,12 +419,15 @@ const btnCloseOptions = document.getElementById('btnCloseOptions');
 function setOptionsOpen(open) {
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) for (const k in keys) keys[k] = false;
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); }
 }
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
 function escapeToOptions(e) {
+  if (couchDraft) { e.preventDefault(); btnCancelCreate.click(); return true; }
+  if (couchPickOpen()) { e.preventDefault(); setCouchPickOpen(false); return true; }
+  if (partyMenuOpen()) { e.preventDefault(); setPartyMenuOpen(false); return true; }
   const open = !optionsModal.classList.contains('hidden');
   if (!open && (syncGameFlow() === 'menu' || scene)) return false;
   e.preventDefault();
@@ -415,6 +440,7 @@ document.getElementById('optionsTabs').addEventListener('click', e => {
   const target = tab.dataset.opt;
   document.querySelectorAll('.options-tab').forEach(t => t.classList.toggle('active', t === tab));
   document.getElementById('optPaneGeneral').classList.toggle('active', target === 'general');
+  document.getElementById('optPaneControls').classList.toggle('active', target === 'controls');
   document.getElementById('optPaneNetwork').classList.toggle('active', target === 'network');
   document.getElementById('optPaneInspector').classList.toggle('active', target === 'inspector');
 });
@@ -444,10 +470,10 @@ document.getElementById('btnMenuStartGame').addEventListener('click', () => {
   saveSelectModal.classList.remove('hidden');
 });
 document.getElementById('btnMenuSandbox').addEventListener('click', () => {
-  AUDIO.unlock();
+  AUDIO.unlock(); leaveParty();
   whenArtReady([...vfxPacks(), ...gearPacks(player.gear)], [], () => {
   cancelNarrative(); restoreFlags(null);
-  gameMode = 'sandbox';
+  gameMode = 'sandbox'; if (player.state === 'death') freshBody(player);
   ownedInventory = null;
   activeSaveSlot = null;
   document.getElementById('bossBarWrap').classList.remove('show');
@@ -455,7 +481,7 @@ document.getElementById('btnMenuSandbox').addEventListener('click', () => {
   });
 });
 document.getElementById('btnReturnMainMenu').addEventListener('click', () => {
-  cancelNarrative();
+  leaveParty(); cancelNarrative();
   setOptionsOpen(false);
   mainMenuEl.classList.remove('hidden');
 });
@@ -473,12 +499,12 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
   if (act === 'new') {
     pendingNewSaveSlot = i;
     saveSelectModal.classList.add('hidden');
-    renderCharacterCreationGrid();
-    document.getElementById('charCreateModal').classList.remove('hidden');
+    openCharacterCreation();
   } else if (act === 'load' && saves[i]) {
     const s = saves[i];
     const known = findRegion(s.checkpointRoom || s.roomId || START_REGION.roomId), region = known || START_REGION; // unknown: a save from a newer build
     whenArtReady([...regionPacks(region), ...gearPacks(s.gear)], region.art.layers, () => {
+    leaveParty();
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
@@ -488,8 +514,8 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     checkpointRoom = region.roomId;
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
-    checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y;
-    player.hp = player.maxHp; player.flasks = 5;
+    checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
+    freshBody(player);
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
     requestPacks(ownedPacks(ownedInventory)); // the rest of the bag, in the background
@@ -676,17 +702,17 @@ const touchReleases = []; // one per control: lets go of it, whatever finger is 
 function bindTouch(el, onDown, onUp, onMove) {
   if (!el) return;
   let finger = null;
-  const letGo = () => { if (finger === null) return; finger = null; onUp?.(); };
+  const letGo = () => { if (finger === null) return; finger = null; if (onUp) asKeys(onUp, true); };
   el.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
     AUDIO.unlock();
-    if (finger !== null || isModalBlockingInput()) return;
+    if (finger !== null || isModalBlockingInput() || keysOwner() < 0) return; noteDevice('keys');
     finger = e.pointerId;
     try { el.setPointerCapture(finger); } catch (_) {}
-    onDown(e);
+    asKeys(() => onDown(e));
   });
-  if (onMove) el.addEventListener('pointermove', e => { if (e.pointerId === finger) onMove(e); });
+  if (onMove) el.addEventListener('pointermove', e => { if (e.pointerId === finger) asKeys(() => onMove(e)); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => el.addEventListener(type, e => {
     if (e.pointerId !== finger) return;
     e.preventDefault();
@@ -771,8 +797,8 @@ document.querySelector('.mobile-right-pad').addEventListener('pointerdown', e =>
 
 let shownFlasks = null;
 function syncTouchHud() {
-  if (player.flasks === shownFlasks) return;
-  shownFlasks = player.flasks;
+  const left = bodyOf(Math.max(0, keysOwner())).flasks; if (left === shownFlasks) return;
+  shownFlasks = left;
   document.getElementById('mFlaskCount').textContent = shownFlasks;
   document.getElementById('mBtnHeal').classList.toggle('empty', shownFlasks <= 0);
 }
@@ -784,7 +810,8 @@ bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !
 bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
-bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerInteract(); });
+bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });
+bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') useHere(); });
 bindTapButton('mBtnJump',  () => {
   if (isModalBlockingInput() || player.state === 'death') return;
   if (player.onGround && isCrouchingInput() && gameMode === 'story') {

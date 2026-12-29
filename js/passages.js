@@ -17,7 +17,9 @@ function updatePassage(dt) {
   const here = inPassage();
   passageShow = clamp(passageShow + (here ? dt / 0.45 : -dt / 0.35), 0, 1);
   allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
-  if (!here) return;
+}
+function holdInPassage() {
+  const p = activeRegion.passage; if (!p || !inPassage()) return;
   player.x = Math.max(player.x, p.x0 + 70);
   const top = passageRoof(player.x) + 176; // rock overhead is solid
   if (player.y < top && !player.onGround) { player.y = top; player.vy = Math.max(player.vy, 60); }
