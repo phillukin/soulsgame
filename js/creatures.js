@@ -11,6 +11,9 @@
 //   2. Add it to CREATURES. A frame is [x, y, w, h, ax, ay] in sheet pixels: a tight box around the pose, then the point that stays
 //      still while it animates. That point is the middle of the body for a flier, and the ground under the body for everything else
 //      (list a flier's grounded frames in `grounded`). Leave the sheet's labels and divider lines outside the boxes.
+//      One big image per pose set is sharper than one sheet of everything: give `sheets: { idle: file, ... }` instead of `sheet`.
+//      A 7th number in a frame is how big the creature was drawn there compared with the others (1.04 = 4% too big); it is evened out.
+//      `cutTo: 0.66` makes the ready-cut pack smaller than the art when the art is far bigger than it ever appears on screen.
 //   3. Run `python3 tools/cut-sprites.py creatures`: it cuts the frames into creatures/parts/ and adds the pack to data/sprite-packs.json
 //   4. Give it a brain in CREATURE_AI, then place it in a region.
 //
@@ -35,19 +38,19 @@ const CREATURES = {
     boxes: [[-26, -84, 30, -100, 34]] // where swords bite: capsules [x1, y1, x2, y2, radius] around the feet, facing right
   },
   spider: {
-    name: 'Spider Abomination', sheet: 'creatures/spider.webp', scale: 1.18, hp: 210, barY: 212, girth: 34,
+    name: 'Spider Abomination', scale: 0.32, hp: 210, barY: 224, girth: 46, cutTo: 0.66,
+    sheets: { idle: 'creatures/spider/idle.webp', walk: 'creatures/spider/walk.webp', spit: 'creatures/spider/spit.webp', stab: 'creatures/spider/stab.webp', slam: 'creatures/spider/slam.webp', hurt: 'creatures/spider/hurt.webp', death: 'creatures/spider/death.webp', glob: 'creatures/spider/acid.webp' },
     frames: {
-      idle: [[357, 19, 299, 162, 505, 181], [745, 19, 299, 163, 892, 181], [1134, 19, 298, 163, 1281, 181]],
-      walk: [[357, 206, 300, 163, 505, 369], [741, 206, 294, 164, 892, 369], [1109, 206, 337, 163, 1283, 369], [1521, 204, 287, 165, 1670, 369]],
-      run: [[341, 396, 344, 160, 508, 556], [747, 396, 304, 161, 900, 556], [1106, 398, 365, 159, 1294, 556], [1510, 399, 355, 159, 1691, 556]],
-      spit: [[357, 577, 322, 171, 505, 748], [742, 586, 335, 162, 889, 748], [1127, 586, 362, 162, 1274, 748], [1531, 586, 297, 162, 1678, 748]],
-      stab: [[357, 773, 327, 161, 505, 935], [735, 773, 372, 162, 882, 935], [1139, 773, 283, 167, 1286, 935], [1532, 773, 289, 162, 1678, 935]],
-      slam: [[358, 954, 320, 173, 505, 1125], [738, 961, 333, 166, 896, 1125], [1111, 962, 364, 167, 1280, 1125], [1532, 963, 296, 163, 1679, 1125]],
-      hurt: [[358, 1146, 308, 163, 505, 1309], [736, 1156, 301, 154, 883, 1309]],
-      death: [[349, 1341, 329, 153, 507, 1493], [734, 1357, 336, 139, 902, 1493], [1116, 1355, 338, 147, 1275, 1493], [1510, 1379, 321, 116, 1672, 1493]],
-      glob: [[1395, 646, 94, 89, 1442, 690]] // the flying acid, cut from the spit pose
+      idle: [[147, 93, 1074, 614, 674, 703, 1], [1351, 76, 1080, 629, 1882, 700, 1.011], [146, 762, 1081, 649, 678, 1405, 1.012], [1353, 810, 1085, 599, 1886, 1403, 1.003]],
+      walk: [[173, 66, 1087, 645, 677, 703, 1.018], [1448, 71, 1088, 638, 1965, 703, 1.018], [2724, 76, 1088, 633, 3253, 703, 1.018], [4001, 71, 1087, 638, 4541, 703, 1.018], [125, 811, 1087, 645, 677, 1448, 1.018], [1398, 816, 1091, 640, 1965, 1448, 1.018], [2674, 821, 1111, 635, 3253, 1448, 1.018], [3993, 816, 1102, 640, 4541, 1448, 1.018]],
+      spit: [[117, 62, 1115, 653, 666, 710, 1.046], [1345, 62, 1116, 653, 1894, 710, 1.045], [117, 762, 1114, 653, 665, 1410, 1.044], [1345, 762, 1114, 653, 1891, 1410, 1.043]],
+      stab: [[167, 102, 1063, 608, 675, 704, 0.97], [1324, 102, 1211, 607, 1835, 704, 0.971], [166, 777, 1008, 619, 686, 1391, 0.99], [1341, 777, 1054, 619, 1860, 1391, 0.987]],
+      slam: [[157, 59, 1127, 664, 697, 717, 0.975], [1350, 119, 1087, 607, 1870, 720, 0.992], [101, 863, 1145, 576, 668, 1434, 1.016], [1377, 763, 1097, 643, 1914, 1401, 1.031]],
+      hurt: [[154, 94, 1092, 620, 674, 708, 0.99], [1331, 110, 1146, 606, 1905, 710, 0.989], [129, 785, 1092, 619, 670, 1399, 0.998], [1358, 762, 1087, 638, 1893, 1394, 1.018]],
+      death: [[167, 92, 1033, 611, 679, 698, 0.973], [1320, 204, 1189, 517, 1911, 712, 0.977], [113, 789, 1113, 627, 655, 1410, 0.974], [1318, 988, 1185, 407, 1911, 1385, 0.975]],
+      glob: [[0, 0, 94, 89, 47, 44]] // the flying acid
     },
-    boxes: [[-62, -88, 34, -96, 52], [40, -62, 78, -62, 30]]
+    boxes: [[-88, -138, 0, -138, 58], [62, -104, 76, -96, 38]]
   }
 };
 
@@ -62,21 +65,25 @@ const CREATURE_MOVES = {
     slammed: { play: [['slam_2', 0.80], ['slam_3', 0.30]], hit: { t0: 0, t1: 0.10, box: [-105, -70, 125, 8], dmg: 20, heavy: true }, rest: 2.0 } // sits on the ground: the opening to punish it
   },
   spider: {
-    stab: { play: [['stab_0', 0.44], ['stab_1', 0.13], ['stab_2', 0.16], ['stab_3', 0.34]], hit: { t0: 0.44, t1: 0.58, box: [40, -112, 262, -45], dmg: 18 }, rest: 1.1 },
-    slam: { play: [['slam_0', 0.66], ['slam_1', 0.10], ['slam_2', 0.30], ['slam_3', 0.50]], hit: { t0: 0.72, t1: 0.90, box: [-150, -95, 205, 8], dmg: 30, heavy: true }, rest: 1.6 },
-    spit: { play: [['spit_0', 0.42], ['spit_1', 0.30], ['spit_2', 0.17], ['spit_3', 0.34]], spit: { at: 0.72, x: 82, y: -72, dmg: 14, hide: 0.15 }, rest: 1.8 }
+    stab: { play: [['stab_0', 0.44], ['stab_1', 0.13], ['stab_2', 0.16], ['stab_3', 0.34]], hit: { t0: 0.44, t1: 0.58, box: [60, -120, 232, -36], dmg: 18 }, rest: 1.1 },
+    slam: { play: [['slam_0', 0.66], ['slam_1', 0.07], ['slam_2', 0.34], ['slam_3', 0.49]], hit: { t0: 0.72, t1: 0.90, box: [-165, -95, 185, 8], dmg: 30, heavy: true }, rest: 1.6 },
+    spit: { play: [['spit_0', 0.42], ['spit_1', 0.30], ['spit_2', 0.24], ['spit_3', 0.34]], spit: { at: 0.76, x: 96, y: -78, dmg: 14 }, rest: 1.8 }
   }
 };
 
 // ---- Art -------------------------------------------------------------------------------------------------
 const creaturePacks = kind => CREATURES[kind] ? ['bat', 'spider', kind].filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
 const creatureFrameNames = kind => Object.entries(CREATURES[kind].frames).flatMap(([anim, list]) => list.map((_, i) => `${kind}_${anim}_${i}`));
+const creatureSheet = (def, anim) => (def.sheets && def.sheets[anim]) || def.sheet;
 // Only when the ready-cut packs cannot be read (game opened straight from disk): cut the original sheets here instead
 function loadCreatureSheets(fresh = false) {
   Object.entries(CREATURES).forEach(([kind, def]) => {
-    const img = new Image();
-    img.onload = () => Object.entries(def.frames).forEach(([anim, list]) => list.forEach(([x, y, w, h], i) => { const c = makeCanvas(w, h); c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h); spriteParts[`${kind}_${anim}_${i}`] = c; }));
-    img.src = assetUrl(def.sheet, fresh);
+    const files = {}; Object.keys(def.frames).forEach(anim => { const f = creatureSheet(def, anim); (files[f] = files[f] || []).push(anim); });
+    Object.entries(files).forEach(([file, anims]) => {
+      const img = new Image();
+      img.onload = () => anims.forEach(anim => def.frames[anim].forEach(([x, y, w, h], i) => { const c = makeCanvas(w, h); c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h); spriteParts[`${kind}_${anim}_${i}`] = c; }));
+      img.src = assetUrl(file, fresh);
+    });
   });
 }
 
@@ -95,14 +102,13 @@ function creatureFrame(e) {
   const loop = (anim, order, fps) => `${anim}_${order[Math.floor(e.clock * fps) % order.length]}`, t = e.stateTime, m = creatureMove(e);
   if (e.state === 'death') {
     if (CREATURES[e.kind].flies) return e.landed ? (t < 0.16 ? 'death_2' : 'death_3') : (t < 0.16 ? 'death_0' : 'death_1');
-    return t < 0.16 ? 'death_0' : t < 0.32 ? 'death_1' : t < 0.52 ? 'death_2' : 'death_3';
+    return t < 0.16 ? 'death_0' : t < 0.36 ? 'death_2' : t < 0.54 ? 'death_1' : 'death_3'; // buckles, bursts, drops, lies in a heap
   }
-  if (e.state === 'hurt_light' || e.state === 'hurt_heavy') return t < hurtTime(e) * 0.6 ? 'hurt_0' : 'hurt_1';
+  if (e.state === 'hurt_light' || e.state === 'hurt_heavy') { const n = CREATURES[e.kind].frames.hurt.length, u = t / hurtTime(e); return 'hurt_' + (n > 2 ? Math.min(n - 1, Math.floor(u * n)) : u < 0.6 ? 0 : 1); }
   if (m) { let left = t; for (const [f, d] of m.play) { if (left < d) return f; left -= d; } return m.play[m.play.length - 1][0]; }
-  if (e.state === 'walk') return loop('walk', [0, 1, 2, 3], 8);
-  if (e.state === 'run') return loop('run', [0, 1, 2, 3], 12);
+  if (e.state === 'walk' || e.state === 'run') return 'walk_' + Math.floor((e.gait || 0) * 8) % 8; // turned by the ground it covers, so the feet do not slide
   if (e.state === 'fly') return loop('fly', [0, 1, 2, 3], 11);
-  return CREATURES[e.kind].flies ? loop('idle', [0, 1, 2, 3], 7) : loop('idle', [0, 1, 0, 1, 0, 1, 2, 2], 3);
+  return CREATURES[e.kind].flies ? loop('idle', [0, 1, 2, 3], 7) : loop('idle', [3, 0, 1, 2, 2, 1, 0, 3], 5);
 }
 const creaturePose = e => ({ hipX: 0, puddleScale: 0, deadLevel: e.state === 'death' && (e.landed || !CREATURES[e.kind].flies) ? clamp(e.stateTime / 0.5, 0, 1) : 0 });
 // Called by drawFigure(), so creatures get the same light, rim and shadows as everybody else
@@ -112,8 +118,11 @@ function drawCreature(e) {
   const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitstop > 0 && e.state.startsWith('hurt') ? ((motionFrame >> 1) & 1 ? 3 : -3) : 0;
   ctx.save(); ctx.translate(e.x + struck, e.y - (airborne ? CREATURE_LIFT : -3));
   if (airborne) ctx.rotate((e.tilt || 0) * e.facing);
-  else if (e.state !== 'death') { const g = groundUnder(e.x, e.y - 20); if (g) ctx.rotate(Math.atan(g.slope) * 0.9); } // wide bodies lie along a slope
-  ctx.scale(e.facing * s, s); ctx.drawImage(img, f[0] - f[4], f[1] - f[5]);
+  else if (e.state !== 'death') { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
+    const g = groundUnder(e.x, e.y - 20), r = 80 * e.size, a = groundUnder(e.x - r, e.y - 60), b = groundUnder(e.x + r, e.y - 60);
+    if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
+  }
+  const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
 const creatureBoxes = e => CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1 * e.size, e.y + y1 * e.size], b: [e.x + e.facing * x2 * e.size, e.y + y2 * e.size], r: r * e.size }));
@@ -212,6 +221,7 @@ function runMove(e, m) {
   if (t >= m.play.reduce((s, f) => s + f[1], 0)) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = m.rest * (0.8 + Math.random() * 0.5); }
   return t;
 }
+const SPIDER_STRIDE = 57; // ground covered by one turn of the walk frames (tools/spider-gait.py)
 const CREATURE_AI = {
   bat(e, dt) {
     const g = groundUnder(e.x, e.homeY - 130), floor = g ? g.y : null; e.floorY = floor ?? 1e9;
@@ -277,7 +287,7 @@ const CREATURE_AI = {
     else if (m) {
       const before = e.boomed, t = runMove(e, m); drag();
       if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150 * e.size) e.vx = e.facing * 260; // steps into it
-      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70 * e.size, floor, e.facing, 1.4 * e.size); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); }
+      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70 * e.size, floor, e.facing, 1.4 * e.size); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); acidLands(e.x + e.facing * 95 * e.size, floor, false); }
     } else {
       const near = player.state !== 'death' && player.x > e.minX - 420 && player.x < e.maxX + 420 && Math.abs(player.y - e.y) < 230;
       if (near && adx < (e.title ? 760 : 640)) e.awake = true; else if (!near) e.awake = false;
@@ -292,7 +302,7 @@ const CREATURE_AI = {
         else { drag(); e.state = 'idle'; }
       }
     }
-    e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); fall();
+    const x0 = e.x; e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.gait = ((e.gait || 0) + Math.abs(e.x - x0) / (SPIDER_STRIDE * e.size)) % 1; fall();
   }
 };
 // Once-only creatures (a `title` in the region file): health bar, and a drop that is kept for good

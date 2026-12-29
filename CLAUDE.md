@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.44-BROODMOTHER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.45-SPIDER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -56,7 +56,9 @@
 
 ## New Creatures (do this whenever the user sends a creature sheet, without being asked)
 - A creature is a whole-picture enemy (bat, spider), not a skeletal-rig one. All of it lives in `js/creatures.js`; the steps are at the top of that file.
-- ALWAYS slice the sheet and ship it as WebP: save the full sheet as lossless `creatures/<kind>.webp` (never commit the PNG), list a tight box and anchor for every pose in `CREATURES`, then run `python3 tools/cut-sprites.py creatures`. That writes `creatures/parts/creature_<kind>.webp` and `data/sprite-packs.json`, and leaves every other pack alone.
+- ALWAYS slice the sheet and ship it as WebP: save the full sheet as lossless `creatures/<kind>.webp`, or one per pose set in `creatures/<kind>/` listed under `sheets` (never commit the PNG or JPEG; cut out a white background first, holes between legs and teeth included), list a tight box and anchor for every pose in `CREATURES`, then run `python3 tools/cut-sprites.py creatures`. That writes `creatures/parts/creature_<kind>.webp` and `data/sprite-packs.json`, and leaves every other pack alone.
+- Ask for 4 big poses per image: poses around 1100 px wide look right next to the knight, 300 px ones look soft. `cutTo` keeps the pack the game loads small.
+- The spider's walk and run are built from one still pose by `tools/spider-gait.py`; its feet follow the ground it covers. The Broodmother uses the same art, so check her too.
 - Use every row of the sheet (idle, move, each attack, hit, death). Keep row labels, divider lines and neighbouring poses out of the boxes. Sheets face right; the game flips them.
 - Give it attacks in `CREATURE_MOVES` (each with a readable wind-up; roll, block and parry must all work) and a brain in `CREATURE_AI`. A new creature that needs another one's art (shared acid) must list both in `creaturePacks()`.
 - Place it in a region's `enemies` with a `kind` and a new unique id. Retired ids, never reuse: `sk2`, `sk4`, `sk9`.

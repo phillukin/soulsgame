@@ -32,6 +32,7 @@ def page_on(use):
         def log_message(self, *a): pass
     Quiet.extensions_map['.webp'] = 'image/webp'
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+    srv.handle_error = lambda *a: None   # the page is closed while it is still loading other art
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     with sync_playwright() as p:
         b = p.chromium.launch(); pg = b.new_page()
@@ -80,15 +81,20 @@ def atlas(sprites):
     return sheet, at
 
 def cut_creatures():
-    """creatures/<kind>.webp -> creatures/parts/creature_<kind>.webp, one picture per frame named <kind>_<pose>_<n>"""
+    """The sheets named in js/creatures.js -> creatures/parts/creature_<kind>.webp, one picture per frame named <kind>_<pose>_<n>"""
     def use(pg):
         pg.wait_for_function('typeof CREATURES !== "undefined"', timeout=60000)
         return pg.evaluate('CREATURES')
     built = {}
     shutil.rmtree(f'{ROOT}/creatures/parts', ignore_errors=True); os.makedirs(f'{ROOT}/creatures/parts')
     for kind, d in page_on(use).items():
-        img = Image.open(f"{ROOT}/{d['sheet']}").convert('RGBA'); path = f'creatures/parts/creature_{kind}'
-        cut = {f'{kind}_{pose}_{i}': img.crop((x, y, x + w, y + h)) for pose, frames in d['frames'].items() for i, (x, y, w, h, *_) in enumerate(frames)}
+        path = f'creatures/parts/creature_{kind}'; art = {}; cut = {}; k = d.get('cutTo', 1)
+        for pose, frames in d['frames'].items():
+            file = d.get('sheets', {}).get(pose) or d['sheet']
+            if file not in art: art[file] = Image.open(f'{ROOT}/{file}').convert('RGBA')
+            for i, (x, y, w, h, *_) in enumerate(frames):
+                c = art[file].crop((x, y, x + w, y + h))
+                cut[f'{kind}_{pose}_{i}'] = c if k == 1 or w < 200 else c.convert('RGBa').resize((round(w * k), round(h * k)), Image.LANCZOS).convert('RGBA')
         for n, c in cut.items(): assert c.getbbox(), n + ' is empty: check its box in js/creatures.js'
         sheet, at = atlas(cut); buf = io.BytesIO(); sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue()
         open(f'{ROOT}/{path}.webp', 'wb').write(data)
