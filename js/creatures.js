@@ -204,7 +204,8 @@ function updateAcid(dt) {
   for (let i = acidShots.length - 1; i >= 0; i--) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
-    if (touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
+    if (spent) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
     else if (a.life <= 0 || a.y > activeRegion.height + 80) acidShots.splice(i, 1);
   }
@@ -238,7 +239,7 @@ function moveHits(e, m) {
   }
 }
 function runMove(e, m) {
-  const t = e.stateTime; moveHits(e, m);
+  const t = e.stateTime; swingAtHeroes(e, () => { if (creatureMove(e) === m) moveHits(e, m); });
   if (creatureMove(e) !== m) return t; // parried
   if (m.spit && !e.spat && t >= m.spit.at) { e.spat = true; spitAcid(e, m.spit); }
   if (t >= m.play.reduce((s, f) => s + f[1], 0)) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = m.rest * (0.8 + Math.random() * 0.5); }

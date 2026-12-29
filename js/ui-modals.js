@@ -263,8 +263,10 @@ function renderInventoryModal() {
   });
 }
 
+// Opened by one of the players: in local co-op it shows and changes that one's gear
+function openBag(i) { if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
 function setInventoryOpen(open) {
-  inventoryOpen = open;
+  inventoryOpen = open; document.getElementById('invTitle').textContent = couch.on ? `PLAYER ${couch.cur + 1} EQUIPMENT` : 'EQUIPMENT INVENTORY';
   invModal.classList.toggle('hidden', !open);
   btnInventory.classList.toggle('active', open);
   if (open) {
@@ -273,7 +275,7 @@ function setInventoryOpen(open) {
   }
 }
 
-btnInventory.addEventListener('click', () => setInventoryOpen(!inventoryOpen));
+btnInventory.addEventListener('click', () => { if (inventoryOpen) setInventoryOpen(false); else openBag(couch.cur); });
 btnCloseInv.addEventListener('click', () => setInventoryOpen(false));
 invTabs.addEventListener('click', e => {
   const tab = e.target.closest('.inv-tab');
@@ -305,6 +307,12 @@ function syncHeadButtonLabel() {
   const entry = HEAD_ROSTER.find(h => h.id === player.gear.head) || HEAD_ROSTER[0];
   document.getElementById('btnHead').textContent = 'Head: ' + entry.label;
   document.getElementById('charCreateSelected').textContent = 'Selected: ' + entry.label;
+}
+// Invasions start switched on for every new character; for a mere change of head the box shows what is set (user's rule)
+const chkCreateInvasions = document.getElementById('chkCreateInvasions');
+function openCharacterCreation() {
+  chkCreateInvasions.checked = pendingNewSaveSlot !== null || invasionsOn(); renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden');
 }
 function renderCharacterCreationGrid() {
   const grid = document.getElementById('charHeadGrid');
@@ -345,8 +353,7 @@ document.getElementById('btnMenuCreate').addEventListener('click', () => {
   AUDIO.unlock();
   if (!isFullscreenActive()) toggleFullscreen();
   mainMenuEl.classList.add('hidden');
-  renderCharacterCreationGrid();
-  document.getElementById('charCreateModal').classList.remove('hidden');
+  openCharacterCreation();
 });
 document.getElementById('btnMusic').addEventListener('click', e => {
   const on = AUDIO.setMusic(!AUDIO.isMusicOn());
@@ -359,7 +366,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
   e.target.classList.toggle('active', on);
 });
 document.getElementById('btnConfirmCreate').addEventListener('click', () => {
-  document.getElementById('charCreateModal').classList.add('hidden');
+  document.getElementById('charCreateModal').classList.add('hidden'); setInvasions(chkCreateInvasions.checked);
   if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
     leaveParty();
     const saves = loadAllSaves();
@@ -381,8 +388,7 @@ document.getElementById('btnConfirmCreate').addEventListener('click', () => {
 });
 document.getElementById('btnNewCharacter').addEventListener('click', () => {
   setInventoryOpen(false);
-  renderCharacterCreationGrid();
-  document.getElementById('charCreateModal').classList.remove('hidden');
+  openCharacterCreation();
 });
 
 document.getElementById('btnShield').addEventListener('click', e => { const o = [...SHIELD_ROSTER.map(s => s.id), 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; const sh = SHIELD_ROSTER.find(s => s.id === player.gear.shield); e.target.textContent = 'Shield: ' + (sh ? sh.name : 'None'); });
@@ -398,7 +404,7 @@ const btnCloseOptions = document.getElementById('btnCloseOptions');
 function setOptionsOpen(open) {
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) for (const k in keys) keys[k] = false;
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); }
 }
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
@@ -417,6 +423,7 @@ document.getElementById('optionsTabs').addEventListener('click', e => {
   const target = tab.dataset.opt;
   document.querySelectorAll('.options-tab').forEach(t => t.classList.toggle('active', t === tab));
   document.getElementById('optPaneGeneral').classList.toggle('active', target === 'general');
+  document.getElementById('optPaneControls').classList.toggle('active', target === 'controls');
   document.getElementById('optPaneNetwork').classList.toggle('active', target === 'network');
   document.getElementById('optPaneInspector').classList.toggle('active', target === 'inspector');
 });
@@ -475,8 +482,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
   if (act === 'new') {
     pendingNewSaveSlot = i;
     saveSelectModal.classList.add('hidden');
-    renderCharacterCreationGrid();
-    document.getElementById('charCreateModal').classList.remove('hidden');
+    openCharacterCreation();
   } else if (act === 'load' && saves[i]) {
     const s = saves[i];
     const known = findRegion(s.checkpointRoom || s.roomId || START_REGION.roomId), region = known || START_REGION; // unknown: a save from a newer build
@@ -679,17 +685,17 @@ const touchReleases = []; // one per control: lets go of it, whatever finger is 
 function bindTouch(el, onDown, onUp, onMove) {
   if (!el) return;
   let finger = null;
-  const letGo = () => { if (finger === null) return; finger = null; onUp?.(); };
+  const letGo = () => { if (finger === null) return; finger = null; if (onUp) asKeys(onUp, true); };
   el.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
     AUDIO.unlock();
-    if (finger !== null || isModalBlockingInput()) return;
+    if (finger !== null || isModalBlockingInput() || keysOwner() < 0) return; noteDevice('keys');
     finger = e.pointerId;
     try { el.setPointerCapture(finger); } catch (_) {}
-    onDown(e);
+    asKeys(() => onDown(e));
   });
-  if (onMove) el.addEventListener('pointermove', e => { if (e.pointerId === finger) onMove(e); });
+  if (onMove) el.addEventListener('pointermove', e => { if (e.pointerId === finger) asKeys(() => onMove(e)); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => el.addEventListener(type, e => {
     if (e.pointerId !== finger) return;
     e.preventDefault();
@@ -774,8 +780,8 @@ document.querySelector('.mobile-right-pad').addEventListener('pointerdown', e =>
 
 let shownFlasks = null;
 function syncTouchHud() {
-  if (player.flasks === shownFlasks) return;
-  shownFlasks = player.flasks;
+  const left = bodyOf(Math.max(0, keysOwner())).flasks; if (left === shownFlasks) return;
+  shownFlasks = left;
   document.getElementById('mFlaskCount').textContent = shownFlasks;
   document.getElementById('mBtnHeal').classList.toggle('empty', shownFlasks <= 0);
 }
@@ -788,7 +794,7 @@ bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
 bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });
-bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerInteract(); });
+bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') useHere(); });
 bindTapButton('mBtnJump',  () => {
   if (isModalBlockingInput() || player.state === 'death') return;
   if (player.onGround && isCrouchingInput() && gameMode === 'story') {

@@ -27,7 +27,7 @@ function startFilm(film, cam = null) {
   letterboxEl.classList.remove('hidden'); btnCutsceneSkip.classList.remove('hidden'); document.body.classList.add('cutscene-active');
   syncGameFlow(); return true;
 }
-function endFilm() { player.puppet = false; player.spin = 0; player.vx = 0; player.vy = 0; if (['peer', 'walk', 'jump', 'hurt_heavy', 'crouch'].includes(player.state)) { player.state = 'idle'; player.stateTime = 0; } if (visiting()) player.x = Math.max(80, player.x - 64); endCutscene(false); tellAll({ k: 'filmDone' }); }
+function endFilm() { player.puppet = false; player.spin = 0; player.vx = 0; player.vy = 0; if (['peer', 'walk', 'jump', 'hurt_heavy', 'crouch'].includes(player.state)) { player.state = 'idle'; player.stateTime = 0; } if (visiting()) player.x = Math.max(80, player.x - 64); endCutscene(false); couchGather(); tellAll({ k: 'filmDone' }); }
 // Move to another region without the cutscene code letting go of the scene
 function filmCut(x, y) { const s = scene; scene = null; enterDungeonRoom('violet_grave', x, false, y); scene = s; roomFadeAlpha = 0; document.getElementById('worldToast')?.classList.remove('show'); lastZoneName = ''; }
 const filmWalk = (c, v, dt) => { c.state = 'walk'; c.x += c.facing * v * dt; c.gaitPhase = (c.gaitPhase + v * dt / 121.43) % 1; };

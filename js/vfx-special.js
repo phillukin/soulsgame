@@ -2,9 +2,10 @@
 
 // VFX-SPECIAL: unique (Q) attacks, projectiles, allies, and effects shared with the opponent.
 
-const projectiles = [];
-const allies = [];
-const quakeWaves = [];
+// These belong to `player`: in local co-op each of the two has a set of his own (js/couch.js)
+let projectiles = [];
+let allies = [];
+let quakeWaves = [];
 const activeVfx = [];
 let activeBoomerang = null;
 let activeLaser = null;
@@ -14,8 +15,8 @@ let activeLaser = null;
 // decided by the caster and arrives separately, so nothing can hit twice.
 const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
 const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; };
-const liveLasers = () => [activeLaser, ghosts.laser].filter(Boolean);
-const liveBoomerangs = () => [activeBoomerang, ghosts.boomerang].filter(Boolean);
+const liveLasers = () => [activeLaser, otherCasts().laser, ghosts.laser].filter(Boolean);
+const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
 function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
 const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
@@ -46,7 +47,7 @@ function receiveFx(t, d, who = pvp.remote) {
 }
 
 function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer = false, ox = 0, oy = 0, fStart = 0, fEnd = null) {
-  activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd });
+  activeVfx.push({ qNum, x, y, facing, t: 0, dur, w, h, followPlayer, ox, oy, fStart, fEnd, owner: player });
 }
 
 function triggerUniqueAttack() {
@@ -188,15 +189,13 @@ function triggerUniqueAttack() {
   }
 }
 
-function updateSpecialEntities(dt, hasPvpConn) {
-  updateGhosts(dt);
+// What `player` has cast, and what is on him
+function updateCasts(dt, hasPvpConn) {
   if (player.vineTimer > 0) player.vineTimer -= dt;
   if (player.chillTimer > 0) player.chillTimer -= dt;
   if (player.buffs.redLightning > 0) player.buffs.redLightning = Math.max(0, player.buffs.redLightning - dt);
   if (player.buffs.fire > 0) player.buffs.fire = Math.max(0, player.buffs.fire - dt);
   if (player.buffs.invisible > 0) player.buffs.invisible = Math.max(0, player.buffs.invisible - dt);
-  if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
-  if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
 
   const target = getOpponentTarget(hasPvpConn);
 
@@ -312,6 +311,12 @@ function updateSpecialEntities(dt, hasPvpConn) {
     }
   }
 
+}
+// Once a frame, whoever cast it
+function updateSharedFx(dt) {
+  updateGhosts(dt);
+  if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
+  if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
   for (let i = activeVfx.length - 1; i >= 0; i--) {
     const v = activeVfx[i];
     v.t += dt;
@@ -392,7 +397,7 @@ function renderSpecialEntities() {
   }
 
   // Projectiles (Q5 Wave, Q11 Stalagmites, Q12 Vine, Q14 Lava, Q15 Ice)
-  [...projectiles, ...ghosts.shots].forEach(p => {
+  [...projectiles, ...otherCasts().projectiles, ...ghosts.shots].forEach(p => {
     if (p.delay && p.delay > 0) return;
     ctx.save();
     const d = Math.sign(p.vx || player.facing || 1);
@@ -451,7 +456,7 @@ function renderSpecialEntities() {
   });
 
   // Q8: Earthquake Waves
-  [...quakeWaves, ...ghosts.quakes].forEach(q => {
+  [...quakeWaves, ...otherCasts().quakes, ...ghosts.quakes].forEach(q => {
     const a = clamp(q.life / q.maxLife, 0, 1);
     ctx.save();
     ctx.globalAlpha = a;
@@ -462,7 +467,7 @@ function renderSpecialEntities() {
   });
 
   // Q13: Summoned Skeletons
-  [...allies, ...ghosts.allies].forEach(a => {
+  [...allies, ...otherCasts().allies, ...ghosts.allies].forEach(a => {
     const frames = vfxFrames[13];
     ctx.save();
     ctx.translate(a.x, a.y);

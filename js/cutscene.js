@@ -194,7 +194,7 @@ function checkCutsceneTriggers() {
 }
 
 // ---- Hooks read by the main loop ----
-const cutsceneDrive = () => (scene ? scene.drive : gateWalk()); // -1 / 0 / 1: walks the player with normal physics
+const cutsceneDrive = () => (scene ? (couch.cur === couch.lead ? scene.drive : 0) : gateWalk()); // -1 / 0 / 1: walks the player with normal physics
 const cutsceneCam = () => (scene ? scene.cam : null);
 
 // ---- Skip / advance controls ----

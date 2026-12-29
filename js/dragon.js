@@ -69,7 +69,7 @@ const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && player.st
 
 // ---- Posing ----------------------------------------------------------------------------------------------------
 const WYRM_EASE = { in: q => q * q * q, out: q => 1 - Math.pow(1 - q, 3), io: q => smoothstep(q) };
-function wyrmGo(e, state) { e.from = { ...e.pose }; e.state = state; e.stateTime = 0; e.struck = false; e.boomed = false; e.aim = wyrmSees(e); e.turn = (e.turn || 0) + 1; if (state !== 'idle') e.last = state; }
+function wyrmGo(e, state) { e.from = { ...e.pose }; e.state = state; e.stateTime = 0; e.got = null; e.boomed = false; e.aim = wyrmSees(e); e.turn = (e.turn || 0) + 1; if (state !== 'idle') e.last = state; }
 function poseWyrm(e, dt) {
   const m = WYRM_MOVES[e.state], t = e.stateTime, c = e.clock, out = {}; let P;
   if (m) {
@@ -133,6 +133,8 @@ function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
   const from = Math.max(player.x + 40, e.x), parry = isParrying(player) && player.facing === 1; // blows always come from his side
   return creatureStrikes(e, from, dmg, heavy, true) ? (parry ? 'parry' : 'hit') : null;
 }
+// His fire burns each player at most every 0.8 s
+const scorched = e => (e.burns && e.burns.get(player) || 0) > e.clock, scorch = e => { (e.burns || (e.burns = new Map())).set(player, e.clock + 0.8); };
 // His claw or his jaws turned aside: his head comes down, glowing blue, and stays down
 function stunWyrm(e) { tellStun(e); AUDIO.hushWyrm(); wyrmGo(e, 'stun'); AUDIO.playWyrm('stunned'); shake = 16; hitstop = 0.16; }
 function wyrmRocks(e, n) {
@@ -149,21 +151,21 @@ function wyrmChoose(e) {
 }
 function updateWyrm(e, dt) {
   const puppet = visiting(); if (puppet) quarry = player; else aimAt(e); // in somebody else's world his choices come from the host
-  e.clock += dt; e.stateTime += dt; e.burn = Math.max(0, e.burn - dt);
+  e.clock += dt; e.stateTime += dt;
   if (!e.awake) { if (!puppet && e.hp > 0 && quarry.onGround && quarry.state !== 'death' && quarry.x > e.def.wakeAt) startWyrmIntro(e); return; }
   const t = e.stateTime, m = WYRM_MOVES[e.state], before = t - dt, hit = at => before < at && t >= at;
-  if (e.state !== 'fall') { const stop = e.x - 26; if (player.x > stop) { player.x = stop; player.vx = Math.min(0, player.vx); } } // his chest fills the way
+  if (e.state !== 'fall') { const stop = e.x - 26; eachHero(() => { if (player.x > stop) { player.x = stop; player.vx = Math.min(0, player.vx); } }); } // his chest fills the way
   poseWyrm(e, dt); const G = e.geo;
   if (e.state === 'idle') {
     if (puppet) { /* waits for the host */ } else if (quarry.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
     else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
   } else if (e.state === 'claw') {
     if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
-    if (!e.struck && t > 0.85 && t < 1.0) { const r = wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
+    if (t > 0.85 && t < 1.0) hitHeroesOnce(e, () => { const r = e.state === 'claw' && wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r === 'parry') stunWyrm(e); return r; });
   } else if (e.state === 'bite') {
     if (hit(0.79)) AUDIO.playWyrm('bite_snap'); // a rush of air first: the crack comes 0.09 in, as the jaws meet
     if (hit(0.88)) { shake = Math.max(shake, 8); spawnDust(G.mouth.x, e.y, -1, 7, 1.6); }
-    if (!e.struck && t > 0.77 && t < 0.96) { const r = wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r) e.struck = true; if (r === 'parry') stunWyrm(e); }
+    if (t > 0.77 && t < 0.96) hitHeroesOnce(e, () => { const r = e.state === 'bite' && wyrmHits(e, G.mouth.x - 95, G.mouth.y - 90, G.mouth.x + 130, G.mouth.y + 80, 30); if (r === 'parry') stunWyrm(e); return r; });
     if (!puppet && e.state === 'bite' && e.raged && hit(1.3) && quarry.state !== 'death') { wyrmGo(e, 'claw'); AUDIO.playWyrm('claw_raise', 1.15); e.stateTime = 0.12; e.rest = 1; return; } // no pause between the two
   } else if (e.state === 'breath') {
     const [f0, f1] = m.fire, q = clamp((t - f0) / (f1 - f0), 0, 1);
@@ -172,13 +174,13 @@ function updateWyrm(e, dt) {
     if (t > f0 && t < f1) {
       const gx = wyrmX(e, lerp(2130, 4700, q)); e.jet = { x0: G.mouth.x, y0: G.mouth.y, x1: gx, y1: e.y - 12, t: t - f0 }; shake = Math.max(shake, 5);
       const lastF = e.flames[e.flames.length - 1]; if (!lastF || Math.abs(lastF.x - gx) > 105) e.flames.push({ x: gx, t: 0, life: 1.0 + Math.random() * 0.3, s: 0.8 + Math.random() * 0.4, f: Math.random() < 0.5 });
-      if (e.burn <= 0) { const u = clamp((player.y - 95 - e.jet.y0) / Math.max(1, e.jet.y1 - e.jet.y0), 0, 1), jx = lerp(e.jet.x0, gx, u); if ((Math.abs(player.x - jx) < 62 && u > 0) || Math.abs(player.x - gx) < 95) if (wyrmHits(e, jx - 400, e.y - 240, jx + 400, e.y + 6, 26)) e.burn = 0.8; }
+      eachHero(() => { if (scorched(e)) return; const u = clamp((player.y - 95 - e.jet.y0) / Math.max(1, e.jet.y1 - e.jet.y0), 0, 1), jx = lerp(e.jet.x0, gx, u); if ((Math.abs(player.x - jx) < 62 && u > 0) || Math.abs(player.x - gx) < 95) if (wyrmHits(e, jx - 400, e.y - 240, jx + 400, e.y + 6, 26)) scorch(e); });
     } else e.jet = null;
   } else if (e.state === 'quake') {
     if (hit(1.23)) {
       AUDIO.playWyrm('ground_slam'); AUDIO.playWyrm('shockwave'); groundStrike(wyrmX(e, 1530), e.y, -1, 2.8); groundStrike(wyrmX(e, 1900), e.y, -1, 2); shake = 26; kickCamera(0, 14, 0.012);
       e.waves.push({ x: wyrmX(e, 1800), hit: false, t: 0 }); if (e.raged) e.waves.push({ x: wyrmX(e, 1800) + 330, hit: false, t: -0.0 });
-      wyrmRocks(e, e.raged ? 6 : 4); wyrmHits(e, wyrmX(e, 2000), e.y - 120, e.x + 60, e.y + 8, 28);
+      wyrmRocks(e, e.raged ? 6 : 4); eachHero(() => wyrmHits(e, wyrmX(e, 2000), e.y - 120, e.x + 60, e.y + 8, 28));
     }
   } else if (e.state === 'roar') { if (hit(0.38)) AUDIO.playWyrm('roar'); if (hit(0.5)) { shake = 18; wyrmRocks(e, 3); } }
   else if (e.state === 'fall') {
@@ -190,12 +192,12 @@ function updateWyrm(e, dt) {
   // Things he has set loose
   for (let i = e.waves.length - 1; i >= 0; i--) {
     const w = e.waves[i]; w.t += dt; w.x -= 540 * dt; if (Math.random() < dt * 26) spawnDust(w.x + 30, e.y, 1, 1, 1.4);
-    if (!w.hit && wyrmHits(e, w.x - 34, e.y - 62, w.x + 40, e.y + 6, 24)) w.hit = true; if (w.x < 330) e.waves.splice(i, 1);
+    hitHeroesOnce(w, () => wyrmHits(e, w.x - 34, e.y - 62, w.x + 40, e.y + 6, 24)); if (w.x < 330) e.waves.splice(i, 1);
   }
-  for (let i = e.flames.length - 1; i >= 0; i--) { const f = e.flames[i]; f.t += dt; if (f.t > 0.12 && f.t < f.life - 0.2 && e.burn <= 0 && Math.abs(player.x - f.x) < 50 && wyrmHits(e, f.x - 46, e.y - 60, f.x + 46, e.y + 6, 9, false)) e.burn = 0.8; if (f.t > f.life) e.flames.splice(i, 1); }
+  for (let i = e.flames.length - 1; i >= 0; i--) { const f = e.flames[i]; f.t += dt; if (f.t > 0.12 && f.t < f.life - 0.2) eachHero(() => { if (!scorched(e) && Math.abs(player.x - f.x) < 50 && wyrmHits(e, f.x - 46, e.y - 60, f.x + 46, e.y + 6, 9, false)) scorch(e); }); if (f.t > f.life) e.flames.splice(i, 1); }
   for (let i = e.rocks.length - 1; i >= 0; i--) {
     const r = e.rocks[i]; r.t += dt; if (r.t < 0) continue; r.vy += 2300 * dt; r.y += r.vy * dt; r.a += dt * 4;
-    if (r.y > e.y - 170 && !r.hit && wyrmHits(e, r.x - r.r, r.y - r.r, r.x + r.r, r.y + r.r, 14, false)) r.hit = true;
+    if (r.y > e.y - 170) hitHeroesOnce(r, () => wyrmHits(e, r.x - r.r, r.y - r.r, r.x + r.r, r.y + r.r, 14, false));
     if (r.y > e.y - r.r * 0.4) { groundStrike(r.x, e.y, 1, 0.9); AUDIO.playWyrm('rock_fall', 0.88 + Math.random() * 0.26, 0.8); e.rocks.splice(i, 1); }
   }
 }
