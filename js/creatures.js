@@ -66,7 +66,7 @@ const CREATURES = {
 };
 
 // Attacks: `play` is [frame, seconds] in order. A `hit` is live from t0 to t1 seconds, once per swing, inside box [x0, y0, x1, y1]
-// (feet at 0,0, facing right). `spit` fires a shot at that time.
+// (feet at 0,0, facing right). `push` is how hard it throws the player back (px/s; about v / 7 px of slide, half that on a shield). `spit` fires a shot at that time.
 const CREATURE_MOVES = {
   bat: {
     claw: { play: [['claw_0', 0.34], ['claw_1', 0.10], ['claw_2', 0.12], ['claw_3', 0.30]], hit: { t0: 0.34, t1: 0.54, box: [10, -170, 150, -15], dmg: 12 }, rest: 1.3 },
@@ -76,8 +76,8 @@ const CREATURE_MOVES = {
     slammed: { play: [['slam_2', 0.80], ['slam_3', 0.30]], hit: { t0: 0, t1: 0.10, box: [-105, -70, 125, 8], dmg: 20, heavy: true }, rest: 2.0 } // sits on the ground: the opening to punish it
   },
   spider: {
-    stab: { play: [['stab_0', 0.44], ['stab_1', 0.13], ['stab_2', 0.16], ['stab_3', 0.34]], hit: { t0: 0.44, t1: 0.58, box: [60, -120, 232, -36], dmg: 18 }, rest: 1.1 },
-    slam: { play: [['slam_0', 0.66], ['slam_1', 0.07], ['slam_2', 0.34], ['slam_3', 0.49]], hit: { t0: 0.72, t1: 0.90, box: [-165, -95, 185, 8], dmg: 30, heavy: true }, rest: 1.6 },
+    stab: { play: [['stab_0', 0.44], ['stab_1', 0.13], ['stab_2', 0.16], ['stab_3', 0.34]], hit: { t0: 0.44, t1: 0.58, box: [60, -120, 232, -36], dmg: 18, push: 640 }, rest: 1.1 },
+    slam: { play: [['slam_0', 0.66], ['slam_1', 0.07], ['slam_2', 0.34], ['slam_3', 0.49]], hit: { t0: 0.72, t1: 0.90, box: [-165, -95, 185, 8], dmg: 30, heavy: true, push: 1050 }, rest: 1.6 },
     spit: { play: [['spit_0', 0.42], ['spit_1', 0.30], ['spit_2', 0.24], ['spit_3', 0.34]], spit: { at: 0.76, x: 96, y: -78, dmg: 14 }, rest: 1.8 }
   }
 };
@@ -160,20 +160,21 @@ function touchesPlayer(x0, y0, x1, y1) {
   return hurtboxes(player).some(h => Math.min(h.a[0], h.b[0]) - h.r * 0.7 < x1 && Math.max(h.a[0], h.b[0]) + h.r * 0.7 > x0 && Math.min(h.a[1], h.b[1]) - h.r * 0.7 < y1 && Math.max(h.a[1], h.b[1]) + h.r * 0.7 > y0);
 }
 // `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
-function creatureStrikes(e, from, dmg, heavy, shot = false) {
+function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
   if (player.state === 'death' || player.invuln > 0) return false;
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
+  if (!player.onGround) push *= 0.35; // nothing slows him down in the air
   if (isParrying(player) && facingIt) {
     if (shot) parryFx(player); else parryStun(e, player); // a missile is only knocked away: nobody to stun
   } else if (player.state === 'block' && facingIt) {
-    spendGuard(heavy); wardHit(player); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
+    spendGuard(heavy); wardHit(player); player.vx = dir * Math.max(heavy ? 200 : 110, push * 0.5); AUDIO.playAttack('block');
     spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; if (!spriteParts.guard_3_3) hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
   } else {
     player.hp = Math.max(0, player.hp - dmg); AUDIO.playHit(heavy ? 'heavy' : 'light1');
     sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
     holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
-    if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * (heavy ? 240 : 120); }
+    if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * Math.max(heavy ? 240 : 120, push); }
   }
   return true;
 }
@@ -225,7 +226,7 @@ function runMove(e, m) {
   const t = e.stateTime;
   if (m.hit && !e.hitApplied && t >= m.hit.t0 && t <= m.hit.t1) {
     const [x0, y0, x1, y1] = m.hit.box.map(v => v * e.size), a = e.x + e.facing * x0, b = e.x + e.facing * x1;
-    if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, Math.round(m.hit.dmg * e.power), Boolean(m.hit.heavy))) e.hitApplied = true;
+    if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, Math.round(m.hit.dmg * e.power), Boolean(m.hit.heavy), false, (m.hit.push || 0) * (e.size > 1 ? 1.2 : 1))) e.hitApplied = true;
   }
   if (creatureMove(e) !== m) return t; // parried
   if (m.spit && !e.spat && t >= m.spit.at) { e.spat = true; spitAcid(e, m.spit); }
