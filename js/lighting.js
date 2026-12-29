@@ -64,7 +64,8 @@ function allLights() {
     activeRegion.props.forEach(p => { if (p.k === 'prop_brazier') lightList.push({ x: p.x, y: p.bottomY - 100, r: 360, c: '255,150,70', a: 0.85, f: 1, g: p.bottomY - 10 }); if (p.k === 'prop_cage_hang') lightList.push({ x: p.x, y: p.y + 95, r: 250, c: '255,170,90', a: 0.5, f: 1 }); });
     lightList.push(...passageLights(), altar.light);
     activeRegion.bonfires.forEach(b => { if (b.x > CAVE_LEN) lightList.push({ x: b.x, y: b.y - 75, r: 380, c: '255,185,95', a: 0.9, f: 1, g: b.y }); });
-    regionBosses.forEach(b => { if (b.gate) lightList.push(b.gate.light); }); // updateGates() moves its strength; last, so no other flame changes its flicker
+    lightList.push(...(activeRegion.lights || []));
+    regionBosses.forEach(b => { if (b.gate) lightList.push(b.gate.light); if (b.light) lightList.push(b.light, b.fireLight); }); // updateGates() moves its strength; last, so no other flame changes its flicker
   }
   return lightList;
 }
@@ -88,6 +89,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     const near = (x) => { const n = groundUnder(x, g.y - 60); return n && Math.abs(n.y - g.y) < 60 ? n.y : g.y; }, ya = near(ch.x - 62), yb = near(ch.x + 62), tilt = Math.atan2(yb - ya, 124);
     if (Math.abs(tilt) > 0.004) { off.translate(ch.x, ch.y + ((ya + yb) / 2 - g.y) * 0.5 * dead); off.rotate(tilt * dead); off.translate(-ch.x, -ch.y); }
   }
+  if (ch.spin) { off.translate(ch.x, ch.y - 92); off.rotate(ch.spin); off.translate(-ch.x, 92 - ch.y); } // tumbling through the air
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
   const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
   const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
@@ -97,7 +99,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     c.imageSmoothingQuality = 'high'; c.drawImage(bodyCv, 0, 0, W2, H2, 0, 0, cw, chh); c.globalCompositeOperation = 'source-in';
     const fall = c.createLinearGradient(0, BOX.t * px, 0, (BOX.t - 190) * px); fall.addColorStop(0, 'rgba(0,0,0,1)'); fall.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = fall; c.fillRect(0, 0, cw, chh);
     // stop at the edge of the ground instead of hanging in the air
-    const reach = dir => { let d = 0; while (d < 260) { const n = groundUnder(ch.x + dir * (d + 20), g.y + g.slope * dir * (d + 20) - 12); if (!n || Math.abs(n.y - (g.y + g.slope * dir * (d + 20))) > 26) break; d += 20; } return d; }, rl = reach(-1), rr = reach(1);
+    const reach = dir => { let d = 0; while (d < 260) { const n = groundUnder(ch.x + dir * (d + 20), g.y + g.slope * dir * (d + 20) - 12); if (!n || Math.abs(n.y - (g.y + g.slope * dir * (d + 20))) > 26) break; d += 20; } return d / (ch.renderScale || 1); }, rl = reach(-1), rr = reach(1);
     ctx.save(); ctx.beginPath(); ctx.rect(ch.x - rl - 6, g.y - 200, rl + rr + 12, 400); ctx.clip();
     const low = ch.kind === 'spider' ? 0.35 : 1; // a wide, low body: its shadow stays under it, on the floor
     const cast = (kx, a, flat) => { kx *= low; flat *= low; ctx.save(); ctx.translate(ch.x, g.y + 1); ctx.transform(1, g.slope, -kx, flat - g.slope * kx, 0, 0); ctx.globalAlpha = a * fade; ctx.drawImage(castCv, 0, 0, cw, chh, -BOX.l, -BOX.t - air, BOX.l + BOX.r, BOX.t + BOX.b); ctx.restore(); };

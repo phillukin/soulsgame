@@ -51,6 +51,17 @@ const CREATURES = {
       glob: [[0, 0, 94, 89, 47, 44]] // the flying acid
     },
     boxes: [[-88, -138, 0, -138, 58], [62, -104, 76, -96, 38]]
+  },
+  // The dragon is not drawn frame by frame: these are its loose bones and fire, put together and moved by js/dragon.js
+  dragon: {
+    name: 'The Hollow Wyrm', parts: true, cutTo: 0.7, cutBy: { neck: 0.34, jet: 0.6, blaze: 0.6, orb: 0.5, wave: 0.6 },
+    sheets: { torso: 'creatures/dragon/torso.webp', skull: 'creatures/dragon/head.webp', jaw: 'creatures/dragon/head.webp', neck: 'creatures/dragon/head.webp', upper: 'creatures/dragon/arm.webp', fore: 'creatures/dragon/arm.webp', palm: 'creatures/dragon/arm.webp', claw: 'creatures/dragon/arm.webp',
+      corpse: 'creatures/dragon/death.webp', jet: 'creatures/dragon/effects.webp', blaze: 'creatures/dragon/effects.webp', orb: 'creatures/dragon/effects.webp', wave: 'creatures/dragon/effects.webp' },
+    frames: {
+      torso: [[108, 68, 1430, 1150, 0, 0]], skull: [[76, 292, 890, 790, 0, 0]], jaw: [[1087, 719, 665, 360, 0, 0]], neck: [[1890, 310, 684, 806, 0, 0]],
+      upper: [[131, 413, 486, 516, 0, 0]], fore: [[618, 656, 526, 496, 0, 0]], palm: [[1300, 970, 580, 226, 0, 0]], claw: [[2140, 580, 438, 340, 0, 0]],
+      corpse: [[107, 76, 2437, 1342, 0, 0]], jet: [[117, 72, 1116, 628, 0, 0]], blaze: [[1381, 97, 1080, 550, 0, 0]], orb: [[328, 768, 628, 612, 0, 0]], wave: [[1261, 895, 1225, 456, 0, 0]]
+    }
   }
 };
 
@@ -72,7 +83,7 @@ const CREATURE_MOVES = {
 };
 
 // ---- Art -------------------------------------------------------------------------------------------------
-const creaturePacks = kind => CREATURES[kind] ? ['bat', 'spider', kind].filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
+const creaturePacks = kind => CREATURES[kind] ? (kind === 'dragon' ? [kind] : ['bat', 'spider', kind]).filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
 const creatureFrameNames = kind => Object.entries(CREATURES[kind].frames).flatMap(([anim, list]) => list.map((_, i) => `${kind}_${anim}_${i}`));
 const creatureSheet = (def, anim) => (def.sheets && def.sheets[anim]) || def.sheet;
 // Only when the ready-cut packs cannot be read (game opened straight from disk): cut the original sheets here instead

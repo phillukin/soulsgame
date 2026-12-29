@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.48-QUAKE';
+const BUILD_VERSION = 'v3.49-HOLLOW-WYRM';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -192,7 +192,7 @@ function triggerHeavyAttack() {
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
   if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
+  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
@@ -241,6 +241,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     const stTarget = opts.target || getOpponentTarget(false);
     if (!stTarget || stTarget.hp <= 0) return;
     AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+    if (stTarget.kind === 'dragon') finalDmg = wyrmDamage(stTarget, finalDmg, opts.contact);
     stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
     if (opts.lifesteal) {
       player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.7));
@@ -256,6 +257,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       if (stTarget.kind) { const c = { x: stTarget.x - player.facing * 30, y: stTarget.y - 95, dx: player.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
       hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
     }
+    if (stTarget.kind === 'dragon') { if (stTarget.hp <= 0) fellWyrm(stTarget); return; } // too big to push or stagger
     if (stTarget.hp <= 0) {
       startAction(stTarget, 'death');
       stTarget.vx = player.facing * 200 * kbMult * bossPoise;
@@ -387,6 +389,7 @@ canvas.addEventListener('mousedown', e => { if (isModalBlockingInput()) { if (ga
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 function updatePlayer(dt) {
+  if (player.puppet) return; // a film moves him (js/ledge-scene.js)
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
   player.stateTime += dt; if (player.invuln > 0) player.invuln -= dt;
   const activeMaxW = gameMode === 'story' ? activeRegion.width : W;
@@ -656,6 +659,7 @@ function tick(now) {
   const activeWorldW = activeRoom ? activeRoom.width : WORLD_W;
   const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
   if (roomFadeAlpha > 0) roomFadeAlpha = Math.max(0, roomFadeAlpha - rawDt * 2.4);
+  if (scene && scene.film && scene.film.dark > 0) roomFadeAlpha = scene.film.dark;
 
   if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) { updateNpcs(simDt); updateGates(simDt); }
   if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
@@ -669,12 +673,14 @@ function tick(now) {
     document.getElementById('interactPrompt')?.classList.remove('show');
   }
   const maxCam = Math.max(0, activeWorldW - viewW);
-  const shot = cutsceneCam(), focusX = shot ? shot.x : player.x, focusY = shot ? shot.y : player.y;
+  const shot = cutsceneCam(), focusX = shot ? shot.x : player.x + wyrmCamera(), focusY = shot ? shot.y : player.y;
   const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
   const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
-  cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
+  if (shot && scene.film) { // films hold their subject clear of the black bars; a phone shows less height, so it sits higher there
+    const seat = mobileGfx ? 0.545 : 0.68, y = clamp(focusY - VIRTUAL_H * seat, 0, maxCamY + (mobileGfx ? 190 : 0)); cameraY = shot.snap ? y : lerp(cameraY, y, Math.min(1, rawDt * 8));
+  } else cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);
@@ -719,7 +725,7 @@ function tick(now) {
   renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
-  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
+  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   drawHitBursts();
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {

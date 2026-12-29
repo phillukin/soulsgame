@@ -88,8 +88,9 @@ def cut_creatures():
     built = {}
     shutil.rmtree(f'{ROOT}/creatures/parts', ignore_errors=True); os.makedirs(f'{ROOT}/creatures/parts')
     for kind, d in page_on(use).items():
-        path = f'creatures/parts/creature_{kind}'; art = {}; cut = {}; k = d.get('cutTo', 1)
+        path = f'creatures/parts/creature_{kind}'; art = {}; cut = {}
         for pose, frames in d['frames'].items():
+            k = d.get('cutBy', {}).get(pose, d.get('cutTo', 1))
             file = d.get('sheets', {}).get(pose) or d['sheet']
             if file not in art: art[file] = Image.open(f'{ROOT}/{file}').convert('RGBA')
             for i, (x, y, w, h, *_) in enumerate(frames):

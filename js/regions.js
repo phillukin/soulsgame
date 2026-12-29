@@ -20,6 +20,7 @@
 //     loadAt: 2600,          // optional: how close the player gets before the boss's art starts downloading
 //     next: 'sunken_city'    // optional: region id to start downloading, quietly, once the fight begins
 //   }
+//   `ambush: true` on a gated boss: there is no fight. Beyond the gate js/ledge-scene.js takes over, and `gate.next` is where it ends.
 // The gate closes one side only: the arena's other end needs a cliff or wall. Keep bonfires outside the arena.
 //
 // A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).

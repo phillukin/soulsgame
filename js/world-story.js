@@ -157,10 +157,12 @@ let lastZoneName = '';
 const START_REGION = REGIONS.undead_caves;
 let activeRegion = START_REGION;
 let CAVE_LEN = activeRegion.openFrom || 0; // where the open cavern begins in the active region
+const leftBehind = new Map(); // who is dead or alive in the regions you have left, until you rest or load a save
 function setRegion(r) {
   if (r === activeRegion) return;
+  const from = activeRegion;
   activeRegion = r; CAVE_LEN = r.openFrom || 0;
-  lightList = null; passageShow = 0; roomEnemies = []; dungeonBoss = null; regionBosses = [];
+  leftBehind.set(from, roomEnemies); lightList = null; passageShow = 0; roomEnemies = leftBehind.get(r) || []; dungeonBoss = null; regionBosses = [];
   [slopeCache, flatFloorCache].forEach(c => { for (const k in c) delete c[k]; }); // floors are cached by position in their list
 }
 
@@ -533,6 +535,7 @@ function buildEnemyInstance(spec, floorY) {
 }
 
 function buildBossInstance(b) {
+  if (b.kind === 'dragon') return buildDragon(b);
   return {
     id: b.id, def: b, x: b.x, y: b.y, baseY: b.y, minX: b.minX, maxX: b.maxX,
     vx: 0, vy: 0, facing: -1, onGround: true,
@@ -545,8 +548,8 @@ function buildBossInstance(b) {
   };
 }
 const inArenaBox = b => player.x > b.def.arena.x0 && player.x < b.def.arena.x1 && player.y < b.def.arena.yMax;
-const inArena = b => inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
-function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
+const inArena = b => !b.def.ambush && (b.kind !== 'dragon' || b.awake) && inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
+function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.filter(b => !b.def.ambush).reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
 
 // =========================================================================
 // ARCANE GATES: a boss with a `gate` in its region file stands behind one (fields: js/regions.js).
@@ -586,6 +589,7 @@ function holdAtGate(fromX) {
 // Nothing on the other side of a closed gate, or on the other level of a passage, can be hurt, and a gated boss only during its fight
 function gateShields(e) {
   if (Boolean(e.deep) !== inPassage()) return true; // rock between you
+  if (e.kind === 'dragon' && !e.awake) return true; // still inside the wall
   if (e.gate && e.hp > 0 && e.gate.phase !== 'fight') return true;
   return regionBosses.some(({ gate: g }) => g && g.phase !== 'fading' && besideGate(g, player.y) && pastGate(g, player.x) * pastGate(g, e.x) < 0);
 }
@@ -596,9 +600,10 @@ function enterGate(b) {
   AUDIO.playAttack('parry_success'); syncGameFlow();
 }
 function lockGate(b) {
-  const g = b.gate; Object.assign(g, { phase: 'fight', t: 0, flash: 1 }); player.vx = 0;
+  const g = b.gate; Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); player.vx = 0;
   shake = Math.max(shake, 9); AUDIO.playAttack('block'); gateSparks(g, 18); syncGameFlow();
   if (b.def.gate.next) preloadRegion(b.def.gate.next);
+  if (b.def.ambush) startLedgeFall(b);
 }
 function gateSparks(g, n) { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: g.x + (Math.random() - 0.5) * 50, y: g.y - 10 - Math.random() * 260, vx: (Math.random() - 0.5) * 340, vy: -60 - Math.random() * 240, life: 0.4 + Math.random() * 0.5, maxLife: 0.9, size: 1.5 + Math.random() * 2, color: Math.random() < 0.5 ? '#d8f6ff' : '#5ad7ff', floor: g.y }); }
 // Runs in play and during the walk through. All easing is by elapsed time, so 20 fps looks and behaves the same as 60.
@@ -618,7 +623,7 @@ function updateGates(dt) {
       else if (pastGate(g, player.x) <= 0) Object.assign(b, buildBossInstance(b.def), { gate: Object.assign(g, { phase: 'open', t: 0 }) }); // moved out by a debug tool: start over
     }
     if (g.phase === 'open' && inArenaBox(b)) lockGate(b); // already in there, for example set down by a cutscene
-    const want = { sealed: 0.22 + g.share * 0.12, open: 1, entering: 1.15, fight: 0.8, fading: 0 }[g.phase];
+    const want = { sealed: 0.22 + g.share * 0.12, open: 1, entering: 1.15, fight: 0.8, shut: 0.8, fading: 0 }[g.phase];
     g.glow = lerp(g.glow, want, 1 - Math.exp(-dt * (g.phase === 'fading' ? 2 : 4)));
     if (g.phase === 'fading' && g.t > 3) { b.gate = null; g.light.x = -1e6; return; }
     g.light.a = 0.62 * Math.min(1.2, g.glow + g.flash * 0.4); g.light.r = 250 + 130 * g.glow;
@@ -704,12 +709,13 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   cameraX = clamp(player.x - viewW * 0.5, world.camMinX || 0, Math.max(0, world.width - viewW)); cameraY = clamp(player.y - VIRTUAL_H * 0.68, 0, world.height - VIRTUAL_H);
   player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
   roomFadeAlpha = 0.55;
+  if (forceRespawnMobs) leftBehind.clear();
   if (forceRespawnMobs || !roomEnemies._loaded) {
     roomEnemies = livingEnemies(world, rfY);
     roomEnemies._loaded = true;
   }
   roomEnemies.forEach((e, i) => { if (e.title && !defeatedBosses.has(e.id)) roomEnemies[i] = buildEnemyInstance(e.def, rfY); }); // back to full strength after you die
-  regionBosses = world.bosses.filter(b => !defeatedBosses.has(b.id)).map(buildBossInstance);
+  regionBosses = world.bosses.filter(b => b.ambush || !defeatedBosses.has(b.id)).map(buildBossInstance);
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
   lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
@@ -728,7 +734,7 @@ function restAtBonfire() {
   checkpointY = player.y;
   const rfY = getRoomFloorY(activeRegion);
   roomEnemies = livingEnemies(activeRegion, rfY);
-  roomEnemies._loaded = true;
+  roomEnemies._loaded = true; leftBehind.clear();
   AUDIO.playAttack('heal');
   lightAltar();
   saveCurrentProgress();
@@ -755,6 +761,7 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
+  else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
   else if (activeInteractTarget.kind === 'exit') enterDungeonRoom(activeInteractTarget.exit.to, activeInteractTarget.exit.spawnX, true);
 }
 
@@ -795,6 +802,11 @@ function updateExploration() {
   if (gated) {
     activeInteractTarget = { kind: 'gate', boss: gated };
     if (promptEl) { promptEl.textContent = '[G] Enter the Gate'; promptEl.classList.add('show'); }
+  }
+  const door = world.grave && world.grave.door;
+  if (!activeInteractTarget && door && Math.abs(player.x - door.x) < 95 && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0)) {
+    activeInteractTarget = { kind: 'locked' };
+    if (promptEl) { promptEl.textContent = '[G] Open the Door'; promptEl.classList.add('show'); }
   }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
@@ -883,6 +895,8 @@ function updateRoomEnemies(sdt) {
 function updateBoss(sdt) {
   if (regionBosses.length > 1) pickBoss();
   const bossWrap = document.getElementById('bossBarWrap');
+  const wyrm = theWyrm(); if (wyrm) { updateWyrm(wyrm, sdt); const on = wyrm.awake && wyrm.hp > 0 && !scene; bossWrap.classList.toggle('show', on); bossWrap.classList.add('high'); if (on) { document.getElementById('bossNameLabel').textContent = wyrm.name; document.getElementById('bossBarFill').style.width = `${clamp(wyrm.hp / wyrm.maxHp * 100, 0, 100)}%`; } return; }
+  bossWrap.classList.remove('high');
   const inSanctum = Boolean(dungeonBoss) && inArena(dungeonBoss);
   if (dungeonBoss && inSanctum) {
     dungeonBoss.stateTime += sdt;
@@ -958,8 +972,8 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     ctx.drawImage(painting, px, py, bw, bh);
     if (world.paintedFalls && cameraX + viewW > CAVE_LEN - 700) drawPaintedFalls(painting, px, py, bgScale, now);
     // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
-    ctx.fillStyle = 'rgba(6, 9, 16, 0.48)';
-    ctx.fillRect(0, 0, viewW, VIRTUAL_H);
+    ctx.fillStyle = world.haze || 'rgba(6, 9, 16, 0.48)';
+    ctx.fillRect(-60, -60, viewW + 120, VIRTUAL_H + 120); // past the edges: the picture shakes
   }
 
   ctx.save(); ctx.translate(-cameraX, -cameraY);
@@ -987,6 +1001,8 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
       drawDressed(p);
     });
   }
+
+  drawGraveBack(now);
 
   // PASS C: Solid Fade-to-Black Underground Mass + Natural Tapered Rock Cliff Edges
   // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
@@ -1157,7 +1173,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   drawPassageCover();
 
   // PASS G: Continuous Organic Cave Ceiling Overhang (using under_bridge_arch + stalactites fading to black!)
-  if (arenaLayers.caveReady) {
+  if (arenaLayers.caveReady && !world.openTop) {
     const archImg = caveParts.under_bridge_arch;
     if (archImg) {
       const segW = 420;
@@ -1243,7 +1259,8 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   renderNpcs(simDt);
 
   // PASS K: Boss
-  if (dungeonBoss && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
+  drawWyrm(now); drawGraveFront(now, simDt); drawFilmActors(simDt);
+  if (dungeonBoss && dungeonBoss.kind !== 'dragon' && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
     const bPose = animateCharacter(dungeonBoss, simDt);
     ctx.save(); ctx.translate(dungeonBoss.x, dungeonBoss.y); ctx.scale(dungeonBoss.renderScale, dungeonBoss.renderScale); ctx.translate(-dungeonBoss.x, -dungeonBoss.y);
     if (dungeonBoss.hp > 0 && dungeonBoss.telegraphTimer > 0) {
@@ -1280,16 +1297,16 @@ function renderStoryForeground(now) {
   ctx.translate(cameraX, cameraY);
   const steamSec = now * 0.001;
   const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700) * (1 - passageShow);
-  for (let i = 0; i < 14 && openAir > 0.01; i++) {
+  for (let i = 0; i < 14 && openAir > 0.01 && !world.grave; i++) { // the grave has its own mist
     const cycle = (steamSec * (0.045 + (i % 5) * 0.008) + i * 0.37) % 1, fw = 760 + (i % 4) * 190;
     const sx = ((i * 233 - cameraX * 0.45 + steamSec * (8 + i % 3 * 5)) % (viewW + fw) + (viewW + fw)) % (viewW + fw) - fw;
-    ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(fogSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);
+    ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(mistSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);
   }
   ctx.globalAlpha = 1;
   // Subtle continuous bottom mist band
   const botFog = ctx.createLinearGradient(0, VIRTUAL_H - 180, 0, VIRTUAL_H);
-  botFog.addColorStop(0.0, 'rgba(130, 175, 205, 0)');
-  botFog.addColorStop(1.0, 'rgba(130, 175, 205, 0.14)');
+  botFog.addColorStop(0.0, `rgba(${world.mist || '130, 175, 205'}, 0)`);
+  botFog.addColorStop(1.0, `rgba(${world.mist || '130, 175, 205'}, 0.14)`);
   ctx.fillStyle = botFog;
   ctx.fillRect(0, VIRTUAL_H - 180, viewW, 180);
   // Soft dark cavern vignette around viewport edges

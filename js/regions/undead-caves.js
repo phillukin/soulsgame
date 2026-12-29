@@ -157,7 +157,6 @@ defineRegion({
     { id: 'spider_gallery', kind: 'spider', x: 13930, y: 910, minX: 13600, maxX: 14180 },
     { id: 'bat_gallery2', kind: 'bat', x: 14380, y: 830, minX: 14000, maxX: 14600, alt: 180 },
     // The Great Cliff
-    { id: 'sk5', x: 21900, y: 880, minX: 21700, maxX: 22160, chest: 3, arms: 2, legs: 2, hp: 125 },
     // The Broken Causeway
     { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115 },
     { id: 'bat_causeway1', kind: 'bat', x: 17830, y: 900, minX: 17600, maxX: 18400 },
@@ -185,7 +184,8 @@ defineRegion({
       x: 22440, y: 880, minX: 21700, maxX: 22620, hp: 520, scale: 1.35,
       gear: { head: 'orc', helmet: 25, chest: 25, arms: 25, legs: 25, sword: 5, shield: 'none', weight: 'heavy' },
       arena: { x0: 21570, x1: 22740, yMax: 1180 }, // it wakes, and its health bar shows, while you are in here
-      gate: { x: 21530 } // on the slope, one step outside the arena, so there is no safe spot between gate and boss
+      ambush: true, // no fight here: beyond the gate he kicks you off the cliff (js/ledge-scene.js). His rematch comes later, somewhere else, under a new id
+      gate: { x: 21530, next: 'violet_grave' } // on the slope, one step outside the arena, so there is no safe spot between gate and boss
     }
   ],
   // Loose ceilings: [from x, to x, 1 = over jumping platforms]

@@ -770,6 +770,7 @@ const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the 
 const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
+  if (ch.kind === 'dragon') return wyrmBoxes(ch);
   if (ch.kind) return creatureBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
@@ -801,11 +802,11 @@ function meleeContact(att, tgt, force = false) {
   const a = ANIMS[att.state], r = att.rig, u = a ? att.stateTime / a.dur : 1;
   if (!force) {
     if (a && a.contact && u < a.contact - (a.sweep || 0.045) && !(Math.abs(att.vx) > 900)) return null; // still loading the strike
-    if ((tgt.x - att.x) * att.facing < -48) return null; // well behind the swing
+    if (tgt.kind !== 'dragon' && (tgt.x - att.x) * att.facing < -48) return null; // well behind the swing
   }
   const p = bladeTouch(att, tgt); if (!p && !force) return null;
   const n = Math.hypot(r?.tipVx || 0, r?.tipVy || 0), c = p || { x: tgt.x - att.facing * 10, y: tgt.y - 104 };
-  c.x = lerp(c.x, tgt.x, tgt.kind ? 0.08 : 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || tgt.size || 1), tgt.y - 34); // wide creatures are cut on the skin, not in the middle
+  c.x = lerp(c.x, tgt.x, tgt.kind === 'dragon' ? 0 : tgt.kind ? 0.08 : 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || tgt.size || 1), tgt.y - 34); // wide creatures are cut on the skin, not in the middle
   c.dx = n > 200 ? r.tipVx / n : att.facing; c.dy = n > 200 ? r.tipVy / n : 0;
   if (c.dx * att.facing < 0.15) c.dx = att.facing * 0.45; // spray never flies back through the attacker
   return c;

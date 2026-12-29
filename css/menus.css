@@ -118,7 +118,7 @@
 .cutscene-letterbox { position: fixed; inset: 0; z-index: 44; pointer-events: none; }
 .cutscene-letterbox.hidden { display: none; }
 .cutscene-letterbox::before, .cutscene-letterbox::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 10vh; background: #000; animation: letterboxIn 0.5s ease-out;
+  content: ''; position: absolute; left: 0; right: 0; height: 12vh; background: #000; animation: letterboxIn 0.5s ease-out;
 }
 .cutscene-letterbox::before { top: 0; }
 .cutscene-letterbox::after { bottom: 0; }

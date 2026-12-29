@@ -1319,7 +1319,7 @@ function wantGear(g) {
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
 const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
-const bossPacks = b => gearPacks({ shield: 'none', ...b.gear });
+const bossPacks = b => b.kind ? creaturePacks(b.kind).filter(isPack) : [...gearPacks({ shield: 'none', ...b.gear }), ...(b.ambush ? regionPacks(REGIONS[b.gate.next]).filter(isPack) : [])]; // an ambush carries you straight into the next region, so that must be in too
 // How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
 const bossArtIn = new Set();
 function bossArtShare(b) {
