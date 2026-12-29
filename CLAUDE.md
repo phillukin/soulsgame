@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.63-COUCH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.64-COUCH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -88,7 +88,8 @@
 - `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
 - Anything new that hurts, holds or moves `player` must go through `eachHero()`; an enemy's melee swing through `swingAtHeroes(e, f)`; a wave, rock or boss blow through `hitHeroesOnce(o, f)`. Alone these just run `f`.
 - User's rules: whoever dies waits until the other is dead too, then both respawn. Any death refills the flasks and brings back every monster, alone as well.
-- Player 1's save holds the shared bag and progress; player 2's gear is its `p2` field. The save must use `bodyOf(0)`, never `player`.
+- Player 2 is a new character or one from any save except player 1's (user's rule), picked in `couchPickModal`. `couch.slot` is his slot; null is a guest kept in player 1's save as `p2`, for when all slots are taken.
+- World, altars and story belong to player 1. Gear, bag, loot and boss kills are each one's own and go into each one's save. What either picks up, both get: check `lootGone(id)`, not `collectedLootIds`. `ownedInventory` is lent like `player`: the save must use `bodyOf(i)` and `bagOf(i)`.
 - `js/input.js`: the first key or button pressed decides player 1's device (user's rule). A gamepad calls `pressKey(code)` like the keyboard does: put new actions there, and new menus in `PAD_MENUS`. Prompts use `cap('KeyG')`.
 - Test with fake pads (`navigator.getGamepads`) and two players: cave-in, passage, gate, film, dragon.
 

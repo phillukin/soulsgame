@@ -199,7 +199,7 @@ function applyWyrm(e, s) {
 }
 const findFoe = id => roomEnemies.find(e => e.id === id) || regionBosses.find(b => b.id === id) || null;
 // Killed in this world: it counts in the world and, for a partner, in his own save as well
-function bossFell(id) { defeatedBosses.add(id); if (party.home) party.home.bosses.add(id); }
+function bossFell(id) { defeatedBosses.add(id); if (couch.on) couch.bosses.add(id); if (party.home) party.home.bosses.add(id); }
 
 // ---- What others tell us ----------------------------------------------------------------------------------------
 // Another player's blow must not freeze or shake this screen
@@ -346,7 +346,7 @@ function saveVisit() {
 const playing = () => gameMode === 'story' && activeSaveSlot !== null && !onTitleScreens && mainMenuEl.classList.contains('hidden');
 const canTravel = () => playing() && !couch.on && !partyLive() && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death' && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0) && !regionBosses.some(b => b.gate && b.gate.phase === 'fight');
 const canReceive = () => playing() && !couch.on && !visiting() && activeRegion.bonfires.length > 0 && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death' && player.onGround && !regionBosses.some(b => b.gate && ['entering', 'fight', 'shut'].includes(b.gate.phase));
-function closePlayMenus() { setPartyMenuOpen(false); if (inventoryOpen) setInventoryOpen(false); setOptionsOpen(false); syncGameFlow(); }
+function closePlayMenus() { setPartyMenuOpen(false); if (couchPickOpen()) setCouchPickOpen(false); if (couchDraft) closeCouchCreation(); if (inventoryOpen) setInventoryOpen(false); setOptionsOpen(false); syncGameFlow(); }
 
 function beginVisit(m, conn, caller) {
   const w = m.world || {}, region = findRegion(w.r); if (!region) { try { conn.close(); } catch (_) {} return false; }

@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.63-COUCH)</title>
-<link rel="stylesheet" href="css/styles.css?v=3.63">
-<link rel="stylesheet" href="css/menus.css?v=3.63">
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.64-COUCH)</title>
+<link rel="stylesheet" href="css/styles.css?v=3.64">
+<link rel="stylesheet" href="css/menus.css?v=3.64">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,7 +40,7 @@
 <body>
 
 <canvas id="game"></canvas>
-<div class="version-tag" id="versionTag" aria-hidden="true">v3.63-COUCH</div>
+<div class="version-tag" id="versionTag" aria-hidden="true">v3.64-COUCH</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -91,7 +91,7 @@
 <div class="char-create-backdrop hidden" id="charCreateModal">
   <div class="char-create-modal">
     <div class="char-create-header">
-      <h2>CHARACTER CREATION</h2>
+      <h2 id="charCreateTitle">CHARACTER CREATION</h2>
       <span class="char-create-sub">Select your head variant (all heads share uniform orc-matched scale &amp; death.png swap)</span>
     </div>
     <div class="char-head-grid" id="charHeadGrid"></div>
@@ -105,6 +105,7 @@
     <div class="char-create-footer">
       <div class="char-create-selected" id="charCreateSelected">Selected: Nosferatu</div>
       <div style="display:flex;gap:8px;">
+        <button type="button" class="btn hidden" id="btnCancelCreate">Back</button>
         <button class="btn pvp-find" id="btnConfirmCreate">Enter Arena</button>
       </div>
     </div>
@@ -129,6 +130,17 @@
       <button class="inv-tab" data-tab="legs">Legs (30)</button>
     </div>
     <div class="inv-grid" id="invGrid"></div>
+  </div>
+</div>
+
+<div class="save-backdrop hidden" id="couchPickModal">
+  <div class="save-modal party-modal" role="dialog" aria-label="Choose player 2's character">
+    <div class="options-header">
+      <h2>PLAYER 2: CHOOSE A CHARACTER</h2>
+      <button type="button" class="btn" id="btnCouchPickClose">Cancel</button>
+    </div>
+    <p class="party-status">Player 2 joins player 1's world and keeps their own gear, loot and boss kills.</p>
+    <div class="couch-slots" id="couchSlotList"></div>
   </div>
 </div>
 
@@ -228,7 +240,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.63-COUCH</span>
+        <span class="build-tag" id="buildTag">v3.64-COUCH</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -416,27 +428,27 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js?v=3.63"></script>
-<script src="js/assets.js?v=3.63"></script>
-<script src="js/combat-ik.js?v=3.63"></script>
-<script src="js/vfx-special.js?v=3.63"></script>
-<script src="js/lighting.js?v=3.63"></script>
-<script src="js/creatures.js?v=3.63"></script>
-<script src="js/dragon.js?v=3.63"></script>
-<script src="js/npc-ai.js?v=3.63"></script>
-<script src="js/cutscene.js?v=3.63"></script>
-<script src="js/net-p2p.js?v=3.63"></script>
-<script src="js/input.js?v=3.63"></script>
-<script src="js/net-world.js?v=3.63"></script>
-<script src="js/couch.js?v=3.63"></script>
-<script src="js/regions.js?v=3.63"></script>
-<script src="js/regions/undead-caves.js?v=3.63"></script>
-<script src="js/regions/violet-grave.js?v=3.63"></script>
-<script src="js/passages.js?v=3.63"></script>
-<script src="js/ledge-scene.js?v=3.63"></script>
-<script src="js/collision.js?v=3.63"></script>
-<script src="js/world-story.js?v=3.63"></script>
-<script src="js/ui-modals.js?v=3.63"></script>
-<script src="js/main.js?v=3.63"></script>
+<script src="js/audio.js?v=3.64"></script>
+<script src="js/assets.js?v=3.64"></script>
+<script src="js/combat-ik.js?v=3.64"></script>
+<script src="js/vfx-special.js?v=3.64"></script>
+<script src="js/lighting.js?v=3.64"></script>
+<script src="js/creatures.js?v=3.64"></script>
+<script src="js/dragon.js?v=3.64"></script>
+<script src="js/npc-ai.js?v=3.64"></script>
+<script src="js/cutscene.js?v=3.64"></script>
+<script src="js/net-p2p.js?v=3.64"></script>
+<script src="js/input.js?v=3.64"></script>
+<script src="js/net-world.js?v=3.64"></script>
+<script src="js/couch.js?v=3.64"></script>
+<script src="js/regions.js?v=3.64"></script>
+<script src="js/regions/undead-caves.js?v=3.64"></script>
+<script src="js/regions/violet-grave.js?v=3.64"></script>
+<script src="js/passages.js?v=3.64"></script>
+<script src="js/ledge-scene.js?v=3.64"></script>
+<script src="js/collision.js?v=3.64"></script>
+<script src="js/world-story.js?v=3.64"></script>
+<script src="js/ui-modals.js?v=3.64"></script>
+<script src="js/main.js?v=3.64"></script>
 </body>
 </html>

@@ -85,7 +85,7 @@ function padInScene(s, now) {
 }
 
 // ---- Menus with a controller --------------------------------------------------------------------------------------
-const PAD_MENUS = [['charCreateModal', ''], ['optionsModal', 'btnCloseOptions'], ['invModal', 'btnCloseInv'], ['partyModal', 'btnPartyClose'], ['saveSelectModal', 'btnCloseSaves'], ['mainMenu', '']]; // the topmost first
+const PAD_MENUS = [['charCreateModal', 'btnCancelCreate'], ['couchPickModal', 'btnCouchPickClose'], ['optionsModal', 'btnCloseOptions'], ['invModal', 'btnCloseInv'], ['partyModal', 'btnPartyClose'], ['saveSelectModal', 'btnCloseSaves'], ['mainMenu', '']]; // the topmost first
 let padSpot = null; // { menu, el, n }
 const menuItems = root => [...root.querySelectorAll('button, input:not([type=file]):not([type=range])')].filter(e => !e.disabled && e.offsetParent !== null);
 function markSpot(menu, el, items) {
@@ -96,7 +96,7 @@ function padInMenu(s, now) {
   const step = padStep(s, now), open = PAD_MENUS.find(([id]) => !document.getElementById(id).classList.contains('hidden')); if (!open || (!s.any && !step)) return;
   const root = document.getElementById(open[0]), items = menuItems(root); if (!items.length) return;
   const known = padSpot && padSpot.menu === open[0], cur = known && items.includes(padSpot.el) ? padSpot.el : known ? items[Math.min(padSpot.n, items.length - 1)] : null; // lists are rebuilt when something is chosen: stay in the same place
-  if (s.hit(PAD.B) || s.hit(PAD.START) || (open[0] === 'invModal' && s.hit(PAD.SELECT))) { if (open[1]) { markSpot('', null); document.getElementById(open[1]).click(); } return; }
+  if (s.hit(PAD.B) || s.hit(PAD.START) || (open[0] === 'invModal' && s.hit(PAD.SELECT))) { if (open[1] && !document.getElementById(open[1]).classList.contains('hidden')) { markSpot('', null); document.getElementById(open[1]).click(); } return; }
   if (!cur) { markSpot(open[0], ['.primary', '.options-tab.active, .inv-tab.active, .head-option.selected', '.pvp-find'].map(q => items.find(e => e.matches(q))).find(Boolean) || items[0], items); return; }
   if (step) {
     const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, flat = step === 'left' || step === 'right', sign = step === 'right' || step === 'down' ? 1 : -1;

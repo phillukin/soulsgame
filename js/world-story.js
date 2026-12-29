@@ -132,8 +132,7 @@ function saveCurrentProgress() {
   cur.checkpointY = checkpointY;
   cur.worldV = 3; cur.introEscaped = introEscaped;
   cur.gear = { ...one.gear };
-  if (couch.on) cur.p2 = { ...bodyOf(1).gear };
-  cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : makeStarterInventory();
+  cur.owned = bagOf(0) ? JSON.parse(JSON.stringify(bagOf(0))) : makeStarterInventory();
   cur.collectedLoot = Array.from(collectedLootIds);
   cur.bosses = Array.from(defeatedBosses);
   cur.bossDefeated = defeatedBosses.has('gravewarden'); // older builds only know this one
@@ -141,6 +140,11 @@ function saveCurrentProgress() {
   cur.flags = { ...storyFlags };
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
+  if (couch.on) { // player 2: only what is his own. Where he is in his own world stays as it was
+    const gear = { ...bodyOf(1).gear }, owned = JSON.parse(JSON.stringify(bagOf(1)));
+    if (couch.slot === null) cur.p2 = { ...gear, owned, loot: [...couch.loot] };
+    else saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], bossDefeated: couch.bosses.has('gravewarden'), updatedAt: cur.updatedAt });
+  }
   persistAllSaves(saves);
 }
 
@@ -788,14 +792,17 @@ function restAtBonfire() {
 
 // Into the bag and the save, without a word
 function giveLoot(item) {
-  collectedLootIds.add(item.id);
-  if (!ownedInventory) ownedInventory = makeStarterInventory();
-  const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
-  if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
+  collectedLootIds.add(item.id); if (couch.on) couch.loot.add(item.id);
+  const pack = () => {
+    if (!ownedInventory) ownedInventory = makeStarterInventory();
+    const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
+    if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
+  };
+  pack(); if (couch.on) asMate(pack); // local co-op: one each, even for the fallen
   saveCurrentProgress();
 }
 function collectLootItem(item) {
-  if (!item || collectedLootIds.has(item.id)) return;
+  if (!item || lootGone(item.id)) return;
   giveLoot(item);
   AUDIO.playAttack('parry_success');
   showWorldToast(`Acquired: ${item.label}`);
@@ -836,7 +843,7 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'bonfire' };
     if (promptEl) { promptEl.textContent = (visiting() ? '' : cap('KeyG') + ' Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)   |   ') + cap('KeyX') + ' Multiplayer'; promptEl.classList.add('show'); }
   } else if (world.loot) {
-    const nearLoot = world.loot.find(it => !collectedLootIds.has(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
+    const nearLoot = world.loot.find(it => !lootGone(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
       activeInteractTarget = { kind: 'loot', item: nearLoot };
       if (promptEl) { promptEl.textContent = `${cap('KeyG')} Pick Up: ${nearLoot.label}`; promptEl.classList.add('show'); }
@@ -1295,7 +1302,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 
   // PASS I: Glowing Loot Pickups
   (world.loot || []).forEach(it => {
-    if (collectedLootIds.has(it.id)) return;
+    if (lootGone(it.id)) return;
     if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
     const pulse = 16 + Math.sin(now * 0.008) * 4;
     const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);

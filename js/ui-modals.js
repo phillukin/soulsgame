@@ -305,11 +305,25 @@ document.getElementById('btnStepBack').addEventListener('click', () => { if (!in
 
 function syncHeadButtonLabel() {
   const entry = HEAD_ROSTER.find(h => h.id === player.gear.head) || HEAD_ROSTER[0];
+  if (couchDraft) { document.getElementById('charCreateSelected').textContent = 'Selected: ' + (HEAD_ROSTER.find(h => h.id === couchDraft.head) || entry).label; return; }
   document.getElementById('btnHead').textContent = 'Head: ' + entry.label;
   document.getElementById('charCreateSelected').textContent = 'Selected: ' + entry.label;
 }
 // Invasions start switched on for every new character; for a mere change of head the box shows what is set (user's rule)
 const chkCreateInvasions = document.getElementById('chkCreateInvasions');
+// Local co-op: the same screen makes player 2's character. While `couchDraft` is set, nothing here touches player 1.
+let couchDraft = null; // { slot, head }
+const btnConfirmCreate = document.getElementById('btnConfirmCreate'), btnCancelCreate = document.getElementById('btnCancelCreate');
+function dressCreation() {
+  document.getElementById('charCreateTitle').textContent = couchDraft ? 'PLAYER 2: NEW CHARACTER' : 'CHARACTER CREATION'; btnConfirmCreate.textContent = couchDraft ? 'Join Game' : 'Enter Arena';
+  btnCancelCreate.classList.toggle('hidden', !couchDraft); chkCreateInvasions.closest('label').classList.toggle('hidden', Boolean(couchDraft)); syncHeadButtonLabel();
+}
+function openCouchCreation(slot) {
+  couchDraft = { slot, head: HEAD_ROSTER.find(h => h.id !== player.gear.head).id }; dressCreation(); renderCharacterCreationGrid();
+  document.getElementById('charCreateModal').classList.remove('hidden'); syncGameFlow();
+}
+function closeCouchCreation() { couchDraft = null; dressCreation(); document.getElementById('charCreateModal').classList.add('hidden'); syncGameFlow(); }
+btnCancelCreate.addEventListener('click', () => { if (couchDraft) { closeCouchCreation(); setCouchPickOpen(true); } });
 function openCharacterCreation() {
   chkCreateInvasions.checked = pendingNewSaveSlot !== null || invasionsOn(); renderCharacterCreationGrid();
   document.getElementById('charCreateModal').classList.remove('hidden');
@@ -321,7 +335,7 @@ function renderCharacterCreationGrid() {
   HEAD_ROSTER.forEach(h => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'head-option' + (player.gear.head === h.id ? ' selected' : '');
+    btn.className = 'head-option' + ((couchDraft || player.gear).head === h.id ? ' selected' : '');
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const src = thumbOf('head_' + h.id);
@@ -335,7 +349,7 @@ function renderCharacterCreationGrid() {
     lbl.textContent = h.label;
     btn.appendChild(c); btn.appendChild(lbl);
     btn.addEventListener('click', () => {
-      player.gear.head = h.id;
+      (couchDraft || player.gear).head = h.id;
       syncHeadButtonLabel();
       renderCharacterCreationGrid();
     });
@@ -365,7 +379,8 @@ document.getElementById('btnSfx').addEventListener('click', e => {
   e.target.textContent = 'SFX: ' + (on ? 'ON' : 'OFF');
   e.target.classList.toggle('active', on);
 });
-document.getElementById('btnConfirmCreate').addEventListener('click', () => {
+btnConfirmCreate.addEventListener('click', () => {
+  if (couchDraft) { const { slot, head } = couchDraft; closeCouchCreation(); couchStart(slot, head); return; }
   document.getElementById('charCreateModal').classList.add('hidden'); setInvasions(chkCreateInvasions.checked);
   if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
     leaveParty();
@@ -410,6 +425,8 @@ btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(opti
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
 function escapeToOptions(e) {
+  if (couchDraft) { e.preventDefault(); btnCancelCreate.click(); return true; }
+  if (couchPickOpen()) { e.preventDefault(); setCouchPickOpen(false); return true; }
   if (partyMenuOpen()) { e.preventDefault(); setPartyMenuOpen(false); return true; }
   const open = !optionsModal.classList.contains('hidden');
   if (!open && (syncGameFlow() === 'menu' || scene)) return false;

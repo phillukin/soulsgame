@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.63-COUCH';
+const BUILD_VERSION = 'v3.64-COUCH';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -109,7 +109,7 @@ const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 // ---- Game flow: the one place that decides who gets the controls ------------------------------------------
 // gameplay | dialogue | cutscene | menu. Only syncGameFlow() writes it. A menu always wins, and pauses any scene under it.
 let gameFlowMode = 'menu';
-const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal'];
+const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal', 'couchPickModal'];
 const isMenuOpen = () => inventoryOpen || MENU_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
 function clearHeldKeys() { heroBodies().forEach(c => { c.comboQueued = false; }); releaseTouchControls(); forgetPads(); allKeys().forEach(ks => { for (const k in ks) ks[k] = false; }); }
 function syncGameFlow() {

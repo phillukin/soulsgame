@@ -9,21 +9,23 @@
 //   eachHero(f) runs f once for every living player. Anything that can hurt, hold or move "the player" must go through it.
 //   Alone, both simply run f, so nothing changes.
 // DEATH (user's rule): the one who falls waits. When both are down, both come back at the last altar.
-// The bag, loot and progress are shared and belong to player 1's save; player 2's gear is kept there too, as `p2`.
+// CHARACTERS (user's rule): player 2 is a new character or one from any save except player 1's. `couch.slot` is his save slot.
+//   The world, altars and story are player 1's. Gear, bag, loot and boss kills are each one's own: what either picks up, both get.
+//   With no slot free he can still play as a guest, kept inside player 1's save as `p2` (couch.slot is null).
 const makeHero = () => ({
   x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: true, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, flasks: 5, jumpsRemaining: 2, dropThroughTimer: 0,
   state: 'idle', stateTime: 0, gaitPhase: 0, comboQueued: false, hitApplied: false, slamLanded: false, exhausted: false, sprintLocked: false, invuln: 0,
   furyHitStep: 0, vineTimer: 0, chillTimer: 0, exploded: false, buffs: { redLightning: 0, fire: 0, invisible: 0 },
   gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' }
 });
-const couch = { on: false, cur: 0, lead: 0, sets: [null, null], p2: null, pose: null, roam: [0, 0], was: [null, null], apart: 0 };
+const couch = { on: false, cur: 0, lead: 0, sets: [null, null], p2: null, pose: null, roam: [0, 0], was: [null, null], apart: 0, slot: null, loot: new Set(), bosses: new Set() };
 const NO_CASTS = { projectiles: [], allies: [], quakes: [], boomerang: null, laser: null };
 
-const swapOut = () => ({ body: player, keys, projectiles, allies, quakes: quakeWaves, boomerang: activeBoomerang, laser: activeLaser });
+const swapOut = () => ({ body: player, keys, projectiles, allies, quakes: quakeWaves, boomerang: activeBoomerang, laser: activeLaser, owned: ownedInventory });
 function become(i) {
   if (i === couch.cur) return;
   couch.sets[couch.cur] = swapOut(); const s = couch.sets[i]; couch.cur = i;
-  player = s.body; keys = s.keys; projectiles = s.projectiles; allies = s.allies; quakeWaves = s.quakes; activeBoomerang = s.boomerang; activeLaser = s.laser;
+  player = s.body; keys = s.keys; projectiles = s.projectiles; allies = s.allies; quakeWaves = s.quakes; activeBoomerang = s.boomerang; activeLaser = s.laser; ownedInventory = s.owned;
 }
 function asHero(i, f) {
   if (!couch.on || i === couch.cur) return f();
@@ -31,6 +33,7 @@ function asHero(i, f) {
   try { return f(); } finally { if (couch.on) become(was === lead ? couch.lead : was); }
 }
 const bodyOf = i => (!couch.on || i === couch.cur ? player : couch.sets[i].body);
+const bagOf = i => (!couch.on || i === couch.cur ? ownedInventory : couch.sets[i].owned);
 const mateBody = () => (couch.on ? bodyOf(1 - couch.cur) : null);          // the other one, dead or alive
 const upright = c => Boolean(c) && c.state !== 'death' && c.hp > 0;
 const mateUp = () => (upright(mateBody()) ? mateBody() : null);
@@ -54,24 +57,37 @@ function swingAtHeroes(e, f) {
 // The same for things that fly or crawl: f() returns true when it has hit
 function hitHeroesOnce(o, f) { eachHero(() => { const got = o.got || (o.got = new Set()); if (!got.has(player) && f()) got.add(player); }); }
 
+// Loot lies there until everybody on this screen has it
+const lootGone = id => collectedLootIds.has(id) && (!couch.on || couch.loot.has(id));
+
 function setLead(i) { if (!couch.on || !upright(bodyOf(i))) return; couch.lead = i; }
 
 // ---- Starting and stopping ----------------------------------------------------------------------------------------
 const canCouch = () => playing() && !partyLive() && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death';
-function couchStart() {
-  if (couch.on) return true;
+function couchReady() {
   if (partyLive()) { showWorldToast('LEAVE ONLINE MULTIPLAYER FIRST'); return false; }
   if (!canCouch()) { showWorldToast('NOT RIGHT NOW'); return false; }
-  stopSeeking(); const two = couch.p2 || (couch.p2 = makeHero()), save = loadAllSaves()[activeSaveSlot];
+  return true;
+}
+const guestOf = save => (save && save.p2 && typeof save.p2 === 'object' ? save.p2 : null);
+const copyOf = o => JSON.parse(JSON.stringify(o));
+// slot: a save slot, or null for the guest in player 1's save. head: makes a new character, else the saved one is loaded.
+function couchStart(slot, head = '') {
+  if (couch.on) return true;
+  if (!couchReady() || slot === activeSaveSlot) return false;
+  const saves = loadAllSaves(), old = slot === null ? guestOf(saves[activeSaveSlot]) : saves[slot]; if (head ? slot !== null && old : !old) return false;
+  const who = head ? createSaveObject(head) : slot !== null ? old : { gear: old, owned: old.owned || copyOf(ownedInventory || makeStarterInventory()), collectedLoot: old.loot || [...collectedLootIds] }; // guests from v3.63 shared player 1's bag
+  stopSeeking(); const two = couch.p2 || (couch.p2 = makeHero());
   Object.assign(two, makeHero(), { maxHp: player.maxHp, hp: player.maxHp, maxStamina: player.maxStamina, stamina: player.maxStamina });
-  two.gear = save && save.p2 ? { ...two.gear, ...cleanGear(save.p2) } : { ...two.gear, head: HEAD_ROSTER.find(h => h.id !== player.gear.head).id };
-  couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, laser: null }];
-  Object.assign(couch, { on: true, cur: 0, lead: 0, roam: [0, 0], was: [null, null], apart: 0, pose: null });
-  input.devices = resolveDevices(readPads()); couchGather(); guardWorld(); syncCouchUi(); syncPartyUi(); saveCurrentProgress();
+  two.gear = cleanGear(who.gear); const owned = who.owned || makeStarterInventory();
+  couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, laser: null, owned }];
+  Object.assign(couch, { on: true, cur: 0, lead: 0, roam: [0, 0], was: [null, null], apart: 0, pose: null, slot, loot: new Set(who.collectedLoot || []), bosses: new Set(who.bosses || []) });
+  requestPacks(ownedPacks(owned)); input.devices = resolveDevices(readPads()); couchGather(); guardWorld(); syncCouchUi(); syncPartyUi(); saveCurrentProgress();
   showWorldToast(deviceOf(1) ? 'PLAYER 2 HAS JOINED' : 'PLAYER 2: PRESS ANY BUTTON ON A CONTROLLER', 3600); return true;
 }
 function couchStop(text = '') {
   if (!couch.on) return;
+  saveCurrentProgress(); // while player 2 is still here
   become(0); couch.lead = 0; couch.on = false; couch.sets = [null, null]; clearHeldKeys(); roomEnemies.forEach(e => { e.prey = null; }); quarry = player;
   deathOverlay.classList.toggle('show', player.state === 'death'); syncCouchUi(); syncPartyUi(); saveCurrentProgress(); guardWorld();
   if (text) showWorldToast(text);
@@ -146,6 +162,31 @@ function syncCouchUi() {
 }
 couchButtons.forEach(b => b.addEventListener('click', () => {
   AUDIO.unlock(); if (couch.on) { couchStop('PLAYER 2 HAS LEFT'); return; }
-  if (couchStart()) { setOptionsOpen(false); setPartyMenuOpen(false); }
+  if (couchReady()) { setOptionsOpen(false); setPartyMenuOpen(false); setCouchPickOpen(true); }
 }));
+
+// ---- Choosing player 2's character --------------------------------------------------------------------------------
+const couchPickModal = document.getElementById('couchPickModal'), couchSlotList = document.getElementById('couchSlotList');
+const couchPickOpen = () => !couchPickModal.classList.contains('hidden');
+function setCouchPickOpen(open) { couchPickModal.classList.toggle('hidden', !open); if (open) { clearHeldKeys(); renderCouchSlots(); } syncGameFlow(); }
+function renderCouchSlots() {
+  const saves = loadAllSaves(), full = [0, 1, 2].every(i => i === activeSaveSlot || saves[i]), guest = guestOf(saves[activeSaveSlot]);
+  const headName = id => (HEAD_ROSTER.find(h => h.id === id) || { label: String(id) }).label, make = (tag, cls, text = '') => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+  const row = (title, note, buttons) => {
+    const r = make('div', 'save-slot party-row'), meta = make('div', 'save-slot-meta'), acts = make('div', 'party-actions'); meta.append(make('div', 'save-slot-title', title), make('span', '', note));
+    buttons.forEach(([text, go, cls = 'pvp-find']) => { const b = make('button', 'btn ' + cls, text); b.type = 'button'; if (go) b.addEventListener('click', () => go(b)); else b.disabled = true; acts.append(b); });
+    r.append(meta, acts); return r;
+  };
+  const load = slot => { setCouchPickOpen(false); couchStart(slot); }, create = slot => { setCouchPickOpen(false); openCouchCreation(slot); };
+  const rows = [0, 1, 2].map(i => {
+    const s = saves[i];
+    if (i === activeSaveSlot) return row(`Slot ${i + 1}: ${headName(player.gear.head)}`, 'Player 1 is playing this character.', [['In Use', null, '']]);
+    return s ? row(`Slot ${i + 1}: ${headName(s.gear ? s.gear.head : s.head)}`, `${(findRegion(s.roomId) || START_REGION).name} • Saved ${s.updatedAt}`, [['Load', () => load(i)]]) : row(`Slot ${i + 1}: Empty`, 'Make a new character. It is saved in this slot.', [['New Character', () => create(i)]]);
+  });
+  const again = b => { if (b.dataset.sure) { create(null); return; } b.dataset.sure = '1'; b.textContent = 'Replace Guest?'; }; // the first press only asks
+  if (guest) rows.push(row(`Guest: ${headName(guest.head)}`, "Kept inside player 1's save, without a slot of its own.", [['Load', () => load(null)], ...(full ? [['New Character', again, 'pvp-cancel']] : [])]));
+  else if (full) rows.push(row('Guest', "All slots are taken. A guest is kept inside player 1's save instead.", [['New Character', () => create(null)]]));
+  couchSlotList.replaceChildren(...rows);
+}
+document.getElementById('btnCouchPickClose').addEventListener('click', () => setCouchPickOpen(false));
 btnHead2.addEventListener('click', () => { if (!couch.on) return; const g = bodyOf(1).gear; g.head = HEAD_ROSTER[(HEAD_ROSTER.findIndex(h => h.id === g.head) + 1) % HEAD_ROSTER.length].id; syncCouchUi(); saveCurrentProgress(); });
