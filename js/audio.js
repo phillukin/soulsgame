@@ -40,7 +40,7 @@ const AUDIO = (() => {
     q12: 'sfx_q12_blood_slash.mp3',
     q13: 'sfx_q13_thunder_strike.mp3',
     q14: 'sfx_q14_astral_nova.mp3',
-    q15: 'sfx_q15_eclipse_cataclysm.mp3'
+    q15: 'sfx_q13_thunder_strike.mp3' // no Q15 file; shares thunder strike
   };
 
   function getTemplate(key) {
