@@ -3,7 +3,7 @@
 // LIGHTING: character compositing and shadows, cave darkness, lights, the altar.
 
 // ---- Darkness, light, fog and foreground --------------------------------------------------------------
-let darkCv = null;
+let darkCv = null, caveGlowCv = null; // caveGlowCv: phones only
 function drawCaveAtmosphere(now) {
   const t = now * 0.001, vw = viewW, vh = VIRTUAL_H, left = cameraX, topY = cameraY;
   {
@@ -17,15 +17,19 @@ function drawCaveAtmosphere(now) {
     allLights().forEach((l, i) => { if (buried(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
     ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    allLights().forEach((l, i) => { if (buried(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); ctx.fillStyle = h; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
-      if (l.g) { ctx.save(); ctx.translate(l.x, l.g - 6); ctx.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = ctx.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); ctx.fillStyle = e; ctx.beginPath(); ctx.arc(0, 0, q, 0, 7); ctx.fill(); ctx.restore(); } });
+    // Glows and beams are soft, so phones add them up on a small layer and lay it over the picture once. Desktop draws straight to the screen.
+    let L = ctx;
+    if (mobileGfx) { if (!caveGlowCv || caveGlowCv.width !== W2 || caveGlowCv.height !== H2) caveGlowCv = makeCanvas(W2, H2); L = caveGlowCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W2, H2); L.globalCompositeOperation = 'lighter'; L.setTransform(q, 0, 0, q, -left * q, -topY * q); }
+    allLights().forEach((l, i) => { if (buried(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = L.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = h; L.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+      if (l.g) { L.save(); L.translate(l.x, l.g - 6); L.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = L.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = e; L.beginPath(); L.arc(0, 0, q, 0, 7); L.fill(); L.restore(); } });
     if (left < CAVE_LEN + 700) {
     // cold daylight pouring in through the mouth
-    for (let i = 0; i < 4; i++) { const a = 0.016 + Math.sin(t * 0.6 + i * 1.9) * 0.005, x = 4290 + LONGER + i * 30, len = 560 + i * 70, y = 330 + i * 70; for (let q = 1; q <= 5; q++) { const e = q * 13, h = ctx.createLinearGradient(x, y, x - len, y + len * 0.62); h.addColorStop(0, 'rgba(150,196,222,0)'); h.addColorStop(0.2, `rgba(150,196,222,${a})`); h.addColorStop(1, 'rgba(150,196,222,0)'); ctx.fillStyle = h; ctx.beginPath(); ctx.moveTo(x, y - e * 0.5); ctx.lineTo(x, y + e * 0.5); ctx.lineTo(x - len, y + len * 0.62 + e * 1.3); ctx.lineTo(x - len, y + len * 0.62 - e * 1.3); ctx.closePath(); ctx.fill(); } }
+    for (let i = 0; i < 4; i++) { const a = 0.016 + Math.sin(t * 0.6 + i * 1.9) * 0.005, x = 4290 + LONGER + i * 30, len = 560 + i * 70, y = 330 + i * 70; for (let q = 1; q <= 5; q++) { const e = q * 13, h = L.createLinearGradient(x, y, x - len, y + len * 0.62); h.addColorStop(0, 'rgba(150,196,222,0)'); h.addColorStop(0.2, `rgba(150,196,222,${a})`); h.addColorStop(1, 'rgba(150,196,222,0)'); L.fillStyle = h; L.beginPath(); L.moveTo(x, y - e * 0.5); L.lineTo(x, y + e * 0.5); L.lineTo(x - len, y + len * 0.62 + e * 1.3); L.lineTo(x - len, y + len * 0.62 - e * 1.3); L.closePath(); L.fill(); } }
     // motes and drips
     for (let i = 0; i < 34; i++) { const mx = left + (((i * 197.3 + t * (6 + i % 5) - left * 0.9) % vw) + vw) % vw; if (mx > CAVE_LEN + 100) continue; const c = lineAt(CAVE.ceil, mx), f = Math.min(1040, lineAt(CAVE.walk, mx)), my = lerp(c + 20, f - 10, (Math.sin(i * 7.7 + t * 0.21) + 1) / 2); ctx.fillStyle = `rgba(170,200,215,${0.10 + 0.10 * Math.sin(t * 1.7 + i)})`; ctx.fillRect(mx, my, 2, 2); }
     [620, 1350, 1700, 2230, 2470, 3080].forEach((x, i) => { if (x < left || x > left + vw) return; const p = (t * 0.55 + i * 0.37) % 1, c = lineAt(CAVE.ceil, x) + 34, f = caveFloor(x), y = p < 0.55 ? c : c + (f - c) * Math.pow((p - 0.55) / 0.45, 2); ctx.fillStyle = 'rgba(170,215,235,0.55)'; ctx.fillRect(x, y, 1.6, p < 0.55 ? 3 : 9); });
     }
+    if (mobileGfx) ctx.drawImage(caveGlowCv, left, topY, W2 / q, H2 / q);
     ctx.restore();
     // ground fog rolling along the tunnel
     for (let i = 0; i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (CAVE_LEN + 700) / 17 + t * 17) % (CAVE_LEN + 700)) - 300; if (x + w < left || x > left + vw) continue; const room = smoothstep((x - 20) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1;
@@ -70,6 +74,7 @@ const BOX = { l: 290, r: 290, t: 310, b: 80 };
 function sized(c, w, h) { if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   if (ch.exploded) return;
+  if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;
   // 1) Draw the whole figure on its own layer
@@ -81,7 +86,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     if (Math.abs(tilt) > 0.004) { off.translate(ch.x, ch.y + ((ya + yb) / 2 - g.y) * 0.5 * dead); off.rotate(tilt * dead); off.translate(-ch.x, -ch.y); }
   }
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
-  const lit = lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
+  const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
   // 2) Shadows on the ground, thrown away from each light
   if (g && air < 420) {
     const fade = clamp(1.12 - air / 420, 0, 1) * unseen, px = 0.3, cw = Math.ceil((BOX.l + BOX.r) * px), chh = Math.ceil((BOX.t + BOX.b) * px), c = sized(castCv, cw, chh);
@@ -106,7 +111,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     lit.forEach((o, i) => {
       const dx = o.l.x - ch.x, dy = o.l.y - (ch.y - 95), side = clamp(dx / 60, -1, 1), n = Math.hypot(dx, dy) || 1;
       const wash = off.createLinearGradient(mx + side * 62 * S, my, mx - side * 48 * S - (Math.abs(side) < 0.1 ? 1 : 0), my + 20 * S); wash.addColorStop(0, `rgba(${o.l.c},${0.30 * o.k * (0.35 + 0.65 * Math.abs(side))})`); wash.addColorStop(0.55, `rgba(${o.l.c},${0.07 * o.k})`); wash.addColorStop(1, `rgba(4,6,12,${0.30 * o.k})`);
-      off.globalCompositeOperation = 'source-atop'; off.fillStyle = wash; off.fillRect(0, 0, W2, H2); if (i) return;
+      off.globalCompositeOperation = 'source-atop'; off.fillStyle = wash; off.fillRect(0, 0, W2, H2); if (i || mobileLowFx()) return;
       const rim = sized(rimCv, bw, bh); rim.drawImage(bodyCv, bx, by, bw, bh, 0, 0, bw, bh); rim.globalCompositeOperation = 'destination-out'; rim.drawImage(bodyCv, bx, by, bw, bh, -dx / n * 1.9 * S, -dy / n * 1.9 * S, bw, bh); rim.globalCompositeOperation = 'source-in'; rim.fillStyle = `rgb(${o.l.c})`; rim.fillRect(0, 0, bw, bh);
       off.globalCompositeOperation = 'lighter'; off.globalAlpha = clamp(o.k * 0.42, 0, 0.32); off.drawImage(rimCv, 5, 5, bw - 10, bh - 10, bx + 5, by + 5, bw - 10, bh - 10); off.globalAlpha = 1;
     });
@@ -142,6 +147,15 @@ function updateAltar(dt) {
   if (altar.t < 3.3) Object.assign(L, { x: altar.x, y: altar.y - 80, r: 330 + 420 * p, a: 0.62 * p, g: altar.y }); else L.x = -1e6;
 }
 const glow = (x, y, r, stops) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([q, c]) => g.addColorStop(q, c)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+// One ember. Phones stamp a ready-made picture; building dozens of gradients every frame is slow there
+const altarEmberCv = {};
+function altarEmber(x, y, r, a, stops) {
+  if (!mobileGfx) { glow(x, y, r, stops.map(([q, c, k]) => [q, k ? `rgba(${c},${k * a})` : `rgba(${c},0)`])); return; }
+  const id = stops[0][1]; let c = altarEmberCv[id];
+  if (!c) { c = altarEmberCv[id] = makeCanvas(32, 32); const d = c.getContext('2d'), g = d.createRadialGradient(16, 16, 0, 16, 16, 16); stops.forEach(([q, col, k]) => g.addColorStop(q, `rgba(${col},${k})`)); d.fillStyle = g; d.fillRect(0, 0, 32, 32); }
+  const was = ctx.globalAlpha; ctx.globalAlpha = clamp(a, 0, 1); ctx.drawImage(c, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = was;
+}
+const ALTAR_EMBER_REST = [[0, '255,214,140', 0.9], [1, '255,120,30', 0]], ALTAR_EMBER_RISE = [[0, '255,232,176', 0.85], [0.35, '255,170,74', 0.5], [1, '255,110,20', 0]];
 // On the floor, under the characters: a burning sigil and the shock ring
 function drawAltarFloor() {
   const t = altar.t; if (t > 3.6) return; const slope = (groundUnder(altar.x, altar.y - 8) || { slope: 0 }).slope;
@@ -156,7 +170,7 @@ function drawAltarFloor() {
 function drawAltarGlow(now) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; const s = now * 0.001;
   // the altar you last knelt at keeps burning
-  UNIFIED_WORLD.bonfires.forEach(b => { if (Math.abs(b.x - checkpointX) > 115 || Math.abs(b.y - checkpointY) > 60 || b.x < cameraX - 200 || b.x > cameraX + viewW + 200 || buried(b)) return; const k = (b.h || 186) / 186; for (let i = 0; i < 12; i++) { const q = (s * (0.22 + (i % 4) * 0.05) + i * 0.137) % 1, x = b.x + (Math.sin(i * 12.9) * 46 + Math.sin(s * 1.7 + i) * 12) * k, y = b.y - (40 + q * 210) * k; glow(x, y, 5, [[0, `rgba(255,214,140,${0.9 * Math.sin(q * Math.PI)})`], [1, 'rgba(255,120,30,0)']]); } });
+  UNIFIED_WORLD.bonfires.forEach(b => { if (Math.abs(b.x - checkpointX) > 115 || Math.abs(b.y - checkpointY) > 60 || b.x < cameraX - 200 || b.x > cameraX + viewW + 200 || buried(b)) return; const k = (b.h || 186) / 186; for (let i = 0; i < 12; i++) { const q = (s * (0.22 + (i % 4) * 0.05) + i * 0.137) % 1, x = b.x + (Math.sin(i * 12.9) * 46 + Math.sin(s * 1.7 + i) * 12) * k, y = b.y - (40 + q * 210) * k; altarEmber(x, y, 5, Math.sin(q * Math.PI), ALTAR_EMBER_REST); } });
   const t = altar.t; if (t > 3.8) { ctx.restore(); return; }
   const X = altar.x, Y = altar.y, k = altar.k;
   const col = clamp(t / 0.18, 0, 1) * clamp((2.6 - t) / 1.7, 0, 1), top = Math.max(cameraY - 20, Y - 1000), wide = 34 + 60 * clamp(t / 0.5, 0, 1) + Math.sin(s * 23) * 3; // column of light
@@ -166,7 +180,7 @@ function drawAltarGlow(now) {
     const at = (i % 16) * 0.085, life = 1.7 + (i % 5) * 0.16, q = (t - at) / life; if (q <= 0 || q >= 1) continue; const w = i * 2.4 + t * (4.2 - q * 1.5), fade = Math.sin(Math.min(1, q * 1.15) * Math.PI);
     let x = X + Math.cos(w) * (120 - 78 * q), y = Y - 14 - q * q * 60 - q * (250 + (i % 7) * 42), z = 0.6 + 0.4 * Math.sin(w);
     if (i % 3 === 0) { const e = smoothstep(q * 1.25); x = lerp(X + Math.cos(w) * 90, player.x + Math.cos(w * 1.6) * 18 * (1 - e), e); y = lerp(Y - 60 - Math.sin(q * 3) * 120, player.y - 84, e); }
-    glow(x, y, (5 + (i % 4) * 2.2) * z + 2, [[0, `rgba(255,232,176,${0.85 * fade})`], [0.35, `rgba(255,170,74,${0.5 * fade})`], [1, 'rgba(255,110,20,0)']]);
+    altarEmber(x, y, (5 + (i % 4) * 2.2) * z + 2, fade, ALTAR_EMBER_RISE);
   }
   const heal = clamp((t - 0.7) / 0.3, 0, 1) * clamp((2.2 - t) / 0.9, 0, 1); if (heal > 0) glow(player.x, player.y - 78, 135, [[0, `rgba(255,205,120,${0.34 * heal})`], [1, 'rgba(255,160,60,0)']]);
   ctx.globalCompositeOperation = 'source-over';

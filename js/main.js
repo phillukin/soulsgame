@@ -46,11 +46,41 @@ function getLogicalViewport() {
   return { vw: window.innerWidth, vh: window.innerHeight };
 }
 
+// ---- Mobile graphics budget (never active on desktop) ----
+// Phones start at 2x resolution instead of 3x, and step down only while real play stays slow.
+const MOBILE_DPR = [2, 1.6, 1.3], MOBILE_MAX_PARTICLES = 160;
+let mobileGfx = false, mobileLevel = 0;
+const mobileLowFx = () => mobileGfx && mobileLevel === MOBILE_DPR.length - 1;
+const mobilePerf = { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false };
+function sizeGameCanvas() {
+  const native = Math.max(1, window.devicePixelRatio || 1), { vw, vh } = getLogicalViewport();
+  dpr = mobileGfx ? Math.min(native, MOBILE_DPR[mobileLevel]) : native;
+  const w = Math.round(vw * dpr), h = Math.round(vh * dpr);
+  if (mobileGfx && canvas.width === w && canvas.height === h) return; // reallocating is slow on phones
+  canvas.width = w;
+  canvas.height = h;
+}
+// Runs before anything is drawn, so a change of resolution never shows a blank frame
+function watchMobileSpeed(frameMs) {
+  if (mobilePerf.locked) return;
+  if (gameFlowMode !== 'gameplay' || frameMs > 250) { mobilePerf.time = mobilePerf.frames = 0; return; } // menus, app switches
+  mobilePerf.time += frameMs; mobilePerf.frames++;
+  if (mobilePerf.time < 1500) return;
+  const avg = mobilePerf.time / mobilePerf.frames; mobilePerf.time = mobilePerf.frames = 0;
+  if (mobileLevel === MOBILE_DPR.length - 1) {
+    // Lowest step and no faster: something else sets the pace (Low Power Mode holds iPhones at 30fps), so keep the sharper picture
+    if (avg > mobilePerf.firstAvg * 0.88) mobileLevel = 0;
+    mobilePerf.locked = true; sizeGameCanvas();
+  } else if (avg <= 20) mobilePerf.slow = 0;
+  else if (++mobilePerf.slow >= 2) { mobilePerf.slow = 0; if (!mobilePerf.firstAvg) mobilePerf.firstAvg = avg; mobileLevel++; sizeGameCanvas(); } // 3 slow seconds in a row, not one hiccup
+}
+// Same text again would still make the phone lay the HUD out again
+const setHudText = (id, text) => { const el = document.getElementById(id); if (mobileGfx && el.hudText === text) return; el.hudText = text; el.textContent = text; };
+
 function resize() {
-  dpr = Math.max(1, window.devicePixelRatio || 1);
+  mobileGfx = document.body.classList.contains('mobile-mode');
   const { vw, vh } = getLogicalViewport();
-  canvas.width = Math.round(vw * dpr);
-  canvas.height = Math.round(vh * dpr);
+  sizeGameCanvas();
   const isMobileZoom = document.body.classList.contains('mobile-mode');
   viewScale = (vh / VIRTUAL_H) * (isMobileZoom ? 1.38 : 1.0);
   viewW = vw / viewScale;
@@ -581,6 +611,10 @@ const stamBarEl = document.getElementById('stamBar'), stamThresholdEl = document
 let lastT = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
+  if (mobileGfx) {
+    if (gameFlowMode === 'menu' && pvp.mode !== 'matched' && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
+    watchMobileSpeed(now - lastT);
+  }
   const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
   let pPose, ePose = null; const hasPvpConn = pvp.mode === 'matched', inPvp = hasPvpConn; // the match outlives a dropped socket
   // Impact freeze: bodies grind almost to a halt (blood keeps flying), then the blade drags free
@@ -602,6 +636,7 @@ function tick(now) {
       pPose = animateCharacter(player, dt); checkCombatHits(pPose, ePose, hasPvpConn); updateSpecialEntities(dt, hasPvpConn);
     }
     updateGibsAndDecals(fxDt);
+    if (mobileGfx && particles.length > MOBILE_MAX_PARTICLES) particles.splice(0, particles.length - MOBILE_MAX_PARTICLES); // oldest go first
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i]; stepParticle(pt, fxDt);
       if (pt.life <= 0) particles.splice(i, 1);
@@ -687,13 +722,13 @@ function tick(now) {
   document.getElementById('hpBar').style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
   stamBarEl.style.width = `${stamPct}%`; stamBarEl.classList.toggle('exhausted', player.exhausted);
   stamThresholdEl.classList.toggle('show', player.exhausted); stamRechargeBadgeEl.classList.toggle('show', player.exhausted);
-  document.getElementById('stamPctLabel').textContent = player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`;
+  setHudText('stamPctLabel', player.exhausted ? `${Math.floor(stamPct)}% / 20%` : `${Math.round(stamPct)}%`);
   syncTouchHud();
   const buffTags = [];
   if (player.buffs.redLightning > 0) buffTags.push(`RED LIGHTNING ${Math.ceil(player.buffs.redLightning)}s`);
   if (player.buffs.fire > 0) buffTags.push(`FIRE ${Math.ceil(player.buffs.fire)}s`);
   if (player.buffs.invisible > 0) buffTags.push(`INVIS ${Math.ceil(player.buffs.invisible)}s (2x)`);
-  document.getElementById('stateReadout').textContent = `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`;
+  setHudText('stateReadout', `STATE: ${(inspectAnim || player.state).toUpperCase()}${player.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${player.gear.weight.toUpperCase()} | FLASKS: ${player.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`);
 }
 window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });
 window.addEventListener('keydown', tryAutoFullscreenOnce, { once: true, passive: true });
