@@ -69,9 +69,7 @@ function triggerUniqueAttack() {
   else if (sw === 2) {
     player.buffs.redLightning = 30;
     startAction(player, 'q_buff');
-    castVfx(2, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
     shake = 6;
-    castParticles(player.x + player.facing * 25, player.y - 110, '#ff2424', 30, 260);
   }
   // Sword 3: Shoot yellow holy laser
   else if (sw === 3) {
@@ -96,9 +94,7 @@ function triggerUniqueAttack() {
   else if (sw === 6) {
     player.buffs.fire = 30;
     startAction(player, 'q_buff');
-    castVfx(6, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
     shake = 5;
-    castParticles(player.x + player.facing * 25, player.y - 110, '#ff7b00', 30, 240);
   }
   // Sword 7: Throw the sword and then it comes back with gravity
   else if (sw === 7) {

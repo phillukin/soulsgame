@@ -92,6 +92,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   if (ch.spin) { off.translate(ch.x, ch.y - 92); off.rotate(ch.spin); off.translate(-ch.x, 92 - ch.y); } // tumbling through the air
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
+  const aura = auraWanted(ch); if (aura) auraWash(ch, off, S);
   const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
   const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
   // 2) Shadows on the ground, thrown away from each light
@@ -128,11 +129,12 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   if (stun > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(58,140,255,${0.40 * stun})`; off.fillRect(0, 0, W2, H2); }
   const foe = unseen === 1 ? foeGlow(ch) * (1 - dead) : 0; // an invader: red on his body and burning round his outline (user's rule)
   if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
+  if (aura) { updateAura(ch, M, ox, oy, dead); drawAura(ch, false, unseen); }
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
   if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
-  drawGuardGlow(ch); drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);
+  drawGuardGlow(ch); drawBladeTrail(ch); if (aura) drawAura(ch, true, unseen); if (debugMode) drawHitDebug(ch);
 }
 
 

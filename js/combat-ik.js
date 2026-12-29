@@ -897,7 +897,7 @@ function drawHitDebug(ch) {
 
 function drawBladeTrail(ch) {
   const tr = ch.rig && ch.rig.trail; if (!tr || tr.length < 2) return;
-  const b = ch.buffs || {}, col = b.fire > 0 ? '255,150,70' : b.redLightning > 0 ? '255,80,80' : '206,214,224';
+  const b = ch.buffs || {}, col = b.fire > 0 ? '255,150,70' : b.redLightning > 0 ? '255,56,36' : '206,214,224';
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (b.invisible > 0) ctx.globalAlpha = 0.3;
   for (let i = 1; i < tr.length; i++) {
@@ -1095,6 +1095,7 @@ function jolt(ch, dir, power, contactY) {
 }
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
+  auraBite(att, c.x, c.y);
   sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
@@ -1230,6 +1231,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (ch.bladeBlood > 0.03 && !isInvis) {
       drawHeldSword(getBloodOverlay(swordKey), swordKey, fistX, fistY, effSwordAng, bladeLen, Math.min(0.75, ch.bladeBlood));
     }
+    if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
   const swordBehind = twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
@@ -1295,65 +1297,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     drawPartWithFit(headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   }
 
-  if (!swordThrown) {
-    const hasRedSprite = Boolean(ch.buffs && ch.buffs.redLightning > 0 && vfxFrames[2] && vfxFrames[2].length >= 6);
-    const hasFireSprite = Boolean(ch.buffs && ch.buffs.fire > 0 && vfxFrames[6] && vfxFrames[6].length >= 6);
-    const nowSec = performance.now() * 0.001;
-
-    if (!swordBehind) drawSword();
-
-    if (ch.buffs && (ch.buffs.redLightning > 0 || ch.buffs.fire > 0)) {
-      ctx.save();
-      ctx.translate(fistX, fistY);
-      ctx.rotate(effSwordAng);
-      const buffSize = 158;
-      if (hasRedSprite) {
-        const redSeq = [1, 2, 3, 4, 3, 2];
-        const fr = vfxFrames[2][redSeq[Math.floor(nowSec * 10) % redSeq.length]];
-        ctx.save();
-        ctx.translate(28, 0);
-        ctx.scale(1, 0.55);
-        ctx.rotate(Math.PI * 0.25);
-        ctx.drawImage(fr, -buffSize * 0.27, -buffSize * 0.73, buffSize, buffSize);
-        ctx.restore();
-      } else if (ch.buffs.redLightning > 0) {
-        ctx.strokeStyle = '#ff2a2a';
-        ctx.shadowColor = '#ff1a1a';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(28, 0);
-        for (let s = 1; s <= 6; s++) {
-          const bx = 28 + s * 15;
-          const by = Math.sin(nowSec * 38 + s * 2.1) * 4.5;
-          ctx.lineTo(bx, by);
-        }
-        ctx.stroke();
-      }
-      if (hasFireSprite) {
-        // Use only steady mid-flame frames in a gentle ping-pong at 7 FPS so the fire stays locked to the blade
-        const fireSeq = [2, 3, 4, 3];
-        const fr = vfxFrames[6][fireSeq[Math.floor(nowSec * 7) % fireSeq.length]];
-        ctx.save();
-        ctx.translate(28, 0);
-        ctx.rotate(Math.PI * 0.25);
-        ctx.drawImage(fr, -buffSize * 0.27, -buffSize * 0.73, buffSize, buffSize);
-        ctx.restore();
-      } else if (ch.buffs.fire > 0) {
-        for (let s = 0; s < 5; s++) {
-          const fx = 20 + s * 21 + Math.sin(nowSec * 16 + s) * 3;
-          const fy = Math.cos(nowSec * 22 + s * 1.7) * 6;
-          const grd = ctx.createRadialGradient(fx, fy, 2, fx, fy, 18);
-          grd.addColorStop(0, 'rgba(255, 240, 140, 0.95)');
-          grd.addColorStop(0.5, 'rgba(255, 110, 20, 0.72)');
-          grd.addColorStop(1, 'rgba(255, 40, 0, 0)');
-          ctx.fillStyle = grd;
-          ctx.beginPath(); ctx.arc(fx, fy, 18, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-  }
+  if (!swordBehind) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 

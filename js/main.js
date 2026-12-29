@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.71-CAVES';
+const BUILD_VERSION = 'v3.72-CAVES';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -331,8 +331,6 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   }
   if (opts.vine) enemy.vineTimer = Math.max(enemy.vineTimer, 3.5);
   if (opts.chill) enemy.chillTimer = Math.max(enemy.chillTimer, 4.0);
-  if (player.buffs.redLightning > 0) spawnParticles(enemy.x, enemy.y - 100, '#ff2a2a', 14, 240);
-  if (player.buffs.fire > 0) spawnParticles(enemy.x, enemy.y - 100, '#ff7b00', 14, 210);
 
   const kbMult = opts.kbMult || 1;
   if (opts.contact) bladeBite(player, enemy, opts.contact, heavy);
