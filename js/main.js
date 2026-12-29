@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.49-HOLLOW-WYRM';
+const BUILD_VERSION = 'v3.50-TALL-GATE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -677,10 +677,12 @@ function tick(now) {
   const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
-  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
+  // `floorSeat`: where on a big screen the region's one floor stays. It holds still when you jump, so waves and rock shadows stay in sight. Phones show less height: 0.68 is their bottom
+  const low = !shot && activeRoom && activeRoom.floorSeat && player.y > activeRoom.grave.floor - 700;
+  const targetCamY = low ? activeRoom.grave.floor - VIRTUAL_H * (mobileGfx ? 0.68 : activeRoom.floorSeat) : maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
   if (shot && scene.film) { // films hold their subject clear of the black bars; a phone shows less height, so it sits higher there
-    const seat = mobileGfx ? 0.545 : 0.68, y = clamp(focusY - VIRTUAL_H * seat, 0, maxCamY + (mobileGfx ? 190 : 0)); cameraY = shot.snap ? y : lerp(cameraY, y, Math.min(1, rawDt * 8));
-  } else cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
+    const seat = mobileGfx ? 0.545 : activeRoom && activeRoom.floorSeat ? 0.77 : 0.68, y = clamp(focusY - VIRTUAL_H * seat, 0, maxCamY + (mobileGfx ? 190 : 0)); cameraY = shot.snap ? y : lerp(cameraY, y, Math.min(1, rawDt * 8));
+  } else cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * (low ? 4 : 8)));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr * viewScale, 0, 0, dpr * viewScale, 0, 0);

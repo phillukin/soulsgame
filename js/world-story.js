@@ -559,11 +559,11 @@ function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.f
 //   fight -> fading     the boss fell. Its id is in the save, so the gate is never built again
 // The state lives on the boss instance. enterDungeonRoom() rebuilds those, so a respawn or a loaded save always starts sealed.
 // =========================================================================
-const GATE_STOP = 41, GATE_TALL = 700; // how near its centre you can stand; how high it blocks
+const GATE_STOP = 41, GATE_TALL = 900; // how near its centre you can stand; how high it blocks
 function buildGate(b) {
   const g = b.gate, y = typeof g.y === 'number' ? g.y : terrainY(g.x, b.y) ?? b.y;
   return {
-    x: g.x, y, dir: g.x <= (b.arena.x0 + b.arena.x1) / 2 ? 1 : -1, // dir: the way in
+    x: g.x, y, tall: g.tall || clamp(y - 40, 420, 800), dir: g.x <= (b.arena.x0 + b.arena.x1) / 2 ? 1 : -1, // dir: the way in
     phase: 'sealed', t: 0, ask: 0, share: 0, glow: 0.22, flash: 0,
     light: { x: g.x, y: y - 130, r: 330, c: '90,215,255', a: 0 }
   };
@@ -657,18 +657,31 @@ function paintGateArt() {
     d.globalCompositeOperation = 'source-atop'; const s = d.createLinearGradient(0, h - 58, 0, h - 14); s.addColorStop(0, 'rgba(8,14,22,0)'); s.addColorStop(1, 'rgba(8,14,22,0.8)'); d.fillStyle = s; d.fillRect(0, 0, w, h);
     d.globalCompositeOperation = 'destination-out'; const e = d.createLinearGradient(0, h - 34, 0, h - 10); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(1, '#000'); d.fillStyle = e; d.fillRect(0, h - 34, w, 34); // melts into the ground, no hard foot
   });
-  const ring = cv(140, 330, (d, w, h) => { // the doorway: two fine ovals and the pale film stretched between them
-    d.translate(w / 2, h / 2); d.save(); d.scale(1, 148 / 56); const film = d.createRadialGradient(0, 0, 0, 0, 0, 56); film.addColorStop(0, 'rgba(60,160,215,0.05)'); film.addColorStop(0.75, 'rgba(80,190,240,0.16)'); film.addColorStop(1, 'rgba(120,220,255,0.34)'); d.fillStyle = film; d.beginPath(); d.arc(0, 0, 56, 0, 7); d.fill(); d.restore();
-    [[57, 149, 7, 0.16], [57, 149, 2, 0.8], [32, 112, 5, 0.1], [32, 112, 1.3, 0.5]].forEach(([rx, ry, lw, a]) => { d.lineWidth = lw; d.strokeStyle = `rgba(150,230,255,${a})`; d.beginPath(); d.ellipse(0, 0, rx, ry, 0, 0, 7); d.stroke(); });
+  const ring = cv(160, 780, (d, w, h) => { // the doorway: two fine ovals and the pale film stretched between them
+    d.translate(w / 2, h / 2); d.save(); d.scale(1, 372 / 66); const film = d.createRadialGradient(0, 0, 0, 0, 0, 66); film.addColorStop(0, 'rgba(60,160,215,0.05)'); film.addColorStop(0.75, 'rgba(80,190,240,0.16)'); film.addColorStop(1, 'rgba(120,220,255,0.34)'); d.fillStyle = film; d.beginPath(); d.arc(0, 0, 66, 0, 7); d.fill(); d.restore();
+    [[68, 382, 7, 0.16], [68, 382, 2, 0.8], [40, 326, 5, 0.1], [40, 326, 1.3, 0.5]].forEach(([rx, ry, lw, a]) => { d.lineWidth = lw; d.strokeStyle = `rgba(150,230,255,${a})`; d.beginPath(); d.ellipse(0, 0, rx, ry, 0, 0, 7); d.stroke(); });
   });
   return { veil, beam, dot, ring, shards, runes: [0, 1, 2, 3, 4].map(rune) };
 }
 const gateInView = g => g && g.x > cameraX - 260 && g.x < cameraX + viewW + 260;
-const GATE_RUNES = 10, gateRing = i => { const w = i / GATE_RUNES * Math.PI * 2 - Math.PI / 2; return [Math.cos(w) * 44, -167 + Math.sin(w) * 130]; };
+// The runes keep an even distance on the long oval, measured along its edge
+const GATE_RUNES = 18, GATE_EDGE = (() => { const pts = [[0, 0]]; let d = 0; for (let i = 1; i <= 240; i++) { const a = i / 240 * Math.PI * 2, b = (i - 1) / 240 * Math.PI * 2; d += Math.hypot((Math.cos(a) - Math.cos(b)) * 54, (Math.sin(a) - Math.sin(b)) * 346); pts.push([d, a]); } return pts; })();
+const gateRing = (i, H) => { const w = lineAt(GATE_EDGE, ((i / GATE_RUNES) % 1 + 1) % 1 * GATE_EDGE[240][0]); return [Math.cos(w) * 54, 12 - H / 2 + Math.sin(w) * H * 0.455]; };
+// See-through mist standing behind the gate from the ground to the roof, drifting upwards
+function drawGateFog(g, now) {
+  const t = now * 0.001, H = g.tall, n = mobileLowFx() ? 7 : 11, fade = g.phase === 'fading' ? clamp(1 - g.t / 2.4, 0, 1) : g.phase === 'sealed' ? 0.55 : 1;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const q = (i / n + t * 0.018) % 1, w = 430 + (i % 3) * 90 + (1 - q) * 90, h = 230 + (i % 2) * 50, x = g.x + Math.sin(t * 0.32 + i * 2.1) * 34;
+    ctx.globalAlpha = Math.sin(Math.PI * clamp(q * 0.94 + 0.06, 0, 1)) ** 0.6 * (0.62 + 0.14 * Math.sin(t * 0.6 + i)) * fade; ctx.drawImage(fogSprite(i), x - w / 2, g.y + 40 - q * (H - 40) - h * 0.72, w, h);
+  }
+  const s = ctx.createLinearGradient(g.x - 170, 0, g.x + 170, 0); s.addColorStop(0, 'rgba(120,200,235,0)'); s.addColorStop(0.5, `rgba(120,200,235,${0.13 * fade})`); s.addColorStop(1, 'rgba(120,200,235,0)'); ctx.globalAlpha = 1; ctx.fillStyle = s; ctx.fillRect(g.x - 170, g.y - H, 340, H + 8);
+  ctx.restore();
+}
 // Behind the characters: the crystals it grows from
-function drawGates() {
+function drawGates(now) {
   regionBosses.forEach(({ gate: g }) => {
-    if (!gateInView(g)) return; if (!gateArt) gateArt = paintGateArt();
+    if (!gateInView(g)) return; if (!gateArt) gateArt = paintGateArt(); drawGateFog(g, now);
     ctx.save(); ctx.globalAlpha = g.phase === 'fading' ? clamp(1 - g.t / 2.4, 0, 1) : 1; ctx.drawImage(gateArt.shards, g.x - 95, g.y - 126 + (g.phase === 'fading' ? g.t * 14 : 0), 190, 150); ctx.restore();
   });
 }
@@ -679,19 +692,19 @@ function drawGateGlow(now) {
     const t = now * 0.001, A = gateArt, k = g.glow, put = (img, x, y, w, h, a) => { if (a > 0.01) { ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, g.x + x, g.y + y, w, h); } };
     const low = 12, locked = g.phase === 'fight', wide = 1 + g.flash * 0.9 + Math.sin(t * 2.1) * 0.03;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    put(A.beam, -62 * wide, -620 + low, 124 * wide, 620, k * 0.72 + g.flash * 0.4);
-    put(A.ring, -70, -332, 140, 330, g.phase === 'sealed' ? 0.2 + g.share * 0.08 : k * (locked ? 1 : 0.8) + g.flash * 0.3);
+    const H = g.tall; put(A.beam, -62 * wide, -H + low, 124 * wide, H, k * 0.72 + g.flash * 0.4);
+    put(A.ring, -80, low - H, 160, H, g.phase === 'sealed' ? 0.2 + g.share * 0.08 : k * (locked ? 1 : 0.8) + g.flash * 0.3);
     if (k > 0.1) { // the veil slides upward: two halves of a wrapping picture
-      const H1 = 344, p = t * (locked ? 0.42 : 0.2) % 1, cut = Math.round(p * 256);
+      const H1 = H * 0.98, p = t * (locked ? 0.42 : 0.2) % 1, cut = Math.round(p * 256);
       ctx.globalAlpha = Math.min(1, k * 0.8); const w = 104 * wide, x = g.x - w / 2, top = g.y + low - H1, s = H1 / 256;
       if (cut < 256) ctx.drawImage(A.veil, 0, cut, 64, 256 - cut, x, top, w, (256 - cut) * s);
       if (cut > 0) ctx.drawImage(A.veil, 0, 0, 64, cut, x, top + (256 - cut) * s, w, cut * s);
     }
     for (let i = 0; i < GATE_RUNES; i++) { // a ring of runes; they light one after another as the art arrives
-      const turn = locked ? t * 0.9 : g.phase === 'sealed' ? 0 : t * 0.35, [x, y] = gateRing(i + turn), lit = g.phase !== 'sealed' || i < g.share * GATE_RUNES;
+      const turn = locked ? t * 0.9 : g.phase === 'sealed' ? 0 : t * 0.35, [x, y] = gateRing(i + turn, H), lit = g.phase !== 'sealed' || i < g.share * GATE_RUNES;
       put(A.runes[i % 5], x - 12, y - 15, 24, 31, lit ? Math.max(0.42, k) * (0.72 + 0.28 * Math.sin(t * 2.4 + i * 1.7)) * (g.phase === 'fading' ? k * 2 : 1) : 0.13);
     }
-    for (let i = 0; i < 8 && k > 0.4; i++) { const q = (t * (0.16 + (i % 3) * 0.05) + i * 0.29) % 1, r = 5 + (i % 3) * 2; put(A.dot, Math.sin(i * 12.9 + t * 0.8) * 46 - r, -20 - q * 330 - r, r * 2, r * 2, Math.sin(q * Math.PI) * k * 0.8); }
+    for (let i = 0; i < 14 && k > 0.4; i++) { const q = (t * (0.16 + (i % 3) * 0.05) + i * 0.29) % 1, r = 5 + (i % 3) * 2; put(A.dot, Math.sin(i * 12.9 + t * 0.8) * 46 - r, -20 - q * (H - 60) - r, r * 2, r * 2, Math.sin(q * Math.PI) * k * 0.8); }
     ctx.restore();
   });
 }
@@ -1239,7 +1252,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(it.x, it.y - 28, pulse * 1.8, 0, Math.PI * 2); ctx.fill();
   });
 
-  drawGates();
+  drawGates(now);
 
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
   roomEnemies.forEach(re => {

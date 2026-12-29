@@ -135,7 +135,7 @@ function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
 }
 function wyrmRocks(e, n) {
   // The first falls where you stand, the rest to either side with room between them
-  for (let i = 0; i < n; i++) e.rocks.push({ x: clamp(player.x + (i ? (i % 2 ? 1 : -1) * (70 + Math.ceil(i / 2) * 125 + Math.random() * 50) : player.vx * 0.3), 640, e.x - 60), t: -(0.95 + i * 0.16), y: e.y - 760, vy: 0, a: Math.random() * 6, r: 34 + Math.random() * 16, k: i % 2 ? 'rock_cluster_low' : 'boulder_cluster' });
+  for (let i = 0; i < n; i++) e.rocks.push({ x: clamp(player.x + (i ? (i % 2 ? 1 : -1) * (70 + Math.ceil(i / 2) * 125 + Math.random() * 50) : player.vx * 0.3), 640, e.x - 60), t: -(0.85 + i * 0.16), y: e.y - 1010, vy: 0, a: Math.random() * 6, r: 34 + Math.random() * 16, k: i % 2 ? 'rock_cluster_low' : 'boulder_cluster' });
 }
 function wyrmChoose(e) {
   const p = wyrmSees(e), w = p < 1900 ? { claw: 5, quake: 3, bite: p > 1720 ? 3 : 0 } : p < 2750 ? { bite: 5, claw: p < 2150 ? 3 : 0, breath: 3, quake: 2 } : { breath: 5, quake: 4, bite: p < 3050 ? 2 : 0 };

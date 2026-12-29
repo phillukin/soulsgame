@@ -9,6 +9,7 @@ defineRegion({
   name: 'The Violet Grave',
   width: 2760,
   height: 3746,           // floor + 346, which puts the floor at the same place on screen as in the caves
+  floorSeat: 0.875,       // how far down a big screen the floor sits: room above for the dragon, hardly any black below
   start: { x: 980, y: 3400 },
   art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['caveBg'] },
   backdrop: 'caveBg',
@@ -32,6 +33,5 @@ defineRegion({
     { k: 'rock_stalagmite_group', x: 1330, bottomY: 3414, h: 330, layer: 'bg', centerX: true, flipX: false },
     { k: 'ruin_arch_gothic', x: 1690, bottomY: 3428, h: 520, layer: 'bg', flipX: true, centerX: true },
     { k: 'rock_spire_cluster', x: 2060, bottomY: 3414, h: 300, layer: 'bg', centerX: true, flipX: true }
-  ],
-  nearRocks: [{ k: 'rock_stalagmite_group', x: 640, h: 300, flipX: true }, { k: 'rock_cluster_low', x: 1500, h: 220, flipX: false }]
+  ]
 });

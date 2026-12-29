@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.49-HOLLOW-WYRM`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.50-TALL-GATE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -45,6 +45,8 @@
 - `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
 - No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. The locked door gets opened later, by the user's next area.
 - Films (`startFilm({ update, skip })`) are cutscenes moved by code: `player.puppet` stops the normal player code, and `skip()` must leave the same end state as watching.
+- `floorSeat` in `violet_grave` holds the floor near the bottom of the screen (the user wants hardly any black below it); the camera does not follow jumps there.
+- Every arcane gate reaches from the ground to the roof (`tall`) with see-through fog behind it (`drawGateFog()`).
 - The dragon (`js/dragon.js`, boss `kind: 'dragon'`) is a puppet of loose bones, not frames: attacks are pose keys in `WYRM_MOVES`, in art pixels. His art goes through the creature cutter (`CREATURES.dragon`, `cutBy` sets the size per part). Every attack needs a long tell and its own answer (roll, parry, stand under the chin, jump).
 
 ## Input & Canvas Invariants
