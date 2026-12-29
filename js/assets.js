@@ -6,26 +6,26 @@
 // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
 // =========================================================================
 const SHEET_FILES = {
-  head: 'character/head.png',
-  sprinthead: 'character/sprinthead.png',
-  death: 'character/death.png',
-  shields: 'character/shields.png',
-  blood: 'effects/blood.png',
-  swords: 'character/swords.png',
-  swordeffects: 'effects/swordeffects.png',
-  helmets1: 'character/helmets1.png',
-  chest1: 'character/chest1.png',
-  chest2: 'character/chest2.png', // side-on torsos, used when the body turns (optional)
-  arms1: 'character/arms1.png',
-  arms2: 'character/arms2.png',
-  arms3: 'character/arms3.png',
-  arms4: 'character/arms4.png',
-  arms5: 'character/arms5.png',
-  legs1: 'character/legs1.png',
-  legs2: 'character/legs2.png',
-  legs3: 'character/legs3.png',
-  legs4: 'character/legs4.png',
-  legs5: 'character/legs5.png'
+  head: 'character/head.webp',
+  sprinthead: 'character/sprinthead.webp',
+  death: 'character/death.webp',
+  shields: 'character/shields.webp',
+  blood: 'effects/blood.webp',
+  swords: 'character/swords.webp',
+  swordeffects: 'effects/swordeffects.webp',
+  helmets1: 'character/helmets1.webp',
+  chest1: 'character/chest1.webp',
+  chest2: 'character/chest2.webp', // side-on torsos, used when the body turns (optional)
+  arms1: 'character/arms1.webp',
+  arms2: 'character/arms2.webp',
+  arms3: 'character/arms3.webp',
+  arms4: 'character/arms4.webp',
+  arms5: 'character/arms5.webp',
+  legs1: 'character/legs1.webp',
+  legs2: 'character/legs2.webp',
+  legs3: 'character/legs3.webp',
+  legs4: 'character/legs4.webp',
+  legs5: 'character/legs5.webp'
 };
 
 // Exact 6x3 grid order matching head.png and death.png (18 unique heads)
@@ -138,7 +138,7 @@ let initialLoadDone = false;
 
 const CAVE_SHEET_DEFS = [
   {
-    file: 'background/2-1.png',
+    file: 'background/2-1.webp',
     keys: [
       'left_cap', 'center_floor', 'right_cap',
       'crystal_floor', 'stairs_up_right', 'stairs_up_left',
@@ -146,7 +146,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-2.png',
+    file: 'background/2-2.webp',
     keys: [
       'stalactite_cluster', 'stalactite_needle', 'stalactite_crystal',
       'stalagmite_tall', 'stalagmite_cluster', 'boulder_cluster',
@@ -154,7 +154,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-3.png',
+    file: 'background/2-3.webp',
     keys: [
       'rope_bridge', 'wood_scaffold', 'mining_crane',
       'gothic_arch', 'ruined_pillar', 'ruined_stone_bridge',
@@ -162,7 +162,7 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-4.png',
+    file: 'background/2-4.webp',
     keys: [
       'cap_cliff_l', 'cap_cliff_r', 'floor_vine_slab',
       'cap_vine_l', 'cap_vine_r', 'floor_flagstone_slab',
@@ -170,8 +170,8 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-5.png',
-    altFile: 'background/2.5.png',
+    file: 'background/2-5.webp',
+    altFile: 'background/2.5.webp',
     rowBounds: [0.0, 0.445, 0.730, 1.0],
     keys: [
       'fill_bedrock_crystal', 'fill_rock_earth', 'fill_crystal_veins',
@@ -180,8 +180,8 @@ const CAVE_SHEET_DEFS = [
     ]
   },
   {
-    file: 'background/2-6.png',
-    altFile: 'background/2.6.png',
+    file: 'background/2-6.webp',
+    altFile: 'background/2.6.webp',
     keys: [
       'rock_cluster_crystal', 'rock_cluster_low', 'rock_spire_cluster',
       'rock_cluster_vine', 'rock_stalagmite_group', 'rock_stepped_outcrop',
@@ -190,22 +190,24 @@ const CAVE_SHEET_DEFS = [
   }
 ];
 
-function loadArenaLayers(onItemSettled) {
-  const ts = Date.now();
+// Plain addresses let the browser reuse its saved copy; `fresh` (the Reload button) forces a new download.
+const assetUrl = (file, fresh) => fresh ? `${file}?t=${Date.now()}` : file;
+
+function loadArenaLayers(onItemSettled, fresh = false) {
   const bgImg = new Image();
   bgImg.onload = () => { arenaLayers.bg = bgImg; arenaLayers.bgReady = true; if (onItemSettled) onItemSettled('1-1.webp'); };
   bgImg.onerror = () => { arenaLayers.bgReady = false; if (onItemSettled) onItemSettled('1-1.webp'); };
-  bgImg.src = `background/1-1.webp?t=${ts}`;
+  bgImg.src = assetUrl('background/1-1.webp', fresh);
 
   const fgImg = new Image();
   fgImg.onload = () => { arenaLayers.fg = fgImg; arenaLayers.fgReady = true; if (onItemSettled) onItemSettled('1-0.webp'); };
   fgImg.onerror = () => { arenaLayers.fgReady = false; if (onItemSettled) onItemSettled('1-0.webp'); };
-  fgImg.src = `background/1-0.webp?t=${ts}`;
+  fgImg.src = assetUrl('background/1-0.webp', fresh);
 
   const caveBgImg = new Image();
   caveBgImg.onload = () => { arenaLayers.caveBg = caveBgImg; arenaLayers.caveBgReady = true; if (onItemSettled) onItemSettled('2-0.jpeg'); };
   caveBgImg.onerror = () => { arenaLayers.caveBgReady = false; if (onItemSettled) onItemSettled('2-0.jpeg'); };
-  caveBgImg.src = `background/2-0.jpeg?t=${ts}`;
+  caveBgImg.src = assetUrl('background/2-0.jpeg', fresh);
 
   CAVE_SHEET_DEFS.forEach(def => {
     const im = new Image();
@@ -218,12 +220,12 @@ function loadArenaLayers(onItemSettled) {
     im.onerror = () => {
       if (!triedAlt && def.altFile) {
         triedAlt = true;
-        im.src = `${def.altFile}?t=${ts}`;
+        im.src = assetUrl(def.altFile, fresh);
         return;
       }
       if (onItemSettled) onItemSettled(def.file);
     };
-    im.src = `${def.file}?t=${ts}`;
+    im.src = assetUrl(def.file, fresh);
   });
 }
 let bgTolerance = 42;
@@ -795,7 +797,7 @@ function processSheet(sheetKey, img) {
   scheduleUiRefresh();
 }
 
-function autoLoadAll() {
+function autoLoadAll(fresh = false) {
   const missing = [];
   const sheetEntries = Object.entries(SHEET_FILES);
   const totalAssets = sheetEntries.length + 9;
@@ -820,7 +822,7 @@ function autoLoadAll() {
     }
   };
 
-  loadArenaLayers(onAssetSettled);
+  loadArenaLayers(onAssetSettled, fresh);
   sheetEntries.forEach(([sheetKey, fileName]) => {
     const img = new Image();
     img.onload = () => {
@@ -837,7 +839,7 @@ function autoLoadAll() {
       }
       onAssetSettled(fileName);
     };
-    img.src = `${fileName}?t=${Date.now()}`;
+    img.src = assetUrl(fileName, fresh);
   });
 }
 
@@ -868,7 +870,7 @@ document.getElementById('fileInput').addEventListener('change', e => {
 });
 document.getElementById('pickSpriteBtn').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('uploadAltBtn').addEventListener('click', () => document.getElementById('fileInput').click());
-document.getElementById('reloadBtn').addEventListener('click', autoLoadAll);
+document.getElementById('reloadBtn').addEventListener('click', () => autoLoadAll(true));
 document.getElementById('bgTolSlider').addEventListener('input', e => {
   bgTolerance = parseInt(e.target.value, 10);
   document.getElementById('bgTolVal').textContent = bgTolerance;

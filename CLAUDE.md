@@ -31,6 +31,8 @@
 - Keep `renderLighting()` toggleable and watch mobile fill-rate/particle counts.
 
 ## Cave & Art Rules
+- Game art ships as lossless WebP at the same pixel size. Convert new PNG sheets (`head.png` -> `head.webp`) and commit only the WebP. `#dungeon-design-rules` still says `2-1.png` etc.; those are now `2-1.webp`.
+- Load art through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
 
 ## Working Style
