@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.31-SHARED-FX)</title>
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.35-ROCKFALL)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   body {
@@ -1292,7 +1292,7 @@
 
 <div class="death-overlay" id="deathOverlay">
   <div class="death-banner">
-    <div class="death-title">YOU DIED</div>
+    <div class="death-title">YOU WERE KILLED</div>
     <div class="death-sub">Press [R] or Tap Respawn</div>
     <button type="button" class="death-respawn-btn" id="btnRespawn">Respawn</button>
   </div>
@@ -1323,7 +1323,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.31-SHARED-FX</span>
+        <span class="build-tag" id="buildTag">v3.35-ROCKFALL</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -1468,7 +1468,7 @@ if (typeof Peer === 'undefined') {
 (() => {
   'use strict';
 
-  const BUILD_VERSION = 'v3.31-SHARED-FX';
+  const BUILD_VERSION = 'v3.35-ROCKFALL';
 
   // =========================================================================
   // 0. WEB AUDIO ENGINE — SIMON'S THEME-INSPIRED GOTHIC BGM & COMBAT SFX
@@ -1678,7 +1678,7 @@ if (typeof Peer === 'undefined') {
   })();
 
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // swapped while a character is drawn on its own layer
 
   // =========================================================================
   // 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
@@ -3603,9 +3603,7 @@ if (typeof Peer === 'undefined') {
     return suffix ? `${prefix}_1_${suffix}` : `${prefix}_1`;
   }
 
-  function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
-    if (ch.exploded) return;
-    const baseFloor = typeof floorY === 'number' ? floorY : groundY;
+  function drawFigure(ch, pose, debugMode, isSprinting = false) {
     const chestSet = ch.gear.chest || 1;
     const armsSet = ch.gear.arms || 1;
     const legsSet = ch.gear.legs || 1;
@@ -3615,13 +3613,6 @@ if (typeof Peer === 'undefined') {
     const rig = rigOf(ch), shudder = rig.struck > 0 && hitstop > 0 ? ((motionFrame >> 1) & 1 ? 2.6 : -2.6) : 0;
     ctx.save(); ctx.translate(ch.x + shudder, ch.y); ctx.scale(ch.facing, 1);
     if (isInvis) ctx.globalAlpha = (ch === player ? 0.24 : 0.06);
-    if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) {
-      drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2));
-    }
-    const airHeight = Math.max(0, baseFloor - ch.y), shadowScale = clamp(1 - airHeight / 260, 0.35, 1);
-    ctx.fillStyle = `rgba(0, 0, 0, ${0.52 * shadowScale})`;
-    ctx.beginPath(); ctx.ellipse(pose.hipX * 0.5, 2 + airHeight, (pose.deadLevel > 0.5 ? 72 : 42) * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
-
     if (Math.abs(pose.bodyRoll) > 0.001) {
       ctx.translate(pose.hipX, pose.hipY - 12); ctx.rotate(pose.bodyRoll); ctx.translate(-pose.hipX, -(pose.hipY - 12));
     }
@@ -3816,8 +3807,6 @@ if (typeof Peer === 'undefined') {
       ctx.beginPath(); ctx.moveTo(fgShX, fgShY); ctx.lineTo(fgArm.jx, fgArm.jy); ctx.lineTo(fgArm.ex, fgArm.ey); ctx.stroke();
     }
     ctx.globalAlpha = 1; ctx.restore();
-    drawBladeTrail(ch);
-    if (debugMode) drawHitDebug(ch);
   }
 
   // =========================================================================
@@ -4764,7 +4753,7 @@ if (typeof Peer === 'undefined') {
     if (player.state === 'death' || !player.onGround || ['roll', 'hurt_heavy', 'heal'].includes(player.state) || !canSpendStamina(18)) return;
     player.stamina -= 18; startAction(player, 'roll'); AUDIO.playAttack('roll');
     const dir = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : player.facing;
-    player.facing = dir; player.vx = dir * ({ light: 410, medium: 335, heavy: 245 }[player.gear.weight]);
+    player.facing = dir; player.vx = dir * ({ light: 820, medium: 670, heavy: 490 }[player.gear.weight]); spawnDust(player.x, player.y, -dir, 5, 1.2);
   }
   function triggerLightAttack() {
     if (player.state === 'death') return;
@@ -5877,9 +5866,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       collectedLootIds.clear();
       bossDefeated = false;
       checkpointRoom = 'cave_mouth';
-      checkpointX = 340;
+      checkpointX = CAVE_START.x; checkpointY = CAVE_START.y; introEscaped = false;
       player.hp = player.maxHp; player.flasks = 5;
-      enterDungeonRoom('cave_mouth', 340, true, 820);
+      enterDungeonRoom('cave_mouth', CAVE_START.x, true, CAVE_START.y);
     }
   });
   document.getElementById('btnNewCharacter').addEventListener('click', () => {
@@ -6037,24 +6026,10 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     sctx.rect(padX - 18, 0, (maxX - minX) + 36, ch);
     sctx.clip();
 
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const px = lerp(sl.x1, sl.x2, t) - ox;
-      const py = lerp(sl.y1, sl.y2, t) - oy;
-      sctx.save();
-      sctx.translate(px, py - slTopOff);
-      sctx.rotate(ang);
-      sctx.scale((i % 2) === 1 && sl.style !== 'flagstone_slab' ? -1 : 1, 1);
-      sctx.drawImage(rimImg, -segW * 0.5, -6, segW, segH);
-      // Fade lower underside of each slope stone into black
-      const lg = sctx.createLinearGradient(0, segH * 0.34, 0, segH + 10);
-      lg.addColorStop(0.0, 'rgba(5, 6, 10, 0)');
-      lg.addColorStop(0.72, 'rgba(5, 6, 10, 0.88)');
-      lg.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
-      sctx.fillStyle = lg;
-      sctx.fillRect(-segW * 0.52, segH * 0.34, segW * 1.04, segH * 0.78);
-      sctx.restore();
-    }
+    layFloor(sctx, sl.style === 'vine_slab' ? 'floor_vine_slab' : 'floor_flagstone_slab', sl.x1 - ox, sl.y1 - oy, sl.x2 - ox, sl.y2 - oy, 290, sl.style === 'vine_slab' ? 32 : 28, sl.style === 'vine_slab');
+    // One continuous shadow under the whole slope instead of one per stone
+    { const a = Math.atan2(dy, dx), nx = -Math.sin(a), ny = Math.cos(a), lg = sctx.createLinearGradient(sl.x1 - ox + nx * 42, sl.y1 - oy + ny * 42, sl.x1 - ox + nx * 145, sl.y1 - oy + ny * 145);
+      lg.addColorStop(0, 'rgba(5, 6, 10, 0)'); lg.addColorStop(0.58, 'rgba(5, 6, 10, 0.78)'); lg.addColorStop(1, 'rgba(5, 6, 10, 1)'); sctx.globalCompositeOperation = 'source-atop'; sctx.fillStyle = lg; sctx.fillRect(0, 0, cw, ch); sctx.globalCompositeOperation = 'source-over'; }
     sctx.restore();
 
     // Smooth horizontal opacity feather on BOTH ends of the slope so there is ZERO hard vertical seam!
@@ -6089,26 +6064,14 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     c.height = ch;
     const fctx = c.getContext('2d');
 
-    const stepRatio = 0.68;
-    let mx = -18;
-    let mi = 0;
-    while (mx < spanW + 18) {
-      fctx.save();
-      const flip = (mi % 2) === 1 && !isFlag;
-      fctx.translate(mx + (flip ? segW : 0), padTop);
-      fctx.scale(flip ? -1 : 1, 1);
-      fctx.drawImage(mainRim, 0, 0, segW, segH);
-      fctx.restore();
-      mx += Math.round(segW * stepRatio);
-      mi++;
-    }
+    layFloor(fctx, isFlag ? 'floor_flagstone_slab' : 'floor_vine_slab', 0, padTop, spanW, padTop, segW, 0, !isFlag);
 
     // Feather left/right edges where flat floor meets a slope (no endcap on that side)
-    if (!pl.edgeL || !pl.edgeR) {
+    {
       fctx.globalCompositeOperation = 'destination-in';
       const mg = fctx.createLinearGradient(0, 0, spanW, 0);
-      const fL = !pl.edgeL ? clamp(44 / spanW, 0.02, 0.25) : 0;
-      const fR = !pl.edgeR ? clamp(44 / spanW, 0.02, 0.25) : 0;
+      const fL = clamp(60 / spanW, 0.02, 0.25);
+      const fR = clamp(60 / spanW, 0.02, 0.25);
       mg.addColorStop(0.0, fL > 0 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
       if (fL > 0) mg.addColorStop(fL, 'rgba(255,255,255,1)');
       if (fR > 0) mg.addColorStop(1.0 - fR, 'rgba(255,255,255,1)');
@@ -6167,6 +6130,63 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
   }
 
 
+  // Where each piece really sits in its cell (left, top, right, bottom). Used when the browser will not let us read pixels, e.g. the game opened straight from disk.
+  const CAVE_ART_BOUNDS = {
+    left_cap: [0.1228, 0.2361, 0.9275, 0.8889],
+    center_floor: [0.0714, 0.2421, 0.9275, 0.8889],
+    right_cap: [0.0714, 0.2361, 0.8772, 0.8889],
+    crystal_floor: [0.0658, 0.246, 0.9196, 0.8948],
+    stairs_up_right: [0.0938, 0.1369, 0.9263, 0.8948],
+    stairs_up_left: [0.0748, 0.1369, 0.9074, 0.8948],
+    floating_ledge: [0.0681, 0.244, 0.9174, 0.8611],
+    stalagmite_pillar: [0.26, 0.1032, 0.7388, 0.9325],
+    stone_bridge: [0.0614, 0.2421, 0.9386, 0.8948],
+    stalactite_cluster: [0.1283, 0.0873, 0.875, 0.9206],
+    stalactite_needle: [0.2578, 0.0913, 0.7444, 0.9603],
+    stalactite_crystal: [0.2009, 0.0992, 0.798, 0.8968],
+    stalagmite_tall: [0.1629, 0.0516, 0.8371, 0.9722],
+    stalagmite_cluster: [0.1306, 0.0675, 0.8772, 0.9722],
+    boulder_cluster: [0.1228, 0.1825, 0.8761, 0.9623],
+    waterfall_stream: [0.2054, 0.0754, 0.7913, 1.0],
+    waterfall_pool: [0.0658, 0.0774, 0.9342, 0.9325],
+    crystal_cluster: [0.2121, 0.125, 0.7824, 0.9286],
+    rope_bridge: [0.0636, 0.2798, 0.9364, 0.8333],
+    wood_scaffold: [0.1708, 0.125, 0.8203, 0.9484],
+    mining_crane: [0.2656, 0.0833, 0.6875, 0.9683],
+    gothic_arch: [0.1473, 0.0694, 0.8527, 0.9623],
+    ruined_pillar: [0.3103, 0.0655, 0.6842, 0.9643],
+    ruined_stone_bridge: [0.067, 0.2103, 0.9342, 0.9524],
+    brazier: [0.375, 0.0516, 0.6261, 0.9306],
+    bonfire_shrine: [0.1473, 0.0694, 0.8538, 0.9405],
+    hanging_cage: [0.4029, 0.0317, 0.6004, 0.9206],
+    cap_cliff_l: [0.1719, 0.2659, 0.9487, 0.998],
+    cap_cliff_r: [0.1127, 0.2659, 0.8895, 0.998],
+    floor_vine_slab: [0.0525, 0.2579, 0.8382, 0.9702],
+    cap_vine_l: [0.1719, 0.1786, 0.9475, 0.9325],
+    cap_vine_r: [0.1127, 0.1786, 0.8895, 0.9306],
+    floor_flagstone_slab: [0.0525, 0.2024, 0.8382, 0.9008],
+    slope_vine_up_r: [0.1674, 0.1369, 0.9509, 0.8611],
+    slope_vine_dn_r: [0.1094, 0.1091, 0.894, 0.8611],
+    cap_flagstone_r: [0.0536, 0.127, 0.8348, 0.8571],
+    fill_bedrock_crystal: [0.2243, 0.1324, 0.8259, 0.9345],
+    fill_rock_earth: [0.1987, 0.1324, 0.8013, 0.9345],
+    fill_crystal_veins: [0.1741, 0.1324, 0.7757, 0.9345],
+    base_rubble_mound: [0.1864, 0.1558, 0.8571, 0.914],
+    under_bridge_arch: [0.0011, 0.1535, 1.0, 0.8512],
+    pillar_base_roots: [0.1786, 0.0907, 0.7746, 0.9302],
+    cap_under_crystal: [0.2467, 0.0686, 0.7879, 0.8407],
+    cap_under_stalact: [0.2422, 0.0662, 0.7533, 0.8382],
+    debris_boulders: [0.1585, 0.1103, 0.7946, 0.8162],
+    rock_cluster_crystal: [0.1004, 0.1726, 0.8906, 0.9325],
+    rock_cluster_low: [0.125, 0.3492, 0.8772, 0.9087],
+    rock_spire_cluster: [0.1741, 0.1647, 0.8393, 0.9266],
+    rock_cluster_vine: [0.125, 0.2063, 0.8605, 0.9484],
+    rock_stalagmite_group: [0.1496, 0.1349, 0.8493, 0.9286],
+    rock_stepped_outcrop: [0.1138, 0.248, 0.8873, 0.9147],
+    floor_vine_wide: [0.0658, 0.2401, 0.9196, 0.8929],
+    rock_rubble_scatter: [0.1205, 0.3353, 0.8806, 0.9226],
+    ledge_grey_float: [0.1462, 0.3433, 0.8605, 0.9226]
+  };
   // Auto-trimming 3x3 transparent-PNG slicer for 2-1.png .. 2-6.png
   // Supports custom rowBounds so taller/wider sprites (like 2-5.png row 1 & under-bridge arch) never clip.
   function sliceCaveSheet3x3(img, keys, rowBounds = null) {
@@ -6222,7 +6242,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         let minX = sw, maxX = -1, minY = sh, maxY = -1;
         for (let y = 0; y < sh; y++) {
           for (let x = 0; x < sw; x++) {
-            if (data[(y * sw + x) * 4 + 3] > 28) {
+            if (data[(y * sw + x) * 4 + 3] > 60) {
               if (x < minX) minX = x;
               if (x > maxX) maxX = x;
               if (y < minY) minY = y;
@@ -6239,10 +6259,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         }
       } catch (_) {
         // file:// CORS fallback crop
-        const isFill = k.startsWith('fill_');
-        const px = Math.floor(sw * (isFill ? 0.21 : 0.08));
-        const py = Math.floor(sh * (isFill ? 0.13 : 0.08));
-        const tw = Math.max(1, sw - px * 2), th = Math.max(1, sh - py * 2);
+        const b = CAVE_ART_BOUNDS[k] || [0.08, 0.08, 0.92, 0.92];
+        const px = Math.floor(sw * b[0]), py = Math.floor(sh * b[1]);
+        const tw = Math.max(1, Math.ceil(sw * b[2]) - px), th = Math.max(1, Math.ceil(sh * b[3]) - py);
         const trimmed = document.createElement('canvas');
         trimmed.width = tw; trimmed.height = th;
         trimmed.getContext('2d').drawImage(raw, px, py, tw, th, 0, 0, tw, th);
@@ -6269,8 +6288,10 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       head: headId || 'nosferatu',
       roomId: 'cave_mouth',
       checkpointRoom: 'cave_mouth',
-      checkpointX: 380,
-      checkpointY: 820,
+      checkpointX: CAVE_START.x,
+      checkpointY: CAVE_START.y,
+      worldV: 3,
+      introEscaped: false,
       gear: { head: headId || 'nosferatu', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' },
       owned: makeStarterInventory(),
       collectedLoot: [],
@@ -6287,6 +6308,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     cur.checkpointRoom = checkpointRoom;
     cur.checkpointX = checkpointX;
     cur.checkpointY = checkpointY;
+    cur.worldV = 3; cur.introEscaped = introEscaped;
     cur.gear = { ...player.gear };
     cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : makeStarterInventory();
     cur.collectedLoot = Array.from(collectedLootIds);
@@ -6474,6 +6496,630 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     ]
   };
 
+  // =========================================================================
+  // 7B. THE BURIED HOLLOW: new opening. A tight tunnel, one long collapse, then the cavern opens up.
+  //     Everything authored above keeps its own coordinates and is moved right by CAVE_LEN.
+  // =========================================================================
+  const LONGER = 4200, CAVE_LEN = 4200 + LONGER, CAVE_START = { x: 260, y: 1000 };
+  // The Broken Causeway sits between the overlook and the boss; everything from CUT_X onward moves right by CAUSEWAY
+  const CUT_X = 9010, CAUSEWAY = 4020;
+  const fromOldX = x => x + CAVE_LEN + (x >= CUT_X ? CAUSEWAY : 0);
+  function migrateSaveX(x, v) { if (v >= 3) return x; if (v === 2) return x < 3500 ? x : fromOldX(x - 4200); return fromOldX(x); }
+  const ROCKFALLS = [];
+  (function buildBrokenCauseway(w) {
+    const mv = (list, ...ks) => (list || []).forEach(o => { if (o[ks[0]] >= CUT_X) ks.forEach(k => { if (typeof o[k] === 'number') o[k] += CAUSEWAY; }); });
+    w.width += CAUSEWAY;
+    mv(w.floorGaps, 'x1', 'x2'); mv(w.platforms, 'x'); mv(w.slopes, 'x1', 'x2'); mv(w.waterfalls, 'x'); mv(w.enemies, 'x', 'minX', 'maxX'); mv([w.boss], 'x', 'minX', 'maxX'); mv(w.ceilingStalactites, 'x'); mv(w.fogBands, 'x'); mv(w.props, 'x');
+    const last = w.zones[w.zones.length - 1]; last.x1 = 9040;
+    w.zones.push({ name: 'The Broken Causeway', x0: 9040, x1: 13040, y0: 0, y1: 1500 }, { name: 'The Great Cliff', x0: 13040, x1: 11000 + CAUSEWAY, y0: 0, y1: 1500 });
+    const F = (x, y, wd, style, e = {}) => ({ x, y, w: wd, style, solid: true, oneWay: false, fillH: 1540 - y, ...e }), L = (x, y, wd, style) => ({ x, y, w: wd, style, solid: false, oneWay: true });
+    w.platforms.push(F(9280, 900, 620, 'flagstone_slab'), F(10060, 830, 420, 'flagstone_slab', { edgeR: true }), L(10590, 790, 200, 'floating_ledge'), L(10880, 740, 190, 'crystal_ledge'),
+      F(11150, 800, 670, 'vine_slab', { edgeL: true }), F(12020, 890, 620, 'vine_slab'), F(12800, 800, 260, 'flagstone_slab'));
+    w.slopes.push({ x1: 9020, y1: 800, x2: 9300, y2: 900, style: 'flagstone_slab' }, { x1: 9880, y1: 900, x2: 10080, y2: 830, style: 'flagstone_slab' }, { x1: 11800, y1: 800, x2: 12040, y2: 890, style: 'vine_slab' }, { x1: 12620, y1: 890, x2: 12820, y2: 800, style: 'vine_slab' });
+    w.floorGaps.push({ x1: 10480, x2: 11150 });
+    w.bonfires.push({ id: 'bf_causeway', x: 11420, y: 800 });
+    w.enemies.push({ id: 'sk6', x: 9640, y: 900, minX: 9320, maxX: 9870, chest: 2, arms: 2, legs: 2, hp: 115 }, { id: 'sk7', x: 10290, y: 830, minX: 10100, maxX: 10430, chest: 3, arms: 1, legs: 2, hp: 115 },
+      { id: 'sk8', x: 12240, y: 890, minX: 12060, maxX: 12610, chest: 3, arms: 2, legs: 2, hp: 125 }, { id: 'sk9', x: 12520, y: 890, minX: 12060, maxX: 12610, chest: 2, arms: 2, legs: 1, hp: 110 });
+    w.fogBands.push({ x: 10480, y: 660, w: 680, h: 860, color: 'rgba(125, 185, 220, 0.20)' });
+    [['stalactite_needle', 9150, 270], ['stalactite_cluster', 9820, 240], ['stalactite_crystal', 10420, 250], ['stalactite_needle', 11180, 275], ['stalactite_cluster', 11900, 245], ['stalactite_crystal', 12640, 250]].forEach(([k, x, h], q) => w.ceilingStalactites.push({ k, x, y: -14, h, flipX: q % 2 === 0 }));
+    // Loose ceilings out in the open: x range in the original level's coordinates
+    ROCKFALLS.push([1130, 1550], [5270, 5710], [9310, 9880], [12050, 12620]);
+    ROCKFALLS.push([2470, 4160, 1], [6330, 8390, 1], [10500, 11140, 1]); // over the jumping platforms
+    ROCKFALLS.forEach(z => { z[0] += CAVE_LEN; z[1] += CAVE_LEN; });
+  })(UNIFIED_WORLD);
+  const PITS = [[3980, 880, 4090, 880], [5100, 960, 5215, 930], [5415, 930, 5525, 900], [5675, 900, 5785, 930], [7200, 940, 7320, 980], [8000, 880, 8095, 850]]; // left x, y, right x, y
+  (function buildBuriedHollow(w) {
+    const mv = (list, ...ks) => (list || []).forEach(o => ks.forEach(k => { if (typeof o[k] === 'number') o[k] += CAVE_LEN; }));
+    w.width += CAVE_LEN;
+    mv(w.floorGaps, 'x1', 'x2'); mv(w.zones, 'x0', 'x1'); mv(w.platforms, 'x'); mv(w.slopes, 'x1', 'x2'); mv(w.bonfires, 'x'); mv(w.waterfalls, 'x');
+    mv(w.loot, 'x'); mv(w.enemies, 'x', 'minX', 'maxX'); mv([w.boss], 'x', 'minX', 'maxX'); mv(w.ceilingStalactites, 'x'); mv(w.fogBands, 'x');
+    w.waterfalls.forEach(f => { f.yTop = -30; }); // start behind the ceiling rock, no visible top edge
+    const T = (x, y, wd) => ({ x, y, w: wd, style: 'tunnel', solid: true, oneWay: false, fillH: 700 }), S = (x1, y1, x2, y2) => ({ x1, y1, x2, y2, style: 'tunnel' });
+    w.platforms.unshift(T(0, 1000, 520), T(900, 930, 600), T(1760, 1030, 400), T(2520, 940, 780), T(3560, 880, 420), T(4090, 880, 380), T(4680, 960, 420), T(5215, 930, 200), T(5525, 900, 150), T(5785, 930, 420), T(6460, 1010, 300), T(6940, 940, 260), T(7320, 980, 180), T(7760, 880, 240), T(8095, 850, 125), T(8300, 820, 120));
+    w.slopes.unshift(S(500, 1000, 920, 930), S(1480, 930, 1780, 1030), S(2140, 1030, 2540, 940), S(3280, 940, 3580, 880), S(4450, 880, 4700, 960), S(6185, 930, 6480, 1010), S(6740, 1010, 6960, 940), S(7480, 980, 7780, 880), S(8200, 850, 8320, 820));
+    PITS.forEach(p => w.floorGaps.unshift({ x1: p[0], x2: p[2] }));
+    w.zones.unshift({ name: 'The Buried Hollow', x0: 0, x1: 2960, y0: 0, y1: 1500 }, { name: 'Failing Passage', x0: 2960, x1: CAVE_LEN, y0: 0, y1: 1500 });
+    w.bonfires.unshift({ id: 'bf_hollow', x: 2700, y: 940, h: 150 });
+    w.enemies.unshift({ id: 'hollow1', x: 1330, y: 930, minX: 1010, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 }, { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80 });
+    // Set dressing for the cavern. Rocks are either big and BEHIND the floor, or big and dark in FRONT of the camera; nothing small on the walking line.
+    const B = (k, x, y, h, flipX) => ({ k, x: x + CAVE_LEN, bottomY: y + 14, h, layer: 'bg', centerX: true, flipX: Boolean(flipX) });
+    const arches = w.props.filter(p => p.k.startsWith('ruin_') || p.k === 'prop_cage_hang'); mv(arches, 'x');
+    const fires = [[495, 820], [2060, 820], [4690, 800], [6010, 830], [8940, 800], [9760, 900], [10350, 830], [11700, 800], [12330, 890], [12930, 800], [9560 + CAUSEWAY, 880], [9925 + CAUSEWAY, 880]].map(([x, y]) => ({ k: 'prop_brazier', x: x + CAVE_LEN, bottomY: y + 10, h: 140, layer: 'bg', centerX: true }));
+    const G = CAUSEWAY;
+    w.props = [
+      B('rock_cluster_crystal', 190, 820, 300), B('rock_cluster_low', 660, 820, 210, 1), B('rock_stalagmite_group', 1290, 960, 330), B('rock_stepped_outcrop', 1960, 820, 270, 1), B('rock_spire_cluster', 2215, 820, 200),
+      B('rock_cluster_vine', 4330, 800, 230), B('rock_stalagmite_group', 5480, 910, 320, 1), B('rock_cluster_vine', 6000, 830, 210, 1),
+      B('rock_cluster_crystal', 8580, 800, 240), B('rock_spire_cluster', 9450, 900, 330), B('rock_cluster_low', 9720, 900, 220, 1), B('rock_stepped_outcrop', 10230, 830, 230),
+      B('rock_cluster_vine', 11640, 800, 250), B('rock_stalagmite_group', 12200, 890, 330, 1), B('rock_cluster_crystal', 12500, 890, 260), B('rock_cluster_low', 12930, 800, 190, 1),
+      B('rock_spire_cluster', 9330 + G, 880, 330, 1), B('rock_cluster_low', 10080 + G, 880, 190),
+      { k: 'ruin_arch_gothic', x: 11420 + CAVE_LEN, bottomY: 828, h: 470, layer: 'bg', centerX: true }, { k: 'ruin_pillar_cap', x: 9560 + CAVE_LEN, bottomY: 926, h: 400, layer: 'bg', centerX: true }, { k: 'ruin_pillar_cap', x: 12660 + CAVE_LEN, bottomY: 900, h: 380, layer: 'bg', centerX: true, flipX: true },
+      ...arches, ...fires
+    ];
+    w.nearRocks = [ // foreground: x in world, h on screen
+      ['rock_spire_cluster', 300, 380], ['rock_cluster_low', 1120, 250], ['rock_stalagmite_group', 2050, 390], ['rock_cluster_vine', 3080, 270], ['rock_cluster_crystal', 4350, 340], ['rock_stepped_outcrop', 5250, 270],
+      ['rock_spire_cluster', 6150, 400], ['rock_cluster_low', 7350, 270], ['rock_stalagmite_group', 8500, 390], ['rock_cluster_crystal', 9350, 320], ['rock_spire_cluster', 10150, 380], ['rock_cluster_low', 10950, 260], ['rock_stalagmite_group', 11800, 390], ['rock_cluster_crystal', 12700, 320], ['rock_spire_cluster', 13700, 380]
+    ].map(([k, x, h], i) => ({ k, x: x + CAVE_LEN, h, flipX: i % 2 === 1 }))
+      .concat([['rock_cluster_low', 250, 250], ['rock_spire_cluster', 900, 330], ['rock_rubble_scatter', 1650, 270], ['rock_stalagmite_group', 2350, 330], ['rock_cluster_low', 3150, 260], ['rock_spire_cluster', 3800, 300], ['rock_rubble_scatter', 4600, 270], ['rock_stalagmite_group', 5320, 320], ['rock_cluster_low', 6050, 260], ['rock_spire_cluster', 6800, 330], ['rock_cluster_low', 7550, 260]].map(([k, x, h], i) => ({ k, x, h, flipX: i % 2 === 0 })));
+  })(UNIFIED_WORLD);
+
+  const lineAt = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (x - pts[i - 1][0]) / Math.max(1, pts[i][0] - pts[i - 1][0])); return pts[pts.length - 1][1]; };
+  const CAVE = {
+    ceil: [[172, 960], [148, 905], [171, 850], [138, 790], [160, 730], [196, 676], [260, 640], [420, 655], [560, 705], [740, 690], [905, 715], [1090, 712], [1290, 698], [1480, 716], [1640, 670], [1790, 600], [1960, 560], [2110, 610], [2260, 700], [2400, 716], [2540, 650], [2690, 575], [2830, 620], [2960, 712], [3140, 722], [3320, 706], [3500, 660], [3800, 560], [3980, 530], [4150, 545], [4330, 640], [4600, 700], [4830, 716], [5000, 630], [5150, 580], [5420, 565], [5700, 565], [5880, 630], [6140, 690], [6400, 764], [6600, 788], [6800, 756], [7000, 660], [7180, 590], [7340, 600], [7500, 706], [7660, 690], [7820, 610], [7920, 535], [8050, 480], [8180, 440], [8280, 390], [8380, 300], [8490, 190], [8600, 40], [8680, -90]],
+    walk: [[160, 1000], [500, 1000], [920, 930], [1480, 930], [1780, 1030], [2140, 1030], [2540, 940], [3280, 940], [3580, 880], [3980, 880], [4090, 880], [4450, 880], [4700, 960], [5100, 960], [5215, 930], [5415, 930], [5525, 900], [5675, 900], [5785, 930], [6185, 930], [6480, 1010], [6740, 1010], [6960, 940], [7200, 940], [7320, 980], [7480, 980], [7780, 880], [8000, 880], [8095, 850], [8200, 850], [8320, 820], [9000, 834]],
+    // a: strength, c: colour, f: flicker
+    lights: [
+      { x: 330, y: 720, r: 330, c: '255,170,90', a: 0.80, f: 1 }, { x: 700, y: 905, r: 230, c: '90,215,255', a: 0.62 }, { x: 1180, y: 800, r: 300, c: '255,150,70', a: 0.9, f: 1 },
+      { x: 1930, y: 930, r: 360, c: '90,215,255', a: 0.85 }, { x: 2360, y: 900, r: 220, c: '90,215,255', a: 0.45 }, { x: 2700, y: 845, r: 400, c: '255,180,95', a: 0.95, f: 1 },
+      { x: 3130, y: 890, r: 220, c: '90,215,255', a: 0.5 }, { x: 3470, y: 830, r: 260, c: '255,150,70', a: 0.7, f: 1 },
+      { x: 4250, y: 815, r: 260, c: '90,215,255', a: 0.6 }, { x: 4900, y: 830, r: 300, c: '255,150,70', a: 0.85, f: 1 }, { x: 5610, y: 850, r: 260, c: '90,215,255', a: 0.75 }, { x: 5990, y: 800, r: 300, c: '255,150,70', a: 0.85, f: 1 },
+      { x: 6600, y: 950, r: 300, c: '90,215,255', a: 0.75 }, { x: 7060, y: 810, r: 290, c: '255,150,70', a: 0.8, f: 1 }, { x: 7420, y: 920, r: 260, c: '90,215,255', a: 0.7 }, { x: 7850, y: 750, r: 280, c: '255,150,70', a: 0.7, f: 1 }
+    ],
+    chunks: {}, first: -2, chunkW: 700, scale: 0.75, top: -60, bottom: 1540
+  };
+  CAVE.pit = x => PITS.some(p => x > p[0] && x < p[2]);
+  const caveFloor = x => CAVE.pit(x) ? 1650 : lineAt(CAVE.walk, x);
+  let introEscaped = false;
+  const caveIn = { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, rocks: [], sealed: false };
+  let camZoom = 1;
+  const inHollow = x => gameMode === 'story' && x < CAVE_LEN + 60;
+  function resetCaveIn() { Object.assign(caveIn, { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, sealed: introEscaped }); caveIn.rocks.length = 0; if (introEscaped) caveIn.x = CAVE_LEN - 170; altar.t = 99; altar.kneel = 0; fallers.length = 0; impacts.length = 0; debris.length = 0; hurtFlash = 0; rockTimer = 1.2; }
+
+  // ---- Soft-edged art ---------------------------------------------------------------------------------
+  const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  // Fade out any side of a canvas; each value is the fraction of that dimension used for the ramp
+  function fadeEdges(c, { l = 0, r = 0, t = 0, b = 0 }) {
+    const x = c.getContext('2d'), w = c.width, h = c.height; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in';
+    const ramp = (g, from, to) => { [[0, 0], [0.25, 0.10], [0.5, 0.5], [0.75, 0.90], [1, 1]].forEach(([q, a]) => g.addColorStop(clamp(lerp(from, to, q), 0, 1), `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    if (l) ramp(x.createLinearGradient(0, 0, w, 0), 0, l); if (r) ramp(x.createLinearGradient(w, 0, 0, 0), 0, r);
+    if (t) ramp(x.createLinearGradient(0, 0, 0, h), 0, t); if (b) ramp(x.createLinearGradient(0, h, 0, 0), 0, b);
+    x.globalCompositeOperation = 'source-over'; return c;
+  }
+  const softCache = {};
+  // Middle of a floor slab with a ramp on its left side: laid left to right, each tile melts into the one before it
+  function floorTile(key, flip) {
+    const id = `tile_${key}_${flip}`, img = caveParts[key]; if (!img) return null; if (softCache[id]) return softCache[id];
+    const x0 = img.width * 0.13, w = img.width * 0.74, c = makeCanvas(w, img.height), x = c.getContext('2d');
+    if (flip) { x.translate(w, 0); x.scale(-1, 1); } x.drawImage(img, -x0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+    return (softCache[id] = { c: fadeEdges(c, { l: 0.24 }), raw: 0.74, step: 0.76 });
+  }
+  // Lay tiles along any straight run of ground. `segW` is the drawn width of the full, uncropped slab.
+  function layFloor(ctx2, key, x1, y1, x2, y2, segW, topOff, canFlip = true) {
+    const img = caveParts[key]; if (!img) return; const dist = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1), tw = segW * 0.74, th = segW * img.height / img.width;
+    ctx2.save(); ctx2.translate(x1, y1); ctx2.rotate(ang);
+    for (let d = -tw * 0.3, i = 0; d < dist; d += tw * 0.76, i++) { const t = floorTile(key, canFlip && i % 2 === 1); ctx2.drawImage(t.c, d, -topOff, tw, th); }
+    ctx2.restore();
+  }
+  // Cliff end piece: same scale as the floor, its inner side melts into the floor and its underside into shadow
+  function softCap(key, innerLeft) {
+    const id = `cap_${key}_${innerLeft}`, img = caveParts[key]; if (!img) return null; if (softCache[id]) return softCache[id];
+    const c = makeCanvas(img.width, img.height), x = c.getContext('2d'), w = c.width, h = c.height; x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(innerLeft ? 0 : w, h, innerLeft ? w * 0.55 : w * 0.45, h * 0.30); g.addColorStop(0, 'rgba(5,6,10,1)'); g.addColorStop(0.45, 'rgba(5,6,10,0.72)'); g.addColorStop(1, 'rgba(5,6,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    return (softCache[id] = fadeEdges(c, innerLeft ? { l: 0.34 } : { r: 0.34 }));
+  }
+  // Background props sink into haze and into the ground; foreground ones become near-black shapes, slightly out of focus
+  function dressed(key, mode) {
+    const id = `${mode}_${key}`, img = caveParts[key]; if (!img) return null; if (softCache[id]) return softCache[id];
+    const near = mode === 'near'; let src = img; if (near || mode === 'pile') while (src.height > 300) { const hc = makeCanvas(src.width / 2, src.height / 2); hc.getContext('2d').drawImage(src, 0, 0, hc.width, hc.height); src = hc; }
+    const c = makeCanvas(src.width, src.height), x = c.getContext('2d'), w = c.width, h = c.height; x.drawImage(src, 0, 0, w, h);
+    x.globalCompositeOperation = 'source-atop';
+    if (near) { x.fillStyle = 'rgba(5,7,11,0.90)'; x.fillRect(0, 0, w, h); }
+    else {
+      x.fillStyle = mode === 'ruin' ? 'rgba(20,27,38,0.34)' : 'rgba(17,26,37,0.46)'; x.fillRect(0, 0, w, h);
+      const g = x.createLinearGradient(0, h * 0.35, 0, h); g.addColorStop(0, 'rgba(8,11,17,0)'); g.addColorStop(1, 'rgba(8,11,17,0.72)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    }
+    x.globalCompositeOperation = 'source-over';
+    if (!near) fadeEdges(c, { b: 0.05 });
+    return (softCache[id] = c);
+  }
+  // How far the underside of each rock rises above its lowest point, left to right, as a share of its height
+  const ROCK_UNDERSIDE = {
+    crystal_cluster: [0.131, 0.119, 0.109, 0.097, 0.089, 0.052, 0.04, 0.042, 0.05, 0.052, 0.045, 0.022, 0.01, 0.015, 0.022, 0.042, 0.05, 0.047, 0.04, 0.05, 0.064, 0.101, 0.104, 0.119, 0.134],
+    rock_cluster_crystal: [0.173, 0.162, 0.144, 0.136, 0.092, 0.079, 0.081, 0.058, 0.045, 0.045, 0.024, 0.008, 0.016, 0.031, 0.047, 0.058, 0.063, 0.055, 0.052, 0.068, 0.086, 0.139, 0.147, 0.165, 0.178],
+    rock_cluster_low: [0.246, 0.196, 0.171, 0.16, 0.103, 0.068, 0.046, 0.075, 0.103, 0.025, 0.128, 0.142, 0.128, 0.082, 0.06, 0.068, 0.043, 0.071, 0.096, 0.071, 0.05, 0.181, 0.174, 0.178, 0.199],
+    rock_spire_cluster: [0.154, 0.144, 0.126, 0.123, 0.079, 0.063, 0.065, 0.068, 0.068, 0.034, 0.018, 0.005, 0.013, 0.024, 0.045, 0.058, 0.06, 0.045, 0.047, 0.063, 0.084, 0.115, 0.12, 0.144, 0.154],
+    rock_cluster_vine: [0.083, 0.089, 0.078, 0.043, 0.089, 0.102, 0.081, 0.065, 0.086, 0.097, 0.067, 0.086, 0.116, 0.118, 0.11, 0.07, 0.056, 0.075, 0.121, 0.129, 0.099, 0.046, 0.091, 0.07, 0.067],
+    rock_stalagmite_group: [0.163, 0.145, 0.13, 0.133, 0.078, 0.063, 0.05, 0.058, 0.063, 0.06, 0.038, 0.015, 0.01, 0.018, 0.028, 0.063, 0.07, 0.063, 0.058, 0.068, 0.083, 0.128, 0.135, 0.153, 0.168],
+    rock_stepped_outcrop: [0.182, 0.158, 0.122, 0.128, 0.072, 0.054, 0.081, 0.104, 0.09, 0.099, 0.09, 0.06, 0.063, 0.036, 0.033, 0.054, 0.051, 0.015, 0.021, 0.033, 0.075, 0.161, 0.152, 0.167, 0.197],
+    ruin_arch_gothic: [0.071, 0.065, 0.056, 0.02, 0.02, 0.027, 0.049, 0.036, 0.056, 0.076, 0.621, 0.619, 0.499, 0.61, 0.621, 0.078, 0.06, 0.049, 0.049, 0.045, 0.022, 0.02, 0.053, 0.062, 0.069],
+    ruin_pillar_cap: [0.055, 0.051, 0.047, 0.042, 0.024, 0.035, 0.035, 0.024, 0.007, 0.004, 0.004, 0.002, 0.02, 0.022, 0.022, 0.011, 0.009, 0.007, 0.02, 0.049, 0.053, 0.053, 0.053, 0.887, 0.949]
+  };
+  ROCK_UNDERSIDE.gothic_arch = ROCK_UNDERSIDE.ruin_arch_gothic; ROCK_UNDERSIDE.ruined_pillar = ROCK_UNDERSIDE.ruin_pillar_cap;
+  function terrainY(x, near) {
+    let best = null; const take = y => { if (Math.abs(y - near) < 130 && (best === null || y < best)) best = y; };
+    UNIFIED_WORLD.slopes.forEach(q => { if (x >= q.x1 && x <= q.x2) take(q.y1 + (x - q.x1) * (q.y2 - q.y1) / (q.x2 - q.x1)); });
+    UNIFIED_WORLD.platforms.forEach(q => { if (q.solid && x >= q.x && x <= q.x + q.w) take(q.y); }); return best;
+  }
+  // Slide a rock in from any cliff edge, then sink it until no part of its underside shows above the ground, slopes included
+  function seatRock(k, cx, base, w, h, flip, stay = /^(ruin|gothic)/.test(k)) { // ruins keep their place: cages and altars line up with them
+    const u = ROCK_UNDERSIDE[k]; if (!u) return { x: cx, bottom: base + 12 };
+    const ground = terrainY(cx, base) ?? base, edge = dir => { let d = 0, y = ground; while (d < w / 2 + 130) { const n = terrainY(cx + dir * (d + 20), y); if (n === null || Math.abs(n - y) > 40) return d; y = n; d += 20; } return Infinity; };
+    const L = edge(-1), Rr = edge(1), need = w / 2 + 105; let x = cx; if (stay); else if (Rr < need) x -= Math.min(need - Rr, L === Infinity ? 400 : Math.max(0, L - need)); else if (L < need) x += Math.min(need - L, Rr === Infinity ? 400 : Math.max(0, Rr - need));
+    let bottom = base + 12, y = terrainY(x, base) ?? base;
+    u.forEach((up, i) => { if (up > 0.3) return; const q = i / (u.length - 1), sx = x + ((flip ? 1 - q : q) - 0.5) * w * 0.98, g = terrainY(sx, y); if (g !== null) bottom = Math.max(bottom, g - 4 + up * h); });
+    return { x, bottom: Math.min(bottom, base + h * 0.5) };
+  }
+  function drawDressed(p) {
+    const fire = p.k === 'prop_brazier' || p.k === 'prop_cage_hang', img = fire ? caveParts[p.k] : dressed(p.k, p.k.startsWith('ruin_') ? 'ruin' : 'bg'); if (!img) return;
+    const h = p.h, w = h * img.width / img.height; let x = p.centerX ? p.x - w / 2 : p.x, y = typeof p.bottomY === 'number' ? p.bottomY - h : p.y;
+    if (!fire && typeof p.bottomY === 'number') { if (!p.seat) p.seat = seatRock(p.k, p.centerX ? p.x : p.x + w / 2, (p.k.startsWith('ruin_') ? p.bottomY - 26 : p.bottomY - 14), w, h, Boolean(p.flipX)); x = p.seat.x - w / 2; y = p.seat.bottom - h; }
+    drawCaveSprite(img, x, y, w, h, Boolean(p.flipX), false, 1);
+  }
+  // Wispy fog, painted once from hundreds of faint strokes so no single round blob is ever visible
+  const fogArt = [];
+  function fogSprite(i) {
+    if (!fogArt.length) for (let n = 0; n < 3; n++) {
+      const c = makeCanvas(640, 260), x = c.getContext('2d'); let s = 91 + n * 57; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      for (let j = 0; j < 210; j++) {
+        const a = rnd() * Math.PI * 2, q = Math.sqrt(rnd()), px = 320 + Math.cos(a) * q * 235, py = 130 + Math.sin(a) * q * 66 + Math.sin(px * 0.021 + n) * 20, r = 16 + rnd() * 46;
+        x.save(); x.translate(px, py); x.scale(2.1, 0.8); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(168,196,216,0.05)'); g.addColorStop(1, 'rgba(168,196,216,0)'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); x.restore();
+      }
+      fogArt.push(c);
+    }
+    return fogArt[i % 3];
+  }
+
+  // ---- Tunnel, painted once into strips ----------------------------------------------------------------
+  function prepareCave() {
+    const { ceil, chunkW, scale, top, bottom } = CAVE, wallImg = caveParts.fill_bedrock_crystal, rockImg = caveParts.fill_rock_earth;
+    if (!wallImg || !caveParts.center_floor || !caveParts.stalactite_cluster || !caveParts.rock_cluster_low) return null;
+    let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    // Pit walls are broken and undercut rather than straight
+    const wallL = [[0, 0], [-6, 13], [-3, 32], [-18, 54], [-14, 78], [-32, 120], [-27, 180], [-46, 260], [-50, 790]], wallR = [[0, 0], [7, 14], [3, 36], [19, 60], [14, 90], [33, 140], [28, 210], [46, 290], [50, 800]];
+    const pitL = p => wallL.map(([a, b]) => [p[0] + a, p[1] + b]), pitR = p => wallR.map(([a, b]) => [p[2] + a, p[3] + b]);
+    const bite = (x, pts, out) => { x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(out, pts[0][1] - 60); x.lineTo(pts[0][0], pts[0][1] - 60); pts.forEach(q => x.lineTo(q[0], q[1])); x.lineTo(out, 1650); x.closePath(); x.fill(); x.restore(); };
+    const ground = []; CAVE.walk.forEach(q => { const p = PITS.find(o => o[2] === q[0]); if (p) ground.push(...pitL(p), ...pitR(p).reverse()); ground.push(q); });
+    const opening = x => { x.beginPath(); ceil.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineTo(9500, -90); x.lineTo(9500, 834); [...ground].reverse().forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); };
+    const tile = (x, img, size, X0, X1, Y0, Y1) => { for (let i = Math.floor(X0 / size); i * size < X1; i++) for (let j = Math.floor(Y0 / size); j * size < Y1; j++) { x.save(); x.translate((i + (i & 1)) * size, (j + (j & 1)) * size); x.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1); x.drawImage(img, img.width * 0.02, img.height * 0.02, img.width * 0.96, img.height * 0.96, 0, 0, size + 0.6, size + 0.6); x.restore(); } };
+    // cold, desaturated copy of the rock textures
+    const cool = (img, tint) => { const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
+    const back = cool(rockImg, '#6d7680'), rock = cool(rockImg, '#98a0a6');
+    // hanging rock: denser where the roof is low
+    const hang = []; for (let x = 190; x < 4150 + LONGER; x += 74 + rnd() * 92) hang.push({ x, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_cluster', 'stalactite_crystal'][(rnd() * 4) | 0], h: 0.6 + rnd() * 0.75, f: rnd() < 0.5 });
+    const props = [
+      ['rock_cluster_low', 205, 1000, 190, 0], ['wood_scaffold', 440, 1000, 235, 1], ['crystal_cluster', 700, 972, 120, 0], ['rock_cluster_low', 860, 948, 150, 1], ['ruined_pillar', 1060, 930, 238, 0], ['rock_cluster_crystal', 1420, 932, 170, 1],
+      ['rock_stalagmite_group', 1830, 1030, 250, 0], ['crystal_cluster', 1935, 1032, 170, 0], ['rock_stepped_outcrop', 2080, 1032, 190, 1], ['crystal_cluster', 2360, 984, 95, 1], ['gothic_arch', 2700, 950, 400, 0], ['rock_spire_cluster', 2900, 942, 170, 1],
+      ['crystal_cluster', 3130, 942, 105, 0], ['wood_scaffold', 3265, 942, 195, 0], ['rock_cluster_low', 3700, 882, 170, 0], ['crystal_cluster', 4250, 882, 125, 0], ['wood_scaffold', 4380, 884, 190, 1], ['rock_cluster_crystal', 4800, 962, 170, 1], ['ruined_pillar', 4990, 962, 250, 0], ['crystal_cluster', 5612, 902, 95, 1], ['gothic_arch', 5960, 934, 270, 0], ['rock_spire_cluster', 6130, 932, 190, 1],
+      ['rock_stalagmite_group', 6540, 1012, 180, 0], ['crystal_cluster', 6620, 1012, 120, 1], ['wood_scaffold', 7110, 942, 205, 0], ['crystal_cluster', 7420, 982, 130, 0], ['rock_cluster_low', 7930, 882, 160, 0], ['rock_spire_cluster', 8260, 838, 250, 1]
+    ];
+    const braziers = [[1180, 934], [3470, 906], [4900, 964], [5990, 934], [7060, 944], [7850, 884]];
+    return i => {
+      const X0 = i * chunkW, X1 = X0 + chunkW, near = (x, m) => x > X0 - m && x < X1 + m, mk = () => { const c = makeCanvas(chunkW * scale + 1, (bottom - top) * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-X0, -top); return [c, x]; };
+      // back wall
+      const [bc, b] = mk(); b.save(); opening(b); b.clip(); tile(b, back, 430, X0, X1, top, bottom);
+      const shade = b.createLinearGradient(0, 560, 0, 1040); shade.addColorStop(0, 'rgba(3,5,9,0.80)'); shade.addColorStop(0.42, 'rgba(6,9,14,0.42)'); shade.addColorStop(1, 'rgba(3,5,9,0.72)'); b.fillStyle = shade; b.fillRect(X0 - 4, top, chunkW + 10, bottom - top);
+      // contact shadow all the way round the opening
+      [150, 110, 78, 50, 28].forEach(w => { opening(b); b.strokeStyle = 'rgba(2,3,6,0.24)'; b.lineWidth = w; b.lineJoin = 'round'; b.stroke(); });
+      props.forEach(([k, x, y, h, f]) => { const img = dressed(k, 'bg'); if (!img) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, lineAt(CAVE.walk, x), w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
+      if (near(330, 200) && caveParts.hanging_cage) { const im = caveParts.hanging_cage, h = 150; b.drawImage(im, 330 - h * im.width / im.height / 2, 632, h * im.width / im.height, h); }
+      braziers.forEach(([x, y]) => { const im = caveParts.brazier, h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, y - h + 8, h * im.width / im.height, h); });
+      b.restore();
+      if (X1 > 3650 + LONGER) { b.globalCompositeOperation = 'destination-out'; const g = b.createLinearGradient(3700 + LONGER, 0, 4180 + LONGER, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,1)'); b.fillStyle = g; b.fillRect(X0 - 4, top, chunkW + 10, bottom - top); b.globalCompositeOperation = 'source-over'; }
+      PITS.forEach(p => { if (!near(p[0], 300)) return; const g = b.createLinearGradient(0, p[1] - 30, 0, p[1] + 200); g.addColorStop(0, 'rgba(2,3,6,0)'); g.addColorStop(1, 'rgba(2,3,6,1)'); b.fillStyle = g; b.fillRect(p[0] - 60, p[1] - 30, p[2] - p[0] + 120, 800); });
+      // surrounding rock: textured where it meets the air, swallowed by black further in
+      const [tc, t] = mk(); tile(t, rock, 360, X0, X1, top, bottom);
+      const [mc, m] = mk(); m.lineJoin = 'round'; [300, 235, 175, 125, 84, 50].forEach(w => { opening(m); m.strokeStyle = 'rgba(255,255,255,0.20)'; m.lineWidth = w; m.stroke(); });
+      if (X1 > 3900 + LONGER) { m.globalCompositeOperation = 'destination-out'; const g = m.createLinearGradient(3950 + LONGER, 0, 4300 + LONGER, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); m.fillStyle = g; m.fillRect(X0 - 4, top, chunkW + 10, bottom - top); }
+      t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0);
+      const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, chunkW + 4, bottom - top); f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.scale(scale, scale); f.translate(-X0, -top);
+      f.globalCompositeOperation = 'destination-out'; opening(f); f.fill(); f.globalCompositeOperation = 'source-over';
+      if (X1 > 4180 + LONGER) { f.globalCompositeOperation = 'destination-out'; const g = f.createLinearGradient(4430 + LONGER, 0, 4500 + LONGER, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); f.fillStyle = g; f.fillRect(4400 + LONGER, top, 1200, bottom - top); f.globalCompositeOperation = 'source-over'; }
+      hang.forEach(o => {
+        const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = lineAt(ceil, o.x), room = lineAt(CAVE.walk, o.x) - roof, h = clamp(room * 0.30, 62, 190) * o.h, w = h * src.width / src.height;
+        const id = 'hang_' + o.k; if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(5,6,10,0.92)'); g.addColorStop(0.55, 'rgba(10,14,20,0.46)'); g.addColorStop(1, 'rgba(10,14,20,0.30)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
+        f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
+      });
+      // walkable stone
+      UNIFIED_WORLD.platforms.filter(p => p.style === 'tunnel').forEach(p => { if (p.x < X1 + 60 && p.x + p.w > X0 - 60) { const c = makeCanvas(p.w * scale, 170 * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-p.x, -(p.y - 40)); layFloor(x, 'center_floor', p.x, p.y, p.x + p.w, p.y, 330, 18); const gapL = PITS.find(o => o[2] === p.x), gapR = PITS.find(o => o[0] === p.x + p.w); if (gapL) bite(x, pitR(gapL), p.x - 30); if (gapR) bite(x, pitL(gapR), p.x + p.w + 30); fadeEdges(c, { b: 0.62, r: p.x === 8095 ? 0.12 : 0, l: p.x === 0 ? 0.42 : 0 }); f.drawImage(c, p.x, p.y - 40, p.w, 170); } });
+      UNIFIED_WORLD.slopes.filter(s => s.style === 'tunnel').forEach(s => { if (s.x1 < X1 + 60 && s.x2 > X0 - 60) { const y0 = Math.min(s.y1, s.y2) - 50, hh = Math.abs(s.y2 - s.y1) + 200, w = s.x2 - s.x1, c = makeCanvas(w * scale, hh * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-s.x1, -y0); layFloor(x, 'center_floor', s.x1, s.y1, s.x2, s.y2, 330, 18);
+        x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, 1); void g; const a = Math.atan2(s.y2 - s.y1, w), lg = x.createLinearGradient(s.x1 - Math.sin(a) * 20, s.y1 + Math.cos(a) * 20, s.x1 - Math.sin(a) * 125, s.y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(s.x1, y0, w, hh); fadeEdges(c, { l: 22 / w, r: 22 / w }); f.drawImage(c, s.x1, y0, w, hh); } });
+      return { x: X0, bc, fc };
+    };
+  }
+  function drawTunnel() {
+    if (cameraX > CAVE_LEN + 400) return; if (!CAVE.bake && !(CAVE.bake = prepareCave())) return;
+    const h = CAVE.bottom - CAVE.top, cw = CAVE.chunkW, end = Math.ceil((CAVE_LEN + 300) / cw), i0 = clamp(Math.floor((cameraX - 60) / cw), CAVE.first, end), i1 = clamp(Math.floor((cameraX + viewW + 60) / cw), CAVE.first, end - 1);
+    for (let i = i0; i <= i1; i++) if (!CAVE.chunks[i]) CAVE.chunks[i] = CAVE.bake(i);
+    for (let i = i1 + 1; i < end && i < i1 + 4; i++) if (!CAVE.chunks[i]) { CAVE.chunks[i] = CAVE.bake(i); break; } // paint ahead, one strip a frame
+    for (const k in CAVE.chunks) if (k < i0 - 3 || k > i1 + 5) delete CAVE.chunks[k];
+    for (const layer of ['bc', 'fc']) for (let i = i0; i <= i1; i++) ctx.drawImage(CAVE.chunks[i][layer], CAVE.chunks[i].x, CAVE.top, cw + 1 / CAVE.scale, h);
+  }
+
+  // ---- The cave-in -------------------------------------------------------------------------------------
+  function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * 40, vx: 40 + Math.random() * 160, vy: -30 + Math.random() * 90, life: 0.5 + Math.random() * 0.6, maxLife: 1.1, size: 22 + Math.random() * 34, color: '#777', floor: 1e9 }); }
+  function updateHollow(dt) {
+    // Rock overhead is solid
+    const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
+    roofed(player); roomEnemies.forEach(roofed);
+    player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
+    if (player.x < CAVE_LEN && player.y > 1190 && player.state !== 'death') { killPlayer(false, 1); return; }
+    updateRockfall(dt); updateAltar(dt); updateImpacts(dt);
+    if (introEscaped) return;
+    if (!caveIn.on && player.x > 3040 && player.state !== 'death') {
+      Object.assign(caveIn, { on: true, x: 2560, v: 250, t: 0, drop: 0.5 }); shake = 26; AUDIO.playAttack('explode'); checkpointRoom = 'cave_mouth'; checkpointX = 2700; checkpointY = 940; saveCurrentProgress(); showWorldToast('THE CAVE IS COMING DOWN. RUN!', 2600);
+    }
+    if (!caveIn.on) return;
+    caveIn.t += dt; { const want = clamp(255 + (player.x - caveIn.x - 300) * 0.4, 255, 440); caveIn.v += clamp(want - caveIn.v, -260 * dt, 120 * dt); } // never lets up, never unfair
+    if (player.state !== 'death') { player.stamina = Math.max(player.stamina, 45); player.exhausted = false; player.sprintLocked = false; } // running for your life
+    const stop = CAVE_LEN - 170; if (player.state !== 'death') caveIn.x = Math.min(stop, caveIn.x + caveIn.v * dt);
+    const gap = player.x - caveIn.x; shake = Math.max(shake, caveIn.x >= stop ? 0 : clamp(15 - gap * 0.018, 4, 14));
+    if (caveIn.x < stop) {
+      if (Math.random() < dt * 26) caveDust(caveIn.x + 30, lerp(lineAt(CAVE.ceil, caveIn.x), 900, Math.random()), 2);
+      if ((caveIn.thud -= dt) <= 0) { caveIn.thud = 0.32 + Math.random() * 0.2; AUDIO.playAttack('jump_heavy_land'); }
+      if ((caveIn.drop -= dt) <= 0 && player.x < 3990 + LONGER) { caveIn.drop = 0.62 + Math.random() * 0.45; const x = Math.min(4020 + LONGER, player.x + 60 + Math.random() * 430); caveIn.rocks.push({ x, y: lineAt(CAVE.ceil, x) - 20, vy: 0, wait: 0.38, r: 20 + Math.random() * 18, a: Math.random() * 6, va: (Math.random() - 0.5) * 7, k: Math.random() < 0.5 ? 'rock_cluster_low' : 'boulder_cluster', hit: false }); }
+    }
+    for (let i = caveIn.rocks.length - 1; i >= 0; i--) {
+      const r = caveIn.rocks[i];
+      if (r.wait > 0) { r.wait -= dt; if (Math.random() < dt * 40) particles.push({ kind: 'chip', x: r.x + (Math.random() - 0.5) * 30, y: r.y + 24, vx: 0, vy: 40, life: 0.5, maxLife: 0.5, size: 2 + Math.random() * 3, color: '#6a6660', floor: 1e9 }); continue; }
+      r.vy += 1500 * dt; r.y += r.vy * dt; r.a += r.va * dt;
+      if (!r.hit && player.invuln <= 0 && player.state !== 'death' && Math.abs(r.x - player.x) < r.r + 16 && r.y > player.y - 170 && r.y < player.y) { r.hit = true; if (rockHitsPlayer(r, 6, 'chase')) return; caveIn.rocks.splice(i, 1); continue; }
+      const fl = caveFloor(r.x); if (r.y > Math.min(fl, 1300) - r.r * 0.5) { if (fl < 1200) { spawnDust(r.x, fl, 1, 6, 1.4); for (let j = 0; j < 7; j++) particles.push({ kind: 'chip', x: r.x, y: fl - 6, vx: (Math.random() - 0.5) * 420, vy: -100 - Math.random() * 240, life: 0.6, maxLife: 0.8, size: 3 + Math.random() * 4, color: '#4c4a49', floor: fl }); shake = Math.max(shake, 7); } caveIn.rocks.splice(i, 1); }
+    }
+    if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); return; }
+    if (player.x > CAVE_LEN + 60) { // out into the open
+      introEscaped = true; checkpointRoom = 'cave_mouth'; checkpointX = CAVE_LEN + 340; checkpointY = 820; caveIn.x = stop; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
+      shake = 20; AUDIO.playAttack('explode'); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
+    }
+  }
+  function drawCaveIn(now) {
+    if (!caveIn.on && !caveIn.sealed) return; const X = caveIn.x;
+    if (X > cameraX - 300) {
+      const g = ctx.createLinearGradient(X - 190, 0, X - 30, 0); g.addColorStop(0, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(Math.min(cameraX, X - 400) - 40, 300, X - 30 - Math.min(cameraX, X - 400) + 40, 1250);
+      const roof = lineAt(CAVE.ceil, X), fl = Math.min(1040, lineAt(CAVE.walk, X)), ks = ['rock_cluster_low', 'boulder_cluster', 'rock_cluster_vine', 'rock_stepped_outcrop'], roll = caveIn.sealed || caveIn.x >= CAVE_LEN - 170 ? 0 : now * 0.004;
+      const pile = ctx => {
+      for (let row = 0, y = fl + 30; y > roof - 60; y -= 58, row++) for (let j = 0; j < 3; j++) {
+        const img = dressed(ks[(row + j) % 4], 'pile'); if (!img) continue; const h = 128 + ((row * 37 + j * 53) % 60), w = h * img.width / img.height, slump = (fl - y) * -0.30 + 70;
+        ctx.save(); ctx.translate(X - j * 88 + slump - 60 + Math.sin(row * 2.3) * 22, y - 40 + Math.sin(roll + row + j) * 5); ctx.rotate((roll ? Math.sin(roll * 0.8 + row * 1.7) * 0.35 : 0) + Math.sin(row * 1.9 + j) * 0.5); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+      }
+      };
+      if (roll) pile(ctx);
+      else { // settled for good: draw it once and keep the picture
+        if (!softCache.pile) { const c = makeCanvas(620, 1000), x = c.getContext('2d'); x.translate(430 - X, -(fl - 860)); pile(x); softCache.pile = c; }
+        if (softCache.pile) ctx.drawImage(softCache.pile, X - 430, fl - 860);
+      }
+    }
+    caveIn.rocks.forEach(r => { if (r.wait > 0) return; const img = dressed(r.k, 'pile'); if (!img) return; const w = r.r * 2.9; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); ctx.drawImage(img, -w / 2, -w * 0.3, w, w * img.height / img.width); ctx.restore(); });
+  }
+
+  // ---- Darkness, light, fog and foreground --------------------------------------------------------------
+  let darkCv = null;
+  function drawCaveAtmosphere(now) {
+    const t = now * 0.001, vw = viewW, vh = VIRTUAL_H, left = cameraX, topY = cameraY;
+    {
+      const q = 0.25, W2 = Math.ceil(vw * q), H2 = Math.ceil(vh * q); if (!darkCv || darkCv.width !== W2 || darkCv.height !== H2) darkCv = makeCanvas(W2, H2);
+      const d = darkCv.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W2, H2); d.setTransform(q, 0, 0, q, -left * q, -topY * q);
+      const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
+      d.globalCompositeOperation = 'destination-out';
+      const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
+      const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
+      hole(player.x + player.facing * 26, player.y - 95, 285, 0.74);
+      allLights().forEach((l, i) => { if (buried(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      allLights().forEach((l, i) => { if (buried(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); ctx.fillStyle = h; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+        if (l.g) { ctx.save(); ctx.translate(l.x, l.g - 6); ctx.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = ctx.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); ctx.fillStyle = e; ctx.beginPath(); ctx.arc(0, 0, q, 0, 7); ctx.fill(); ctx.restore(); } });
+      if (left < CAVE_LEN + 700) {
+      // cold daylight pouring in through the mouth
+      for (let i = 0; i < 4; i++) { const a = 0.016 + Math.sin(t * 0.6 + i * 1.9) * 0.005, x = 4290 + LONGER + i * 30, len = 560 + i * 70, y = 330 + i * 70; for (let q = 1; q <= 5; q++) { const e = q * 13, h = ctx.createLinearGradient(x, y, x - len, y + len * 0.62); h.addColorStop(0, 'rgba(150,196,222,0)'); h.addColorStop(0.2, `rgba(150,196,222,${a})`); h.addColorStop(1, 'rgba(150,196,222,0)'); ctx.fillStyle = h; ctx.beginPath(); ctx.moveTo(x, y - e * 0.5); ctx.lineTo(x, y + e * 0.5); ctx.lineTo(x - len, y + len * 0.62 + e * 1.3); ctx.lineTo(x - len, y + len * 0.62 - e * 1.3); ctx.closePath(); ctx.fill(); } }
+      // motes and drips
+      for (let i = 0; i < 34; i++) { const mx = left + (((i * 197.3 + t * (6 + i % 5) - left * 0.9) % vw) + vw) % vw; if (mx > CAVE_LEN + 100) continue; const c = lineAt(CAVE.ceil, mx), f = Math.min(1040, lineAt(CAVE.walk, mx)), my = lerp(c + 20, f - 10, (Math.sin(i * 7.7 + t * 0.21) + 1) / 2); ctx.fillStyle = `rgba(170,200,215,${0.10 + 0.10 * Math.sin(t * 1.7 + i)})`; ctx.fillRect(mx, my, 2, 2); }
+      [620, 1350, 1700, 2230, 2470, 3080].forEach((x, i) => { if (x < left || x > left + vw) return; const p = (t * 0.55 + i * 0.37) % 1, c = lineAt(CAVE.ceil, x) + 34, f = caveFloor(x), y = p < 0.55 ? c : c + (f - c) * Math.pow((p - 0.55) / 0.45, 2); ctx.fillStyle = 'rgba(170,215,235,0.55)'; ctx.fillRect(x, y, 1.6, p < 0.55 ? 3 : 9); });
+      }
+      ctx.restore();
+      // ground fog rolling along the tunnel
+      for (let i = 0; i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (CAVE_LEN + 700) / 17 + t * 17) % (CAVE_LEN + 700)) - 300; if (x + w < left || x > left + vw) continue; const room = smoothstep((x - 20) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1;
+    }
+    // Large dark rocks between the camera and the action, moving faster than the world for depth
+    const mid = left + vw / 2, zoomPad = (1 - 1 / camZoom) * vh * 0.34;
+    (UNIFIED_WORLD.nearRocks || []).forEach(r => {
+      if (r.rest === undefined) { let low = 0; for (let d = -360; d <= 360; d += 60) UNIFIED_WORLD.platforms.forEach(q => { if (q.solid && r.x + d >= q.x && r.x + d <= q.x + q.w) low = Math.max(low, q.y); }); r.rest = clamp((low || 820) - vh * 0.68, 0, UNIFIED_WORLD.height - vh); } // where the camera rests when you stand near this rock
+      const x = mid + (r.x - mid) * 1.12, img = dressed(r.k, 'near'); if (!img) return; const w = r.h * img.width / img.height; if (x + w < left - 60 || x - w > left + vw + 60) return;
+      const dy = Math.max((r.rest - topY) * 0.10, -r.h * 0.2) + Math.max(0, r.rest - topY), y = topY + vh - zoomPad - r.h * 0.74 + dy; if (y > topY + vh) return;
+      drawCaveSprite(img, x - w / 2, y, w, r.h, r.flipX, false, 0.97); });
+  }
+  // Tight framing underground, easing out as the cavern opens
+  function updateCaveCamera(dt) {
+    const want = gameMode === 'story' && !introEscaped ? lerp(1.34, 1, smoothstep((player.x - 3850 - LONGER) / 520)) : 1; camZoom = Math.abs(want - camZoom) < 0.001 ? want : lerp(camZoom, want, Math.min(1, dt * 1.7));
+  }
+
+
+  // ---- Rocks shaken loose from the open cavern's roof -----------------------------------------------------
+  const fallers = []; let rockTimer = 1.2;
+  function updateRockfall(dt) {
+    const z = player.state !== 'death' && ROCKFALLS.find(q => player.x > q[0] && player.x < q[1]);
+    if (z && (rockTimer -= dt) <= 0) {
+      const add = (x, wait, r, k) => { const g = groundUnder(x, 200); fallers.push({ x, y: Math.min(40, cameraY - 40), g: g ? g.y : 1650, open: !g, ledge: Boolean(z[2]), vy: 0, wait, r, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, k, hit: new Set() }); };
+      AUDIO.playAttack('jump_heavy_land');
+      if (z[2]) { // platforms: one at the ledge you are on (or nearest), one at the next ledge along, one through a gap for show
+        rockTimer = 2.3 + Math.random() * 1.3; shake = Math.max(shake, 4);
+        const ledges = UNIFIED_WORLD.platforms.filter(q => q.oneWay && Math.abs(q.x + q.w / 2 - player.x) < 620).sort((a, b) => Math.abs(a.x + a.w / 2 - player.x) - Math.abs(b.x + b.w / 2 - player.x)), here = ledges[0], next = ledges.find(q => (q.x + q.w / 2 - player.x) * player.facing > 150);
+        const on = q => q.x + 34 + Math.random() * (q.w - 68);
+        if (here) add(player.onGround && player.x > here.x && player.x < here.x + here.w ? clamp(player.x + (Math.random() - 0.5) * 70, here.x + 20, here.x + here.w - 20) : on(here), 0.95, 22 + Math.random() * 8, 'rock_cluster_low');
+        if (next && next !== here) add(on(next), 0.35 + Math.random() * 0.3, 22 + Math.random() * 10, 'boulder_cluster');
+        for (let tries = 0; tries < 8; tries++) { const x = clamp(player.x + (Math.random() - 0.5) * 1100, z[0], z[1]); if (!groundUnder(x, 200)) { add(x, 0.2 + Math.random() * 0.8, 30 + Math.random() * 18, 'rock_stepped_outcrop'); break; } }
+      } else { // open ground: one where you are heading, one behind, one ahead
+        rockTimer = 3.0 + Math.random() * 1.6; shake = Math.max(shake, 6);
+        for (let i = 0; i < 3; i++) add(clamp(player.x + [player.vx * 0.55, -150 - Math.random() * 60, 170 + Math.random() * 70][i], z[0] - 30, z[1] + 30), 0.55 + i * 0.28, 27 + Math.random() * 15, ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop'][i]);
+      }
+    }
+    for (let i = fallers.length - 1; i >= 0; i--) {
+      const r = fallers[i];
+      if (r.wait > 0) { r.wait -= dt; if (Math.random() < dt * 45) particles.push({ kind: 'chip', x: r.x + (Math.random() - 0.5) * 46, y: Math.max(cameraY, 60) + 20, vx: 0, vy: 160, life: 1.3, maxLife: 1.3, size: 2 + Math.random() * 4, color: '#77726b', floor: r.g }); continue; }
+      r.vy = Math.min(1250, r.vy + 1700 * dt); r.y += r.vy * dt; r.a += r.va * dt;
+      const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
+      if (strikes(player) && player.invuln <= 0 && player.state !== 'death') {
+        r.hit.add(player); if (rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open')) return;
+        fallers.splice(i, 1); continue;
+      }
+      roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 900; e.vy = -430; e.onGround = false; } }); // they are not safe either
+      if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
+      if (r.y > r.g - r.r * 0.4) {
+        spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playAttack('jump_heavy_land'); shake = Math.max(shake, 9);
+        for (let j = 0; j < 12; j++) particles.push({ kind: 'chip', x: r.x, y: r.g - 8, vx: (Math.random() - 0.5) * 560, vy: -120 - Math.random() * 330, life: 0.8, maxLife: 0.9, size: 3 + Math.random() * 7, color: j % 2 ? '#55585c' : '#3e4146', floor: r.g });
+        shatter(r.x, r.g - 12, r.r, 0, 4, r.g); fallers.splice(i, 1);
+      }
+    }
+  }
+  // ---- A rock landing on somebody ------------------------------------------------------------------------------
+  const impacts = [], debris = []; let hurtFlash = 0;
+  function shatter(x, y, size, dir, n, floor) {
+    const ks = ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop'];
+    for (let i = 0; i < n; i++) debris.push({ x: x + (Math.random() - 0.5) * size, y: y + (Math.random() - 0.5) * size, vx: (Math.random() - 0.5) * 620 - dir * 160, vy: -160 - Math.random() * 420, a: Math.random() * 6, va: (Math.random() - 0.5) * 22, w: size * (0.55 + Math.random() * 0.75), k: ks[i % 3], life: 1.3, floor, hops: 0 });
+  }
+  function rockImpact(r, y, dir, power) {
+    impacts.push({ x: r.x, y, t: 0, p: power, a: Math.random() * 6 }); shatter(r.x, y, r.r, dir, Math.round(9 * power), (groundUnder(r.x, y) || { y: 1700 }).y);
+    for (let i = 0; i < 26 * power; i++) particles.push({ kind: 'chip', x: r.x, y, vx: (Math.random() - 0.5) * 900, vy: -520 + Math.random() * 640, life: 0.7, maxLife: 0.9, size: 2 + Math.random() * 6, color: i % 3 ? '#6b6e72' : '#a5a39c', floor: r.g || player.y });
+    spawnSparks(r.x, y, dir, -0.6, 12, '#ffe2b0'); for (let i = 0; i < 9; i++) particles.push({ kind: 'dust', x: r.x, y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.6) * 260, life: 0.6, maxLife: 0.9, size: 20 + Math.random() * 26, color: '#888', floor: 1e9 });
+  }
+  // Returns true when the hit kills
+  function rockHitsPlayer(r, dmg, where) {
+    const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
+    player.hp = Math.max(0, player.hp - (blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) AUDIO.playAttack('block');
+    jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
+    if (player.hp <= 0) { killPlayer(true, away); return true; }
+    if (blocked) { player.vx = away * 1000; return false; }
+    sprayBlood({ x: player.x, y, dx: away, dy: -0.4 }, true, player.y);
+    const [vx, vy, state] = { open: [1320, -560, 'hurt_heavy'], ledge: [800, -430, 'hurt_light'], chase: [430, -300, 'hurt_light'] }[where]; // on platforms and in the chase you stay loose enough to jump again in mid-air
+    let v = vx, up = vy; if (where === 'open') { const air = 2 * -vy / 1380; while (v > 250 && !groundUnder(player.x + away * (v * air + 60), player.y - 200)) v -= 60; } // thrown hard, but not straight off a cliff
+    if (where === 'chase') { caveIn.v = Math.min(caveIn.v, 200); const over = PITS.find(q => player.x > q[0] - 45 && player.x < q[2] + 10 && !player.onGround); if (over) { v = clamp((over[2] + 55 - player.x) / 0.55, 120, 430); up = -400; } else if (PITS.some(q => q[0] > player.x - 10 && q[0] - player.x < 300)) v = 170; } // flung on ahead of the collapse, but not into the next pit
+    startAction(player, state); player.vx = away * v; player.vy = up; player.onGround = false; player.jumpsRemaining = Math.max(1, player.jumpsRemaining); player.invuln = Math.max(player.invuln, 0.7); return false;
+  }
+  function updateImpacts(dt) {
+    hurtFlash = Math.max(0, hurtFlash - dt * 1.9);
+    for (let i = impacts.length - 1; i >= 0; i--) if ((impacts[i].t += dt) > 0.6) impacts.splice(i, 1);
+    for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.life -= dt; if (d.life <= 0) { debris.splice(i, 1); continue; } d.vy += 1500 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.va * dt; if (d.y > d.floor - d.w * 0.2 && d.vy > 0) { d.y = d.floor - d.w * 0.2; if (d.hops++ < 2) { d.vy *= -0.36; d.vx *= 0.55; d.va *= 0.5; } else { d.vy = 0; d.vx *= 0.8; d.va = 0; } } }
+  }
+  function drawImpacts() {
+    debris.forEach(d => { const img = dressed(d.k, 'pile'); if (!img) return; ctx.save(); ctx.globalAlpha = clamp(d.life / 0.4, 0, 1); ctx.translate(d.x, d.y); ctx.rotate(d.a); const h = d.w * img.height / img.width; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.restore(); });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    impacts.forEach(m => {
+      const f = clamp(1 - m.t / 0.10, 0, 1), q = m.t / 0.6, out = 1 - Math.pow(1 - q, 3); ctx.save(); ctx.translate(m.x, m.y);
+      if (f > 0) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 105 * m.p); g.addColorStop(0, `rgba(255,240,214,${0.75 * f})`); g.addColorStop(0.35, `rgba(214,176,136,${0.32 * f})`); g.addColorStop(1, 'rgba(120,90,70,0)'); ctx.fillStyle = g; ctx.fillRect(-110 * m.p, -110 * m.p, 220 * m.p, 220 * m.p); }
+      // stone splinters thrown out in an uneven spray, blurred along their path
+      for (let i = 0; i < 26; i++) { const n = Math.sin(i * 91.7 + m.a * 13) * 43758.5, rr = n - Math.floor(n), n2 = Math.sin(i * 37.3 + m.a * 5) * 24634.6, r2 = n2 - Math.floor(n2), w = i * 0.2417 + rr * 0.5, r0 = (10 + out * (60 + 170 * rr)) * m.p, len = (14 + 46 * r2) * m.p * (1 - q) * (1 - q), a = (0.25 + 0.55 * r2) * (1 - q); if (len < 2) continue; ctx.save(); ctx.translate(0, 60 * q * q); ctx.rotate(w); const g = ctx.createLinearGradient(r0, 0, r0 + len, 0); g.addColorStop(0, 'rgba(200,190,176,0)'); g.addColorStop(1, `rgba(226,216,200,${a})`); ctx.fillStyle = g; ctx.fillRect(r0, -(0.6 + rr * 1.3), len, 1.2 + rr * 2.6); ctx.restore(); }
+      ctx.restore();
+    });
+    ctx.globalCompositeOperation = 'source-over'; // rolling dust from the broken rock
+    impacts.forEach((m, n) => { const q = m.t / 0.6; for (let i = 0; i < 4; i++) { const w = (120 + 300 * (1 - Math.pow(1 - q, 2.4))) * m.p, d = i * 1.7 + m.a; ctx.globalAlpha = 0.9 * (1 - q) * Math.min(1, m.t / 0.04); ctx.drawImage(fogSprite(i + n), m.x + Math.cos(d) * w * 0.22 - w / 2, m.y + Math.sin(d) * w * 0.14 - w * 0.25, w, w * 0.5); } });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    if (hurtFlash > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H / 2, g = ctx.createRadialGradient(cx, cy, VIRTUAL_H * 0.32, cx, cy, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, `rgba(110,8,6,${0.36 * hurtFlash * hurtFlash})`); ctx.fillStyle = g; ctx.fillRect(cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); }
+  }
+  function drawRockfall() {
+    fallers.forEach(r => {
+      if (!r.open) {
+      const near = r.wait > 0 ? 0.18 : 0.25 + 0.75 * clamp((r.y - 40) / Math.max(1, r.g - 40), 0, 1), g = groundUnder(r.x, r.g - 20);
+      ctx.save(); ctx.translate(r.x, r.g - 2); if (g) ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.17); const w = r.r * (2.5 - near * 0.9), s = ctx.createRadialGradient(0, 0, 0, 0, 0, w); s.addColorStop(0, `rgba(0,0,0,${0.8 * near})`); s.addColorStop(0.6, `rgba(0,0,0,${0.45 * near})`); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore(); }
+      if (r.wait > 0) return; const img = dressed(r.k, 'pile'); if (!img) return; const w2 = r.r * 3; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); const h2 = w2 * img.height / img.width; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); ctx.restore(); // lifted so it reads against the dark
+      if (r.vy > 120) { const tr = ctx.createLinearGradient(0, r.y - 40 - r.vy * 0.13, 0, r.y); tr.addColorStop(0, 'rgba(150,165,178,0)'); tr.addColorStop(1, 'rgba(150,165,178,0.20)'); ctx.fillStyle = tr; ctx.beginPath(); ctx.moveTo(r.x - 4, r.y - 40 - r.vy * 0.13); ctx.lineTo(r.x + 4, r.y - 40 - r.vy * 0.13); ctx.lineTo(r.x + r.r * 0.9, r.y); ctx.lineTo(r.x - r.r * 0.9, r.y); ctx.fill(); }
+    });
+  }
+
+  // ---- Light and shadow on characters ----------------------------------------------------------------------
+  // First ground at or below a height, with its slope
+  function groundUnder(x, y) {
+    if (gameMode !== 'story') return { y: groundY, slope: 0 };
+    let best = null;
+    UNIFIED_WORLD.slopes.forEach(q => { if (x < q.x1 || x > q.x2) return; const m = (q.y2 - q.y1) / (q.x2 - q.x1), gy = q.y1 + (x - q.x1) * m; if (gy >= y - 14 && (!best || gy < best.y)) best = { y: gy, slope: m }; });
+    UNIFIED_WORLD.platforms.forEach(q => { if (x >= q.x - 14 && x <= q.x + q.w + 14 && q.y >= y - 14 && (!best || q.y < best.y - 0.5)) best = { y: q.y, slope: 0 }; });
+    return best;
+  }
+  // Enemies walk, land and fall on the real terrain, slopes included
+  function mobFloor(e) { const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 70); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
+  const buried = l => (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
+  let lightList = null;
+  function allLights() {
+    if (!lightList) {
+      lightList = CAVE.lights.map(l => ({ ...l, g: l.f && l.y > 740 ? lineAt(CAVE.walk, l.x) : 0 }));
+      UNIFIED_WORLD.props.forEach(p => { if (p.k === 'prop_brazier') lightList.push({ x: p.x, y: p.bottomY - 100, r: 360, c: '255,150,70', a: 0.85, f: 1, g: p.bottomY - 10 }); if (p.k === 'prop_cage_hang') lightList.push({ x: p.x, y: p.y + 95, r: 250, c: '255,170,90', a: 0.5, f: 1 }); });
+      lightList.push(altar.light);
+      UNIFIED_WORLD.bonfires.forEach(b => { if (b.x > CAVE_LEN) lightList.push({ x: b.x, y: b.y - 75, r: 380, c: '255,185,95', a: 0.9, f: 1, g: b.y }); });
+    }
+    return lightList;
+  }
+  function lightsOn(ch) {
+    if (gameMode !== 'story') return [];
+    return allLights().map(l => { const d = Math.hypot(l.x - ch.x, (l.y - (ch.y - 85)) * 1.2); return { l, d, k: l.a * Math.pow(clamp(1 - d / (l.r * 1.35), 0, 1), 0.8) }; }).filter(o => o.k > 0.04 && !buried(o.l)).sort((a, b) => b.k - a.k).slice(0, 2);
+  }
+  const bodyCv = document.createElement('canvas'), rimCv = document.createElement('canvas'), castCv = document.createElement('canvas');
+  const BOX = { l: 290, r: 290, t: 310, b: 80 };
+  function sized(c, w, h) { if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
+  function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
+    if (ch.exploded) return;
+    const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
+    const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;
+    // 1) Draw the whole figure on its own layer
+    const S = Math.abs(M.a), W2 = Math.ceil((BOX.l + BOX.r) * S) + 2, H2 = Math.ceil((BOX.t + BOX.b) * S) + 2, ox = Math.floor(M.a * (ch.x - BOX.l) + M.c * (ch.y - BOX.t) + M.e), oy = Math.floor(M.b * (ch.x - BOX.l) + M.d * (ch.y - BOX.t) + M.f);
+    const off = sized(bodyCv, W2, H2); off.imageSmoothingEnabled = true; off.imageSmoothingQuality = main.imageSmoothingQuality;
+    off.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy);
+    if (dead > 0.05 && g && air < 4) { // bodies settle onto whatever they are lying across
+      const near = (x) => { const n = groundUnder(x, g.y - 60); return n && Math.abs(n.y - g.y) < 60 ? n.y : g.y; }, ya = near(ch.x - 62), yb = near(ch.x + 62), tilt = Math.atan2(yb - ya, 124);
+      if (Math.abs(tilt) > 0.004) { off.translate(ch.x, ch.y + ((ya + yb) / 2 - g.y) * 0.5 * dead); off.rotate(tilt * dead); off.translate(-ch.x, -ch.y); }
+    }
+    ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
+    const lit = lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
+    // 2) Shadows on the ground, thrown away from each light
+    if (g && air < 420) {
+      const fade = clamp(1.12 - air / 420, 0, 1) * unseen, px = 0.3, cw = Math.ceil((BOX.l + BOX.r) * px), chh = Math.ceil((BOX.t + BOX.b) * px), c = sized(castCv, cw, chh);
+      c.imageSmoothingQuality = 'high'; c.drawImage(bodyCv, 0, 0, W2, H2, 0, 0, cw, chh); c.globalCompositeOperation = 'source-in';
+      const fall = c.createLinearGradient(0, BOX.t * px, 0, (BOX.t - 190) * px); fall.addColorStop(0, 'rgba(0,0,0,1)'); fall.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = fall; c.fillRect(0, 0, cw, chh);
+      // stop at the edge of the ground instead of hanging in the air
+      const reach = dir => { let d = 0; while (d < 260) { const n = groundUnder(ch.x + dir * (d + 20), g.y + g.slope * dir * (d + 20) - 12); if (!n || Math.abs(n.y - (g.y + g.slope * dir * (d + 20))) > 26) break; d += 20; } return d; }, rl = reach(-1), rr = reach(1);
+      ctx.save(); ctx.beginPath(); ctx.rect(ch.x - rl - 6, g.y - 200, rl + rr + 12, 400); ctx.clip();
+      const cast = (kx, a, flat) => { ctx.save(); ctx.translate(ch.x, g.y + 1); ctx.transform(1, g.slope, -kx, flat - g.slope * kx, 0, 0); ctx.globalAlpha = a * fade; ctx.drawImage(castCv, 0, 0, cw, chh, -BOX.l, -BOX.t - air, BOX.l + BOX.r, BOX.t + BOX.b); ctx.restore(); };
+      let own = 0;
+      lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
+      if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
+      const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
+      ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
+    }
+    if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) { ctx.save(); ctx.translate(ch.x, ch.y); if (g) ctx.rotate(Math.atan(g.slope)); ctx.scale(ch.facing, 1); drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2)); ctx.restore(); }
+    // 3) Light the figure: cool shade overall, warm wash and a bright rim on the side facing each light
+    if (gameMode === 'story' && unseen === 1) {
+      off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = 'rgba(9,14,24,0.20)'; off.fillRect(0, 0, W2, H2);
+      const bx = Math.floor((BOX.l - 175) * S), by = Math.floor((BOX.t - 255) * S), bw = Math.ceil(350 * S), bh = Math.ceil(300 * S); // rim light only needs the area around the body
+      const mx = BOX.l * S, my = (BOX.t - 95) * S;
+      lit.forEach((o, i) => {
+        const dx = o.l.x - ch.x, dy = o.l.y - (ch.y - 95), side = clamp(dx / 60, -1, 1), n = Math.hypot(dx, dy) || 1;
+        const wash = off.createLinearGradient(mx + side * 62 * S, my, mx - side * 48 * S - (Math.abs(side) < 0.1 ? 1 : 0), my + 20 * S); wash.addColorStop(0, `rgba(${o.l.c},${0.30 * o.k * (0.35 + 0.65 * Math.abs(side))})`); wash.addColorStop(0.55, `rgba(${o.l.c},${0.07 * o.k})`); wash.addColorStop(1, `rgba(4,6,12,${0.30 * o.k})`);
+        off.globalCompositeOperation = 'source-atop'; off.fillStyle = wash; off.fillRect(0, 0, W2, H2); if (i) return;
+        const rim = sized(rimCv, bw, bh); rim.drawImage(bodyCv, bx, by, bw, bh, 0, 0, bw, bh); rim.globalCompositeOperation = 'destination-out'; rim.drawImage(bodyCv, bx, by, bw, bh, -dx / n * 1.9 * S, -dy / n * 1.9 * S, bw, bh); rim.globalCompositeOperation = 'source-in'; rim.fillStyle = `rgb(${o.l.c})`; rim.fillRect(0, 0, bw, bh);
+        off.globalCompositeOperation = 'lighter'; off.globalAlpha = clamp(o.k * 0.42, 0, 0.32); off.drawImage(rimCv, 5, 5, bw - 10, bh - 10, bx + 5, by + 5, bw - 10, bh - 10); off.globalAlpha = 1;
+      });
+    }
+    main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
+    drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);
+  }
+
+
+  // ---- Kneeling at an altar ----------------------------------------------------------------------------------
+  const altar = { t: 99, kneel: 0, x: 0, y: 0, k: 1, light: { x: -1e6, y: 0, r: 1, c: '255,205,120', a: 0, f: 1, g: 0 } };
+  function altarSound() {
+    if (!AUDIO.isSfxOn()) return;
+    try {
+      const A = altar.ac || (altar.ac = new (window.AudioContext || window.webkitAudioContext)()), t0 = A.currentTime + 0.02, out = A.createGain(); if (A.state === 'suspended') A.resume(); out.gain.value = 0.22; out.connect(A.destination);
+      const tone = (f, at, dur, vol, type = 'sine', to = f) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at); o.frequency.exponentialRampToValueAtTime(to, t0 + at + dur); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol, t0 + at + Math.min(0.5, dur * 0.04 + 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur); o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + dur + 0.05); };
+      tone(92, 0, 1.3, 0.9, 'sine', 38); // deep thud as the flame catches
+      [[220, 0.10], [277.2, 0.24], [329.6, 0.38], [440, 0.55]].forEach(([f, at], i) => { tone(f, at, 2.9 - i * 0.2, 0.34); tone(f * 2.756, at, 1.3, 0.09); tone(f * 5.4, at, 0.6, 0.035); }); // struck bells
+      [110, 164.8, 220].forEach(f => tone(f, 0.15, 3.0, 0.10, 'triangle')); // low choir underneath
+    } catch (_) {}
+  }
+  function lightAltar() {
+    const b = UNIFIED_WORLD.bonfires.reduce((m, q) => Math.hypot(q.x - player.x, q.y - player.y) < Math.hypot(m.x - player.x, m.y - player.y) ? q : m);
+    Object.assign(altar, { t: 0, kneel: 1.25, x: b.x, y: b.y, k: (b.h || 186) / 186 }); if (Math.abs(b.x - player.x) > 6) player.facing = b.x > player.x ? 1 : -1; player.vx = 0;
+    altarSound(); shake = Math.max(shake, 7); kick.z = Math.max(kick.z, 0.035);
+    for (let i = 0; i < 26; i++) particles.push({ kind: 'spark', x: b.x + (Math.random() - 0.5) * 60, y: b.y - 60 * altar.k, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 420, life: 0.6 + Math.random() * 0.7, maxLife: 1.3, size: 2 + Math.random() * 2, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', floor: b.y });
+    spawnDust(b.x, b.y, 1, 9, 1.8); spawnDust(b.x, b.y, -1, 9, 1.8);
+  }
+  function updateAltar(dt) {
+    altar.t += dt;
+    if (altar.kneel > 0) { altar.kneel -= dt; if (['idle', 'walk', 'run', 'crouch'].includes(player.state)) { player.state = 'crouch'; player.vx = 0; } else altar.kneel = 0; }
+    const L = altar.light, p = altar.t < 0.25 ? altar.t / 0.25 : clamp(1 - (altar.t - 0.25) / 3, 0, 1);
+    if (altar.t < 3.3) Object.assign(L, { x: altar.x, y: altar.y - 80, r: 330 + 420 * p, a: 0.62 * p, g: altar.y }); else L.x = -1e6;
+  }
+  const glow = (x, y, r, stops) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([q, c]) => g.addColorStop(q, c)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+  // On the floor, under the characters: a burning sigil and the shock ring
+  function drawAltarFloor() {
+    const t = altar.t; if (t > 3.6) return; const slope = (groundUnder(altar.x, altar.y - 8) || { slope: 0 }).slope;
+    ctx.save(); ctx.translate(altar.x, altar.y - 5); ctx.transform(1, slope, 0, 1, 0, 0); ctx.scale(1, 0.15); ctx.globalCompositeOperation = 'lighter';
+    if (t < 1.1) { const q = 1 - Math.pow(1 - t / 1.1, 3); ctx.strokeStyle = `rgba(255,205,120,${0.8 * (1 - t / 1.1)})`; ctx.lineWidth = 26 * (1 - q) + 5; ctx.beginPath(); ctx.arc(0, 0, 40 + q * 520, 0, 7); ctx.stroke(); }
+    const a = clamp(t / 0.35, 0, 1) * clamp((3.6 - t) / 1.4, 0, 1), R1 = 165; ctx.rotate(t * 0.5); ctx.strokeStyle = `rgba(255,176,84,${0.85 * a})`; ctx.lineCap = 'round';
+    ctx.lineWidth = 5; [R1, R1 * 0.80, R1 * 0.42].forEach(r => { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); });
+    ctx.lineWidth = 4; for (let i = 0; i < 16; i++) { const w = i * Math.PI / 8, c = Math.cos(w), n = Math.sin(w), k = i % 3; ctx.save(); ctx.translate(c * R1 * 0.90, n * R1 * 0.90); ctx.rotate(w); ctx.beginPath(); if (k === 0) { ctx.moveTo(-9, -8); ctx.lineTo(9, 0); ctx.lineTo(-9, 8); } else if (k === 1) { ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -8); ctx.lineTo(0, 8); } else { ctx.moveTo(-8, -8); ctx.lineTo(8, 8); ctx.lineTo(8, -8); } ctx.stroke(); ctx.restore(); }
+    ctx.beginPath(); for (let i = 0; i <= 7; i++) { const w = i * Math.PI * 6 / 7; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(w) * R1 * 0.8, Math.sin(w) * R1 * 0.8); } ctx.stroke(); ctx.restore();
+  }
+  // Over everything, after the darkness: light column, flare, embers, title
+  function drawAltarGlow(now) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const s = now * 0.001;
+    // the altar you last knelt at keeps burning
+    UNIFIED_WORLD.bonfires.forEach(b => { if (Math.abs(b.x - checkpointX) > 115 || Math.abs(b.y - checkpointY) > 60 || b.x < cameraX - 200 || b.x > cameraX + viewW + 200 || buried(b)) return; const k = (b.h || 186) / 186; for (let i = 0; i < 12; i++) { const q = (s * (0.22 + (i % 4) * 0.05) + i * 0.137) % 1, x = b.x + (Math.sin(i * 12.9) * 46 + Math.sin(s * 1.7 + i) * 12) * k, y = b.y - (40 + q * 210) * k; glow(x, y, 5, [[0, `rgba(255,214,140,${0.9 * Math.sin(q * Math.PI)})`], [1, 'rgba(255,120,30,0)']]); } });
+    const t = altar.t; if (t > 3.8) { ctx.restore(); return; }
+    const X = altar.x, Y = altar.y, k = altar.k;
+    const col = clamp(t / 0.18, 0, 1) * clamp((2.6 - t) / 1.7, 0, 1), top = Math.max(cameraY - 20, Y - 1000), wide = 34 + 60 * clamp(t / 0.5, 0, 1) + Math.sin(s * 23) * 3; // column of light
+    if (col > 0) { const c = sized(rimCv, 200, 200), g = c.createLinearGradient(0, 0, 200, 0); [[0, 0], [0.2, 0.05], [0.38, 0.2], [0.46, 0.55], [0.5, 0.8], [0.54, 0.55], [0.62, 0.2], [0.8, 0.05], [1, 0]].forEach(([q, a]) => g.addColorStop(q, `rgba(255,${205 + a * 30},${125 + a * 60},${a})`)); c.fillStyle = g; c.fillRect(0, 0, 200, 200); c.globalCompositeOperation = 'destination-in'; const v = c.createLinearGradient(0, 0, 0, 200); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.55, 'rgba(0,0,0,0.55)'); v.addColorStop(0.95, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, 200, 200); ctx.globalAlpha = col * (0.26 + 0.5 * Math.exp(-t * 4)); ctx.drawImage(rimCv, 0, 0, 200, 200, X - wide * 2, top, wide * 4, Y - top); ctx.globalAlpha = 1; }
+    const fl = Math.exp(-t * 5.5) * 0.8; glow(X, Y - 70 * k, 430, [[0, `rgba(255,240,205,${0.95 * fl})`], [0.25, `rgba(255,190,100,${0.5 * fl})`], [1, 'rgba(255,120,30,0)']]);
+    for (let i = 0; i < 64; i++) { // embers wind up the column; every third one is drawn into the player
+      const at = (i % 16) * 0.085, life = 1.7 + (i % 5) * 0.16, q = (t - at) / life; if (q <= 0 || q >= 1) continue; const w = i * 2.4 + t * (4.2 - q * 1.5), fade = Math.sin(Math.min(1, q * 1.15) * Math.PI);
+      let x = X + Math.cos(w) * (120 - 78 * q), y = Y - 14 - q * q * 60 - q * (250 + (i % 7) * 42), z = 0.6 + 0.4 * Math.sin(w);
+      if (i % 3 === 0) { const e = smoothstep(q * 1.25); x = lerp(X + Math.cos(w) * 90, player.x + Math.cos(w * 1.6) * 18 * (1 - e), e); y = lerp(Y - 60 - Math.sin(q * 3) * 120, player.y - 84, e); }
+      glow(x, y, (5 + (i % 4) * 2.2) * z + 2, [[0, `rgba(255,232,176,${0.85 * fade})`], [0.35, `rgba(255,170,74,${0.5 * fade})`], [1, 'rgba(255,110,20,0)']]);
+    }
+    const heal = clamp((t - 0.7) / 0.3, 0, 1) * clamp((2.2 - t) / 0.9, 0, 1); if (heal > 0) glow(player.x, player.y - 78, 135, [[0, `rgba(255,205,120,${0.34 * heal})`], [1, 'rgba(255,160,60,0)']]);
+    ctx.globalCompositeOperation = 'source-over';
+    const ta = clamp((t - 0.35) / 0.5, 0, 1) * clamp((3.7 - t) / 0.9, 0, 1); // title card
+    if (ta > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H * 0.30, g = ctx.createLinearGradient(cx - 620, 0, cx + 620, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, `rgba(0,0,0,${0.62 * ta})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 620, cy - 66, 1240, 122); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = `rgba(255,214,140,${ta})`; ctx.font = '600 54px Cinzel, "Times New Roman", serif'; const word = 'FLAME REKINDLED', gap = 6 + 7 * clamp(t / 3.6, 0, 1), ws = [...word].map(c => ctx.measureText(c).width + gap); let x = cx - ws.reduce((a, b) => a + b, 0) / 2; [...word].forEach((c, i) => { ctx.fillText(c, x + ws[i] / 2, cy - 14); x += ws[i]; }); ctx.font = '20px Inter, system-ui, sans-serif'; ctx.fillStyle = `rgba(226,214,196,${0.9 * ta})`; ctx.fillText('Progress saved  ·  Flasks refilled  ·  The dead rise again', cx, cy + 32); }
+    ctx.restore();
+  }
+
+  // ---- The painted waterfalls start to run ---------------------------------------------------------------------
+  // The painting's own brushwork is slid downward inside a soft mask (two overlapping passes, so it never visibly restarts), with fast streaks on top.
+  // Coordinates are pixels in a 2576 x 1449 copy of background/2-0.jpeg.
+  const FALLS = [
+    { x: 1440, y: 366, w: 230, h: 450, slide: 74, T: 0.95, fast: 1, poly: [[1530, 377], [1640, 368], [1634, 470], [1630, 560], [1622, 600], [1624, 800], [1472, 800], [1484, 660], [1494, 540], [1512, 440]] },
+    { x: 1710, y: 326, w: 40, h: 430, slide: 60, T: 1.05, fast: 0.8, poly: [[1725, 332], [1736, 332], [1735, 560], [1740, 748], [1715, 748], [1719, 560]] },
+    { x: 1384, y: 926, w: 156, h: 300, slide: 56, T: 0.9, fast: 0.9, poly: [[1432, 932], [1532, 932], [1528, 1010], [1502, 1120], [1500, 1215], [1392, 1215], [1400, 1080], [1424, 1010]] }
+  ];
+  let streakCv = null;
+  function streaks() {
+    if (streakCv) return streakCv; streakCv = makeCanvas(256, 512); const x = streakCv.getContext('2d'); let sd = 77; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) { const px = rnd() * 256, py = rnd() * 512, len = 50 + rnd() * 190, w = 0.8 + rnd() * rnd() * 5, dark = rnd() < 0.3, a = dark ? 0.10 + rnd() * 0.16 : 0.10 + rnd() * 0.34; for (const oy of [0, -512]) { const g = x.createLinearGradient(0, py + oy, 0, py + oy + len), c = dark ? '14,26,36' : '222,240,250'; g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.7, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(px, py + oy, w, len); } }
+    return streakCv;
+  }
+  function drawPaintedFalls(bg, px, py, scale, now) {
+    const f = bg.width / 2576, s = scale * f, t = now * 0.001;
+    FALLS.forEach((o, n) => {
+      const X = px + o.x * s, Y = py + o.y * s, W2 = o.w * s, H2 = o.h * s; if (X > viewW + 80 || X + W2 < -80 || Y > VIRTUAL_H + 60) return;
+      if (!o.cv) {
+        o.cv = makeCanvas(o.w, o.h); const small = makeCanvas(o.w / 5, o.h / 5), m = small.getContext('2d'); m.scale(0.2, 0.2); m.translate(-o.x, -o.y); m.beginPath(); o.poly.forEach(([a, b], i) => i ? m.lineTo(a, b) : m.moveTo(a, b)); m.closePath(); m.fill(); // blurred by scaling back up
+        o.mask = makeCanvas(o.w, o.h); const q = o.mask.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(small, 0, 0, o.w, o.h); fadeEdges(o.mask, { b: 0.26, t: 0.09 });
+      }
+      const c = o.cv.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, o.w, o.h);
+      for (let k = 0; k < 2; k++) { const ph = (t / o.T + k * 0.5) % 1, d = ph * o.slide; c.globalAlpha = k ? 1 - Math.abs(ph * 2 - 1) : 1; const lip = 24, up = d - o.slide; c.drawImage(bg, o.x * f, (o.y + lip) * f, o.w * f, (o.h + o.slide) * f, 0, up, o.w, o.h + o.slide); } // always samples water from below the lip, never the rock above it
+      const st = streaks(); for (const [v, a, sx] of [[250, 0.9, 1], [390, 0.6, 1.7]]) { const off = (t * v * o.fast) % 512; c.globalAlpha = a; for (let y = off - 512; y < o.h; y += 512) c.drawImage(st, 0, y, 256 * sx, 512); }
+      c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(o.mask, 0, 0);
+      ctx.drawImage(o.cv, X, Y, W2, H2); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.26; ctx.drawImage(o.cv, X, Y, W2, H2); ctx.restore();
+    });
+    // spray boiling up where the big fall lands, and light running over the pool
+    const bx = px + 1550 * s, by = py + 800 * s; if (bx < -300 || bx > viewW + 300) return;
+    ctx.save(); for (let i = 0; i < 9; i++) { const q = (t * (0.17 + (i % 3) * 0.045) + i * 0.111) % 1, w = (150 + q * 260) * s, side = Math.sin(i * 5.1) * (55 + q * 95) * s; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.62; ctx.drawImage(fogSprite(i), bx + side - w / 2, by - (q * 105 - 10) * s - w * 0.25, w, w * 0.5); }
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(214,236,246,0.75)'; for (let i = 0; i < 26; i++) { const q = (t * (0.75 + (i % 5) * 0.13) + i * 0.173) % 1, dir = Math.sin(i * 3.7), x = bx + (dir * 60 + dir * q * 62) * s, y = by - (Math.sin(q * Math.PI) * (26 + (i % 6) * 9) - 6) * s; ctx.globalAlpha = 0.7 * (1 - q); ctx.fillRect(x, y, 1.8, 1.8 + (i % 3)); }
+    for (let i = 0; i < 7; i++) { const q = (t * 0.32 + i * 0.143) % 1, w = (26 + i % 3 * 16) * s; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.34; ctx.fillRect(px + (1444 + (i * 37) % 80 - q * 14) * s - w / 2, py + (890 + q * 38) * s, w, 1.6); }
+    ctx.restore();
+  }
+
+
+  // Water falling through the chasms in front of the painting: same streaks, soft sides, no hard column
+  function drawChasmFall(wf, now) {
+    const t = now * 0.001, h = wf.yBottom - wf.yTop, cw = 200, ch = 560, c = (wf.cv || (wf.cv = makeCanvas(cw, ch))).getContext('2d'), st = streaks();
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, cw, ch); c.fillStyle = 'rgba(120,150,168,0.20)'; c.fillRect(0, 0, cw, ch);
+    for (const [v, a, sx] of [[330, 0.9, 0.8], [470, 0.7, 1.3]]) { c.globalAlpha = a; for (let y = (t * v) % 512 - 512; y < ch; y += 512) c.drawImage(st, 0, y, 256 * sx, 512); }
+    if (!wf.mask) { wf.mask = makeCanvas(cw, ch); const m = wf.mask.getContext('2d'); m.fillRect(0, 0, cw, ch); fadeEdges(wf.mask, { l: 0.42, r: 0.42, b: 0.42 }); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(wf.mask, 0, 0);
+    ctx.save(); ctx.globalAlpha = 0.62; ctx.drawImage(wf.cv, wf.x, wf.yTop, wf.w, h);
+    for (let i = 0; i < 6; i++) { const q = (t * (0.2 + (i % 3) * 0.05) + i * 0.17) % 1, w = 300 + q * 260; ctx.globalAlpha = Math.sin(q * Math.PI) * 0.5; ctx.drawImage(fogSprite(i), wf.x + wf.w / 2 + Math.sin(i * 4.3) * 90 - w / 2, wf.yBottom - 330 - q * 150, w, w * 0.45); }
+    ctx.restore();
+  }
+
   // Alias DUNGEON_ROOMS to UNIFIED_WORLD so existing save files & references stay 100% compatible!
   const DUNGEON_ROOMS = {
     cave_mouth: UNIFIED_WORLD,
@@ -6489,40 +7135,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     const tSec = nowMs * 0.001;
     (UNIFIED_WORLD.waterfalls || []).forEach(wf => {
       if (wf.x + wf.w < cameraX - 280 || wf.x > cameraX + viewW + 280) return;
-      const hSpan = wf.yBottom - wf.yTop;
-      const g = ctx.createLinearGradient(wf.x, wf.yTop, wf.x + wf.w, wf.yTop);
-      g.addColorStop(0.0, 'rgba(100, 195, 245, 0.0)');
-      g.addColorStop(0.18, 'rgba(130, 215, 255, 0.30)');
-      g.addColorStop(0.50, 'rgba(185, 238, 255, 0.46)');
-      g.addColorStop(0.82, 'rgba(130, 215, 255, 0.30)');
-      g.addColorStop(1.0, 'rgba(100, 195, 245, 0.0)');
-      ctx.save();
-      ctx.fillStyle = g;
-      ctx.fillRect(wf.x, wf.yTop, wf.w, hSpan);
-      ctx.beginPath();
-      ctx.rect(wf.x, wf.yTop, wf.w, hSpan);
-      ctx.clip();
-      for (let i = 0; i < 16; i++) {
-        const laneX = wf.x + 26 + ((i * 53) % (wf.w - 52));
-        const speed = 320 + (i % 5) * 65;
-        const segLen = 140 + (i % 4) * 55;
-        const yOff = ((tSec * speed + i * 197) % (hSpan + segLen)) - segLen;
-        const sg = ctx.createLinearGradient(0, wf.yTop + yOff, 0, wf.yTop + yOff + segLen);
-        sg.addColorStop(0, 'rgba(235, 250, 255, 0)');
-        sg.addColorStop(0.5, i % 2 === 0 ? 'rgba(235, 250, 255, 0.52)' : 'rgba(155, 228, 255, 0.38)');
-        sg.addColorStop(1, 'rgba(235, 250, 255, 0)');
-        ctx.fillStyle = sg;
-        ctx.fillRect(laneX, wf.yTop + yOff, 5 + (i % 4) * 3, segLen);
-      }
-      ctx.restore();
-      for (let i = 0; i < 14; i++) {
-        const mx = wf.x - 30 + ((i * 41 + tSec * 38) % (wf.w + 60));
-        const my = wf.yBottom - 80 - ((tSec * 85 + i * 37) % 240);
-        ctx.fillStyle = 'rgba(205, 238, 255, 0.16)';
-        ctx.beginPath();
-        ctx.arc(mx, my, 12 + (i % 5) * 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      drawChasmFall(wf, nowMs);
     });
   }
 
@@ -6564,8 +7177,10 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     currentRoomId = 'cave_mouth';
     const rfY = getRoomFloorY(world);
     groundY = rfY;
-    player.x = typeof spawnX === 'number' ? spawnX : 340;
-    player.y = typeof spawnY === 'number' ? spawnY : 820;
+    player.x = typeof spawnX === 'number' ? spawnX : CAVE_START.x;
+    player.y = typeof spawnY === 'number' ? spawnY : CAVE_START.y;
+    resetCaveIn(); camZoom = introEscaped ? 1 : 1.34;
+    cameraX = clamp(player.x - viewW * 0.5, -1100, Math.max(0, world.width - viewW)); cameraY = clamp(player.y - VIRTUAL_H * 0.68, 0, world.height - VIRTUAL_H);
     player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
     roomFadeAlpha = 0.55;
     if (forceRespawnMobs || !roomEnemies._loaded) {
@@ -6585,12 +7200,13 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     } else {
       dungeonBoss = null;
     }
-    lastZoneName = 'Cavern Trail — The Rim';
+    lastZoneName = (world.zones.find(z => player.x >= z.x0 && player.x <= z.x1) || world.zones[0]).name;
     showWorldToast(lastZoneName);
     saveCurrentProgress();
   }
 
   function restAtBonfire() {
+    if (altar.t < 1.3) return;
     player.hp = player.maxHp;
     player.stamina = player.maxStamina;
     player.flasks = 5;
@@ -6603,8 +7219,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     roomEnemies = (UNIFIED_WORLD.enemies || []).map(s => buildEnemyInstance(s, rfY));
     roomEnemies._loaded = true;
     AUDIO.playAttack('heal');
-    spawnParticles(player.x, player.y - 60, '#ff9f43', 28, 200);
-    showWorldToast('Bonfire Lit — Flasks Refreshed & Skeletons Respawned');
+    lightAltar();
     saveCurrentProgress();
   }
 
@@ -6688,7 +7303,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
       bossDefeated = Boolean(s.bossDefeated);
       checkpointRoom = s.checkpointRoom || 'cave_mouth';
-      checkpointX = s.checkpointX || 380; checkpointY = s.checkpointY || 820;
+      // saves from earlier versions of the level: same spot, moved along with it
+      const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
+      checkpointX = migrateSaveX(s.checkpointX || 380, v); checkpointY = s.checkpointY || 820;
       player.hp = player.maxHp; player.flasks = 5;
       saveSelectModal.classList.add('hidden');
       enterDungeonRoom(s.roomId || 'cave_mouth', checkpointX, true, checkpointY);
@@ -6750,6 +7367,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
 
     if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
       const world = UNIFIED_WORLD;
+      updateHollow(rawDt * timeScale * simScale);
       // Seamless zone name banner as you explore (NO loading, NO camera jump!)
       const curZone = (world.zones || []).find(z => player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1);
       if (curZone && curZone.name !== lastZoneName) {
@@ -6760,7 +7378,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       // Interactables: Bonfires & Loot
       activeInteractTarget = null;
       const promptEl = document.getElementById('interactPrompt');
-      const nearBf = (world.bonfires || []).find(bf => Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
+      const nearBf = (world.bonfires || []).find(bf => !(caveIn.on && bf.x < CAVE_LEN) && Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
       if (nearBf) {
         activeInteractTarget = { kind: 'bonfire' };
         if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Skeletons)'; promptEl.classList.add('show'); }
@@ -6779,11 +7397,11 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         re.stateTime += sdt;
         if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
         if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
-        const reFloor = typeof re.baseY === 'number' ? re.baseY : groundY;
+        const reFloor = mobFloor(re);
         if (re.hp <= 0) {
           if (re.state !== 'death') startAction(re, 'death');
           re.vx *= Math.pow(0.002, sdt);
-          re.x = clamp(re.x + re.vx * sdt, re.minX, re.maxX);
+          re.x = clamp(re.x + re.vx * sdt, re.minX, re.maxX); if (re.onGround) re.y = mobFloor(re);
           if (!re.onGround || re.vy < 0) {
             re.onGround = false; re.vy += 1380 * sdt; re.y += re.vy * sdt;
             if (re.y >= reFloor) { re.y = reFloor; re.vy = 0; re.onGround = true; }
@@ -6849,7 +7467,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
 
       // Gravewarden Sentinel Boss AI (with knockback physics & weighty poise)
       const bossWrap = document.getElementById('bossBarWrap');
-      const inSanctum = player.x > 9150 && player.x < 10320 && player.y < 1180;
+      const inSanctum = player.x > CAVE_LEN + CAUSEWAY + 9150 && player.x < CAVE_LEN + CAUSEWAY + 10320 && player.y < 1180;
       if (dungeonBoss && inSanctum) {
         dungeonBoss.stateTime += sdt;
         const bFloor = typeof dungeonBoss.baseY === 'number' ? dungeonBoss.baseY : groundY;
@@ -6910,7 +7528,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       document.getElementById('interactPrompt')?.classList.remove('show');
     }
     const maxCam = Math.max(0, activeWorldW - viewW);
-    const targetCam = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
+    const targetCam = maxCam > 0 ? clamp(player.x - viewW * 0.5, gameMode === 'story' ? -1100 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
     cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
     const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
     const targetCamY = maxCamY > 0 ? clamp(player.y - VIRTUAL_H * 0.68, 0, maxCamY) : 0;
@@ -6921,7 +7539,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     ctx.save();
     // Camera takes the blow in the direction of the cut, then settles
     if (shake > 0.2) ctx.translate(Math.sin(now * 0.071) * shake * 0.42, Math.sin(now * 0.093 + 1.3) * shake * 0.42);
-    { const z = 1 + Math.max(0, kick.z); ctx.translate(viewW * 0.5 * (1 - z) + kick.x, VIRTUAL_H * 0.6 * (1 - z) + kick.y); ctx.scale(z, z); }
+    { updateCaveCamera(rawDt); const z = (1 + Math.max(0, kick.z)) * camZoom; ctx.translate(viewW * 0.5 * (1 - z) + kick.x, VIRTUAL_H * 0.66 * (1 - z) + kick.y); ctx.scale(z, z); }
 
     // 1. Parallax Background (2-0.jpeg for Story Cave, 1-1.webp for Sandbox)
     if (gameMode === 'story') {
@@ -6932,9 +7550,10 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         const bgScale = Math.max((viewW * 1.25) / arenaLayers.caveBg.width, (VIRTUAL_H * 1.15) / arenaLayers.caveBg.height);
         const bw = arenaLayers.caveBg.width * bgScale;
         const bh = arenaLayers.caveBg.height * bgScale;
-        const px = maxCam > 0 ? -(cameraX / maxCam) * Math.max(0, bw - viewW) : -(bw - viewW) * 0.5;
+        const px = maxCam > 0 ? -clamp((cameraX - CAVE_LEN) / Math.max(1, maxCam - CAVE_LEN), 0, 1) * Math.max(0, bw - viewW) : -(bw - viewW) * 0.5;
         const py = maxCamY > 0 ? -(cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
         ctx.drawImage(arenaLayers.caveBg, px, py, bw, bh);
+        if (cameraX + viewW > CAVE_LEN - 700) drawPaintedFalls(arenaLayers.caveBg, px, py, bgScale, now);
         // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
         ctx.fillStyle = 'rgba(6, 9, 16, 0.48)';
         ctx.fillRect(0, 0, viewW, VIRTUAL_H);
@@ -6955,14 +7574,14 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         fg.addColorStop(0, fb.color);
         fg.addColorStop(1, 'rgba(5, 6, 10, 0)');
         ctx.fillStyle = fg;
-        ctx.fillRect(fb.x - 80, fb.y - 80, fb.w + 160, fb.h + 160);
+        { const cx = fb.x + fb.w * 0.5 + drift, cy = fb.y + fb.h * 0.5, R0 = Math.max(fb.w, fb.h) * 0.58; ctx.save(); ctx.translate(0, cy); ctx.scale(1, Math.min(1, (fb.h * 0.62) / R0)); ctx.translate(0, -cy); ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } // soft all round, no straight edge
       });
 
       // PASS B: Background Arches, Pillars, Braziers & Grounded Boulders (strict native aspect ratio!)
       if (arenaLayers.caveReady) {
         (world.props || []).filter(p => p.layer === 'far' || p.layer === 'bg').forEach(p => {
           if (p.x < cameraX - 520 || p.x > cameraX + viewW + 520) return;
-          drawCaveProp(p, 0.92);
+          drawDressed(p);
         });
       }
 
@@ -6970,7 +7589,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
       if (arenaLayers.caveReady) {
         (world.platforms || []).forEach(pl => {
-          if (!pl.solid || !pl.fillH) return;
+if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
           if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
 
           const coreX = pl.x;
@@ -7007,6 +7626,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
 
       // PASS E: Solid black underground fill beneath slopes (always behind flat floors & feathered slopes)
       (world.slopes || []).forEach(sl => {
+        if (sl.style === 'tunnel') return;
         const sx = Math.min(sl.x1, sl.x2);
         const sw = Math.abs(sl.x2 - sl.x1);
         if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -7023,11 +7643,15 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         ctx.restore();
       });
 
+      drawTunnel();
+      drawCaveIn(now);
+
       // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
       (world.platforms || []).forEach((pl, pIdx) => {
         if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
         if (!arenaLayers.caveReady) { ctx.fillStyle = '#33303a'; ctx.fillRect(pl.x, pl.y, pl.w, 22); return; }
 
+        if (pl.style === 'tunnel') return; // painted by drawTunnel
         if (pl.solid) {
           const isVine = pl.style === 'vine_slab';
           const isFlag = pl.style === 'flagstone_slab';
@@ -7045,19 +7669,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
 
           const topOff = isVine ? 32 : 28;
           const capYOff = isVine ? (topOff - 8) : topOff;
-          const capW = 215;
-          const runStart = capLImg ? (pl.x + Math.round(capW * 0.48)) : (pl.x - 24);
-          const runEnd   = capRImg ? (pl.x + pl.w - Math.round(capW * 0.48)) : (pl.x + pl.w + 24);
-
-          // 1) Reversed inner-taper piece behind flagstone endcaps so there is ZERO vertical cut-back
-          if (capLImg && !isVine) {
-            const capH = Math.round(capW * (capLImg.height / Math.max(1, capLImg.width)));
-            drawCaveSprite(capLImg, pl.x + Math.round(capW * 0.56), pl.y - capYOff + 2, capW, capH, !capLFlip, false, 1);
-          }
-          if (capRImg && !isVine) {
-            const capH = Math.round(capW * (capRImg.height / Math.max(1, capRImg.width)));
-            drawCaveSprite(capRImg, pl.x + pl.w - Math.round(capW * 1.56), pl.y - capYOff + 2, capW, capH, true, false, 1);
-          }
+          const capW = 290; // same scale as the floor stones
+          const runStart = capLImg ? (pl.x + Math.round(capW * 0.52)) : (pl.x - 24);
+          const runEnd   = capRImg ? (pl.x + pl.w - Math.round(capW * 0.52)) : (pl.x + pl.w + 24);
 
           // 2) Feathered flat floor strip (no hard vertical clip lines where it meets slopes!)
           if (mainRim && runEnd > runStart) {
@@ -7080,11 +7694,11 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
           // 4) Crisp tapered cliff end caps (native aspect ratio, flush top alignment)
           if (capLImg) {
             const capH = Math.round(capW * (capLImg.height / Math.max(1, capLImg.width)));
-            drawCaveSprite(capLImg, pl.x - 18, pl.y - capYOff, capW, capH, capLFlip, false, 1);
+            drawCaveSprite(softCap(isFlag ? 'cap_flagstone_r' : 'cap_vine_l', capLFlip), pl.x - 18, pl.y - capYOff, capW, capH, capLFlip, false, 1);
           }
           if (capRImg) {
             const capH = Math.round(capW * (capRImg.height / Math.max(1, capRImg.width)));
-            drawCaveSprite(capRImg, pl.x + pl.w - capW + 18, pl.y - capYOff, capW, capH, false, false, 1);
+            drawCaveSprite(softCap(isFlag ? 'cap_flagstone_r' : 'cap_vine_r', true), pl.x + pl.w - capW + 18, pl.y - capYOff, capW, capH, false, false, 1);
           }
         } else if (pl.style === 'grey_ledge' && caveParts.ledge_grey_float) {
           const gImg = caveParts.ledge_grey_float;
@@ -7112,6 +7726,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       // PASS F2: Feathered Slopes + Subtle Joint Mist (blends seamlessly into flat floors with ZERO hard vertical lines!)
       if (arenaLayers.caveReady) {
         (world.slopes || []).forEach((sl, sIdx) => {
+          if (sl.style === 'tunnel') return;
           const sx = Math.min(sl.x1, sl.x2);
           const sw = Math.abs(sl.x2 - sl.x1);
           if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -7138,7 +7753,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
           const segW = 420;
           const segH = Math.round(segW * (archImg.height / Math.max(1, archImg.width)));
           let ci = 0;
-          for (let cx = -60; cx < world.width + 60; cx += segW - 55, ci++) {
+          for (let cx = CAVE_LEN + 130; cx < world.width + 60; cx += segW - 55, ci++) {
             if (cx + segW < cameraX - 240 || cx > cameraX + viewW + 240) continue;
             drawCaveSprite(archImg, cx, -18, segW, segH, (ci % 2) === 1, false, 1);
           }
@@ -7149,7 +7764,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
           ceilGrad.addColorStop(0.75, 'rgba(5, 6, 10, 0.32)');
           ceilGrad.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
           ctx.fillStyle = ceilGrad;
-          ctx.fillRect(cameraX - 40, 0, viewW + 80, 118);
+          if (cameraX + viewW > CAVE_LEN) ctx.fillRect(Math.max(cameraX - 40, CAVE_LEN + 130), 0, viewW + 80, 118);
           // Subtle drifting mist/fog along the cave ceiling
           const cFogSec = now * 0.001;
           for (let ci2 = 0; ci2 < 12; ci2++) {
@@ -7157,7 +7772,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
             const cfx = cameraX + ((ci2 * 230 + cFogSec * 22) % (viewW + 320)) - 160;
             const cfy = 42 + cCycle * 95;
             const cfr = 95 + (ci2 % 3) * 34;
-            const cfa = Math.sin(cCycle * Math.PI) * 0.10;
+            const cfa = cfx > CAVE_LEN + 400 ? Math.sin(cCycle * Math.PI) * 0.10 : 0;
             const cfg = ctx.createRadialGradient(cfx, cfy, cfr * 0.1, cfx, cfy, cfr);
             cfg.addColorStop(0.0, `rgba(155, 195, 225, ${cfa.toFixed(3)})`);
             cfg.addColorStop(1.0, 'rgba(90, 130, 165, 0)');
@@ -7178,9 +7793,9 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         if (bf.x < cameraX - 240 || bf.x > cameraX + viewW + 240) return;
         if (arenaLayers.caveReady && caveParts.bonfire_shrine) {
           const bfImg = caveParts.bonfire_shrine;
-          const bfH = 186;
+          const bfH = bf.h || 186;
           const bfW = Math.round(bfH * (bfImg.width / Math.max(1, bfImg.height)));
-          ctx.drawImage(bfImg, bf.x - bfW * 0.5, bf.y - bfH + 10, bfW, bfH);
+          ctx.drawImage(bfImg, bf.x - bfW * 0.5, bf.y - bfH + 16, bfW, bfH);
         }
         const glowR = 64 + Math.sin(now * 0.012) * 8;
         const g = ctx.createRadialGradient(bf.x, bf.y - 64, 4, bf.x, bf.y - 64, glowR);
@@ -7259,6 +7874,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       });
       playerShadowFloor = bestY !== null ? bestY : (player.y + 420);
     }
+    if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
     renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
     if (gameMode === 'story' && arenaLayers.caveReady) {
       const world = UNIFIED_WORLD;
@@ -7270,21 +7886,13 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
       ctx.save();
       ctx.translate(cameraX, cameraY);
       const steamSec = now * 0.001;
-      for (let i = 0; i < 20; i++) {
-        const cycle = (steamSec * (0.14 + (i % 5) * 0.03) + i * 0.37) % 1;
-        const sx = ((i * 173 - cameraX * 0.45) % (viewW + 420) + (viewW + 420)) % (viewW + 420) - 210 + Math.sin(steamSec * 0.8 + i) * 45;
-        const sy = VIRTUAL_H + 65 - cycle * 310;
-        const r = 105 + (i % 4) * 38 + cycle * 65;
-        const alpha = Math.sin(cycle * Math.PI) * 0.14;
-        const sg = ctx.createRadialGradient(sx, sy, r * 0.1, sx, sy, r);
-        sg.addColorStop(0.0, `rgba(175, 212, 235, ${alpha.toFixed(3)})`);
-        sg.addColorStop(0.55, `rgba(120, 165, 195, ${(alpha * 0.45).toFixed(3)})`);
-        sg.addColorStop(1.0, 'rgba(80, 120, 150, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
+      const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700);
+      for (let i = 0; i < 14 && openAir > 0.01; i++) {
+        const cycle = (steamSec * (0.045 + (i % 5) * 0.008) + i * 0.37) % 1, fw = 760 + (i % 4) * 190;
+        const sx = ((i * 233 - cameraX * 0.45 + steamSec * (8 + i % 3 * 5)) % (viewW + fw) + (viewW + fw)) % (viewW + fw) - fw;
+        ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(fogSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);
       }
+      ctx.globalAlpha = 1;
       // Subtle continuous bottom mist band
       const botFog = ctx.createLinearGradient(0, VIRTUAL_H - 180, 0, VIRTUAL_H);
       botFog.addColorStop(0.0, 'rgba(130, 175, 205, 0)');
@@ -7301,7 +7909,8 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     }
     renderSpecialEntities();
     renderGibs();
-    particles.forEach(drawParticle);
+    particles.forEach(drawParticle); ctx.globalAlpha = 1;
+    if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawImpacts(); drawAltarGlow(now); }
     ctx.globalAlpha = 1; ctx.restore();
     if (roomFadeAlpha > 0.01) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
