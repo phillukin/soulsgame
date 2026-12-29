@@ -11,16 +11,16 @@
 
 ## Stack & Hosting
 - Static HTML/CSS/JS only (no bundler, no build step).
-- Preserve exact `<script>` load order, DOM IDs, asset paths (`sfx/`, `background/`, `character/`, `effects/`), and `#dungeon-design-rules`.
+- Preserve exact `<script>` load order, DOM IDs, asset paths (`sfx/`, `background/`, `character/`, `effects/`, `creatures/`), and `#dungeon-design-rules`.
 
 ## File Map & Load Order
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.41-ARENA`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.55-YELLOW-SWIPE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -33,7 +33,28 @@
 - Boss gates: an optional `gate: { x }` on a boss (all fields in `js/regions.js`) locks the player in for the fight. Its state lives only on the boss instance (`sealed -> open -> entering -> fight -> fading`), never in a save. Put `x` about 40 outside the arena edge, so the boss can reach every spot inside.
 - A gated boss's art is NOT in `regionPacks()`: `updateGates()` fetches `bossPacks()` on approach and keeps retrying. The boss must stay undrawn and asleep while its gate is `sealed`.
 - Anything new that moves the player by position must call `holdAtGate(fromX)`; anything new that picks targets must skip `gateShields(e)`.
-- `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). Unused until there is a second region.
+- `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). The Gravewarden's gate loads the Violet Grave this way.
+
+## Hidden Passages
+- A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
+- Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
+- A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
+
+## The Fall & the Hollow Wyrm
+- The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
+- `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
+- No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. The locked door gets opened later, by the user's next area.
+- Films (`startFilm({ update, skip })`) are cutscenes moved by code: `player.puppet` stops the normal player code, and `skip()` must leave the same end state as watching.
+- `floorSeat` in `violet_grave` holds the floor near the bottom of the screen (the user wants hardly any black below it); the camera does not follow jumps there.
+- Every arcane gate reaches from the ground to the roof (`tall`) with see-through fog behind it (`drawGateFog()`).
+- The dragon (`js/dragon.js`, boss `kind: 'dragon'`) is a puppet of loose bones, not frames: attacks are pose keys in `WYRM_MOVES`, in art pixels. His art goes through the creature cutter (`CREATURES.dragon`, `cutBy` sets the size per part). Every attack needs a long tell and its own answer (roll, parry, stand under the chin, jump).
+- His sounds are `sfx/sfx_wyrm_*.mp3`, played with `AUDIO.playWyrm(name)` and fetched by `AUDIO.loadWyrm()` at the gate, not at startup. Balance loudness inside the files (iPhones ignore `volume`), start impacts at 0, and call `AUDIO.hushWyrm()` when an attack is broken off.
+
+## Guard & Parry
+- Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. Every parry attempt shows an ash swipe from the same sheet, tinted yellow (`drawParrySwipe()`, `SWIPE_TINT`); the big gold burst only when it lands. The user does not want the plain white crescent: it is only a stand-in while the art loads.
+- Block costs live in `BLOCK_COST` (`js/combat-ik.js`); use `spendGuard(heavy)` for anything that can be blocked.
+- Anything that can be parried: test `isParrying(player)`, then call `parryStun(attacker, player)` (the dragon: `stunWyrm()`). The stunned one glows blue (`stunGlow()`) and stays stunned through hits. The parry itself deals no damage: a hit would interrupt the very swing it should turn aside.
+- One light attack per jump (`player.airCut`).
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
@@ -48,6 +69,21 @@
 - Gate entry to gameplay with `whenArtReady(packs, layers, go)`. Gear art loads itself through `wantGear()`. A new enemy, boss or loot item must be covered by `regionPacks()` (or `bossPacks()` for a boss with a gate).
 - Load single pictures through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
+
+## New Creatures (do this whenever the user sends a creature sheet, without being asked)
+- A creature is a whole-picture enemy (bat, spider), not a skeletal-rig one. All of it lives in `js/creatures.js`; the steps are at the top of that file.
+- ALWAYS slice the sheet and ship it as WebP: save the full sheet as lossless `creatures/<kind>.webp`, or one per pose set in `creatures/<kind>/` listed under `sheets` (never commit the PNG or JPEG; cut out a white background first, holes between legs and teeth included), list a tight box and anchor for every pose in `CREATURES`, then run `python3 tools/cut-sprites.py creatures`. That writes `creatures/parts/creature_<kind>.webp` and `data/sprite-packs.json`, and leaves every other pack alone.
+- Ask for 4 big poses per image: poses around 1100 px wide look right next to the knight, 300 px ones look soft. `cutTo` keeps the pack the game loads small.
+- The spider's walk and run are built from one still pose by `tools/spider-gait.py`; its feet follow the ground it covers. The Broodmother uses the same art, so check her too.
+- Use every row of the sheet (idle, move, each attack, hit, death). Keep row labels, divider lines and neighbouring poses out of the boxes. Sheets face right; the game flips them.
+- Give it attacks in `CREATURE_MOVES` (each with a readable wind-up; roll, block and parry must all work) and a brain in `CREATURE_AI`. A new creature that needs another one's art (shared acid) must list both in `creaturePacks()`.
+- Place it in a region's `enemies` with a `kind` and a new unique id. Retired ids, never reuse: `sk2`, `sk4`, `sk5`, `sk9`.
+- Mix enemies and pace them: quiet stretches, then the odd big group. Swap out skeletons where it gets crowded. Keep them away from bonfires, jumping platforms and boss arenas.
+- Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.
+- ANY move that smashes the ground (slam, dive slam, heavy blade into the floor, heavy landing; creatures, bosses, players) must show the Earthquake Slam effect (Q8) at the point of impact. `groundStrike(x, y, dir, size)` does it together with dust, chips and shake; `groundSmash()` is the crater alone. Scale it to the attacker.
+- Every foot must reach the floor, rear legs included: the floor strip is thin, so feet drawn higher up for depth look like floating. Lengthen the legs in the sheet and set the anchor slightly above the lowest foot. Check it on the Broodmother, where a gap is biggest.
+- A corpse must rest on the ground line, not stand above it: put its anchor just under the heap, with the front bones over the floor's edge.
+- Before pushing, look at every animation in the running game and check fights at 60 and 20 fps.
 
 ## Working Style
 - Touch ONLY the files named for the current task.

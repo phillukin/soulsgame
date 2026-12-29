@@ -157,10 +157,13 @@ let lastZoneName = '';
 const START_REGION = REGIONS.undead_caves;
 let activeRegion = START_REGION;
 let CAVE_LEN = activeRegion.openFrom || 0; // where the open cavern begins in the active region
+const leftBehind = new Map(); // who is dead or alive in the regions you have left, until you rest or load a save
 function setRegion(r) {
+  AUDIO.hushWyrm();
   if (r === activeRegion) return;
+  const from = activeRegion;
   activeRegion = r; CAVE_LEN = r.openFrom || 0;
-  lightList = null; roomEnemies = []; dungeonBoss = null; regionBosses = [];
+  leftBehind.set(from, roomEnemies); lightList = null; passageShow = 0; roomEnemies = leftBehind.get(r) || []; dungeonBoss = null; regionBosses = [];
   [slopeCache, flatFloorCache].forEach(c => { for (const k in c) delete c[k]; }); // floors are cached by position in their list
 }
 
@@ -283,14 +286,15 @@ function drawTunnel() {
 // ---- The cave-in -------------------------------------------------------------------------------------
 function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * 40, vx: 40 + Math.random() * 160, vy: -30 + Math.random() * 90, life: 0.5 + Math.random() * 0.6, maxLife: 1.1, size: 22 + Math.random() * 34, color: '#777', floor: 1e9 }); }
 function updateHollow(dt) {
-  if (activeRegion.tunnel) keepInTunnel(); if (activeRegion.tunnel && player.state !== 'death' && fellInPit()) { killPlayer(false, 1); return; }
+  updatePassage(dt); const deep = inPassage();
+  if (activeRegion.tunnel && !deep) keepInTunnel(); if (activeRegion.tunnel && !deep && player.state !== 'death' && fellInPit()) { killPlayer(false, 1); return; }
   updateRockfall(dt); updateAltar(dt); updateImpacts(dt);
   if (activeRegion.tunnel && !introEscaped) updateCaveIn(dt);
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
   const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
-  roofed(player); roomEnemies.forEach(roofed);
+  roofed(player); roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
   player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
 }
 function updateCaveIn(dt) {
@@ -349,7 +353,7 @@ function updateCaveCamera(dt) {
 // ---- Rocks shaken loose from the open cavern's roof -----------------------------------------------------
 const fallers = []; let rockTimer = 1.2;
 function updateRockfall(dt) {
-  const z = player.state !== 'death' && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
+  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
   if (z && (rockTimer -= dt) <= 0) {
     const add = (x, wait, r, k) => { const g = groundUnder(x, 200); fallers.push({ x, y: Math.min(40, cameraY - 40), g: g ? g.y : 1650, open: !g, ledge: Boolean(z[2]), vy: 0, wait, r, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, k, hit: new Set() }); };
     AUDIO.playAttack('jump_heavy_land');
@@ -397,7 +401,7 @@ function rockImpact(r, y, dir, power) {
 // Returns true when the hit kills
 function rockHitsPlayer(r, dmg, where) {
   const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
-  player.hp = Math.max(0, player.hp - (blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) AUDIO.playAttack('block');
+  player.hp = Math.max(0, player.hp - (blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
   if (blocked) { player.vx = away * 1000; return false; }
@@ -504,9 +508,11 @@ function isOverFloorGap(room, x) {
   return room.floorGaps.some(g => x > g.x1 + 8 && x < g.x2 - 8);
 }
 
-function getSlopeYAt(room, x) {
+// Two levels can share an x: `deep` picks the slopes of the passage underneath
+function getSlopeYAt(room, x, deep = inPassage()) {
   if (!room || !room.slopes) return null;
   for (const s of room.slopes) {
+    if (Boolean(s.deep) !== deep) continue;
     const minX = Math.min(s.x1, s.x2), maxX = Math.max(s.x1, s.x2);
     if (x >= minX && x <= maxX) {
       const t = (x - s.x1) / Math.max(1, s.x2 - s.x1);
@@ -517,8 +523,9 @@ function getSlopeYAt(room, x) {
 }
 
 function buildEnemyInstance(spec, floorY) {
+  if (spec.kind) return buildCreature(spec, floorY);
   return {
-    id: spec.id, x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
+    id: spec.id, deep: Boolean(spec.deep), x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
     minX: typeof spec.minX === 'number' ? spec.minX : (spec.x - 260),
     maxX: typeof spec.maxX === 'number' ? spec.maxX : (spec.x + 260),
     hp: spec.hp, maxHp: spec.hp, state: 'idle', stateTime: 0, gaitPhase: 0,
@@ -529,6 +536,7 @@ function buildEnemyInstance(spec, floorY) {
 }
 
 function buildBossInstance(b) {
+  if (b.kind === 'dragon') return buildDragon(b);
   return {
     id: b.id, def: b, x: b.x, y: b.y, baseY: b.y, minX: b.minX, maxX: b.maxX,
     vx: 0, vy: 0, facing: -1, onGround: true,
@@ -541,8 +549,8 @@ function buildBossInstance(b) {
   };
 }
 const inArenaBox = b => player.x > b.def.arena.x0 && player.x < b.def.arena.x1 && player.y < b.def.arena.yMax;
-const inArena = b => inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
-function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
+const inArena = b => !b.def.ambush && (b.kind !== 'dragon' || b.awake) && inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
+function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.filter(b => !b.def.ambush).reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
 
 // =========================================================================
 // ARCANE GATES: a boss with a `gate` in its region file stands behind one (fields: js/regions.js).
@@ -552,11 +560,11 @@ function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.r
 //   fight -> fading     the boss fell. Its id is in the save, so the gate is never built again
 // The state lives on the boss instance. enterDungeonRoom() rebuilds those, so a respawn or a loaded save always starts sealed.
 // =========================================================================
-const GATE_STOP = 41, GATE_TALL = 700; // how near its centre you can stand; how high it blocks
+const GATE_STOP = 41, GATE_TALL = 900; // how near its centre you can stand; how high it blocks
 function buildGate(b) {
   const g = b.gate, y = typeof g.y === 'number' ? g.y : terrainY(g.x, b.y) ?? b.y;
   return {
-    x: g.x, y, dir: g.x <= (b.arena.x0 + b.arena.x1) / 2 ? 1 : -1, // dir: the way in
+    x: g.x, y, tall: g.tall || clamp(y - 40, 420, 800), dir: g.x <= (b.arena.x0 + b.arena.x1) / 2 ? 1 : -1, // dir: the way in
     phase: 'sealed', t: 0, ask: 0, share: 0, glow: 0.22, flash: 0,
     light: { x: g.x, y: y - 130, r: 330, c: '90,215,255', a: 0 }
   };
@@ -579,8 +587,10 @@ function holdAtGate(fromX) {
     if (inside ? pastGate(g, player.x) < GATE_STOP : pastGate(g, player.x) > -GATE_STOP) { player.x = stop; player.vx = 0; }
   });
 }
-// Nothing on the other side of a closed gate can be hurt, and a gated boss only during its fight
+// Nothing on the other side of a closed gate, or on the other level of a passage, can be hurt, and a gated boss only during its fight
 function gateShields(e) {
+  if (Boolean(e.deep) !== inPassage()) return true; // rock between you
+  if (e.kind === 'dragon' && !e.awake) return true; // still inside the wall
   if (e.gate && e.hp > 0 && e.gate.phase !== 'fight') return true;
   return regionBosses.some(({ gate: g }) => g && g.phase !== 'fading' && besideGate(g, player.y) && pastGate(g, player.x) * pastGate(g, e.x) < 0);
 }
@@ -591,9 +601,10 @@ function enterGate(b) {
   AUDIO.playAttack('parry_success'); syncGameFlow();
 }
 function lockGate(b) {
-  const g = b.gate; Object.assign(g, { phase: 'fight', t: 0, flash: 1 }); player.vx = 0;
+  const g = b.gate; Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); player.vx = 0;
   shake = Math.max(shake, 9); AUDIO.playAttack('block'); gateSparks(g, 18); syncGameFlow();
   if (b.def.gate.next) preloadRegion(b.def.gate.next);
+  if (b.def.ambush) startLedgeFall(b);
 }
 function gateSparks(g, n) { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: g.x + (Math.random() - 0.5) * 50, y: g.y - 10 - Math.random() * 260, vx: (Math.random() - 0.5) * 340, vy: -60 - Math.random() * 240, life: 0.4 + Math.random() * 0.5, maxLife: 0.9, size: 1.5 + Math.random() * 2, color: Math.random() < 0.5 ? '#d8f6ff' : '#5ad7ff', floor: g.y }); }
 // Runs in play and during the walk through. All easing is by elapsed time, so 20 fps looks and behaves the same as 60.
@@ -613,7 +624,7 @@ function updateGates(dt) {
       else if (pastGate(g, player.x) <= 0) Object.assign(b, buildBossInstance(b.def), { gate: Object.assign(g, { phase: 'open', t: 0 }) }); // moved out by a debug tool: start over
     }
     if (g.phase === 'open' && inArenaBox(b)) lockGate(b); // already in there, for example set down by a cutscene
-    const want = { sealed: 0.22 + g.share * 0.12, open: 1, entering: 1.15, fight: 0.8, fading: 0 }[g.phase];
+    const want = { sealed: 0.22 + g.share * 0.12, open: 1, entering: 1.15, fight: 0.8, shut: 0.8, fading: 0 }[g.phase];
     g.glow = lerp(g.glow, want, 1 - Math.exp(-dt * (g.phase === 'fading' ? 2 : 4)));
     if (g.phase === 'fading' && g.t > 3) { b.gate = null; g.light.x = -1e6; return; }
     g.light.a = 0.62 * Math.min(1.2, g.glow + g.flash * 0.4); g.light.r = 250 + 130 * g.glow;
@@ -647,18 +658,31 @@ function paintGateArt() {
     d.globalCompositeOperation = 'source-atop'; const s = d.createLinearGradient(0, h - 58, 0, h - 14); s.addColorStop(0, 'rgba(8,14,22,0)'); s.addColorStop(1, 'rgba(8,14,22,0.8)'); d.fillStyle = s; d.fillRect(0, 0, w, h);
     d.globalCompositeOperation = 'destination-out'; const e = d.createLinearGradient(0, h - 34, 0, h - 10); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(1, '#000'); d.fillStyle = e; d.fillRect(0, h - 34, w, 34); // melts into the ground, no hard foot
   });
-  const ring = cv(140, 330, (d, w, h) => { // the doorway: two fine ovals and the pale film stretched between them
-    d.translate(w / 2, h / 2); d.save(); d.scale(1, 148 / 56); const film = d.createRadialGradient(0, 0, 0, 0, 0, 56); film.addColorStop(0, 'rgba(60,160,215,0.05)'); film.addColorStop(0.75, 'rgba(80,190,240,0.16)'); film.addColorStop(1, 'rgba(120,220,255,0.34)'); d.fillStyle = film; d.beginPath(); d.arc(0, 0, 56, 0, 7); d.fill(); d.restore();
-    [[57, 149, 7, 0.16], [57, 149, 2, 0.8], [32, 112, 5, 0.1], [32, 112, 1.3, 0.5]].forEach(([rx, ry, lw, a]) => { d.lineWidth = lw; d.strokeStyle = `rgba(150,230,255,${a})`; d.beginPath(); d.ellipse(0, 0, rx, ry, 0, 0, 7); d.stroke(); });
+  const ring = cv(160, 780, (d, w, h) => { // the doorway: two fine ovals and the pale film stretched between them
+    d.translate(w / 2, h / 2); d.save(); d.scale(1, 372 / 66); const film = d.createRadialGradient(0, 0, 0, 0, 0, 66); film.addColorStop(0, 'rgba(60,160,215,0.05)'); film.addColorStop(0.75, 'rgba(80,190,240,0.16)'); film.addColorStop(1, 'rgba(120,220,255,0.34)'); d.fillStyle = film; d.beginPath(); d.arc(0, 0, 66, 0, 7); d.fill(); d.restore();
+    [[68, 382, 7, 0.16], [68, 382, 2, 0.8], [40, 326, 5, 0.1], [40, 326, 1.3, 0.5]].forEach(([rx, ry, lw, a]) => { d.lineWidth = lw; d.strokeStyle = `rgba(150,230,255,${a})`; d.beginPath(); d.ellipse(0, 0, rx, ry, 0, 0, 7); d.stroke(); });
   });
   return { veil, beam, dot, ring, shards, runes: [0, 1, 2, 3, 4].map(rune) };
 }
 const gateInView = g => g && g.x > cameraX - 260 && g.x < cameraX + viewW + 260;
-const GATE_RUNES = 10, gateRing = i => { const w = i / GATE_RUNES * Math.PI * 2 - Math.PI / 2; return [Math.cos(w) * 44, -167 + Math.sin(w) * 130]; };
+// The runes keep an even distance on the long oval, measured along its edge
+const GATE_RUNES = 18, GATE_EDGE = (() => { const pts = [[0, 0]]; let d = 0; for (let i = 1; i <= 240; i++) { const a = i / 240 * Math.PI * 2, b = (i - 1) / 240 * Math.PI * 2; d += Math.hypot((Math.cos(a) - Math.cos(b)) * 54, (Math.sin(a) - Math.sin(b)) * 346); pts.push([d, a]); } return pts; })();
+const gateRing = (i, H) => { const w = lineAt(GATE_EDGE, ((i / GATE_RUNES) % 1 + 1) % 1 * GATE_EDGE[240][0]); return [Math.cos(w) * 54, 12 - H / 2 + Math.sin(w) * H * 0.455]; };
+// See-through mist standing behind the gate from the ground to the roof, drifting upwards
+function drawGateFog(g, now) {
+  const t = now * 0.001, H = g.tall, n = mobileLowFx() ? 7 : 11, fade = g.phase === 'fading' ? clamp(1 - g.t / 2.4, 0, 1) : g.phase === 'sealed' ? 0.55 : 1;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const q = (i / n + t * 0.018) % 1, w = 430 + (i % 3) * 90 + (1 - q) * 90, h = 230 + (i % 2) * 50, x = g.x + Math.sin(t * 0.32 + i * 2.1) * 34;
+    ctx.globalAlpha = Math.sin(Math.PI * clamp(q * 0.94 + 0.06, 0, 1)) ** 0.6 * (0.62 + 0.14 * Math.sin(t * 0.6 + i)) * fade; ctx.drawImage(fogSprite(i), x - w / 2, g.y + 40 - q * (H - 40) - h * 0.72, w, h);
+  }
+  const s = ctx.createLinearGradient(g.x - 170, 0, g.x + 170, 0); s.addColorStop(0, 'rgba(120,200,235,0)'); s.addColorStop(0.5, `rgba(120,200,235,${0.13 * fade})`); s.addColorStop(1, 'rgba(120,200,235,0)'); ctx.globalAlpha = 1; ctx.fillStyle = s; ctx.fillRect(g.x - 170, g.y - H, 340, H + 8);
+  ctx.restore();
+}
 // Behind the characters: the crystals it grows from
-function drawGates() {
+function drawGates(now) {
   regionBosses.forEach(({ gate: g }) => {
-    if (!gateInView(g)) return; if (!gateArt) gateArt = paintGateArt();
+    if (!gateInView(g)) return; if (!gateArt) gateArt = paintGateArt(); drawGateFog(g, now);
     ctx.save(); ctx.globalAlpha = g.phase === 'fading' ? clamp(1 - g.t / 2.4, 0, 1) : 1; ctx.drawImage(gateArt.shards, g.x - 95, g.y - 126 + (g.phase === 'fading' ? g.t * 14 : 0), 190, 150); ctx.restore();
   });
 }
@@ -669,25 +693,26 @@ function drawGateGlow(now) {
     const t = now * 0.001, A = gateArt, k = g.glow, put = (img, x, y, w, h, a) => { if (a > 0.01) { ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, g.x + x, g.y + y, w, h); } };
     const low = 12, locked = g.phase === 'fight', wide = 1 + g.flash * 0.9 + Math.sin(t * 2.1) * 0.03;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    put(A.beam, -62 * wide, -620 + low, 124 * wide, 620, k * 0.72 + g.flash * 0.4);
-    put(A.ring, -70, -332, 140, 330, g.phase === 'sealed' ? 0.2 + g.share * 0.08 : k * (locked ? 1 : 0.8) + g.flash * 0.3);
+    const H = g.tall; put(A.beam, -62 * wide, -H + low, 124 * wide, H, k * 0.72 + g.flash * 0.4);
+    put(A.ring, -80, low - H, 160, H, g.phase === 'sealed' ? 0.2 + g.share * 0.08 : k * (locked ? 1 : 0.8) + g.flash * 0.3);
     if (k > 0.1) { // the veil slides upward: two halves of a wrapping picture
-      const H1 = 344, p = t * (locked ? 0.42 : 0.2) % 1, cut = Math.round(p * 256);
+      const H1 = H * 0.98, p = t * (locked ? 0.42 : 0.2) % 1, cut = Math.round(p * 256);
       ctx.globalAlpha = Math.min(1, k * 0.8); const w = 104 * wide, x = g.x - w / 2, top = g.y + low - H1, s = H1 / 256;
       if (cut < 256) ctx.drawImage(A.veil, 0, cut, 64, 256 - cut, x, top, w, (256 - cut) * s);
       if (cut > 0) ctx.drawImage(A.veil, 0, 0, 64, cut, x, top + (256 - cut) * s, w, cut * s);
     }
     for (let i = 0; i < GATE_RUNES; i++) { // a ring of runes; they light one after another as the art arrives
-      const turn = locked ? t * 0.9 : g.phase === 'sealed' ? 0 : t * 0.35, [x, y] = gateRing(i + turn), lit = g.phase !== 'sealed' || i < g.share * GATE_RUNES;
+      const turn = locked ? t * 0.9 : g.phase === 'sealed' ? 0 : t * 0.35, [x, y] = gateRing(i + turn, H), lit = g.phase !== 'sealed' || i < g.share * GATE_RUNES;
       put(A.runes[i % 5], x - 12, y - 15, 24, 31, lit ? Math.max(0.42, k) * (0.72 + 0.28 * Math.sin(t * 2.4 + i * 1.7)) * (g.phase === 'fading' ? k * 2 : 1) : 0.13);
     }
-    for (let i = 0; i < 8 && k > 0.4; i++) { const q = (t * (0.16 + (i % 3) * 0.05) + i * 0.29) % 1, r = 5 + (i % 3) * 2; put(A.dot, Math.sin(i * 12.9 + t * 0.8) * 46 - r, -20 - q * 330 - r, r * 2, r * 2, Math.sin(q * Math.PI) * k * 0.8); }
+    for (let i = 0; i < 14 && k > 0.4; i++) { const q = (t * (0.16 + (i % 3) * 0.05) + i * 0.29) % 1, r = 5 + (i % 3) * 2; put(A.dot, Math.sin(i * 12.9 + t * 0.8) * 46 - r, -20 - q * (H - 60) - r, r * 2, r * 2, Math.sin(q * Math.PI) * k * 0.8); }
     ctx.restore();
   });
 }
 
+const livingEnemies = (r, floorY) => (r.enemies || []).filter(s => !(s.title && defeatedBosses.has(s.id))).map(s => buildEnemyInstance(s, floorY)); // a titled creature falls once
 function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawnY = null) {
-  cancelNarrative(); resetNpcs(); rearmCutsceneTriggers();
+  cancelNarrative(); resetNpcs(); rearmCutsceneTriggers(); clearCreatureShots();
   setRegion(findRegion(roomId) || START_REGION);
   const world = activeRegion;
   const rfY = getRoomFloorY(world);
@@ -698,13 +723,15 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   cameraX = clamp(player.x - viewW * 0.5, world.camMinX || 0, Math.max(0, world.width - viewW)); cameraY = clamp(player.y - VIRTUAL_H * 0.68, 0, world.height - VIRTUAL_H);
   player.vx = 0; player.vy = 0; player.onGround = true; player.jumpsRemaining = 2;
   roomFadeAlpha = 0.55;
+  if (forceRespawnMobs) leftBehind.clear();
   if (forceRespawnMobs || !roomEnemies._loaded) {
-    roomEnemies = (world.enemies || []).map(s => buildEnemyInstance(s, rfY));
+    roomEnemies = livingEnemies(world, rfY);
     roomEnemies._loaded = true;
   }
-  regionBosses = world.bosses.filter(b => !defeatedBosses.has(b.id)).map(buildBossInstance);
+  roomEnemies.forEach((e, i) => { if (e.title && !defeatedBosses.has(e.id)) roomEnemies[i] = buildEnemyInstance(e.def, rfY); }); // back to full strength after you die
+  regionBosses = world.bosses.filter(b => b.ambush || !defeatedBosses.has(b.id)).map(buildBossInstance);
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
-  lastZoneName = (world.zones.find(z => player.x >= z.x0 && player.x <= z.x1) || world.zones[0]).name;
+  lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
   saveCurrentProgress();
 }
@@ -720,22 +747,26 @@ function restAtBonfire() {
   checkpointX = player.x;
   checkpointY = player.y;
   const rfY = getRoomFloorY(activeRegion);
-  roomEnemies = (activeRegion.enemies || []).map(s => buildEnemyInstance(s, rfY));
-  roomEnemies._loaded = true;
+  roomEnemies = livingEnemies(activeRegion, rfY);
+  roomEnemies._loaded = true; leftBehind.clear();
   AUDIO.playAttack('heal');
   lightAltar();
   saveCurrentProgress();
 }
 
-function collectLootItem(item) {
-  if (!item || collectedLootIds.has(item.id)) return;
+// Into the bag and the save, without a word
+function giveLoot(item) {
   collectedLootIds.add(item.id);
   if (!ownedInventory) ownedInventory = makeStarterInventory();
   const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
   if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
+  saveCurrentProgress();
+}
+function collectLootItem(item) {
+  if (!item || collectedLootIds.has(item.id)) return;
+  giveLoot(item);
   AUDIO.playAttack('parry_success');
   showWorldToast(`Acquired: ${item.label}`);
-  saveCurrentProgress();
 }
 
 function triggerInteract() {
@@ -744,17 +775,19 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
+  else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
   else if (activeInteractTarget.kind === 'exit') enterDungeonRoom(activeInteractTarget.exit.to, activeInteractTarget.exit.spawnX, true);
 }
 
 // =========================================================================
 // Per-frame story updates and cave rendering, called in this order from tick() in main.js
 // =========================================================================
+const zoneHere = r => { const deep = inPassage(); return r.zones.find(z => Boolean(z.deep) === deep && player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1); };
 // Zone banners, interaction target and prompt
 function updateExploration() {
   const world = activeRegion;
   // Seamless zone name banner as you explore (NO loading, NO camera jump!)
-  const curZone = (world.zones || []).find(z => player.x >= z.x0 && player.x <= z.x1 && player.y >= z.y0 && player.y <= z.y1);
+  const curZone = zoneHere(world);
   if (curZone && curZone.name !== lastZoneName) {
     lastZoneName = curZone.name;
     showZoneToast(curZone.name, 2000);
@@ -766,7 +799,7 @@ function updateExploration() {
   const nearBf = (world.bonfires || []).find(bf => !(caveIn.on && bf.x < CAVE_LEN) && Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
   if (nearBf) {
     activeInteractTarget = { kind: 'bonfire' };
-    if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Skeletons)'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)'; promptEl.classList.add('show'); }
   } else if (world.loot) {
     const nearLoot = world.loot.find(it => !collectedLootIds.has(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
@@ -784,16 +817,25 @@ function updateExploration() {
     activeInteractTarget = { kind: 'gate', boss: gated };
     if (promptEl) { promptEl.textContent = '[G] Enter the Gate'; promptEl.classList.add('show'); }
   }
+  const door = world.grave && world.grave.door;
+  if (!activeInteractTarget && door && Math.abs(player.x - door.x) < 95 && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0)) {
+    activeInteractTarget = { kind: 'locked' };
+    if (promptEl) { promptEl.textContent = '[G] Open the Door'; promptEl.classList.add('show'); }
+  }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
 
 // Skeletons
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
+  updateAcid(sdt);
+  const deep = inPassage();
   roomEnemies.forEach(re => {
+    claimFelled(re); if (re.deep !== deep) return; // the other level of a passage stands still
     re.stateTime += sdt;
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
+    if (re.kind) { updateCreature(re, sdt); return; }
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
       if (re.state !== 'death') startAction(re, 'death');
@@ -806,15 +848,15 @@ function updateRoomEnemies(sdt) {
       return;
     }
     const ddx = player.x - re.x, ddy = Math.abs(player.y - re.y), adx = Math.abs(ddx);
-    if (['hurt_light', 'hurt_heavy', 'light1', 'heavy'].includes(re.state)) {
+    if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
       const a = ANIMS[re.state]; let bite = null;
       if (a && !re.hitApplied && (re.state === 'light1' || re.state === 'heavy') && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
         if (player.state !== 'death' && player.invuln <= 0) {
           re.hitApplied = true;
           const dmg = re.state === 'heavy' ? 28 : 15;
-          if (player.state === 'parry') { AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; startAction(re, 'hurt_heavy'); re.vx = -re.facing * 200; }
-          else if (player.state === 'block' && player.facing !== re.facing) { player.stamina = Math.max(0, player.stamina - 18); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
+          if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
+          else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
           else {
             player.hp = Math.max(0, player.hp - dmg);
             AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
@@ -867,6 +909,8 @@ function updateRoomEnemies(sdt) {
 function updateBoss(sdt) {
   if (regionBosses.length > 1) pickBoss();
   const bossWrap = document.getElementById('bossBarWrap');
+  const wyrm = theWyrm(); if (wyrm) { updateWyrm(wyrm, sdt); const on = wyrm.awake && wyrm.hp > 0 && !scene; bossWrap.classList.toggle('show', on); bossWrap.classList.add('high'); if (on) { document.getElementById('bossNameLabel').textContent = wyrm.name; document.getElementById('bossBarFill').style.width = `${clamp(wyrm.hp / wyrm.maxHp * 100, 0, 100)}%`; } return; }
+  bossWrap.classList.remove('high');
   const inSanctum = Boolean(dungeonBoss) && inArena(dungeonBoss);
   if (dungeonBoss && inSanctum) {
     dungeonBoss.stateTime += sdt;
@@ -886,13 +930,14 @@ function updateBoss(sdt) {
         dungeonBoss.telegraphTimer -= sdt;
         dungeonBoss.state = 'hurt_heavy';
         if (dungeonBoss.telegraphTimer <= 0) { startAction(dungeonBoss, 'heavy'); AUDIO.playAttack('heavy'); shake = Math.max(shake, 14); }
-      } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy'].includes(dungeonBoss.state)) {
+      } else if (['heavy', 'light1', 'hurt_light', 'hurt_heavy', 'parried'].includes(dungeonBoss.state)) {
         dungeonBoss.vx *= Math.pow(dungeonBoss.onGround ? 0.002 : 0.35, sdt);
         const a = ANIMS[dungeonBoss.state]; let bite = null;
         if ((dungeonBoss.state === 'heavy' || dungeonBoss.state === 'light1') && !dungeonBoss.hitApplied && (bite = meleeContact(dungeonBoss, player)) && dungeonBoss.stateTime <= a.dur * (a.contact + 0.24) && player.state !== 'death' && player.invuln <= 0) {
           dungeonBoss.hitApplied = true;
           const dmg = dungeonBoss.state === 'heavy' ? 42 : 22;
-          if (player.state === 'block' && player.facing !== dungeonBoss.facing) { player.stamina = Math.max(0, player.stamina - 28); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
+          if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
+          else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
           else {
             player.hp = Math.max(0, player.hp - dmg);
             AUDIO.playHit('heavy');
@@ -921,10 +966,12 @@ function updateBoss(sdt) {
       }
     }
   } else {
-    bossWrap.classList.remove('show');
+    const big = titledFight(); bossWrap.classList.toggle('show', Boolean(big));
+    if (big) { document.getElementById('bossNameLabel').textContent = big.title; document.getElementById('bossBarFill').style.width = `${clamp(big.hp / big.maxHp * 100, 0, 100)}%`; }
   }
 }
 
+const paintedGround = q => q.style === 'tunnel' || q.style === 'passage'; // drawn by drawTunnel() and drawPassage()
 // Everything behind the player
 function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   const world = activeRegion;
@@ -936,12 +983,12 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     const bw = painting.width * bgScale;
     const bh = painting.height * bgScale;
     const px = maxCam > 0 ? -clamp((cameraX - CAVE_LEN) / Math.max(1, maxCam - CAVE_LEN), 0, 1) * Math.max(0, bw - viewW) : -(bw - viewW) * 0.5;
-    const py = maxCamY > 0 ? -(cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
+    const py = maxCamY > 0 ? -Math.min(1, cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
     ctx.drawImage(painting, px, py, bw, bh);
     if (world.paintedFalls && cameraX + viewW > CAVE_LEN - 700) drawPaintedFalls(painting, px, py, bgScale, now);
     // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
-    ctx.fillStyle = 'rgba(6, 9, 16, 0.48)';
-    ctx.fillRect(0, 0, viewW, VIRTUAL_H);
+    ctx.fillStyle = world.haze || 'rgba(6, 9, 16, 0.48)';
+    ctx.fillRect(-60, -60, viewW + 120, VIRTUAL_H + 120); // past the edges: the picture shakes
   }
 
   ctx.save(); ctx.translate(-cameraX, -cameraY);
@@ -970,11 +1017,13 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     });
   }
 
+  drawGraveBack(now);
+
   // PASS C: Solid Fade-to-Black Underground Mass + Natural Tapered Rock Cliff Edges
   // (Mixes boulder_cluster + base_rubble_mound + debris_boulders + under_bridge_arch — NEVER straight down!)
   if (arenaLayers.caveReady) {
     (world.platforms || []).forEach(pl => {
-if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
+if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
       if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
 
       const coreX = pl.x;
@@ -1011,7 +1060,7 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
 
   // PASS E: Solid black underground fill beneath slopes (always behind flat floors & feathered slopes)
   (world.slopes || []).forEach(sl => {
-    if (sl.style === 'tunnel') return;
+    if (paintedGround(sl)) return;
     const sx = Math.min(sl.x1, sl.x2);
     const sw = Math.abs(sl.x2 - sl.x1);
     if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -1030,13 +1079,14 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
 
   drawTunnel();
   drawCaveIn(now);
+  drawPassage();
 
   // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
   (world.platforms || []).forEach((pl, pIdx) => {
     if (pl.x + pl.w < cameraX - 360 || pl.x > cameraX + viewW + 360) return;
     if (!arenaLayers.caveReady) { ctx.fillStyle = '#33303a'; ctx.fillRect(pl.x, pl.y, pl.w, 22); return; }
 
-    if (pl.style === 'tunnel') return; // painted by drawTunnel
+    if (paintedGround(pl)) return;
     if (pl.solid) {
       const isVine = pl.style === 'vine_slab';
       const isFlag = pl.style === 'flagstone_slab';
@@ -1071,9 +1121,13 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
         const fg = ctx.createLinearGradient(0, pl.y + 42, 0, pl.y + 145);
         fg.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
         fg.addColorStop(0.58, 'rgba(5, 6, 10, 0.78)');
-        fg.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+        const under = world.passage && !pl.deep && pl.x < world.passage.mouth && pl.x + pl.w > world.passage.x0 ? passageShow : 0;
+        fg.addColorStop(1.0, `rgba(5, 6, 10, ${1 - under})`); // over an open passage it melts into the rock below instead of stopping at a line
         ctx.fillStyle = fg;
-        ctx.fillRect(fadeL, pl.y + 42, fadeR - fadeL, 125);
+        const soft = pl.deep ? 160 : 0; // the lip of a passage: its shadow comes in gradually from the slope
+        for (let i = 0; i < soft; i += 8) { ctx.globalAlpha = smoothstep((i + 4) / soft); ctx.fillRect(fadeL + i, pl.y + 42, 8, 125); }
+        ctx.globalAlpha = 1;
+        ctx.fillRect(fadeL + soft, pl.y + 42, fadeR - fadeL - soft, 125);
       }
 
       // 4) Crisp tapered cliff end caps (native aspect ratio, flush top alignment)
@@ -1111,7 +1165,7 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
   // PASS F2: Feathered Slopes + Subtle Joint Mist (blends seamlessly into flat floors with ZERO hard vertical lines!)
   if (arenaLayers.caveReady) {
     (world.slopes || []).forEach((sl, sIdx) => {
-      if (sl.style === 'tunnel') return;
+      if (paintedGround(sl)) return;
       const sx = Math.min(sl.x1, sl.x2);
       const sw = Math.abs(sl.x2 - sl.x1);
       if (sx + sw < cameraX - 320 || sx > cameraX + viewW + 320) return;
@@ -1131,8 +1185,10 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
     });
   }
 
+  drawPassageCover();
+
   // PASS G: Continuous Organic Cave Ceiling Overhang (using under_bridge_arch + stalactites fading to black!)
-  if (arenaLayers.caveReady) {
+  if (arenaLayers.caveReady && !world.openTop) {
     const archImg = caveParts.under_bridge_arch;
     if (archImg) {
       const segW = 420;
@@ -1198,23 +1254,28 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
     ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(it.x, it.y - 28, pulse * 1.8, 0, Math.PI * 2); ctx.fill();
   });
 
-  drawGates();
+  drawGates(now);
 
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
   roomEnemies.forEach(re => {
-    if (re.x < cameraX - 260 || re.x > cameraX + viewW + 260) return;
-    const rPose = animateCharacter(re, simDt);
+    if (re.x < cameraX - 260 * (re.size || 1) || re.x > cameraX + viewW + 260 * (re.size || 1) || (re.deep && passageShow <= 0)) return;
+    const rPose = re.kind ? creaturePose(re) : animateCharacter(re, simDt), barY = re.y - (re.kind ? CREATURES[re.kind].barY : 176);
+    const z = re.size || 1;
+    if (z !== 1) { ctx.save(); ctx.translate(re.x, re.y); ctx.scale(z, z); ctx.translate(-re.x, -re.y); }
     renderCharacter(re, rPose, debugMode, re.y, false);
-    if (re.hp > 0) {
-      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, re.y - 176, 64, 6);
-      ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, re.y - 175, 62 * (re.hp / re.maxHp), 4);
+    if (z !== 1) ctx.restore();
+    if (re.hp > 0 && !re.title) {
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, barY, 64, 6);
+      ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, barY + 1, 62 * (re.hp / re.maxHp), 4);
     }
   });
+  drawAcid();
 
   renderNpcs(simDt);
 
   // PASS K: Boss
-  if (dungeonBoss && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
+  drawWyrm(now); drawGraveFront(now, simDt); drawFilmActors(simDt);
+  if (dungeonBoss && dungeonBoss.kind !== 'dragon' && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
     const bPose = animateCharacter(dungeonBoss, simDt);
     ctx.save(); ctx.translate(dungeonBoss.x, dungeonBoss.y); ctx.scale(dungeonBoss.renderScale, dungeonBoss.renderScale); ctx.translate(-dungeonBoss.x, -dungeonBoss.y);
     if (dungeonBoss.hp > 0 && dungeonBoss.telegraphTimer > 0) {
@@ -1250,17 +1311,17 @@ function renderStoryForeground(now) {
   ctx.save();
   ctx.translate(cameraX, cameraY);
   const steamSec = now * 0.001;
-  const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700);
-  for (let i = 0; i < 14 && openAir > 0.01; i++) {
+  const openAir = smoothstep((cameraX + viewW * 0.5 - CAVE_LEN + 100) / 700) * (1 - passageShow);
+  for (let i = 0; i < 14 && openAir > 0.01 && !world.grave; i++) { // the grave has its own mist
     const cycle = (steamSec * (0.045 + (i % 5) * 0.008) + i * 0.37) % 1, fw = 760 + (i % 4) * 190;
     const sx = ((i * 233 - cameraX * 0.45 + steamSec * (8 + i % 3 * 5)) % (viewW + fw) + (viewW + fw)) % (viewW + fw) - fw;
-    ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(fogSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);
+    ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.62 * openAir; ctx.drawImage(mistSprite(i), sx, VIRTUAL_H - 90 - cycle * 250, fw, fw * 0.36);
   }
   ctx.globalAlpha = 1;
   // Subtle continuous bottom mist band
   const botFog = ctx.createLinearGradient(0, VIRTUAL_H - 180, 0, VIRTUAL_H);
-  botFog.addColorStop(0.0, 'rgba(130, 175, 205, 0)');
-  botFog.addColorStop(1.0, 'rgba(130, 175, 205, 0.14)');
+  botFog.addColorStop(0.0, `rgba(${world.mist || '130, 175, 205'}, 0)`);
+  botFog.addColorStop(1.0, `rgba(${world.mist || '130, 175, 205'}, 0.14)`);
   ctx.fillStyle = botFog;
   ctx.fillRect(0, VIRTUAL_H - 180, viewW, 180);
   // Soft dark cavern vignette around viewport edges

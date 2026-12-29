@@ -17,6 +17,7 @@ defineRegion({
   camMinX: -1100,           // how far left the camera may look
   openFrom: 8400,           // the tunnel ends and the open cavern (ceiling, haze) begins here
   zones: [
+    { name: 'The Broodmother\'s Hollow', x0: 6600, x1: 10840, y0: 0, y1: 2100, deep: true }, // under the ground of the areas below, so it comes first
     { name: 'The Buried Hollow', x0: 0, x1: 2960, y0: 0, y1: 1500 },
     { name: 'Failing Passage', x0: 2960, x1: 8400, y0: 0, y1: 1500 },
     { name: 'Cavern Trail — The Rim', x0: 8400, x1: 10820, y0: 0, y1: 1500 },
@@ -54,7 +55,7 @@ defineRegion({
     // Cavern Trail — The Rim
     { x: 8400, y: 820, w: 780, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720 },
     { x: 9520, y: 960, w: 440, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 580 },
-    { x: 10280, y: 820, w: 540, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720, edgeR: true },
+    { x: 10280, y: 820, w: 540, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720, edgeR: true, wallH: 221 },
     { x: 9450, y: 745, w: 230, style: 'floating_ledge', solid: false, oneWay: true },
     { x: 9770, y: 605, w: 240, style: 'crystal_ledge', solid: false, oneWay: true },
     // Weeping Chasm — First Crossing
@@ -87,7 +88,14 @@ defineRegion({
     { x: 19280, y: 740, w: 190, style: 'crystal_ledge', solid: false, oneWay: true },
     { x: 19550, y: 800, w: 670, style: 'vine_slab', solid: true, oneWay: false, fillH: 740, edgeL: true },
     { x: 20420, y: 890, w: 620, style: 'vine_slab', solid: true, oneWay: false, fillH: 650 },
-    { x: 21200, y: 800, w: 260, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 }
+    { x: 21200, y: 800, w: 260, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 },
+    // The Broodmother's Hollow: the lip under the Rim, two ledges to climb back out by, then the floor inside
+    { x: 10440, y: 1250, w: 520, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 700, edgeR: true, deep: true },
+    { x: 11010, y: 1110, w: 170, style: 'grey_ledge', solid: false, oneWay: true },
+    { x: 11210, y: 960, w: 170, style: 'floating_ledge', solid: false, oneWay: true },
+    { x: 9540, y: 1430, w: 380, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true },
+    { x: 8680, y: 1520, w: 560, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true },
+    { x: 6640, y: 1700, w: 1500, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true }
   ],
   slopes: [
     // The Buried Hollow
@@ -114,7 +122,11 @@ defineRegion({
     // The Broken Causeway
     { x1: 18280, y1: 900, x2: 18480, y2: 830, style: 'flagstone_slab' },
     { x1: 20200, y1: 800, x2: 20440, y2: 890, style: 'vine_slab' },
-    { x1: 21020, y1: 890, x2: 21220, y2: 800, style: 'vine_slab' }
+    { x1: 21020, y1: 890, x2: 21220, y2: 800, style: 'vine_slab' },
+    // The Broodmother's Hollow
+    { x1: 9920, y1: 1430, x2: 10440, y2: 1250, style: 'passage', deep: true },
+    { x1: 9240, y1: 1520, x2: 9540, y2: 1430, style: 'passage', deep: true },
+    { x1: 8140, y1: 1700, x2: 8680, y2: 1520, style: 'passage', deep: true }
   ],
   bonfires: [
     { id: 'bf_hollow', x: 2700, y: 940, h: 150 },
@@ -128,23 +140,43 @@ defineRegion({
     { id: 'loot_sword_2', x: 11750, y: 445, slot: 'sword', itemId: 2, label: 'Orcish Cleaver (Sword #2)' },
     { id: 'loot_sword_5', x: 15942, y: 310, slot: 'sword', itemId: 5, label: 'Brass Broadsword (Sword #5)' }
   ],
+  // Skeletons wear gear (chest, arms, legs). Anything with a `kind` is a creature from js/creatures.js; a bat's y is the ground below it.
   enemies: [
     // The Buried Hollow
     { id: 'hollow1', x: 1330, y: 930, minX: 1010, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
     { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80 },
+    { id: 'bat_hollow', kind: 'bat', x: 2230, y: 1010, minX: 1880, maxX: 2420, alt: 130, hp: 36 },
     // Cavern Trail — The Rim
     { id: 'sk1', x: 9760, y: 960, minX: 9550, maxX: 9930, chest: 1, arms: 1, legs: 1, hp: 90 },
-    { id: 'sk2', x: 10550, y: 820, minX: 10320, maxX: 10780, chest: 2, arms: 1, legs: 1, hp: 100 },
+    { id: 'bat_rim1', kind: 'bat', x: 9560, y: 960, minX: 9300, maxX: 10150 },
+    { id: 'bat_rim2', kind: 'bat', x: 9930, y: 960, minX: 9300, maxX: 10150, alt: 190 },
+    { id: 'spider_rim', kind: 'spider', x: 10590, y: 820, minX: 10240, maxX: 10740, hp: 180 },
     // Vine-Woven Gallery
     { id: 'sk3', x: 13120, y: 800, minX: 12660, maxX: 13300, chest: 2, arms: 2, legs: 1, hp: 110 },
-    { id: 'sk4', x: 13890, y: 910, minX: 13690, maxX: 14090, chest: 3, arms: 2, legs: 2, hp: 120 },
+    { id: 'bat_gallery1', kind: 'bat', x: 13560, y: 880, minX: 13260, maxX: 14200 },
+    { id: 'spider_gallery', kind: 'spider', x: 13930, y: 910, minX: 13600, maxX: 14180 },
+    { id: 'bat_gallery2', kind: 'bat', x: 14380, y: 830, minX: 14000, maxX: 14600, alt: 180 },
     // The Great Cliff
-    { id: 'sk5', x: 21900, y: 880, minX: 21700, maxX: 22160, chest: 3, arms: 2, legs: 2, hp: 125 },
     // The Broken Causeway
     { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115 },
+    { id: 'bat_causeway1', kind: 'bat', x: 17830, y: 900, minX: 17600, maxX: 18400 },
+    { id: 'bat_causeway2', kind: 'bat', x: 18200, y: 900, minX: 17600, maxX: 18400, alt: 195 },
     { id: 'sk7', x: 18690, y: 830, minX: 18500, maxX: 18830, chest: 3, arms: 1, legs: 2, hp: 115 },
     { id: 'sk8', x: 20640, y: 890, minX: 20460, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125 },
-    { id: 'sk9', x: 20920, y: 890, minX: 20460, maxX: 21010, chest: 2, arms: 2, legs: 1, hp: 110 }
+    // The nest: the caves' big fight, last thing before the climb to the Gravewarden's gate
+    { id: 'spider_nest', kind: 'spider', x: 20860, y: 890, minX: 20380, maxX: 21080, hp: 230 },
+    { id: 'bat_nest1', kind: 'bat', x: 20480, y: 890, minX: 20280, maxX: 21180 },
+    { id: 'bat_nest2', kind: 'bat', x: 20760, y: 890, minX: 20280, maxX: 21180, alt: 200 },
+    { id: 'bat_nest3', kind: 'bat', x: 21030, y: 890, minX: 20280, maxX: 21180, alt: 165 },
+    // The Broodmother's Hollow, from the mouth inwards
+    { id: 'hidden_sk1', x: 9820, y: 1430, minX: 9570, maxX: 9900, chest: 1, arms: 1, legs: 1, hp: 80, deep: true },
+    { id: 'hidden_sk2', x: 9620, y: 1430, minX: 9560, maxX: 9900, chest: 2, arms: 1, legs: 1, hp: 90, deep: true },
+    { id: 'hidden_bat1', kind: 'bat', x: 9120, y: 1520, minX: 8480, maxX: 9400, hp: 40, deep: true },
+    { id: 'hidden_bat2', kind: 'bat', x: 8860, y: 1520, minX: 8480, maxX: 9400, alt: 175, hp: 40, deep: true },
+    { id: 'hidden_sk3', x: 8800, y: 1520, minX: 8700, maxX: 9200, chest: 2, arms: 2, legs: 1, hp: 100, deep: true },
+    { id: 'hidden_bat3', kind: 'bat', x: 8420, y: 1600, minX: 8250, maxX: 9300, alt: 130, hp: 40, deep: true },
+    { id: 'broodmother', kind: 'spider', x: 7260, y: 1700, minX: 6960, maxX: 7960, hp: 440, deep: true, size: 1.75, power: 1.25,
+      title: 'THE BROODMOTHER', felled: 'BROODMOTHER FELLED', drop: { id: 'loot_helmet_1', slot: 'helmet', itemId: 1, label: 'Starter Brigandine Helmet (#1)' } }
   ],
   bosses: [
     {
@@ -152,7 +184,8 @@ defineRegion({
       x: 22440, y: 880, minX: 21700, maxX: 22620, hp: 520, scale: 1.35,
       gear: { head: 'orc', helmet: 25, chest: 25, arms: 25, legs: 25, sword: 5, shield: 'none', weight: 'heavy' },
       arena: { x0: 21570, x1: 22740, yMax: 1180 }, // it wakes, and its health bar shows, while you are in here
-      gate: { x: 21530 } // on the slope, one step outside the arena, so there is no safe spot between gate and boss
+      ambush: true, // no fight here: beyond the gate he kicks you off the cliff (js/ledge-scene.js). His rematch comes later, somewhere else, under a new id
+      gate: { x: 21530, next: 'violet_grave' } // on the slope, one step outside the arena, so there is no safe spot between gate and boss
     }
   ],
   // Loose ceilings: [from x, to x, 1 = over jumping platforms]
@@ -239,6 +272,25 @@ defineRegion({
     { k: 'stalactite_crystal', x: 18820, y: -14, h: 250, flipX: true }, { k: 'stalactite_needle', x: 19580, y: -14, h: 275, flipX: false },
     { k: 'stalactite_cluster', x: 20300, y: -14, h: 245, flipX: true }, { k: 'stalactite_crystal', x: 21040, y: -14, h: 250, flipX: false }
   ],
+  // The Broodmother's Hollow: a secret tunnel under the Rim. Drop off the cliff at x 10820 and steer back left
+  passage: {
+    x0: 6640, mouth: 10840, height: 2050,
+    ceil: [[6640, 1760], [6668, 1660], [6650, 1560], [6700, 1450], [6780, 1360], [6930, 1290], [7130, 1262], [7400, 1240], [7650, 1248], [7850, 1282], [8020, 1345], [8180, 1392], [8300, 1375], [8440, 1240], [8600, 1130], [8800, 1092], [9010, 1088], [9190, 1112], [9390, 1158], [9560, 1140], [9760, 1152], [9920, 1138], [10110, 1082], [10290, 1008], [10480, 994], [10680, 1000], [10840, 990], [11100, 990]],
+    walk: [[6640, 1700], [8140, 1700], [8680, 1520], [9240, 1520], [9540, 1430], [9920, 1430], [10440, 1250], [11100, 1250]],
+    cover: [[8300, 860], [8480, 960], [9160, 960], [9540, 1100], [9940, 1100], [10290, 960], [10840, 960]], // where the painting takes over from the ground above
+    dressing: [ // [rock, x, height, mirrored]
+      ['rock_cluster_low', 10180, 150, 0], ['rock_spire_cluster', 9880, 190, 1], ['ruined_pillar', 9585, 235, 0], ['rock_cluster_crystal', 9330, 160, 0], ['rock_stalagmite_group', 9060, 250, 1],
+      ['wood_scaffold', 8900, 215, 0], ['crystal_cluster', 8720, 130, 1], ['rock_stepped_outcrop', 8480, 190, 0], ['rock_spire_cluster', 8060, 230, 1], ['rock_cluster_low', 7820, 200, 0],
+      ['gothic_arch', 7380, 385, 0], ['rock_stalagmite_group', 7010, 280, 0], ['crystal_cluster', 6880, 170, 1], ['rock_cluster_low', 6730, 220, 1]
+    ],
+    webs: [[7850, 1284, 230, 1.9, 3.5], [6790, 1352, 300, -0.1, 1.5], [8290, 1378, 190, 1.75, 3.1], [7130, 1264, 210, 0.35, 1.9], [9400, 1158, 150, 1.8, 3.3]], // [x, y, size, from angle, to angle]
+    braziers: [10060, 9000, 7640, 7120],
+    lights: [
+      { x: 10060, y: 1290, r: 330, c: '255,150,70', a: 0.85, f: 1 }, { x: 9600, y: 1330, r: 270, c: '90,215,255', a: 0.5 }, { x: 9320, y: 1400, r: 250, c: '90,215,255', a: 0.6 },
+      { x: 9000, y: 1420, r: 360, c: '255,150,70', a: 0.85, f: 1 }, { x: 8700, y: 1440, r: 260, c: '90,215,255', a: 0.65 }, { x: 8300, y: 1560, r: 260, c: '120,200,90', a: 0.5 },
+      { x: 7640, y: 1600, r: 440, c: '255,150,70', a: 0.9, f: 1 }, { x: 7120, y: 1600, r: 440, c: '255,150,70', a: 0.9, f: 1 }, { x: 6880, y: 1610, r: 300, c: '90,215,255', a: 0.7 }
+    ]
+  },
   // The Buried Hollow: rock outline, walking line, pits and lamps of the tunnel. Only this region has one.
   tunnel: {
     ceil: [[172, 960], [148, 905], [171, 850], [138, 790], [160, 730], [196, 676], [260, 640], [420, 655], [560, 705], [740, 690], [905, 715], [1090, 712], [1290, 698], [1480, 716], [1640, 670], [1790, 600], [1960, 560], [2110, 610], [2260, 700], [2400, 716], [2540, 650], [2690, 575], [2830, 620], [2960, 712], [3140, 722], [3320, 706], [3500, 660], [3800, 560], [3980, 530], [4150, 545], [4330, 640], [4600, 700], [4830, 716], [5000, 630], [5150, 580], [5420, 565], [5700, 565], [5880, 630], [6140, 690], [6400, 764], [6600, 788], [6800, 756], [7000, 660], [7180, 590], [7340, 600], [7500, 706], [7660, 690], [7820, 610], [7920, 535], [8050, 480], [8180, 440], [8280, 390], [8380, 300], [8490, 190], [8600, 40], [8680, -90]],

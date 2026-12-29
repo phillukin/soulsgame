@@ -323,12 +323,27 @@ const ANIMS = {
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
     ]
   },
+  // Shield (back hand) wound in against the chest, then punched out and up with a step; the sword stays where it is held at rest
   parry: {
     dur: 0.44,
     frames: [
       { t: 0.00, ...IDLE_KF },
-      { t: 0.18, ease: easeOutCubic, ...IDLE_KF, hipX: -6, hipY: -94, torsoLean: 0.16, fgHandX: 16, fgHandY: -104, swordAng: -0.42, bgHandX: 34, bgHandY: -116, shieldAng: -0.26, shieldScaleX: 0.70 },
-      { t: 0.40, ease: easeInCubic,  ...IDLE_KF, hipX: 10, hipY: -100, torsoLean: 0.02, fgHandX: 8, fgHandY: -104, swordAng: -0.32, bgHandX: 68, bgHandY: -144, shieldAng: 0.48, shieldScaleX: 0.96, hitbox: true },
+      { t: 0.14, ease: easeOutCubic, ...IDLE_KF, hipX: -15, hipY: -87, torsoLean: 0.02, headPitch: -0.02, fgFootX: -42, bgFootX: 28, fgHandX: -4, fgHandY: -86, bgHandX: 36, bgHandY: -104, shieldAng: -0.34, shieldScaleX: 0.70 },
+      { t: 0.34, ease: easeInCubic,  ...IDLE_KF, hipX: 16, hipY: -82, torsoLean: 0.34, headPitch: -0.20, fgFootX: -46, fgFootAng: 0.12, bgFootX: 58, fgHandX: 10, fgHandY: -86, bgHandX: 96, bgHandY: -140, shieldAng: 0.36, shieldScaleX: 0.98, hitbox: true },
+      { t: 0.66, ease: easeOutCubic, ...IDLE_KF, hipX: 14, hipY: -83, torsoLean: 0.30, headPitch: -0.18, fgFootX: -46, fgFootAng: 0.10, bgFootX: 58, fgHandX: 12, fgHandY: -86, bgHandX: 90, bgHandY: -142, shieldAng: 0.44, shieldScaleX: 0.96 },
+      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
+    ]
+  },
+  // Swing turned aside: thrown open, then slumped over the sword, swaying, wide open to punishment. `dur` is how long the stun lasts.
+  parried: {
+    dur: 1.9,
+    frames: [
+      { t: 0.00, ...IDLE_KF },
+      { t: 0.07, ease: easeOutCubic, ...IDLE_KF, hipX: -20, hipY: -90, torsoLean: -0.42, headPitch: -0.34, fgFootX: -40, bgFootX: 18, fgHandX: -46, fgHandY: -150, swordAng: -2.30, bgHandX: 40, bgHandY: -146, shieldAng: -0.45 },
+      { t: 0.22, ease: easeInOutQuad, ...IDLE_KF, hipX: -10, hipY: -74, torsoLean: 0.40, headPitch: 0.26, fgFootX: -40, bgFootX: 30, fgHandX: -4, fgHandY: -62, swordAng: 0.70, bgHandX: 34, bgHandY: -70, shieldAng: 0.40 },
+      { t: 0.40, ease: easeInOutQuad, ...IDLE_KF, hipX: -16, hipY: -77, torsoLean: 0.26, headPitch: 0.14, fgFootX: -40, bgFootX: 30, fgHandX: -10, fgHandY: -64, swordAng: 0.78, bgHandX: 28, bgHandY: -74, shieldAng: 0.32 },
+      { t: 0.60, ease: easeInOutQuad, ...IDLE_KF, hipX: -7, hipY: -73, torsoLean: 0.44, headPitch: 0.30, fgFootX: -40, bgFootX: 30, fgHandX: 0, fgHandY: -60, swordAng: 0.68, bgHandX: 36, bgHandY: -68, shieldAng: 0.42 },
+      { t: 0.80, ease: easeInOutQuad, ...IDLE_KF, hipX: -14, hipY: -78, torsoLean: 0.28, headPitch: 0.12, fgFootX: -38, bgFootX: 30, fgHandX: -6, fgHandY: -68, swordAng: 0.60, bgHandX: 32, bgHandY: -78, shieldAng: 0.30 },
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF }
     ]
   },
@@ -370,12 +385,72 @@ const ANIMS = {
   }
 };
 
+// Guard: a wide, sunk stance with the weight forward, the shield (back hand) driven up and out, the sword kept where it is held at rest.
 function makeBlockPose(t) {
-  const p = makeNeutralCombatPose(t);
-  p.hipY = -94; p.torsoLean = 0.16; p.fgFootX = -28; p.bgFootX = 30;
-  p.bgHandX = 58; p.bgHandY = -126; p.shieldAng = 0.02; p.shieldScaleX = 0.66;
-  p.fgHandX = 12; p.fgHandY = -102; p.swordAng = -0.82;
+  const p = makeNeutralCombatPose(0), breath = Math.sin(t * 2.6), slam = Math.exp(-t * 11) * Math.cos(t * 16); // thrown up, overshoots, sets
+  p.hipX = 2 + slam * 6; p.hipY = -82 + breath * 0.6; p.torsoLean = 0.27 + slam * 0.08 + breath * 0.007; p.headPitch = -0.15; p.twist = -0.35;
+  p.fgFootX = -46; p.fgFootAng = 0.05; p.bgFootX = 44;
+  p.bgHandX = 76 + slam * 8; p.bgHandY = -122 - slam * 5 + breath * 0.6; p.shieldAng = 0.05 - slam * 0.10; p.shieldScaleX = 0.96;
+  p.fgHandX = 14; p.fgHandY = -84 + breath * 0.7; p.swordAng = -0.82;
   return p;
+}
+// Block and parry art: effects/guard.webp, frames guard_<row>_<column>. Rows: 0 ward rising, 1 ward held (loop), 2 blow caught, 3 parry burst.
+const WARD_RISE = 0.20, WARD_HIT = 0.34, WARD_FADE = 0.18, PARRY_STEPS = [0.05, 0.15, 0.27, 0.45], parryBursts = [];
+const wardHit = ch => { ch.wardHitAt = fxClock; };
+const guardFrame = (row, col, alpha, size) => { const f = spriteParts[`guard_${row}_${col}`]; if (f && alpha > 0.01) { ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(f, -size / 2, -size / 2, size, size); } };
+// The ward of ash in front of a raised shield. It rises, drifts while the guard is held, bursts when a blow lands and thins out when the shield drops.
+function drawWard(ch) {
+  if (ch.buffs && ch.buffs.invisible > 0) return;
+  const up = ch.state === 'block', hitT = fxClock - (ch.wardHitAt ?? -9), hit = hitT >= 0 && hitT < WARD_HIT;
+  if (up) ch.wardAt = fxClock;
+  const gone = (fxClock - (ch.wardAt ?? -9)) / WARD_FADE; if (gone >= 1 || ch.state === 'death') return;
+  const k = 1 - gone, S = 206 * (1 + gone * 0.12), t = up ? ch.stateTime : 9;
+  ctx.save(); ctx.translate(ch.x + ch.facing * 70, ch.y - 108); ctx.scale(ch.facing, 1);
+  if (hit) { const n = hitT / WARD_HIT * 4; guardFrame(2, Math.floor(n), k, S); if (n > 3) guardFrame(1, 0, k * (n - 3), S); }
+  else if (t < WARD_RISE) guardFrame(0, Math.floor(t / WARD_RISE * 4), k, S);
+  else { // each held frame melts into the next, so the loop has no steps in it
+    const n = fxClock * 5, f = n % 1, sway = Math.sin(fxClock * 2.1); ctx.rotate(sway * 0.012); ctx.scale(1 + sway * 0.012, 1 - sway * 0.018);
+    guardFrame(1, Math.floor(n) % 4, k, S); ctx.globalCompositeOperation = 'lighter'; guardFrame(1, Math.floor(n) % 4, k * 0.35 * (1 - f), S); ctx.globalCompositeOperation = 'source-over'; guardFrame(1, (Math.floor(n) + 1) % 4, k * f * 0.6, S);
+  }
+  ctx.restore();
+}
+// Every parry attempt: a swipe of ash thrown forward with the shield, breaking up into flecks. Tinted yellow (user's choice); the block ward stays silver.
+const SWIPE_TINT = 'rgba(255,180,34,0.80)', swipeArt = {};
+function swipeFrame(col, alpha, size) {
+  const src = spriteParts[`guard_0_${col}`]; if (!src || alpha <= 0.01) return;
+  let a = swipeArt[col];
+  if (!a || a.src !== src) { // tinted once, then reused
+    const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = SWIPE_TINT; x.fillRect(0, 0, c.width, c.height); a = swipeArt[col] = { src, c };
+  }
+  ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(a.c, -size / 2, -size / 2, size, size);
+}
+function drawParrySwipe(ch) {
+  const t = ch.stateTime - 0.05, u = t / 0.40; if (ch.state !== 'parry' || u <= 0 || u >= 1 || (ch.buffs && ch.buffs.invisible > 0) || parryBursts.some(b => b.who === ch)) return;
+  const out = 1 - Math.pow(1 - u, 3), S = 150 + 75 * out, k = smoothstep(u / 0.14) * smoothstep((1 - u) / 0.62);
+  ctx.save(); ctx.translate(ch.x + ch.facing * (34 + 52 * out), ch.y - 116 - 6 * out); ctx.scale(ch.facing, 1); ctx.rotate(0.30 - 0.42 * out); // follows the shield: out and up
+  swipeFrame(1, k, S); ctx.globalCompositeOperation = 'lighter'; swipeFrame(1, k * 0.9, S);
+  ctx.translate(-16 * (1 - u), 0); swipeFrame(1, k * 0.4 * (1 - u), S * 0.86); // trailing edge
+  ctx.translate(26 * u, 0); swipeFrame(0, smoothstep(u / 0.3) * smoothstep((1 - u) / 0.4), S * (1 + 0.25 * u));
+  ctx.restore();
+}
+function drawParryBursts() {
+  for (let i = parryBursts.length - 1; i >= 0; i--) {
+    const b = parryBursts[i], t = fxClock - b.at, n = PARRY_STEPS.findIndex(s => t < s); if (n < 0) { parryBursts.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(b.facing, 1); ctx.globalCompositeOperation = 'lighter';
+    guardFrame(3, n, n === 3 ? (0.45 - t) / 0.18 : 1, 250 + t * 90); ctx.restore();
+  }
+}
+// Block and parry light for one figure. The plain white crescent below only stands in until the art has loaded
+function drawGuardGlow(ch) {
+  if (spriteParts.guard_3_3) { drawWard(ch); drawParrySwipe(ch); return; }
+  const parry = ch.state === 'parry'; if ((!parry && ch.state !== 'block') || (ch.buffs && ch.buffs.invisible > 0)) return;
+  const im = rigOf(ch).imp, t = ch.stateTime, hit = parry ? 0 : clamp(Math.abs(im.guard) / 12, 0, 1), R = 74 + hit * 10;
+  const k = parry ? smoothstep((t - 0.06) / 0.08) * smoothstep((0.40 - t) / 0.16) : smoothstep(t / 0.12) * (0.62 + 0.06 * Math.sin(t * 4) + 0.38 * hit); if (k < 0.01) return;
+  ctx.save(); ctx.translate(ch.x + ch.facing * (parry ? 56 : 36), ch.y - (parry ? 122 : 104)); ctx.scale(ch.facing, 1); ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(58, 0, 0, 58, 0, 78); halo.addColorStop(0, `rgba(225,236,255,${0.30 * k})`); halo.addColorStop(1, 'rgba(225,236,255,0)'); ctx.fillStyle = halo; ctx.fillRect(-20, -78, 156, 156);
+  const g = ctx.createRadialGradient(0, 0, R * 0.72, 0, 0, R); g.addColorStop(0, 'rgba(235,242,255,0)'); g.addColorStop(0.86, `rgba(240,246,255,${0.55 * k})`); g.addColorStop(0.95, `rgba(255,255,255,${0.95 * k})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, -0.92, 0.92); ctx.quadraticCurveTo(R * 0.98, 0, R * Math.cos(0.92), -R * Math.sin(0.92)); ctx.fill(); // a crescent, thin at both ends
+  ctx.restore();
 }
 function makeCrouchPose(t) { return { ...CROUCH_KF, hipY: -66 + Math.sin(t * 2.0) }; }
 function makeJumpPose(vy) {
@@ -699,7 +774,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
     });
     r.fx = { fg: r.out.fgFootX, bg: r.out.bgFootX }; if (r.plan) r.plan.run = motionFrame;
     r.step = { fgFoot: r.off.fgFootX, bgFoot: r.off.bgFootX };
-    r.hl = SWING_STATES.has(st) ? 0.034 : (st.startsWith('hurt') || st === 'death' || st === 'parry') ? 0.026 : (st === 'block' || st === 'roll') ? 0.034 : 0.062;
+    r.hl = SWING_STATES.has(st) ? 0.034 : (st.startsWith('hurt') || st === 'death' || st === 'parry' || st === 'parried') ? 0.026 : (st === 'block' || st === 'roll') ? 0.034 : 0.062;
   }
   const pose = { ...base }, y = 1.386 / r.hl, e = Math.exp(-y * dt);
   if (!forced) BLEND_CH.forEach(k => {
@@ -770,6 +845,8 @@ const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the 
 const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
+  if (ch.kind === 'dragon') return wyrmBoxes(ch);
+  if (ch.kind) return creatureBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
   return [
@@ -800,11 +877,11 @@ function meleeContact(att, tgt, force = false) {
   const a = ANIMS[att.state], r = att.rig, u = a ? att.stateTime / a.dur : 1;
   if (!force) {
     if (a && a.contact && u < a.contact - (a.sweep || 0.045) && !(Math.abs(att.vx) > 900)) return null; // still loading the strike
-    if ((tgt.x - att.x) * att.facing < -48) return null; // well behind the swing
+    if (tgt.kind !== 'dragon' && (tgt.x - att.x) * att.facing < -48) return null; // well behind the swing
   }
   const p = bladeTouch(att, tgt); if (!p && !force) return null;
   const n = Math.hypot(r?.tipVx || 0, r?.tipVy || 0), c = p || { x: tgt.x - att.facing * 10, y: tgt.y - 104 };
-  c.x = lerp(c.x, tgt.x, 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || 1), tgt.y - 34);
+  c.x = lerp(c.x, tgt.x, tgt.kind === 'dragon' ? 0 : tgt.kind ? 0.08 : 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || tgt.size || 1), tgt.y - 34); // wide creatures are cut on the skin, not in the middle
   c.dx = n > 200 ? r.tipVx / n : att.facing; c.dy = n > 200 ? r.tipVy / n : 0;
   if (c.dx * att.facing < 0.15) c.dx = att.facing * 0.45; // spray never flies back through the attacker
   return c;
@@ -934,7 +1011,15 @@ function spawnDust(x, y, dir, n, size = 1) {
 function spawnSparks(x, y, dx, dy, n, col = '#ffd9a0') {
   for (let i = 0; i < n; i++) { const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.7, v = 180 + Math.random() * 560; particles.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.05 + Math.random() * 0.17, maxLife: 0.20, size: 0.8 + Math.random() * 1.2, color: col, floor: 1e9 }); }
 }
+// The Earthquake Slam art (Q8) on the floor: used by EVERYTHING that smashes the ground. `w` is how wide the crater is.
+// `tell` also shows it to a PvP opponent; leave it off for moves their own game already plays.
+function groundSmash(x, y, dir, w, tell = false) {
+  const g = groundUnder(x, y - 30); if (!g || Math.abs(g.y - y) > 60) return; // past the edge there is no floor to break
+  const h = w * 180 / 185; (tell ? castVfx : spawnVfx)(8, x, g.y - h * 0.335, dir, 0.62, w, h); // native shape, the crater's middle on the ground line
+  Object.assign(activeVfx[activeVfx.length - 1], { slope: Math.atan(g.slope), pivot: h * 0.335 });
+}
 function groundStrike(x, y, dir, sc = 1) {
+  groundSmash(x, y, dir, 150 * sc);
   spawnDust(x, y, dir, 9, 1.3 * sc); spawnSparks(x, y - 4, dir * 0.6, -1, 12);
   for (let i = 0; i < 8; i++) particles.push({ kind: 'chip', x, y: y - 4, vx: (Math.random() - 0.3) * 300 * dir, vy: -120 - Math.random() * 260, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: 2 + Math.random() * 3.5, color: '#4b443f', floor: y });
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
@@ -947,9 +1032,58 @@ function sprayBlood(c, heavy, floor) {
   }
   for (let i = 0; i < (heavy ? 5 : 3); i++) particles.push({ kind: 'mist', x: c.x + c.dx * i * 9, y: c.y + c.dy * i * 9, vx: c.dx * 90, vy: c.dy * 90 - 10, life: 0.16 + Math.random() * 0.12, maxLife: 0.28, size: 12 + Math.random() * 14, color: '#7d0d0d', floor: 1e9 });
 }
+// ---- The instant of impact: contact, a short hold on the strongest pose, release into the knockback ----------------
+// Knockback is already set when the hold begins; time all but stands still, so it only shows once the hold ends.
+// Blows that land in quick succession hold for less, so a flurry or a crowd never turns into a slideshow.
+let fxClock = 0, lastHold = -9;
+function holdHit(sec) {
+  if (fxClock - lastHold < 0.22) sec *= 0.45;
+  lastHold = fxClock; hitstop = Math.max(hitstop, sec);
+}
+const hitBursts = [], squirts = [];
+function hitBurst(x, y, dx, dy, heavy, steel = false) { if (hitBursts.length > 7) hitBursts.shift(); hitBursts.push({ x, y, ang: Math.atan2(dy, dx), heavy, steel, t: 0, life: heavy ? 0.26 : 0.19, a: Math.random() * 6 }); }
+// Flash, shudder, impact star, and a wound that keeps pumping. `tgt` may be anyone: rig figure or creature.
+function hitFx(tgt, c, heavy) {
+  tgt.hitAt = fxClock; tgt.hitHard = heavy; hitBurst(c.x, c.y, c.dx, c.dy, heavy);
+  if (squirts.length > 5) squirts.shift();
+  const back = c.dx >= 0 ? -1 : 1; // out of the wound, up and back past the blade, where nothing hides it
+  squirts.push({ who: tgt, ox: c.x - tgt.x, oy: c.y - tgt.y, ang: Math.atan2(-0.95 - Math.random() * 0.5, back * (0.55 + Math.random() * 0.5)), t: 0, life: heavy ? 0.7 : 0.42, owed: heavy ? 16 : 9, v: heavy ? 600 : 480, heavy });
+}
+const hitShake = ch => { const q = fxClock - (ch.hitAt ?? -9); return hitstop > 0 && q < 0.3 ? ((motionFrame >> 1) & 1 ? 1 : -1) * (ch.hitHard ? 5 : 3.2) * (1 - q / 0.35) : 0; };
+const hitGlow = ch => { const q = fxClock - (ch.hitAt ?? -9); return q >= 0 && q < 0.1 ? (ch.hitHard ? 0.24 : 0.17) * (1 - q / 0.1) : 0; };
+function updateHitFx(rawDt, dt) {
+  fxClock += rawDt;
+  for (let i = hitBursts.length - 1; i >= 0; i--) if ((hitBursts[i].t += dt) >= hitBursts[i].life) hitBursts.splice(i, 1);
+  for (let i = squirts.length - 1; i >= 0; i--) {
+    const s = squirts[i], w = s.who; s.t += dt; if (s.t >= s.life || w.exploded) { squirts.splice(i, 1); continue; }
+    const q = s.t / s.life, beat = 0.55 + 0.45 * Math.cos(s.t * 34), x = w.x + s.ox, y = w.y + s.oy, v = s.v * beat * (1 - 0.62 * q);
+    s.owed += dt * (s.heavy ? 230 : 185) * (mobileGfx ? 0.5 : 1);
+    for (; s.owed >= 1; s.owed--) {
+      const a = s.ang + (Math.random() - 0.5) * 0.2, k = v * (0.55 + Math.random() * 0.55);
+      particles.push({ kind: 'blood', isBlood: true, x, y, vx: Math.cos(a) * k + w.vx * 0.3, vy: Math.sin(a) * k, life: 0.75 + Math.random() * 0.4, maxLife: 0.9, size: 0.9 + Math.pow(Math.random(), 1.8) * 4 * (1 - q * 0.5), color: ['#8c0c0c', '#a31010', '#700808', '#c01818'][(Math.random() * 4) | 0], floor: (w.floorY ?? w.y) + 1 + Math.random() * 9 });
+    }
+  }
+}
+function drawHitBursts() {
+  drawParryBursts();
+  if (!hitBursts.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const b of hitBursts) {
+    const q = b.t / b.life, out = 1 - Math.pow(1 - q, 3), k = b.heavy ? 1.2 : 0.85, col = b.steel ? '205,226,255' : '255,214,176';
+    ctx.save(); ctx.translate(b.x, b.y);
+    const f = clamp(1 - q * 1.7, 0, 1); // white-hot core, gone first
+    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
+    const n = b.heavy ? 11 : 8; ctx.fillStyle = `rgba(${col},${0.55 * (1 - q) * (1 - q)})`; ctx.beginPath(); // spikes thrown out in a ring
+    for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2 + b.a + Math.sin(i * 7.3 + b.a) * 0.22, long = 0.6 + 0.4 * Math.sin(i * 12.9 + b.a * 3), r0 = (16 + 40 * out) * k, r1 = r0 + (8 + 38 * long * long) * k * (1 - q * 0.7), t = 1.5 * k * (1 - q), c = Math.cos(w), s = Math.sin(w); ctx.moveTo(c * r0 - s * t, s * r0 + c * t); ctx.lineTo(c * r1, s * r1); ctx.lineTo(c * r0 + s * t, s * r0 - c * t); }
+    ctx.fill();
+    ctx.rotate(b.ang); const L = (58 + 50 * out) * k, t = 3.2 * k * (1 - q); ctx.fillStyle = `rgba(255,236,216,${0.75 * (1 - q) * (1 - q)})`; ctx.beginPath(); ctx.moveTo(-L * 0.7, 0); ctx.lineTo(0, -t); ctx.lineTo(L, 0); ctx.lineTo(0, t); ctx.fill(); // the line of the cut
+    ctx.restore();
+  }
+  ctx.restore();
+}
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
 function lungeRoom(ch) {
-  let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing; if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
+  let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
   if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } else if (enemy.enabled) look(enemy);
   return clamp((gap - 98) / 34, 0, 1);
 }
@@ -961,19 +1095,45 @@ function jolt(ch, dir, power, contactY) {
 }
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
-  sprayBlood(c, heavy, tgt.y); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
+  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
-  hitstop = Math.max(hitstop, heavy ? 0.105 : 0.055); shake = Math.max(shake, heavy ? 9 : 4);
+  holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 4);
   kickCamera(c.dx * (heavy ? 9 : 4), c.dy * (heavy ? 7 : 3), heavy ? 0.010 : 0.003);
+}
+// ---- Guard and parry, the same for everything that can hit you ----
+const BLOCK_COST = { light: 42, heavy: 65, hold: 8 }; // stamina per blow caught, and per second with the guard up
+const PARRY_WINDOW = 0.36; // seconds after the press in which a blow is turned aside
+const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light)); };
+const isParrying = ch => ch.state === 'parry' && ch.stateTime < PARRY_WINDOW;
+const isStunned = ch => ch.state === 'parried' || ch.state === 'stun' || Boolean(ch.parried && ch.state.startsWith('hurt'));
+// Strength of the blue glow, 0 to 1: flares on the parry, throbs, dies as the stun runs out
+function stunGlow(ch) {
+  if (!isStunned(ch)) return 0;
+  const t = ch.stateTime, T = ch.state === 'stun' ? 3.1 : ch.kind ? ch.stagger : ANIMS.parried.dur;
+  return clamp(t / 0.05, 0, 1) * clamp((T - t) / 0.3, 0, 1) * (0.78 + 0.22 * Math.sin(t * 9) + 0.5 * Math.exp(-t * 6)) / 1.2;
+}
+function parryFx(ch) {
+  const x = ch.x + ch.facing * 44, y = ch.y - 114;
+  AUDIO.playAttack('parry_success'); spawnSparks(x, y, ch.facing, -0.4, 26, '#ffc46b'); spawnSparks(x, y, ch.facing, -0.9, 10, '#fff1d6');
+  parryBursts.push({ who: ch, x: ch.x + ch.facing * 72, y: ch.y - 118, facing: ch.facing, at: fxClock });
+  holdHit(0.13); shake = Math.max(shake, 9); kickCamera(ch.facing * 6, 0, 0.008);
+}
+// `by` turned aside the blow of `att`, who now stands stunned. The dragon has his own stun (js/dragon.js).
+function parryStun(att, by) {
+  parryFx(by); const dir = att.x >= by.x ? 1 : -1;
+  if (att.kind) { startAction(att, 'hurt_heavy'); att.parried = true; att.stagger = ANIMS.parried.dur; }
+  else startAction(att, 'parried');
+  att.vx = dir * 190; att.hitApplied = true;
 }
 // Steel on shield: the swing is stopped dead and both fighters feel it
 function bladeClash(att, tgt, heavy) {
   const x = tgt.x + tgt.facing * 40, y = tgt.y - 112;
   spawnSparks(x, y, tgt.facing, -0.5, heavy ? 26 : 15); jolt(tgt, att.facing, heavy ? 1.1 : 0.7, y); jolt(att, -att.facing, 0.55, y);
-  rigOf(tgt).imp.guardV -= heavy ? 520 : 380;
+  rigOf(tgt).imp.guardV -= heavy ? 520 : 380; wardHit(tgt);
   const a = ANIMS[att.state]; if (a && a.contact) { rigOf(att).rebound = { t: att.stateTime }; att.hitApplied = true; }
-  hitstop = Math.max(hitstop, heavy ? 0.08 : 0.05); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
+  if (!spriteParts.guard_3_3) hitBurst(x, y, -tgt.facing, 0, heavy, true); // the ward has its own flash
+  holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
 }
 function drawParticle(pt) {
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
@@ -1021,6 +1181,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 }
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
+  if (ch.kind) { drawCreature(ch); return; }
   wantGear(ch.gear); // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
@@ -1028,7 +1189,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const isInvis = Boolean(ch.buffs && ch.buffs.invisible > 0);
 
   // A struck body shudders on the blade during the freeze
-  const rig = rigOf(ch), shudder = rig.struck > 0 && hitstop > 0 ? ((motionFrame >> 1) & 1 ? 2.6 : -2.6) : 0;
+  const rig = rigOf(ch), shudder = hitShake(ch);
   ctx.save(); ctx.translate(ch.x + shudder, ch.y); ctx.scale(ch.facing, 1);
   if (isInvis) ctx.globalAlpha = (ch === player ? 0.24 : 0.06);
   if (Math.abs(pose.bodyRoll) > 0.001) {
@@ -1271,6 +1432,7 @@ function spawnBloodBurst(x, y, dir = 1, count = 95) {
 
 function explodeCharacter(ch, dir = 1) {
   if (!ch || ch.exploded) return;
+  if (ch.kind) { burstCreature(ch, dir); return; }
   ch.exploded = true;
   const cx = ch.x, cy = ch.y - 95;
   const chestSet = ch.gear.chest || 1;
@@ -1426,7 +1588,14 @@ function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
   if (st === 'crouch') return makeCrouchPose(t);
   if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
   if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
-  if (ANIMS[st] && ANIMS[st].flow) { const a = ANIMS[st]; return evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur); }
+  if (ANIMS[st] && ANIMS[st].flow) { 
+    const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);
+    if (st === 'jump_light' && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
+      const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
+      p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);
+    }
+    return p;
+  }
   if (ANIMS[st]) { const a = ANIMS[st], cycle = forcedAnim && st === 'death' ? a.dur + 1.2 : a.dur; return evalKeyframes(a.frames, clamp((forcedAnim ? t % cycle : t) / a.dur, 0, 1)); }
   return makeNeutralCombatPose(t);
 }

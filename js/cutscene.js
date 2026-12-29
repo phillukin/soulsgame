@@ -145,6 +145,7 @@ function stepNarrative(dt) {
     else if (talk.auto > 0 && !talk.choices.length && (talk.auto -= dt) <= 0) advanceLine();
   }
   if (!scene) return;
+  if (scene.film) { const slow = hitstop > 0 ? 0.03 : 1; scene.film.update(dt * timeScale * slow); return; }
   if (scene.tween) {
     const w = scene.tween; w.t += dt; const q = smoothstep(w.t / w.dur);
     for (const k of ['x', 'y', 'zoom']) scene.cam[k] = lerp(w.from[k], w.to[k], q);
@@ -168,12 +169,13 @@ function stepNarrative(dt) {
 }
 function skipCutscene() {
   if (!scene || scene.def.skippable === false) return;
+  if (scene.film) { scene.film.skip(); return; }
   closeLine();
   for (let i = scene.i; i < scene.def.steps.length; i++) { const s = scene.def.steps[i]; if (s.type === 'move') placeActor(s); else if (s.type === 'set' || s.type === 'face') applyInstant(s); }
   endCutscene(true);
 }
 function endCutscene(finished) {
-  const done = scene; scene = null;
+  const done = scene; scene = null; if (done && done.film) { player.puppet = false; player.spin = 0; }
   letterboxEl.classList.add('hidden'); document.body.classList.remove('cutscene-active');
   if (done && finished && done.def.once) setFlags({ ['seen_' + done.id]: true });
   syncGameFlow();

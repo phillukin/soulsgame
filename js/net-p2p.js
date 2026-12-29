@@ -366,10 +366,10 @@ function handlePvpPacket(msg) {
       const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
       const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
       if (player.state === 'parry') {
-        AUDIO.playAttack('parry_success'); hitstop = 0.10; shake = 8; spawnParticles(player.x + player.facing * 35, player.y - 115, '#ffd466', 24, 260);
+        parryFx(player);
         sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'parried' } });
       } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== pvp.remote.facing) {
-        player.stamina = Math.max(0, player.stamina - Math.round(dmg * 0.8)); player.vx = pvp.remote.facing * 120;
+        player.stamina = Math.max(0, player.stamina - Math.round(dmg * 1.8)); player.vx = pvp.remote.facing * 120;
         AUDIO.playAttack('block'); bladeClash(pvp.remote, player, Boolean(ev.heavy));
       } else {
         player.hp = Math.max(0, player.hp - dmg);
@@ -379,7 +379,7 @@ function handlePvpPacket(msg) {
           if (ev.melee) bladeBite(pvp.remote, player, { x: player.x - pvp.remote.facing * 6, y: player.y - 104, dx: pvp.remote.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, pvp.remote.facing, ev.heavy ? 1.4 : 0.8); } }
       }
     } else if (ev.kind === 'parried') {
-      startAction(player, 'hurt_heavy'); player.vx = -player.facing * 200; hitstop = 0.08; shake = 7; spawnParticles(player.x + player.facing * 45, player.y - 115, '#ffd466', 18, 220);
+      parryStun(player, pvp.remote);
     } else if (ev.kind === 'exploded') {
       explodeCharacter(pvp.remote, ev.dir || player.facing);
     } else if (ev.kind === 'respawn') {

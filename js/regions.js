@@ -9,7 +9,7 @@
 //     width, height, start: { x, y },
 //     art: { packs: ['cave_1'], layers: ['caveBg'] },   // what must be loaded before the player can stand here
 //     backdrop: 'caveBg',           // far painting, a key of LAYERS in assets.js
-//     zones, platforms, slopes, floorGaps, bonfires, enemies, loot, props, ...      // see undead-caves.js for each shape
+//     zones, platforms, slopes, floorGaps, bonfires, enemies, loot, props, ...      // see undead-caves.js for each shape; creatures: js/creatures.js
 //     bosses: [{ id, name, x, y, minX, maxX, hp, gear, scale, arena: { x0, x1, yMax }, felled, gate }]
 //   });
 //
@@ -20,7 +20,13 @@
 //     loadAt: 2600,          // optional: how close the player gets before the boss's art starts downloading
 //     next: 'sunken_city'    // optional: region id to start downloading, quietly, once the fight begins
 //   }
+//   `ambush: true` on a gated boss: there is no fight. Beyond the gate js/ledge-scene.js takes over, and `gate.next` is where it ends.
 // The gate closes one side only: the arena's other end needs a cliff or wall. Keep bonfires outside the arena.
+//
+// A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).
+//   x0, mouth: its two ends. height: how deep the camera may go. ceil, walk: outline of the rock, left to right.
+//   Mark its platforms, slopes and enemies `deep: true` (inside floors use style 'passage'). The cliff above the mouth needs a short `wallH`.
+// A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
 //
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
 // Boss, loot, bonfire and enemy ids must be unique across the whole game: saves remember them by id alone.
