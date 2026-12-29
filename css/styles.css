@@ -1063,6 +1063,10 @@ body.controls-off .mobile-controls *,
 }
 body.mobile-mode .net-console { bottom: 132px; }
 
+/* Blurring a moving game behind a menu is very slow on phones; the dark backing stays */
+body.mobile-mode .main-menu, body.mobile-mode .save-backdrop, body.mobile-mode .char-create-backdrop,
+body.mobile-mode .inv-backdrop, body.mobile-mode .options-backdrop { backdrop-filter: none; }
+
 /* Simulated horizontal lock when a mobile device is held in portrait */
 body.mobile-mode.force-landscape-rotate {
   transform: rotate(90deg);
