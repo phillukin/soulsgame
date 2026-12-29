@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.57-DRAGON-SONG`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.58-COLLISION`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -39,6 +39,11 @@
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
 - Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
 - A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
+
+## Body Collision
+- `js/collision.js`, story mode only. `holdAtBodies()` stops the player at living enemies (swept, like `holdAtGate()`); `spreadBodies()` lets enemies make room. Rolling passes through everybody; jumping goes over. Bats, corpses, cutscenes and the cave-in chase are exempt; the dragon has his own stop.
+- A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
+- PvP has none yet. If added: each client moves only its own fighter, softly, with no new packets.
 
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.

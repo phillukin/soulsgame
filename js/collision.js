@@ -1,0 +1,47 @@
+'use strict';
+
+// COLLISION: bodies in the way of bodies, story mode only. Floors, cliffs and gates are elsewhere (js/main.js, holdAtGate()).
+// The player cannot walk, run or lunge through a living enemy. Rolling goes through everybody, and a jump goes over.
+// Bats fly, so they are never in the way; the dragon's chest has its own stop (js/dragon.js); the dead are no obstacle.
+const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
+const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
+const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
+const isSolidBody = e => e.hp > 0 && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
+// Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
+const bodiesCollide = () => gameMode === 'story' && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
+const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;
+
+// After the player's step from `fromX`. Goes by the side you came from, so no speed or frame rate gets through.
+function holdAtBodies(fromX, dt) {
+  if (!bodiesCollide()) return;
+  const stop = e => {
+    if (!isSolidBody(e) || !inTheWay(e)) return;
+    const room = bodyHalf(e) + BODY.player, side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
+    // Already inside (a roll that ended there, a landing on top): slide out, never snap
+    const least = Math.min(room, gap + BODY.ease * dt);
+    if ((player.x - e.x) * side >= least) return;
+    player.x = e.x + side * least; if (player.vx * side < 0) player.vx = 0;
+  };
+  roomEnemies.forEach(stop); regionBosses.forEach(b => { if (inArena(b)) stop(b); });
+}
+
+// After the enemies' step: they make room for you and for each other, softly, and never leave their own ground.
+// Of two in a heap the one nearer to you steps in. Pushing the far one back would keep it out of reach, walking on the spot.
+const canShuffle = e => ['idle', 'walk', 'run'].includes(e.state) && e.onGround;
+function spreadBodies(dt) {
+  if (!bodiesCollide()) return;
+  const solid = roomEnemies.filter(isSolidBody), move = (e, d) => { e.x = clamp(e.x + d, Math.min(e.x, e.minX), Math.max(e.x, e.maxX)); };
+  for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
+    const a = solid[i], b = solid[j], over = bodyHalf(a) + bodyHalf(b) - Math.abs(a.x - b.x);
+    if (over <= 0.5 || Math.abs(a.y - b.y) > 90) continue;
+    const near = Math.abs(a.x - player.x) <= Math.abs(b.x - player.x) ? a : b, far = near === a ? b : a;
+    const toYou = Math.sign(player.x - near.x), away = near.x === far.x ? toYou : Math.sign(near.x - far.x);
+    if (away !== toYou || !canShuffle(near)) continue;
+    const free = Math.abs(player.x - near.x) - bodyHalf(near) - BODY.player - 16;
+    if (free > 0) move(near, toYou * Math.min(over, free, BODY.mob * dt));
+  }
+  solid.forEach(e => {
+    const over = bodyHalf(e) + BODY.player - Math.abs(e.x - player.x);
+    if (over > 0 && inTheWay(e)) move(e, (e.x >= player.x ? 1 : -1) * Math.min(over, BODY.ease * 0.5 * dt));
+  });
+}
