@@ -59,7 +59,7 @@ let talk = null;  // line on screen: { nodes, node, text, shown, choices, pick, 
 let scene = null; // cutscene running: { id, def, i, step, t, limit, cam, tween }
 
 // Read by syncGameFlow() in main.js
-const narrativeMode = () => (scene ? 'cutscene' : talk ? 'dialogue' : null);
+const narrativeMode = () => (scene || gateWalk() ? 'cutscene' : talk ? 'dialogue' : null);
 
 // ---- Dialogue playback ----
 function startDialogue(id, onDone = null) {
@@ -192,7 +192,7 @@ function checkCutsceneTriggers() {
 }
 
 // ---- Hooks read by the main loop ----
-const cutsceneDrive = () => (scene ? scene.drive : 0); // -1 / 0 / 1: walks the player with normal physics
+const cutsceneDrive = () => (scene ? scene.drive : gateWalk()); // -1 / 0 / 1: walks the player with normal physics
 const cutsceneCam = () => (scene ? scene.cam : null);
 
 // ---- Skip / advance controls ----

@@ -1245,6 +1245,7 @@ function fogSprite(i) {
 //   2. The cave and skill effects follow quietly while the player is on the menu.
 //   3. `whenArtReady(packs, go)` holds New Game / Continue / Sandbox only if something is still missing.
 //   4. Any gear drawn for the first time (inventory, PvP opponent, NPC) is fetched by `wantGear()`.
+//   5. A boss behind a gate is fetched by updateGates() as the player comes near.
 // If the pack list cannot be read (game opened straight from disk) the original sheets are sliced instead.
 // =========================================================================
 let artPacks = null, artFresh = false;     // name -> { file, hash, bytes, parts: [[x, y, w, h, ...names]] }
@@ -1318,11 +1319,25 @@ function wantGear(g) {
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_'));
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
 const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+const bossPacks = b => gearPacks({ shield: 'none', ...b.gear });
+// How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
+const bossArtIn = new Set();
+function bossArtShare(b) {
+  if (bossArtIn.has(b.id)) return 1;
+  const need = bossPacks(b), share = artPacks ? need.filter(packSettled).length / Math.max(1, need.length) : Number(initialLoadDone);
+  if (share >= 1 || (artPacks && !need.length)) { bossArtIn.add(b.id); return 1; }
+  return share;
+}
+// Fetch a region ahead of time, behind anything more pressing. Unknown ids do nothing.
+function preloadRegion(id) {
+  const r = REGIONS[id]; if (!r) return;
+  requestPacks(regionPacks(r), false, true); r.art.layers.forEach(loadLayer);
+}
 function regionPacks(r = START_REGION) { // everything that can appear in a region
   const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
   return [
     ...r.art.packs, ...vfxPacks(),
-    ...r.enemies.flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.flatMap(b => gearPacks(b.gear)),
+    ...r.enemies.flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
     ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
     ...r.loot.map(l => item[l.slot] + l.itemId)
   ];

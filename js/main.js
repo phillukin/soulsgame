@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.38-REGIONS';
+const BUILD_VERSION = 'v3.39-GATE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -191,7 +191,7 @@ function triggerHeavyAttack() {
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
   if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
+  if (gameMode === 'story') return [...roomEnemies, dungeonBoss].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < 420 && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
@@ -199,8 +199,8 @@ function getOpponentTarget(hasPvpConn) {
   if (hasPvpConn) return pvp.remote;
   if (gameMode === 'story') {
     const candidates = [];
-    roomEnemies.forEach(re => { if (re.hp > 0) candidates.push(re); });
-    if (dungeonBoss && dungeonBoss.hp > 0) candidates.push(dungeonBoss);
+    roomEnemies.forEach(re => { if (re.hp > 0 && !gateShields(re)) candidates.push(re); });
+    if (dungeonBoss && dungeonBoss.hp > 0 && !gateShields(dungeonBoss)) candidates.push(dungeonBoss);
     if (!candidates.length) return null;
     candidates.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x));
     return candidates[0];
@@ -388,7 +388,7 @@ function updatePlayer(dt) {
   const activeMaxW = gameMode === 'story' ? activeRegion.width : W;
   if (player.state === 'death') {
     player.vx *= Math.pow(0.002, dt);
-    player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70);
+    const fromX = player.x; player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70); holdAtGate(fromX);
     if (gameMode !== 'story') player.y = groundY;
     return;
   }
@@ -454,6 +454,7 @@ function updatePlayer(dt) {
         else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
       }
     }
+    holdAtGate(prevPlayerX);
   }
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
   const curRoom = gameMode === 'story' ? activeRegion : null;
@@ -651,7 +652,7 @@ function tick(now) {
   const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
   if (roomFadeAlpha > 0) roomFadeAlpha = Math.max(0, roomFadeAlpha - rawDt * 2.4);
 
-  if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) updateNpcs(simDt);
+  if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) { updateNpcs(simDt); updateGates(simDt); }
   if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
     updateHollow(simDt);
     updateExploration();
@@ -713,7 +714,7 @@ function tick(now) {
   renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
-  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawImpacts(); drawAltarGlow(now); }
+  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.38-REGIONS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.39-GATE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -30,6 +30,10 @@
 - One region = one file in `js/regions/`, with its own coordinates from x = 0. Fields are described in `js/regions.js`; copy `undead-caves.js` for shapes. Add its `<script>` after the other regions.
 - `activeRegion` is where the player is; change it only through `enterDungeonRoom(roomId, x, respawn, y)`. Never assume the caves: tunnel, cave-in and pit code must check `activeRegion.tunnel`.
 - Each boss needs a unique `id` and an `arena`. NPCs and cutscenes take an optional `region`.
+- Boss gates: an optional `gate: { x }` on a boss (all fields in `js/regions.js`) locks the player in for the fight. Its state lives only on the boss instance (`sealed -> open -> entering -> fight -> fading`), never in a save. Put `x` about 40 outside the arena edge, so the boss can reach every spot inside.
+- A gated boss's art is NOT in `regionPacks()`: `updateGates()` fetches `bossPacks()` on approach and keeps retrying. The boss must stay undrawn and asleep while its gate is `sealed`.
+- Anything new that moves the player by position must call `holdAtGate(fromX)`; anything new that picks targets must skip `gateShields(e)`.
+- `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). Unused until there is a second region.
 
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
@@ -41,7 +45,7 @@
 ## Cave & Art Rules
 - Game art ships as lossless WebP at the same pixel size. Convert new PNG sheets (`head.png` -> `head.webp`) and commit only the WebP. `#dungeon-design-rules` still says `2-1.png` etc.; those are now `2-1.webp`.
 - The game does NOT load the big sheets. It loads small ready-cut packs from `character/parts/`, `background/parts/`, `effects/parts/`, listed in `data/sprite-packs.json`. After changing any sheet run `python3 tools/cut-sprites.py` and commit the results; never edit `parts/` by hand. The sheets stay as originals and as the fallback.
-- Gate entry to gameplay with `whenArtReady(packs, layers, go)`. Gear art loads itself through `wantGear()`. A new enemy, boss or loot item must be covered by `regionPacks()`.
+- Gate entry to gameplay with `whenArtReady(packs, layers, go)`. Gear art loads itself through `wantGear()`. A new enemy, boss or loot item must be covered by `regionPacks()` (or `bossPacks()` for a boss with a gate).
 - Load single pictures through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
 

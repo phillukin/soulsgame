@@ -151,7 +151,8 @@ defineRegion({
       id: 'gravewarden', name: 'GRAVEWARDEN SENTINEL', felled: 'GRAVEWARDEN FELLED',
       x: 22440, y: 880, minX: 21700, maxX: 22620, hp: 520, scale: 1.35,
       gear: { head: 'orc', helmet: 25, chest: 25, arms: 25, legs: 25, sword: 5, shield: 'none', weight: 'heavy' },
-      arena: { x0: 21570, x1: 22740, yMax: 1180 } // it wakes, and its health bar shows, while you are in here
+      arena: { x0: 21570, x1: 22740, yMax: 1180 }, // it wakes, and its health bar shows, while you are in here
+      gate: { x: 21530 } // on the slope, one step outside the arena, so there is no safe spot between gate and boss
     }
   ],
   // Loose ceilings: [from x, to x, 1 = over jumping platforms]

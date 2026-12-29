@@ -62,6 +62,7 @@ function allLights() {
     activeRegion.props.forEach(p => { if (p.k === 'prop_brazier') lightList.push({ x: p.x, y: p.bottomY - 100, r: 360, c: '255,150,70', a: 0.85, f: 1, g: p.bottomY - 10 }); if (p.k === 'prop_cage_hang') lightList.push({ x: p.x, y: p.y + 95, r: 250, c: '255,170,90', a: 0.5, f: 1 }); });
     lightList.push(altar.light);
     activeRegion.bonfires.forEach(b => { if (b.x > CAVE_LEN) lightList.push({ x: b.x, y: b.y - 75, r: 380, c: '255,185,95', a: 0.9, f: 1, g: b.y }); });
+    regionBosses.forEach(b => { if (b.gate) lightList.push(b.gate.light); }); // updateGates() moves its strength; last, so no other flame changes its flicker
   }
   return lightList;
 }
