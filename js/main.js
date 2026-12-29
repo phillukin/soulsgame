@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.41-ARENA';
+const BUILD_VERSION = 'v3.42-CREATURES';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -275,7 +275,7 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
         stTarget.onGround = false;
       }
       if (stTarget !== dungeonBoss || stTarget.telegraphTimer <= 0) {
-        startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
+        if (stTarget.kind) creatureHurt(stTarget, heavy); else startAction(stTarget, heavy ? 'hurt_heavy' : 'hurt_light');
       }
     }
     return;

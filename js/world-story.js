@@ -517,6 +517,7 @@ function getSlopeYAt(room, x) {
 }
 
 function buildEnemyInstance(spec, floorY) {
+  if (spec.kind) return buildCreature(spec, floorY);
   return {
     id: spec.id, x: spec.x, y: typeof spec.y === 'number' ? spec.y : floorY, baseY: typeof spec.y === 'number' ? spec.y : floorY, vx: 0, vy: 0, facing: -1, onGround: true,
     minX: typeof spec.minX === 'number' ? spec.minX : (spec.x - 260),
@@ -687,7 +688,7 @@ function drawGateGlow(now) {
 }
 
 function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawnY = null) {
-  cancelNarrative(); resetNpcs(); rearmCutsceneTriggers();
+  cancelNarrative(); resetNpcs(); rearmCutsceneTriggers(); clearCreatureShots();
   setRegion(findRegion(roomId) || START_REGION);
   const world = activeRegion;
   const rfY = getRoomFloorY(world);
@@ -766,7 +767,7 @@ function updateExploration() {
   const nearBf = (world.bonfires || []).find(bf => !(caveIn.on && bf.x < CAVE_LEN) && Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
   if (nearBf) {
     activeInteractTarget = { kind: 'bonfire' };
-    if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Skeletons)'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = '[G] Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)'; promptEl.classList.add('show'); }
   } else if (world.loot) {
     const nearLoot = world.loot.find(it => !collectedLootIds.has(it.id) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
@@ -790,10 +791,12 @@ function updateExploration() {
 // Skeletons
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
+  updateAcid(sdt);
   roomEnemies.forEach(re => {
     re.stateTime += sdt;
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
+    if (re.kind) { updateCreature(re, sdt); return; }
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
       if (re.state !== 'death') startAction(re, 'death');
@@ -1203,13 +1206,14 @@ if (!pl.solid || !pl.fillH || pl.style === 'tunnel') return;
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
   roomEnemies.forEach(re => {
     if (re.x < cameraX - 260 || re.x > cameraX + viewW + 260) return;
-    const rPose = animateCharacter(re, simDt);
+    const rPose = re.kind ? creaturePose(re) : animateCharacter(re, simDt), barY = re.y - (re.kind ? CREATURES[re.kind].barY : 176);
     renderCharacter(re, rPose, debugMode, re.y, false);
     if (re.hp > 0) {
-      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, re.y - 176, 64, 6);
-      ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, re.y - 175, 62 * (re.hp / re.maxHp), 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(re.x - 32, barY, 64, 6);
+      ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, barY + 1, 62 * (re.hp / re.maxHp), 4);
     }
   });
+  drawAcid();
 
   renderNpcs(simDt);
 

@@ -107,7 +107,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   // 3) Light the figure: cool shade overall, warm wash and a bright rim on the side facing each light
   if (gameMode === 'story' && unseen === 1) {
     off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = 'rgba(9,14,24,0.20)'; off.fillRect(0, 0, W2, H2);
-    const bx = Math.floor((BOX.l - 175) * S), by = Math.floor((BOX.t - 255) * S), bw = Math.ceil(350 * S), bh = Math.ceil(300 * S); // rim light only needs the area around the body
+    const half = ch.kind ? 280 : 175, bx = Math.floor((BOX.l - half) * S), by = Math.floor((BOX.t - 255) * S), bw = Math.ceil(half * 2 * S), bh = Math.ceil(300 * S); // rim light only needs the area around the body
     const mx = BOX.l * S, my = (BOX.t - 95) * S;
     lit.forEach((o, i) => {
       const dx = o.l.x - ch.x, dy = o.l.y - (ch.y - 95), side = clamp(dx / 60, -1, 1), n = Math.hypot(dx, dy) || 1;

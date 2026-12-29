@@ -770,6 +770,7 @@ const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the 
 const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
+  if (ch.kind) return creatureBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
   return [
@@ -949,7 +950,7 @@ function sprayBlood(c, heavy, floor) {
 }
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
 function lungeRoom(ch) {
-  let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing; if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
+  let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
   if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } else if (enemy.enabled) look(enemy);
   return clamp((gap - 98) / 34, 0, 1);
 }
@@ -961,7 +962,7 @@ function jolt(ch, dir, power, contactY) {
 }
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
-  sprayBlood(c, heavy, tgt.y); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
+  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
   hitstop = Math.max(hitstop, heavy ? 0.105 : 0.055); shake = Math.max(shake, heavy ? 9 : 4);
@@ -1021,6 +1022,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 }
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
+  if (ch.kind) { drawCreature(ch); return; }
   wantGear(ch.gear); // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
@@ -1271,6 +1273,7 @@ function spawnBloodBurst(x, y, dir = 1, count = 95) {
 
 function explodeCharacter(ch, dir = 1) {
   if (!ch || ch.exploded) return;
+  if (ch.kind) { burstCreature(ch, dir); return; }
   ch.exploded = true;
   const cx = ch.x, cy = ch.y - 95;
   const chestSet = ch.gear.chest || 1;

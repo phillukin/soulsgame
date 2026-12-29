@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Cut the big art sheets into small ready-made sprite packs. Run after changing any sheet in character/, background/ or effects/.
+"""Cut the big art sheets into small ready-made sprite packs. Run after changing any sheet in character/, background/, effects/ or creatures/.
 
-    python3 tools/cut-sprites.py          (needs: pip install playwright pillow, and a Chromium for playwright)
+    python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
+    python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
     character/parts, background/parts, effects/parts   one lossless WebP per piece of gear, skill effect or cave set
     data/sprite-packs.json                             where each sprite sits in its pack, plus a hash so browsers notice changes
 """
-import base64, functools, hashlib, http.server, io, json, os, re, shutil, threading
+import base64, functools, hashlib, http.server, io, json, os, re, shutil, sys, threading
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -18,13 +19,15 @@ GRAB = '''() => {
   const seen = new Map(), out = { names: {}, pixels: [], cave: CAVE_SHEET_DEFS.map(d => d.keys) };
   for (const [kind, set] of [['s', spriteParts], ['c', caveParts]]) for (const name in set) {
     const c = set[name]; if (!c || !c.width) continue;
+    if (kind === 's' && CREATURES[name.split('_')[0]]) continue; // cut_creatures() does these
     if (!seen.has(c)) { seen.set(c, out.pixels.length); out.pixels.push(c.toDataURL('image/png')); }
     out.names[kind + ':' + name] = seen.get(c);
   }
   return out;
 }'''
 
-def grab():
+def page_on(use):
+    """Serve the game, open it with the packs blocked, and return use(page)"""
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     Quiet.extensions_map['.webp'] = 'image/webp'
@@ -34,10 +37,16 @@ def grab():
         b = p.chromium.launch(); pg = b.new_page()
         pg.route('**/sprite-packs.json*', lambda r: r.abort())
         pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html', wait_until='commit')
+        r = use(pg); b.close()
+    srv.shutdown()
+    return r
+
+def grab():
+    def use(pg):
         pg.wait_for_function('typeof initialLoadDone !== "undefined" && initialLoadDone', timeout=300000, polling=250)
         assert pg.evaluate('Object.keys(sourceSheetImgs).length === Object.keys(SHEET_FILES).length'), 'a sheet is missing'
-        r = pg.evaluate(GRAB); b.close()
-    srv.shutdown()
+        return pg.evaluate(GRAB)
+    r = page_on(use)
     r['pixels'] = [Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGBA') for u in r['pixels']]
     return r
 
@@ -70,7 +79,31 @@ def atlas(sprites):
     for k, a in at.items(): sheet.paste(sprites[k], (a[0], a[1]))
     return sheet, at
 
+def cut_creatures():
+    """creatures/<kind>.webp -> creatures/parts/creature_<kind>.webp, one picture per frame named <kind>_<pose>_<n>"""
+    def use(pg):
+        pg.wait_for_function('typeof CREATURES !== "undefined"', timeout=60000)
+        return pg.evaluate('CREATURES')
+    built = {}
+    shutil.rmtree(f'{ROOT}/creatures/parts', ignore_errors=True); os.makedirs(f'{ROOT}/creatures/parts')
+    for kind, d in page_on(use).items():
+        img = Image.open(f"{ROOT}/{d['sheet']}").convert('RGBA'); path = f'creatures/parts/creature_{kind}'
+        cut = {f'{kind}_{pose}_{i}': img.crop((x, y, x + w, y + h)) for pose, frames in d['frames'].items() for i, (x, y, w, h, *_) in enumerate(frames)}
+        for n, c in cut.items(): assert c.getbbox(), n + ' is empty: check its box in js/creatures.js'
+        sheet, at = atlas(cut); buf = io.BytesIO(); sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue()
+        open(f'{ROOT}/{path}.webp', 'wb').write(data)
+        built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in cut]}
+    return built
+
+def write_manifest(manifest):
+    with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
+        f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(manifest.items(), key=lambda kv: kv[1]['file'][:-5])) + '\n}\n')
+
 def main():
+    if 'creatures' in sys.argv[1:]:
+        old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('creature_')}
+        new = {p.split('/')[-1]: v for p, v in cut_creatures().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])} frames, {v['bytes'] / 1e6:.1f} MB" for k, v in new.items())); return
     r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
     home = {}                                   # picture -> the pack that owns it
     for n, i in sorted(names.items()):
@@ -99,10 +132,10 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
+    built.update(cut_creatures())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
-    with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
-        f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in manifest.items()) + '\n}\n')
+    write_manifest(manifest)
     print(len(manifest), 'packs,', len(names), 'sprites,', round(sum(v['bytes'] for v in manifest.values()) / 1e6, 1), 'MB')
 
 if __name__ == '__main__': main()

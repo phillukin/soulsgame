@@ -824,7 +824,7 @@ function autoLoadAll(fresh = false) {
     }
   };
 
-  loadArenaLayers(onAssetSettled, fresh);
+  loadArenaLayers(onAssetSettled, fresh); loadCreatureSheets(fresh);
   sheetEntries.forEach(([sheetKey, fileName]) => {
     const img = new Image();
     img.onload = () => {
@@ -1337,7 +1337,7 @@ function regionPacks(r = START_REGION) { // everything that can appear in a regi
   const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
   return [
     ...r.art.packs, ...vfxPacks(),
-    ...r.enemies.flatMap(e => gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
+    ...r.enemies.flatMap(e => e.kind ? creaturePacks(e.kind) : gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
     ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
     ...r.loot.map(l => item[l.slot] + l.itemId)
   ];

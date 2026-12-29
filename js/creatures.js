@@ -1,0 +1,300 @@
+'use strict';
+
+// CREATURES: enemies drawn as whole pictures, frame by frame, instead of on the skeletal rig (skeletons and knights use the rig).
+//
+// Place one in a region's `enemies` list with a `kind`:
+//   { id: 'bat_rim1', kind: 'bat', x, y, minX, maxX }                 // y: the ground below it. alt: how high it hovers (optional)
+//   { id: 'spider_rim', kind: 'spider', x, y, minX, maxX, hp: 210 }   // hp is optional for both
+//
+// ADDING A NEW CREATURE from an art sheet (rows of poses, all facing right, see-through background):
+//   1. Save the sheet as a lossless WebP at full size: creatures/<kind>.webp
+//   2. Add it to CREATURES. A frame is [x, y, w, h, ax, ay] in sheet pixels: a tight box around the pose, then the point that stays
+//      still while it animates. That point is the middle of the body for a flier, and the ground under the body for everything else
+//      (list a flier's grounded frames in `grounded`). Leave the sheet's labels and divider lines outside the boxes.
+//   3. Run `python3 tools/cut-sprites.py creatures`: it cuts the frames into creatures/parts/ and adds the pack to data/sprite-packs.json
+//   4. Give it a brain in CREATURE_AI, then place it in a region.
+//
+// A creature is an ordinary entry in roomEnemies, so swords, skills, falling rocks, gates and bonfires all work on it.
+// `y` is always its feet; a flier's are the point LIFT below its body, so everything that aims at a chest still does.
+const CREATURE_LIFT = 95;
+const CREATURES = {
+  bat: {
+    name: 'Skeleton Bat', sheet: 'creatures/bat.webp', scale: 0.74, hp: 50, flies: true, barY: 178, alt: 150,
+    frames: {
+      idle: [[458, 41, 385, 163, 655, 140], [922, 39, 385, 164, 1118, 139], [1395, 37, 369, 165, 1580, 138], [1852, 38, 369, 164, 2037, 139]],
+      fly: [[458, 234, 394, 138, 660, 332], [934, 246, 385, 122, 1122, 328], [1384, 235, 389, 135, 1594, 330], [1848, 230, 376, 146, 2048, 336]],
+      dive: [[482, 394, 336, 183, 656, 516], [958, 418, 318, 149, 1118, 512], [1398, 392, 348, 189, 1581, 514], [1856, 395, 338, 175, 2040, 515]],
+      spit: [[459, 591, 383, 162, 656, 689], [927, 591, 380, 162, 1123, 690], [1386, 590, 378, 175, 1583, 689], [1841, 592, 385, 163, 2037, 692]],
+      claw: [[459, 767, 387, 163, 655, 866], [924, 767, 370, 175, 1120, 866], [1387, 768, 367, 177, 1583, 867], [1840, 773, 388, 163, 2037, 872]],
+      slam: [[483, 936, 291, 184, 655, 1080], [939, 970, 333, 146, 1125, 1045], [1391, 956, 356, 181, 1590, 1125], [1852, 952, 356, 171, 2043, 1062]],
+      hurt: [[469, 1126, 371, 192, 655, 1215], [943, 1148, 353, 167, 1113, 1217]],
+      death: [[491, 1322, 337, 161, 657, 1416], [941, 1322, 356, 172, 1120, 1400], [1400, 1318, 351, 171, 1575, 1477], [1848, 1380, 370, 108, 2040, 1482]],
+      splash: [[1640, 700, 124, 65, 1707, 757]] // acid landing, cut from the spit pose; shared by every acid shot
+    },
+    grounded: ['slam_2', 'death_2', 'death_3'],
+    boxes: [[-26, -84, 30, -100, 34]] // where swords bite: capsules [x1, y1, x2, y2, radius] around the feet, facing right
+  },
+  spider: {
+    name: 'Spider Abomination', sheet: 'creatures/spider.webp', scale: 1.18, hp: 210, barY: 212, girth: 34,
+    frames: {
+      idle: [[357, 19, 299, 162, 505, 181], [745, 19, 299, 163, 892, 181], [1134, 19, 298, 163, 1281, 181]],
+      walk: [[357, 206, 300, 163, 505, 369], [741, 206, 294, 164, 892, 369], [1109, 206, 337, 163, 1283, 369], [1521, 204, 287, 165, 1670, 369]],
+      run: [[341, 396, 344, 160, 508, 556], [747, 396, 304, 161, 900, 556], [1106, 398, 365, 159, 1294, 556], [1510, 399, 355, 159, 1691, 556]],
+      spit: [[357, 577, 322, 171, 505, 748], [742, 586, 335, 162, 889, 748], [1127, 586, 362, 162, 1274, 748], [1531, 586, 297, 162, 1678, 748]],
+      stab: [[357, 773, 327, 161, 505, 935], [735, 773, 372, 162, 882, 935], [1139, 773, 283, 167, 1286, 935], [1532, 773, 289, 162, 1678, 935]],
+      slam: [[358, 954, 320, 173, 505, 1125], [738, 961, 333, 166, 896, 1125], [1111, 962, 364, 167, 1280, 1125], [1532, 963, 296, 163, 1679, 1125]],
+      hurt: [[358, 1146, 308, 163, 505, 1309], [736, 1156, 301, 154, 883, 1309]],
+      death: [[349, 1341, 329, 153, 507, 1493], [734, 1357, 336, 139, 902, 1493], [1116, 1355, 338, 147, 1275, 1493], [1510, 1379, 321, 116, 1672, 1493]],
+      glob: [[1395, 646, 94, 89, 1442, 690]] // the flying acid, cut from the spit pose
+    },
+    boxes: [[-62, -88, 34, -96, 52], [40, -62, 78, -62, 30]]
+  }
+};
+
+// Attacks: `play` is [frame, seconds] in order. A `hit` is live from t0 to t1 seconds, once per swing, inside box [x0, y0, x1, y1]
+// (feet at 0,0, facing right). `spit` fires a shot at that time.
+const CREATURE_MOVES = {
+  bat: {
+    claw: { play: [['claw_0', 0.34], ['claw_1', 0.10], ['claw_2', 0.12], ['claw_3', 0.30]], hit: { t0: 0.34, t1: 0.54, box: [10, -170, 150, -15], dmg: 12 }, rest: 1.3 },
+    dive: { play: [['dive_0', 0.42], ['dive_1', 0.20], ['dive_2', 0.36], ['dive_3', 0.26]], hit: { t0: 0.50, t1: 1.00, box: [-46, -140, 80, -45], dmg: 15 }, rest: 1.7 },
+    spit: { play: [['spit_0', 0.46], ['spit_1', 0.26], ['spit_3', 0.28]], spit: { at: 0.48, x: 48, y: -84, dmg: 11 }, rest: 2.0 },
+    slam: { play: [['slam_0', 0.50], ['slam_1', 9]], hit: { t0: 0.55, t1: 9, box: [-50, -130, 60, -10], dmg: 20, heavy: true }, rest: 2.2 },
+    slammed: { play: [['slam_2', 0.80], ['slam_3', 0.30]], hit: { t0: 0, t1: 0.10, box: [-105, -70, 125, 8], dmg: 20, heavy: true }, rest: 2.0 } // sits on the ground: the opening to punish it
+  },
+  spider: {
+    stab: { play: [['stab_0', 0.44], ['stab_1', 0.13], ['stab_2', 0.16], ['stab_3', 0.34]], hit: { t0: 0.44, t1: 0.58, box: [40, -112, 262, -45], dmg: 18 }, rest: 1.1 },
+    slam: { play: [['slam_0', 0.66], ['slam_1', 0.10], ['slam_2', 0.30], ['slam_3', 0.50]], hit: { t0: 0.72, t1: 0.90, box: [-150, -95, 205, 8], dmg: 30, heavy: true }, rest: 1.6 },
+    spit: { play: [['spit_0', 0.42], ['spit_1', 0.30], ['spit_2', 0.17], ['spit_3', 0.34]], spit: { at: 0.72, x: 82, y: -72, dmg: 14, hide: 0.15 }, rest: 1.8 }
+  }
+};
+
+// ---- Art -------------------------------------------------------------------------------------------------
+const creaturePacks = kind => CREATURES[kind] ? ['bat', 'spider', kind].filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
+const creatureFrameNames = kind => Object.entries(CREATURES[kind].frames).flatMap(([anim, list]) => list.map((_, i) => `${kind}_${anim}_${i}`));
+// Only when the ready-cut packs cannot be read (game opened straight from disk): cut the original sheets here instead
+function loadCreatureSheets(fresh = false) {
+  Object.entries(CREATURES).forEach(([kind, def]) => {
+    const img = new Image();
+    img.onload = () => Object.entries(def.frames).forEach(([anim, list]) => list.forEach(([x, y, w, h], i) => { const c = makeCanvas(w, h); c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h); spriteParts[`${kind}_${anim}_${i}`] = c; }));
+    img.src = assetUrl(def.sheet, fresh);
+  });
+}
+
+// ---- Building and drawing ----------------------------------------------------------------------------------
+function buildCreature(spec, floorY) {
+  const def = CREATURES[spec.kind], ground = typeof spec.y === 'number' ? spec.y : floorY, alt = def.flies ? spec.alt || def.alt : 0, hp = spec.hp || def.hp;
+  return {
+    id: spec.id, kind: spec.kind, x: spec.x, y: ground - alt, baseY: ground, homeX: spec.x, homeY: ground, alt, vx: 0, vy: 0, facing: -1, onGround: true,
+    minX: typeof spec.minX === 'number' ? spec.minX : spec.x - 260, maxX: typeof spec.maxX === 'number' ? spec.maxX : spec.x + 260,
+    hp, maxHp: hp, state: 'idle', stateTime: 0, clock: (spec.x * 0.0137) % 5, aiTimer: 0.5 + (spec.x % 7) * 0.12, awake: false, girth: def.girth || 0, floorY: ground, landed: false,
+    hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false, gear: null, buffs: { redLightning: 0, fire: 0, invisible: 0 }
+  };
+}
+const creatureMove = e => CREATURE_MOVES[e.kind][e.state];
+function creatureFrame(e) {
+  const loop = (anim, order, fps) => `${anim}_${order[Math.floor(e.clock * fps) % order.length]}`, t = e.stateTime, m = creatureMove(e);
+  if (e.state === 'death') {
+    if (CREATURES[e.kind].flies) return e.landed ? (t < 0.16 ? 'death_2' : 'death_3') : (t < 0.16 ? 'death_0' : 'death_1');
+    return t < 0.16 ? 'death_0' : t < 0.32 ? 'death_1' : t < 0.52 ? 'death_2' : 'death_3';
+  }
+  if (e.state === 'hurt_light' || e.state === 'hurt_heavy') return t < hurtTime(e) * 0.6 ? 'hurt_0' : 'hurt_1';
+  if (m) { let left = t; for (const [f, d] of m.play) { if (left < d) return f; left -= d; } return m.play[m.play.length - 1][0]; }
+  if (e.state === 'walk') return loop('walk', [0, 1, 2, 3], 8);
+  if (e.state === 'run') return loop('run', [0, 1, 2, 3], 12);
+  if (e.state === 'fly') return loop('fly', [0, 1, 2, 3], 11);
+  return CREATURES[e.kind].flies ? loop('idle', [0, 1, 2, 3], 7) : loop('idle', [0, 1, 0, 1, 0, 1, 2, 2], 3);
+}
+const creaturePose = e => ({ hipX: 0, puddleScale: 0, deadLevel: e.state === 'death' && (e.landed || !CREATURES[e.kind].flies) ? clamp(e.stateTime / 0.5, 0, 1) : 0 });
+// Called by drawFigure(), so creatures get the same light, rim and shadows as everybody else
+function drawCreature(e) {
+  const def = CREATURES[e.kind], name = creatureFrame(e), cut = name.lastIndexOf('_'), f = def.frames[name.slice(0, cut)][name.slice(cut + 1)], img = spriteParts[`${e.kind}_${name}`];
+  if (!img) return;
+  const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitstop > 0 && e.state.startsWith('hurt') ? ((motionFrame >> 1) & 1 ? 3 : -3) : 0;
+  ctx.save(); ctx.translate(e.x + struck, e.y - (airborne ? CREATURE_LIFT : -3));
+  if (airborne) ctx.rotate((e.tilt || 0) * e.facing);
+  else if (e.state !== 'death') { const g = groundUnder(e.x, e.y - 20); if (g) ctx.rotate(Math.atan(g.slope) * 0.9); } // wide bodies lie along a slope
+  ctx.scale(e.facing * s, s); ctx.drawImage(img, f[0] - f[4], f[1] - f[5]);
+  ctx.restore();
+}
+const creatureBoxes = e => CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1, e.y + y1], b: [e.x + e.facing * x2, e.y + y2], r }));
+
+// ---- Taking hits ---------------------------------------------------------------------------------------------
+const hurtTime = e => (e.stagger || 0) > 0 ? e.stagger : e.state === 'hurt_heavy' ? 0.42 : 0.28;
+const ichor = (e, n) => { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: e.x + (Math.random() - 0.5) * 40, y: e.y - 95 + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 420, vy: -60 - Math.random() * 260, life: 0.3 + Math.random() * 0.3, maxLife: 0.6, size: 1.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#7fc241' : '#4f8f2a', floor: 1e9 }); };
+// Bats reel from anything. The spider shrugs off light cuts while it is attacking, and cannot be held in a flinch for ever.
+function creatureHurt(e, heavy) {
+  ichor(e, heavy ? 14 : 7); e.awake = true;
+  if (e.kind === 'spider' && !heavy && (creatureMove(e) || e.clock < (e.steadyUntil || 0))) { e.vx *= 0.25; return; }
+  e.stagger = 0; startAction(e, heavy ? 'hurt_heavy' : 'hurt_light');
+  if (e.kind === 'spider') { e.vx *= 0.45; e.steadyUntil = e.clock + 1.5; }
+}
+// A heavy or skill kill: no limbs to throw, so it bursts and still falls apart in its own death frames
+function burstCreature(e, dir) {
+  AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); ichor(e, 40);
+  hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 16);
+}
+
+// ---- Hitting the player ----------------------------------------------------------------------------------------
+function touchesPlayer(x0, y0, x1, y1) {
+  return hurtboxes(player).some(h => Math.min(h.a[0], h.b[0]) - h.r * 0.7 < x1 && Math.max(h.a[0], h.b[0]) + h.r * 0.7 > x0 && Math.min(h.a[1], h.b[1]) - h.r * 0.7 < y1 && Math.max(h.a[1], h.b[1]) + h.r * 0.7 > y0);
+}
+// `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
+function creatureStrikes(e, from, dmg, heavy, shot = false) {
+  if (player.state === 'death' || player.invuln > 0) return false;
+  const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
+  if (player.state === 'parry' && facingIt) {
+    AUDIO.playAttack('parry_success'); hitstop = 0.09; shake = 8; spawnSparks(player.x + player.facing * 36, player.y - 112, player.facing, -0.4, 18);
+    if (!shot) { startAction(e, 'hurt_heavy'); e.stagger = e.kind === 'spider' ? 1.1 : 0.8; e.vx = -dir * 160; }
+  } else if (player.state === 'block' && facingIt) {
+    player.stamina = Math.max(0, player.stamina - (heavy ? 30 : 18)); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
+    spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380;
+    hitstop = Math.max(hitstop, 0.05); shake = Math.max(shake, heavy ? 8 : 4);
+  } else {
+    player.hp = Math.max(0, player.hp - dmg); AUDIO.playHit(heavy ? 'heavy' : 'light1');
+    sprayBlood(c, heavy, player.y); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
+    hitstop = Math.max(hitstop, heavy ? 0.105 : 0.055); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
+    if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * (heavy ? 240 : 120); }
+  }
+  return true;
+}
+
+// ---- Acid --------------------------------------------------------------------------------------------------------
+const acidShots = [], acidSplashes = [];
+function clearCreatureShots() { acidShots.length = acidSplashes.length = 0; }
+function spitAcid(e, s) {
+  const x = e.x + e.facing * s.x, y = e.y + s.y, tx = player.x + clamp(player.vx, -160, 160) * 0.25, ty = player.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
+  const vx = clamp((tx - x) / fly, -700, 700); if (vx * e.facing < 60 && !CREATURES[e.kind].flies) return;
+  acidShots.push({ x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: s.dmg });
+  AUDIO.playAttack('vine_stab');
+}
+function acidLands(x, y, onFloor) {
+  if (onFloor) acidSplashes.push({ x, y, t: 0 });
+  for (let i = 0; i < 14; i++) particles.push({ kind: 'spark', x, y: y - 4, vx: (Math.random() - 0.5) * 420, vy: -80 - Math.random() * 300, life: 0.3 + Math.random() * 0.3, maxLife: 0.6, size: 1.5 + Math.random() * 3, color: Math.random() < 0.5 ? '#a6e22e' : '#5fa81c', floor: 1e9 });
+}
+function updateAcid(dt) {
+  for (let i = acidShots.length - 1; i >= 0; i--) {
+    const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
+    const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
+    if (touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
+    else if (a.life <= 0 || a.y > activeRegion.height + 80) acidShots.splice(i, 1);
+  }
+  for (let i = acidSplashes.length - 1; i >= 0; i--) if ((acidSplashes[i].t += dt) > 0.55) acidSplashes.splice(i, 1);
+}
+function drawAcid() {
+  const glob = spriteParts.spider_glob_0, splash = spriteParts.bat_splash_0;
+  acidShots.forEach(a => {
+    if (a.hide > 0 || !glob) return; const w = 58, h = w * glob.height / glob.width;
+    ctx.save(); ctx.translate(a.x, a.y); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const r = 56, q = ctx.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, 'rgba(120,220,40,0.55)'); q.addColorStop(1, 'rgba(120,220,40,0)'); ctx.fillStyle = q; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.rotate(Math.atan2(a.vy, a.vx)); ctx.drawImage(glob, -w * 0.62, -h * 0.5, w, h); ctx.restore();
+  });
+  acidSplashes.forEach(a => {
+    if (!splash) return; const w = 118 * (0.7 + 0.3 * easeOutCubic(a.t / 0.12)), h = w * splash.height / splash.width;
+    ctx.save(); ctx.globalAlpha = clamp((0.55 - a.t) / 0.3, 0, 1); ctx.drawImage(splash, a.x - w * 0.5, a.y - h * 0.86, w, h); ctx.restore();
+  });
+}
+
+// ---- Brains --------------------------------------------------------------------------------------------------------
+// In a crowd only two creatures commit to an attack at once; the rest circle and wait their turn
+const creaturesBusy = () => roomEnemies.reduce((n, e) => n + (e.kind && e.hp > 0 && creatureMove(e) ? 1 : 0), 0);
+const beginMove = (e, state) => { startAction(e, state); e.spat = false; e.facing = player.x >= e.x ? 1 : -1; };
+// Shared by every attack: the blow, the shot, and going back to idle at the end. Returns seconds since it began.
+function runMove(e, m) {
+  const t = e.stateTime;
+  if (m.hit && !e.hitApplied && t >= m.hit.t0 && t <= m.hit.t1) {
+    const [x0, y0, x1, y1] = m.hit.box, a = e.x + e.facing * x0, b = e.x + e.facing * x1;
+    if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, m.hit.dmg, Boolean(m.hit.heavy))) e.hitApplied = true;
+  }
+  if (creatureMove(e) !== m) return t; // parried
+  if (m.spit && !e.spat && t >= m.spit.at) { e.spat = true; spitAcid(e, m.spit); }
+  if (t >= m.play.reduce((s, f) => s + f[1], 0)) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = m.rest * (0.8 + Math.random() * 0.5); }
+  return t;
+}
+const CREATURE_AI = {
+  bat(e, dt) {
+    const g = groundUnder(e.x, e.homeY - 130), floor = g ? g.y : null; e.floorY = floor ?? 1e9;
+    if (e.hp <= 0) { // out of the air, then in pieces on the ground
+      if (e.landed) { e.vx = 0; return; }
+      e.vx *= Math.pow(0.3, dt); e.vy = Math.min(1100, Math.max(e.vy, -160) + 1380 * dt); e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y += e.vy * dt; e.tilt = 0;
+      if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; spawnDust(e.x, floor, 1, 6, 1.2); spawnDust(e.x, floor, -1, 6, 1.2); shake = Math.max(shake, 4); }
+      return;
+    }
+    const slow = e.chillTimer > 0 ? 0.5 : 1, rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = player.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
+    const top = (floor ?? e.homeY) - 340, low = floor !== null ? floor - 22 : e.homeY + 60;
+    const steer = (tx, ty, sp) => { const k = 1 - Math.exp(-4.5 * dt), vx = clamp((tx - e.x) * 2.6, -sp, sp), vy = clamp((ty - e.y) * 3.2, -sp, sp); e.vx = lerp(e.vx, rooted ? 0 : vx * slow, k); e.vy = lerp(e.vy, rooted ? 0 : vy * slow, k); };
+    let tilt = 0;
+    if (e.state.startsWith('hurt')) {
+      e.vx *= Math.pow(0.03, dt); e.vy = lerp(e.vy, 0, 1 - Math.exp(-6 * dt)); if (e.stateTime >= hurtTime(e)) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.max(e.aiTimer, 0.35); }
+    } else if (m) {
+      const t = runMove(e, m);
+      if (e.state === 'dive') {
+        if (t < 0.42) { steer(e.x - e.facing * 50, e.y - 36, 130); e.swoop = null; } // draws back: the warning
+        else {
+          if (!e.swoop) { const x1 = clamp(player.x + e.facing * Math.max(150, Math.abs(player.x - e.x)), e.minX, e.maxX); e.swoop = { x: e.x, y: e.y, x1, dip: Math.max(0, Math.min(player.y + 4, low) - e.y) }; AUDIO.playAttack('sprint_attack'); }
+          const w = e.swoop, u = clamp((t - 0.42) / 0.64, 0, 1), nx = lerp(w.x, w.x1, u), ny = w.y + Math.sin(Math.PI * u) * w.dip;
+          tilt = clamp((ny - e.y) / Math.max(1, Math.abs(nx - e.x)), -0.7, 0.9) * 0.6; e.vx = (nx - e.x) / Math.max(dt, 0.001); e.vy = (ny - e.y) / Math.max(dt, 0.001);
+          if (u >= 1) { e.vx = e.facing * 60; e.vy = -40; }
+        }
+      } else if (e.state === 'slam') {
+        if (t < 0.5) steer(player.x, (floor ?? e.homeY) - 290, 330);
+        else { e.vx *= Math.pow(0.02, dt); e.vy = 1150; if (floor === null) { e.state = 'idle'; e.vy = 0; } }
+      } else if (e.state === 'slammed') { e.vx = 0; e.vy = t < 0.8 ? 0 : -320; }
+      else steer(e.state === 'claw' && t < 0.44 ? player.x - e.facing * 70 : e.x, e.state === 'claw' ? Math.min(player.y - 8, low) : e.y, 260);
+    } else {
+      const near = player.state !== 'death' && player.x > e.minX - 260 && player.x < e.maxX + 260 && Math.abs(player.y - e.y) < 420;
+      if (near && adx < 560) e.awake = true; else if (!near || adx > 900) e.awake = false;
+      if (!e.awake) { // drifts around its perch
+        const tx = e.homeX + Math.sin(e.clock * 0.55) * Math.min(90, (e.maxX - e.minX) * 0.3); steer(tx, e.homeY - e.alt + bob, 80); e.state = 'idle'; if (Math.abs(e.vx) > 14) e.facing = Math.sign(e.vx);
+      } else {
+        e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow;
+        const side = e.x < player.x ? -1 : 1, spot = 165 + (e.homeX % 5) * 22; // each keeps its own distance, so a flock spreads out
+        steer(player.x + side * spot, Math.min(player.y, low) - 78 - (e.homeX % 3) * 26 + bob, 250); e.state = Math.hypot(e.vx, e.vy) > 70 ? 'fly' : 'idle';
+        if (!rooted && e.aiTimer <= 0 && adx < 430 && creaturesBusy() < 2) {
+          const r = Math.random(), overGround = floor !== null && Math.abs(floor - player.y) < 60;
+          beginMove(e, adx < 200 && r < 0.42 ? 'claw' : r < 0.58 && overGround ? 'slam' : r < 0.78 && adx > 130 ? 'spit' : 'dive');
+          if (e.state === 'claw') AUDIO.playAttack('light1');
+        }
+      }
+    }
+    const v = Math.hypot(e.vx, e.vy); if (v > 1500) { e.vx *= 1500 / v; e.vy *= 1500 / v; } // a long frame never flings it
+    e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = Math.max(top, e.y + e.vy * dt);
+    if (e.state === 'slam' && floor !== null && e.stateTime > 0.5 && e.y >= floor) {
+      e.y = floor; const spent = e.hitApplied; startAction(e, 'slammed'); e.hitApplied = spent; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 30, floor, e.facing, 1.1);
+    } else if (e.state === 'slammed' && floor !== null && e.stateTime < 0.8) e.y = floor;
+    else if (e.state !== 'slam' && e.y > low) e.y = low;
+    e.tilt = lerp(e.tilt || 0, e.state === 'dive' ? tilt : clamp(e.vx * e.facing / 900, -0.16, 0.2), 1 - Math.exp(-12 * dt)); e.onGround = true;
+  },
+
+  spider(e, dt) {
+    const floor = mobFloor(e); e.floorY = floor;
+    const fall = () => { if (!e.onGround || e.vy < 0) { e.onGround = false; e.vy += 1380 * dt; e.y += e.vy * dt; if (e.y >= floor) { e.y = floor; e.vy = 0; e.onGround = true; } } else e.y = floor; };
+    const drag = () => { e.vx *= Math.pow(e.onGround ? 0.002 : 0.35, dt); };
+    const dx = player.x - e.x, adx = Math.abs(dx), slow = e.chillTimer > 0 ? 0.5 : 1, m = e.hp > 0 && creatureMove(e);
+    if (e.hp <= 0) drag();
+    else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.min(e.aiTimer, 0.3); } }
+    else if (m) {
+      const before = e.boomed, t = runMove(e, m); drag();
+      if (e.state === 'stab' && t > 0.36 && t < 0.52 && adx > 150) e.vx = e.facing * 260; // steps into it
+      if (e.state === 'slam' && t >= 0.74 && !before) { e.boomed = true; AUDIO.playAttack('quake_slam_land'); groundStrike(e.x + e.facing * 70, floor, e.facing, 1.4); ichor({ x: e.x + e.facing * 60, y: floor + 80 }, 22); }
+    } else {
+      const near = player.state !== 'death' && player.x > e.minX - 420 && player.x < e.maxX + 420 && Math.abs(player.y - e.y) < 230;
+      if (near && adx < 640) e.awake = true; else if (!near) e.awake = false;
+      if (!e.awake || !e.onGround) { drag(); e.state = 'idle'; }
+      else {
+        e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow;
+        const run = adx > 380, sp = (run ? 215 : 105) * slow, atEdge = (e.facing < 0 && e.x <= e.minX + 4) || (e.facing > 0 && e.x >= e.maxX - 4), level = Math.abs(player.y - e.y) < 130;
+        const go = (state) => { e.boomed = false; beginMove(e, state); };
+        if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx < 235 && level) { go(adx < 170 && Math.random() < 0.42 ? 'slam' : 'stab'); AUDIO.playAttack(e.state === 'slam' ? 'heavy' : 'light2'); }
+        else if (e.aiTimer <= 0 && creaturesBusy() < 2 && adx > 270 && adx < 620 && (atEdge || !level || Math.random() < 0.02 * dt * 60)) go('spit');
+        else if (adx > 165 && !atEdge && e.vineTimer <= 0) { e.state = run ? 'run' : 'walk'; e.vx = lerp(e.vx, e.facing * sp, 1 - Math.exp(-8 * dt)); }
+        else { drag(); e.state = 'idle'; }
+      }
+    }
+    e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); fall();
+  }
+};
+function updateCreature(e, dt) {
+  e.clock += dt; if (Math.abs(e.x - player.x) > 2200) return; // too far off to matter
+  if (e.hp <= 0 && e.state !== 'death') startAction(e, 'death');
+  CREATURE_AI[e.kind](e, dt);
+}

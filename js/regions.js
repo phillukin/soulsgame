@@ -9,7 +9,7 @@
 //     width, height, start: { x, y },
 //     art: { packs: ['cave_1'], layers: ['caveBg'] },   // what must be loaded before the player can stand here
 //     backdrop: 'caveBg',           // far painting, a key of LAYERS in assets.js
-//     zones, platforms, slopes, floorGaps, bonfires, enemies, loot, props, ...      // see undead-caves.js for each shape
+//     zones, platforms, slopes, floorGaps, bonfires, enemies, loot, props, ...      // see undead-caves.js for each shape; creatures: js/creatures.js
 //     bosses: [{ id, name, x, y, minX, maxX, hp, gear, scale, arena: { x0, x1, yMax }, felled, gate }]
 //   });
 //
