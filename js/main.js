@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.64-COUCH';
+const BUILD_VERSION = 'v3.65-COUCH';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -150,11 +150,13 @@ function killPlayer(explode = false, blastDir = 1) {
   if (pvp.conn?.open) sendPvpPacket(buildStatePacket());
   partyDeath(explode, blastDir);
 }
+// Alive, rested and standing: after a death, and whenever a save is loaded or begun
+function freshBody(c) { Object.assign(c, { hp: c.maxHp, stamina: c.maxStamina, flasks: 5, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0 }); deathOverlay.classList.remove('show'); }
 // Story mode: back at the last bonfire, or, from somebody else's world, back in your own. Dying fills the flasks and brings every monster back (user's rule).
 function respawnInStory() {
   if (visiting()) { goHome(); return; }
   if (mateUp()) return; // local co-op: the fallen wait until both are down (user's rule)
-  heroBodies().forEach(c => Object.assign(c, { hp: c.maxHp, stamina: c.maxStamina, flasks: 5, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0 })); deathOverlay.classList.remove('show');
+  heroBodies().forEach(freshBody);
   enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
 }
 function respawnPlayer() {
