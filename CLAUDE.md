@@ -1,5 +1,14 @@
 # Ashen Duel — Claude Rules
 
+## Repos & Deployment (staging first)
+- Remote `staging` = testing: `https://github.com/phillukin/soulsgame-staging.git`
+- Remote `origin` = PRODUCTION, the live game: `https://github.com/phillukin/soulsgame.git`
+- Start all work from `staging/main`. When a change is finished, commit and push ONLY to `staging` `main`: `git push staging main`.
+- NEVER push to production (any branch) unless the user explicitly says "Merge staging to live" or "Push to production". That covers one deployment, not later ones.
+- A fresh clone of the staging repo names it `origin`. Fix that before any push, then check with `git remote -v`:
+  `git remote rename origin staging && git remote add origin https://github.com/phillukin/soulsgame.git && git config remote.pushDefault staging`
+- The two repos began with separate git histories. Before going live, show the user the file differences between them; never force-push.
+
 ## Stack & Hosting
 - Static HTML/CSS/JS only (no bundler, no build step).
 - Preserve exact `<script>` load order, DOM IDs, asset paths (`sfx/`, `background/`, `character/`, `effects/`), and `#dungeon-design-rules`.
@@ -11,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.34-REKINDLED`
+- `BUILD_VERSION`: `v3.35-ROCKFALL`
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - P2P packet shapes and PeerJS reconnect/heartbeat behavior
 
