@@ -89,6 +89,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     if (Math.abs(tilt) > 0.004) { off.translate(ch.x, ch.y + ((ya + yb) / 2 - g.y) * 0.5 * dead); off.rotate(tilt * dead); off.translate(-ch.x, -ch.y); }
   }
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
+  const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
   const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
   // 2) Shadows on the ground, thrown away from each light
   if (g && air < 420) {
@@ -102,7 +103,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     let own = 0;
     lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
     if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
-    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
+    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' ? 150 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
     ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
   }
   if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) { ctx.save(); ctx.translate(ch.x, ch.y); if (g) ctx.rotate(Math.atan(g.slope)); ctx.scale(ch.facing, 1); drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2)); ctx.restore(); }

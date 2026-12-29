@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.45-SPIDER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.46-IMPACT`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -63,6 +63,8 @@
 - Give it attacks in `CREATURE_MOVES` (each with a readable wind-up; roll, block and parry must all work) and a brain in `CREATURE_AI`. A new creature that needs another one's art (shared acid) must list both in `creaturePacks()`.
 - Place it in a region's `enemies` with a `kind` and a new unique id. Retired ids, never reuse: `sk2`, `sk4`, `sk9`.
 - Mix enemies and pace them: quiet stretches, then the odd big group. Swap out skeletons where it gets crowded. Keep them away from bonfires, jumping platforms and boss arenas.
+- Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.
+- A corpse must rest on the ground line, not stand above it: put its anchor just under the heap, with the front bones over the floor's edge.
 - Before pushing, look at every animation in the running game and check fights at 60 and 20 fps.
 
 ## Working Style

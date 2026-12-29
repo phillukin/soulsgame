@@ -805,7 +805,7 @@ function meleeContact(att, tgt, force = false) {
   }
   const p = bladeTouch(att, tgt); if (!p && !force) return null;
   const n = Math.hypot(r?.tipVx || 0, r?.tipVy || 0), c = p || { x: tgt.x - att.facing * 10, y: tgt.y - 104 };
-  c.x = lerp(c.x, tgt.x, 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || 1), tgt.y - 34);
+  c.x = lerp(c.x, tgt.x, tgt.kind ? 0.08 : 0.35); c.y = clamp(c.y, tgt.y - 160 * (tgt.renderScale || tgt.size || 1), tgt.y - 34); // wide creatures are cut on the skin, not in the middle
   c.dx = n > 200 ? r.tipVx / n : att.facing; c.dy = n > 200 ? r.tipVy / n : 0;
   if (c.dx * att.facing < 0.15) c.dx = att.facing * 0.45; // spray never flies back through the attacker
   return c;
@@ -948,6 +948,54 @@ function sprayBlood(c, heavy, floor) {
   }
   for (let i = 0; i < (heavy ? 5 : 3); i++) particles.push({ kind: 'mist', x: c.x + c.dx * i * 9, y: c.y + c.dy * i * 9, vx: c.dx * 90, vy: c.dy * 90 - 10, life: 0.16 + Math.random() * 0.12, maxLife: 0.28, size: 12 + Math.random() * 14, color: '#7d0d0d', floor: 1e9 });
 }
+// ---- The instant of impact: contact, a short hold on the strongest pose, release into the knockback ----------------
+// Knockback is already set when the hold begins; time all but stands still, so it only shows once the hold ends.
+// Blows that land in quick succession hold for less, so a flurry or a crowd never turns into a slideshow.
+let fxClock = 0, lastHold = -9;
+function holdHit(sec) {
+  if (fxClock - lastHold < 0.22) sec *= 0.45;
+  lastHold = fxClock; hitstop = Math.max(hitstop, sec);
+}
+const hitBursts = [], squirts = [];
+function hitBurst(x, y, dx, dy, heavy, steel = false) { if (hitBursts.length > 7) hitBursts.shift(); hitBursts.push({ x, y, ang: Math.atan2(dy, dx), heavy, steel, t: 0, life: heavy ? 0.26 : 0.19, a: Math.random() * 6 }); }
+// Flash, shudder, impact star, and a wound that keeps pumping. `tgt` may be anyone: rig figure or creature.
+function hitFx(tgt, c, heavy) {
+  tgt.hitAt = fxClock; tgt.hitHard = heavy; hitBurst(c.x, c.y, c.dx, c.dy, heavy);
+  if (squirts.length > 5) squirts.shift();
+  const back = c.dx >= 0 ? -1 : 1; // out of the wound, up and back past the blade, where nothing hides it
+  squirts.push({ who: tgt, ox: c.x - tgt.x, oy: c.y - tgt.y, ang: Math.atan2(-0.95 - Math.random() * 0.5, back * (0.55 + Math.random() * 0.5)), t: 0, life: heavy ? 0.7 : 0.42, owed: heavy ? 16 : 9, v: heavy ? 600 : 480, heavy });
+}
+const hitShake = ch => { const q = fxClock - (ch.hitAt ?? -9); return hitstop > 0 && q < 0.3 ? ((motionFrame >> 1) & 1 ? 1 : -1) * (ch.hitHard ? 5 : 3.2) * (1 - q / 0.35) : 0; };
+const hitGlow = ch => { const q = fxClock - (ch.hitAt ?? -9); return q >= 0 && q < 0.1 ? (ch.hitHard ? 0.24 : 0.17) * (1 - q / 0.1) : 0; };
+function updateHitFx(rawDt, dt) {
+  fxClock += rawDt;
+  for (let i = hitBursts.length - 1; i >= 0; i--) if ((hitBursts[i].t += dt) >= hitBursts[i].life) hitBursts.splice(i, 1);
+  for (let i = squirts.length - 1; i >= 0; i--) {
+    const s = squirts[i], w = s.who; s.t += dt; if (s.t >= s.life || w.exploded) { squirts.splice(i, 1); continue; }
+    const q = s.t / s.life, beat = 0.55 + 0.45 * Math.cos(s.t * 34), x = w.x + s.ox, y = w.y + s.oy, v = s.v * beat * (1 - 0.62 * q);
+    s.owed += dt * (s.heavy ? 230 : 185) * (mobileGfx ? 0.5 : 1);
+    for (; s.owed >= 1; s.owed--) {
+      const a = s.ang + (Math.random() - 0.5) * 0.2, k = v * (0.55 + Math.random() * 0.55);
+      particles.push({ kind: 'blood', isBlood: true, x, y, vx: Math.cos(a) * k + w.vx * 0.3, vy: Math.sin(a) * k, life: 0.75 + Math.random() * 0.4, maxLife: 0.9, size: 0.9 + Math.pow(Math.random(), 1.8) * 4 * (1 - q * 0.5), color: ['#8c0c0c', '#a31010', '#700808', '#c01818'][(Math.random() * 4) | 0], floor: (w.floorY ?? w.y) + 1 + Math.random() * 9 });
+    }
+  }
+}
+function drawHitBursts() {
+  if (!hitBursts.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const b of hitBursts) {
+    const q = b.t / b.life, out = 1 - Math.pow(1 - q, 3), k = b.heavy ? 1.2 : 0.85, col = b.steel ? '205,226,255' : '255,214,176';
+    ctx.save(); ctx.translate(b.x, b.y);
+    const f = clamp(1 - q * 1.7, 0, 1); // white-hot core, gone first
+    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
+    const n = b.heavy ? 11 : 8; ctx.fillStyle = `rgba(${col},${0.55 * (1 - q) * (1 - q)})`; ctx.beginPath(); // spikes thrown out in a ring
+    for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2 + b.a + Math.sin(i * 7.3 + b.a) * 0.22, long = 0.6 + 0.4 * Math.sin(i * 12.9 + b.a * 3), r0 = (16 + 40 * out) * k, r1 = r0 + (8 + 38 * long * long) * k * (1 - q * 0.7), t = 1.5 * k * (1 - q), c = Math.cos(w), s = Math.sin(w); ctx.moveTo(c * r0 - s * t, s * r0 + c * t); ctx.lineTo(c * r1, s * r1); ctx.lineTo(c * r0 + s * t, s * r0 - c * t); }
+    ctx.fill();
+    ctx.rotate(b.ang); const L = (58 + 50 * out) * k, t = 3.2 * k * (1 - q); ctx.fillStyle = `rgba(255,236,216,${0.75 * (1 - q) * (1 - q)})`; ctx.beginPath(); ctx.moveTo(-L * 0.7, 0); ctx.lineTo(0, -t); ctx.lineTo(L, 0); ctx.lineTo(0, t); ctx.fill(); // the line of the cut
+    ctx.restore();
+  }
+  ctx.restore();
+}
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
 function lungeRoom(ch) {
   let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
@@ -962,10 +1010,10 @@ function jolt(ch, dir, power, contactY) {
 }
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
-  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
+  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
-  hitstop = Math.max(hitstop, heavy ? 0.105 : 0.055); shake = Math.max(shake, heavy ? 9 : 4);
+  holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 4);
   kickCamera(c.dx * (heavy ? 9 : 4), c.dy * (heavy ? 7 : 3), heavy ? 0.010 : 0.003);
 }
 // Steel on shield: the swing is stopped dead and both fighters feel it
@@ -974,7 +1022,7 @@ function bladeClash(att, tgt, heavy) {
   spawnSparks(x, y, tgt.facing, -0.5, heavy ? 26 : 15); jolt(tgt, att.facing, heavy ? 1.1 : 0.7, y); jolt(att, -att.facing, 0.55, y);
   rigOf(tgt).imp.guardV -= heavy ? 520 : 380;
   const a = ANIMS[att.state]; if (a && a.contact) { rigOf(att).rebound = { t: att.stateTime }; att.hitApplied = true; }
-  hitstop = Math.max(hitstop, heavy ? 0.08 : 0.05); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
+  hitBurst(x, y, -tgt.facing, 0, heavy, true); holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
 }
 function drawParticle(pt) {
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
@@ -1030,7 +1078,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const isInvis = Boolean(ch.buffs && ch.buffs.invisible > 0);
 
   // A struck body shudders on the blade during the freeze
-  const rig = rigOf(ch), shudder = rig.struck > 0 && hitstop > 0 ? ((motionFrame >> 1) & 1 ? 2.6 : -2.6) : 0;
+  const rig = rigOf(ch), shudder = hitShake(ch);
   ctx.save(); ctx.translate(ch.x + shudder, ch.y); ctx.scale(ch.facing, 1);
   if (isInvis) ctx.globalAlpha = (ch === player ? 0.24 : 0.06);
   if (Math.abs(pose.bodyRoll) > 0.001) {

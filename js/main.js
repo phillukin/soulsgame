@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.45-SPIDER';
+const BUILD_VERSION = 'v3.46-IMPACT';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -252,7 +252,10 @@ const foe = pvp.remote, guarding = foe.state === 'block' && foe.facing !== playe
     const kbMult = opts.kbMult || 1;
     const bossPoise = stTarget === dungeonBoss ? 0.55 : stTarget.title ? 0.3 : 1.0;
     if (opts.contact) bladeBite(player, stTarget, opts.contact, heavy);
-    else { hitstop = heavy ? 0.055 : 0.025; shake = heavy ? 9 : 4; }
+    else {
+      if (stTarget.kind) { const c = { x: stTarget.x - player.facing * 30, y: stTarget.y - 95, dx: player.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
+      hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
+    }
     if (stTarget.hp <= 0) {
       startAction(stTarget, 'death');
       stTarget.vx = player.facing * 200 * kbMult * bossPoise;
@@ -627,9 +630,9 @@ function tick(now) {
   // Impact freeze: bodies grind almost to a halt (blood keeps flying), then the blade drags free
   const frozen = hitstop > 0;
   if (frozen) { hitstop -= rawDt * timeScale; hitRamp = 0; } else hitRamp = Math.min(1, hitRamp + rawDt * timeScale / 0.07);
-  const simScale = frozen ? 0.04 : lerp(0.35, 1, hitRamp), fxDt = rawDt * timeScale * (frozen ? 0.65 : 1), simDt = rawDt * timeScale * simScale;
+  const simScale = frozen ? 0.015 : lerp(0.35, 1, hitRamp), fxDt = rawDt * timeScale * (frozen ? 0.65 : 1), simDt = rawDt * timeScale * simScale;
   syncGameFlow(); if (gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene') updateNarrative(rawDt);
-  motionFrame++; updateKick(rawDt);
+  motionFrame++; updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
   [player, enemy, pvp.remote, dungeonBoss].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
   {
     const dt = rawDt * timeScale * simScale; if (shake > 0) shake = Math.max(0, shake - rawDt * 35);
@@ -717,6 +720,7 @@ function tick(now) {
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
+  drawHitBursts();
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -47,7 +47,7 @@ const CREATURES = {
       stab: [[167, 102, 1063, 608, 675, 704, 0.97], [1324, 102, 1211, 607, 1835, 704, 0.971], [166, 777, 1008, 619, 686, 1391, 0.99], [1341, 777, 1054, 619, 1860, 1391, 0.987]],
       slam: [[157, 59, 1127, 664, 697, 717, 0.975], [1350, 119, 1087, 607, 1870, 720, 0.992], [101, 863, 1145, 576, 668, 1434, 1.016], [1377, 763, 1097, 643, 1914, 1401, 1.031]],
       hurt: [[154, 94, 1092, 620, 674, 708, 0.99], [1331, 110, 1146, 606, 1905, 710, 0.989], [129, 785, 1092, 619, 670, 1399, 0.998], [1358, 762, 1087, 638, 1893, 1394, 1.018]],
-      death: [[167, 92, 1033, 611, 679, 698, 0.973], [1320, 204, 1189, 517, 1911, 712, 0.977], [113, 789, 1113, 627, 655, 1410, 0.974], [1318, 988, 1185, 407, 1911, 1385, 0.975]],
+      death: [[167, 92, 1033, 611, 679, 698, 0.973], [1320, 204, 1189, 517, 1911, 712, 0.977], [113, 789, 1113, 627, 655, 1410, 0.974], [1318, 988, 1185, 415, 1911, 1340, 0.975]],
       glob: [[0, 0, 94, 89, 47, 44]] // the flying acid
     },
     boxes: [[-88, -138, 0, -138, 58], [62, -104, 76, -96, 38]]
@@ -115,7 +115,7 @@ const creaturePose = e => ({ hipX: 0, puddleScale: 0, deadLevel: e.state === 'de
 function drawCreature(e) {
   const def = CREATURES[e.kind], name = creatureFrame(e), cut = name.lastIndexOf('_'), f = def.frames[name.slice(0, cut)][name.slice(cut + 1)], img = spriteParts[`${e.kind}_${name}`];
   if (!img) return;
-  const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitstop > 0 && e.state.startsWith('hurt') ? ((motionFrame >> 1) & 1 ? 3 : -3) : 0;
+  const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitShake(e);
   ctx.save(); ctx.translate(e.x + struck, e.y - (airborne ? CREATURE_LIFT : -3));
   if (airborne) ctx.rotate((e.tilt || 0) * e.facing);
   else if (e.state !== 'death') { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
@@ -132,7 +132,7 @@ const hurtTime = e => (e.stagger || 0) > 0 ? e.stagger : e.state === 'hurt_heavy
 const ichor = (e, n) => { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: e.x + (Math.random() - 0.5) * 40, y: e.y - 95 + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 420, vy: -60 - Math.random() * 260, life: 0.3 + Math.random() * 0.3, maxLife: 0.6, size: 1.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#7fc241' : '#4f8f2a', floor: 1e9 }); };
 // Bats reel from anything. The spider shrugs off light cuts while it is attacking, and cannot be held in a flinch for ever.
 function creatureHurt(e, heavy) {
-  ichor(e, heavy ? 14 : 7); e.awake = true;
+  e.awake = true;
   if (e.kind === 'spider' && !heavy && (creatureMove(e) || e.clock < (e.steadyUntil || 0))) { e.vx *= 0.25; return; }
   e.stagger = 0; startAction(e, heavy ? 'hurt_heavy' : 'hurt_light');
   if (e.kind === 'spider') { e.vx *= 0.45; e.steadyUntil = e.clock + 1.5; }
@@ -140,7 +140,7 @@ function creatureHurt(e, heavy) {
 // A heavy or skill kill: no limbs to throw, so it bursts and still falls apart in its own death frames
 function burstCreature(e, dir) {
   AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); ichor(e, 40);
-  hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 16);
+  hitstop = Math.max(hitstop, 0.15); shake = Math.max(shake, 16);
 }
 
 // ---- Hitting the player ----------------------------------------------------------------------------------------
@@ -156,12 +156,12 @@ function creatureStrikes(e, from, dmg, heavy, shot = false) {
     if (!shot) { startAction(e, 'hurt_heavy'); e.stagger = e.kind === 'spider' ? 1.1 : 0.8; e.vx = -dir * 160; }
   } else if (player.state === 'block' && facingIt) {
     player.stamina = Math.max(0, player.stamina - (heavy ? 30 : 18)); player.vx = dir * (heavy ? 200 : 110); AUDIO.playAttack('block');
-    spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380;
-    hitstop = Math.max(hitstop, 0.05); shake = Math.max(shake, heavy ? 8 : 4);
+    spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
+    holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
   } else {
     player.hp = Math.max(0, player.hp - dmg); AUDIO.playHit(heavy ? 'heavy' : 'light1');
-    sprayBlood(c, heavy, player.y); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
-    hitstop = Math.max(hitstop, heavy ? 0.105 : 0.055); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
+    sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
+    holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
     if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * (heavy ? 240 : 120); }
   }
   return true;
