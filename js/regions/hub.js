@@ -98,7 +98,7 @@
     width: 23420,
     height: 2800,
     start: { x: 300, y: 2300 },
-    art: { packs: ['forest_trees', 'forest_giant', 'forest_boughs', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_houses', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['forestBg', 'forestLine'] },
+    art: { packs: ['forest_trees', 'forest_giant', 'forest_boughs', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_houses', 'forest_bridge', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['forestBg', 'forestLine'] },
     backdrop: 'forestBg',
     haze: 'rgba(255, 170, 90, 0.05)',
     gloom: 'rgba(26, 10, 16, 0.10)',
@@ -215,7 +215,7 @@
       boughs, houses,
       giants: [T1, T2, T3, T4],
       paved: [[13900, 14650], [16000, 17600], [18700, 18850]], // old flagstones instead of leaves
-      bridges: [[5075, 6085, 1600], [19990, 20815, 1560], [17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]
+      bridges: [[5042, 6112, 1610], [19965, 20848, 1545], [17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]
       // [picture, x, height, mirrored]: standing on the ground, behind everybody
       decor: [
         ['arch', 640, 470, 0], ['rubble', 960, 130, 1], ['cave_mouth', 1420, 480, 0], ['log', 1900, 130, 0], ['graves', 2830, 190, 0], ['column_stub', 3000 - 140, 170, 1], ['cave_mouth', 4080, 480, 1],

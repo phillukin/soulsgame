@@ -157,6 +157,44 @@ def level_house(im, box, corner, left, right):
         n, t = int(d), d - int(d); out[n:n + h, i] += a[:, i] * (1 - t); out[n + 1:n + 1 + h, i] += a[:, i] * t
     out[..., :3] = np.where(out[..., 3:] > 0, out[..., :3] * 255 / np.maximum(out[..., 3:], 1e-3), 0)
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+def warm_up(im):
+    """Take the last blue and violet out of a sheet whose art is all warm: thin edges, and the hazy parts that let the blue background through"""
+    import numpy as np
+    a = np.asarray(im).astype(float).copy(); r, g, b = a[..., 0], a[..., 1], a[..., 2]; cold = b > g * .86
+    a[..., 0] = np.where(cold, np.maximum(r, g * 1.12), r); a[..., 2] = np.where(cold, g * .80, b); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+def cut_bridges():
+    """The caves' rope bridge (background/2-3.webp) for the hub: its deck pulled straight, so it meets the floors at both ends, and a broken half with its ropes snapped and hanging"""
+    import numpy as np, math
+    from PIL import ImageDraw
+    MID, HALF, SAG = 449, 269, 32
+    lift = lambda x: SAG * max(0, 1 - ((x - MID) / HALF) ** 2)
+    src = Image.open(f'{ROOT}/background/2-3.webp').convert('RGBA').crop((0, 100, 896, 504)); Y = 100
+    def straight(im):
+        a = np.asarray(im).astype(float); a[..., :3] *= a[..., 3:] / 255; o = np.zeros_like(a); h = a.shape[0]
+        for x in range(a.shape[1]):
+            d = lift(x); n, t = int(d), d - int(d); o[:h - n, x] += a[n:, x] * (1 - t); o[:h - n - 1, x] += a[n + 1:, x] * t
+        o[..., :3] = np.where(o[..., 3:] > 0, o[..., :3] * 255 / np.maximum(o[..., 3:], 1e-3), 0); return Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), 'RGBA')
+    whole = straight(src); half = src.copy(); clear = Image.new('RGBA', half.size)
+    for x0, x1, y0, y1 in ((357, 363, 236, 298), (379, 449, 142, 298)): half.paste(clear.crop((0, 0, x1 - x0, y1 - y0)), (x0, y0 - Y))
+    half.paste(half.crop((363, 270 - Y, 379, 290 - Y)), (363, 246 - Y)); half = straight(half); half.paste(clear.crop((0, 0, 460, 404)), (449, 0))
+    K = 4; big = Image.new('RGBA', (half.width * K, 520 * K)); d = ImageDraw.Draw(big)
+    def rope(pts, w, pale):
+        p = []; (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pts
+        for i in range(90): t = i / 89; u = 1 - t; p.append((u**3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t**3 * x3, u**3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t**3 * y3))
+        dark, mid, lit = ((44, 34, 26, 235), (128, 118, 104, 235), (160, 150, 134, 235)) if pale else ((30, 22, 15, 255), (150, 120, 78, 255), (196, 164, 112, 255))
+        for col, ww in ((dark, w + 3), (mid, w)):
+            for x, y in p: d.ellipse([(x - ww / 2) * K, (y - Y - ww / 2) * K, (x + ww / 2) * K, (y - Y + ww / 2) * K], fill=col)
+        for i in range(2, 88, 5): # the twist
+            (ax, ay), (bx, by) = p[i], p[i + 1]; a = math.atan2(by - ay, bx - ax) + .9; c, s = math.cos(a) * w * .5, math.sin(a) * w * .5; d.line([((ax - c) * K, (ay - s - Y) * K), ((ax + c) * K, (ay + s - Y) * K)], fill=dark, width=5); d.line([((ax - c + 1.2) * K, (ay - s - Y) * K), ((ax + c + 1.2) * K, (ay + s - Y) * K)], fill=lit, width=4)
+        ex, ey = p[-1]; a = math.atan2(ey - p[-6][1], ex - p[-6][0])
+        for k in (-.6, -.25, .1, .45): d.line([(ex * K, (ey - Y) * K), ((ex + math.cos(a + k) * 13) * K, (ey - Y + math.sin(a + k) * 13) * K)], fill=mid, width=6) # frayed
+    rope([(371, 197), (392, 214), (398, 262), (391, 292)], 5, True)
+    ropes_back = big.resize((half.width, 520), Image.LANCZOS); big.paste((0, 0, 0, 0), (0, 0, *big.size))
+    rope([(347, 229), (372, 246), (394, 300), (386, 356)], 6.5, False); rope([(440, 318), (452, 330), (455, 352), (449, 384)], 4.5, False); front = big.resize((half.width, 520), Image.LANCZOS)
+    out = Image.new('RGBA', (half.width, 520)); out.alpha_composite(ropes_back); out.alpha_composite(half)
+    out.alpha_composite(front)
+    x0, y0, x1, y1 = whole.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+    return {'f_bridge': whole.crop((x0, y0, x1, y1)), 'f_bridge_broken': out.crop((x0, y0, 470, y0 + 330))}
 def cut_forest():
     """background/forest/*.webp -> background/parts/forest_<sheet>.webp, pictures named f_<name>, and the repeating tree line. Slightly lossy: these came from JPEGs, and they load first in a new game"""
     from PIL import ImageDraw, ImageChops
@@ -166,6 +204,7 @@ def cut_forest():
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
     for sheet, boxes in FOREST.items():
         im = Image.open(f'{ROOT}/background/forest/{sheet}.webp').convert('RGBA'); pics = {}
+        if sheet in ('trees', 'giant', 'boughs', 'leaves'): im = warm_up(im)
         for n, (*box, k) in boxes.items():
             c = im.crop(box); c = c.crop(c.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox())
             pics['f_' + n] = c if k == 1 else c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
@@ -173,13 +212,13 @@ def cut_forest():
             r, g, b, a = im.crop((1165, 510, 1400, 860)).split(); hot = ImageChops.multiply(r.point(lambda v: max(0, min(255, (v - 185) * 6))), ImageChops.subtract(r, b).point(lambda v: max(0, min(255, (v - 85) * 6)))); hot = ImageChops.multiply(hot, a.point(lambda v: max(0, min(255, (v - 110) * 2))))
             c = Image.merge('RGBA', (r, g, b, hot)); pics['f_flame'] = c.convert('RGBa').resize((round(c.width * .6), round(c.height * .6)), Image.LANCZOS).convert('RGBA')
         save(sheet, pics)
-    im = Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA'); pics = {}
+    im = warm_up(Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA')); pics = {}
     for n, (box, corner, left, right, fronts) in FOREST_HOUSES.items():
         whole = level_house(im, box, corner, left, right); mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
         for f in fronts: d.polygon(f, fill=255)
         near = whole.copy(); near.putalpha(ImageChops.multiply(whole.getchannel('A'), mask)); pics['f_' + n], pics[f'f_{n}_front'] = whole, near
-    save('houses', pics)
-    im = Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA'); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
+    save('houses', pics); save('bridge', cut_bridges())
+    im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
     ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)
     return built
