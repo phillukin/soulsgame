@@ -6,7 +6,7 @@
 const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
 const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
 const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
-const isSolidBody = e => e.hp > 0 && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
+const isSolidBody = e => e.hp > 0 && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
 // Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
 const bodiesCollide = () => gameMode === 'story' && !invading() && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
 const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;

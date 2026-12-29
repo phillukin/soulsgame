@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.61-MULTIPLAYER';
+const BUILD_VERSION = 'v3.62-ALTARS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -212,7 +212,7 @@ function triggerHeavyAttack() {
 // Everyone the player's sword could hit
 function meleeTargets(hasPvpConn) {
   if (hasPvpConn) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
+  if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && Math.abs(e.x - player.x) < (e.kind === 'dragon' ? 1600 : 420) && Math.abs(e.y - player.y) < 420);
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 
@@ -231,6 +231,7 @@ function getOpponentTarget(hasPvpConn) {
 
 // A blow landing on something that lives in the caves. `by` is you, or in co-op a guest whose game says he hit it.
 function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
+  if (by === player && slipsAway(stTarget)) return; // rolling or darting past you. A guest's blow was judged on his own screen
   if (stTarget.kind === 'dragon') hitAudioOpts.bone = true;
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
   const visit = visiting(); if (visit) tellHost({ k: 'mob', id: stTarget.id, d: finalDmg, h: heavy, ...blowPacket(opts) }); // the host takes it off his health

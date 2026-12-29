@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-world.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.61-MULTIPLAYER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.62-ALTARS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -71,6 +71,8 @@
 ## Multiplayer in the Story World
 - `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
 - The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host searches at (`party.meet`), an invader arrives at a shared one. Every new `bonfires` entry needs its own unique `id`.
+- Invaders burn red (user's rule): `foeGlow()`, on their own screen too.
 - `invasionsOn()` is the switch. The menu promises more experience per kill while it is on: hook the experience system up to it when that is built.
 - The host's game alone moves enemies and bosses. Enemy brains aim at `quarry` (set by `aimAt(e)`), never at `player`; code that decides whether a blow HITS uses `player`, because every game judges that for its own player.
 - `visiting()`: in somebody else's world. `invading()`: as an invader. `hosting()`: others are in yours. Alone all three are false, and the game must behave exactly as without this file.
@@ -102,6 +104,7 @@
 - The spider's walk and run are built from one still pose by `tools/spider-gait.py`; its feet follow the ground it covers. The Broodmother uses the same art, so check her too.
 - Use every row of the sheet (idle, move, each attack, hit, death). Keep row labels, divider lines and neighbouring poses out of the boxes. Sheets face right; the game flips them.
 - Give it attacks in `CREATURE_MOVES` (each with a readable wind-up; roll, block and parry must all work) and a brain in `CREATURE_AI`. A new creature that needs another one's art (shared acid) must list both in `creaturePacks()`.
+- EVERY mob needs a way to roll, dart or jump to the player's other side (user's rule): "Slipping past you" in `js/creatures.js`. Skeletons roll and the spider darts; a new ground creature leaps automatically, tune it with `slip` in `CREATURES`. A flier needs an attack that crosses over (the bat's dive); a boss needs its own.
 - Place it in a region's `enemies` with a `kind` and a new unique id. Retired ids, never reuse: `sk2`, `sk4`, `sk5`, `sk9`.
 - Mix enemies and pace them: quiet stretches, then the odd big group. Swap out skeletons where it gets crowded. Keep them away from bonfires, jumping platforms and boss arenas.
 - Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.

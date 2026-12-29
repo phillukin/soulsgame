@@ -77,6 +77,14 @@ function drawCaveProp(p, alpha = 1) {
   drawCaveSprite(img, drawX, drawY, dw, dh, Boolean(p.flipX), Boolean(p.flipY), alpha);
 }
 
+// ---- Altars you have rested at, for good. Two players can only meet at one they have both used (js/net-world.js). ----
+const litAltars = new Set();
+const altarAt = (room, x, y) => ((room && room.bonfires) || []).find(b => Math.hypot(b.x - x, b.y - y) < 115) || null;
+function restoreAltars(save) { // saves from before v3.62 never kept a list: the altar they wake up at is the one we know of
+  litAltars.clear(); if (Array.isArray(save.altars)) { save.altars.forEach(id => litAltars.add(id)); return; }
+  const b = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); if (b) litAltars.add(b.id);
+}
+
 function loadAllSaves() {
   try { return JSON.parse(localStorage.getItem(SAVE_STORAGE_KEY) || '[null,null,null]'); }
   catch (_) { return [null, null, null]; }
@@ -101,6 +109,7 @@ function createSaveObject(headId) {
     collectedLoot: [],
     bosses: [],
     bossDefeated: false,
+    altars: [],
     flags: {},
     updatedAt: new Date().toLocaleString()
   };
@@ -127,6 +136,7 @@ function saveCurrentProgress() {
   cur.collectedLoot = Array.from(collectedLootIds);
   cur.bosses = Array.from(defeatedBosses);
   cur.bossDefeated = defeatedBosses.has('gravewarden'); // older builds only know this one
+  cur.altars = Array.from(litAltars);
   cur.flags = { ...storyFlags };
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
@@ -762,6 +772,7 @@ function restAtBonfire() {
   checkpointRoom = activeRegion.roomId;
   checkpointX = player.x;
   checkpointY = player.y;
+  const here = altarAt(activeRegion, player.x, player.y); if (here) { litAltars.add(here.id); if (party.seeking === 'coop') party.meet = here.id; }
   const rfY = getRoomFloorY(activeRegion);
   roomEnemies = livingEnemies(activeRegion, rfY);
   roomEnemies._loaded = true; leftBehind.clear(); tellAll({ k: 'rest' });
@@ -874,6 +885,7 @@ function updateRoomEnemies(sdt) {
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
     if (re.kind) { updateCreature(re, sdt); return; }
+    if (slipStep(re, sdt) || trySlip(re, sdt)) return; // rolls to your other side (js/creatures.js)
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
       if (re.state !== 'death') startAction(re, 'death');

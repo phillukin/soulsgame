@@ -374,7 +374,7 @@ document.getElementById('btnConfirmCreate').addEventListener('click', () => {
     collectedLootIds.clear();
     restoreBosses(created); restoreFlags(created.flags);
     checkpointRoom = created.checkpointRoom;
-    checkpointX = created.checkpointX; checkpointY = created.checkpointY; introEscaped = false;
+    checkpointX = created.checkpointX; checkpointY = created.checkpointY; introEscaped = false; restoreAltars(created);
     player.hp = player.maxHp; player.flasks = 5;
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
   });
@@ -491,7 +491,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     checkpointRoom = region.roomId;
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
-    checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y;
+    checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
     player.hp = player.maxHp; player.flasks = 5;
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);

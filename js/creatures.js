@@ -39,6 +39,7 @@ const CREATURES = {
   },
   spider: {
     name: 'Spider Abomination', scale: 0.32, hp: 210, barY: 224, girth: 46, cutTo: 0.66,
+    slip: { style: 'dart', tell: 0.20, go: 0.36, settle: 0.22, reach: 235, past: 62, far: 480, rest: 6, whim: 0.35, react: 5 }, // see SLIPPING PAST YOU below
     sheets: { idle: 'creatures/spider/idle.webp', walk: 'creatures/spider/walk.webp', spit: 'creatures/spider/spit.webp', stab: 'creatures/spider/stab.webp', slam: 'creatures/spider/slam.webp', hurt: 'creatures/spider/hurt.webp', death: 'creatures/spider/death.webp', glob: 'creatures/spider/acid.webp' },
     frames: {
       idle: [[147, 93, 1074, 614, 674, 679, 1], [1351, 76, 1080, 629, 1882, 676, 1.011], [146, 762, 1081, 649, 678, 1381, 1.012], [1353, 810, 1085, 599, 1886, 1379, 1.003]],
@@ -118,6 +119,9 @@ function creatureFrame(e) {
   if (e.state === 'hurt_light' || e.state === 'hurt_heavy') { const n = CREATURES[e.kind].frames.hurt.length, u = t / hurtTime(e); if (e.parried) return 'hurt_' + (t < 0.12 ? 0 : t > hurtTime(e) - 0.2 ? n - 1 : 1); return 'hurt_' + (n > 2 ? Math.min(n - 1, Math.floor(u * n)) : u < 0.6 ? 0 : 1); }
   if (m) { let left = t; for (const [f, d] of m.play) { if (left < d) return f; left -= d; } return m.play[m.play.length - 1][0]; }
   if (e.state === 'walk' || e.state === 'run') return 'walk_' + Math.floor((e.gait || 0) * 8) % 8; // turned by the ground it covers, so the feet do not slide
+  if (e.state === 'slip') { // legs racing on the way through, its resting pose before and after
+    const s = slipPhase(e), legs = CREATURES[e.kind].frames.walk; return s.moving && legs ? 'walk_' + Math.floor(t * 30) % legs.length : 'idle_0';
+  }
   if (e.state === 'fly') return loop('fly', [0, 1, 2, 3], 11);
   return CREATURES[e.kind].flies ? loop('idle', [0, 1, 2, 3], 7) : loop('idle', [3, 0, 1, 2, 2, 1, 0, 3], 5);
 }
@@ -133,6 +137,7 @@ function drawCreature(e) {
     const g = groundUnder(e.x, e.y - 20), r = 80 * e.size, a = groundUnder(e.x - r, e.y - 60), b = groundUnder(e.x + r, e.y - 60);
     if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
   }
+  if (e.state === 'slip') { const q = slipPhase(e).low; ctx.scale(1 + 0.07 * q, 1 - 0.3 * q); } // flat to the ground: the warning, and how it gets under your blade
   const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
@@ -326,6 +331,57 @@ const CREATURE_AI = {
     const x0 = e.x; e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.gait = ((e.gait || 0) + Math.abs(e.x - x0) / (SPIDER_STRIDE * e.size)) % 1; fall();
   }
 };
+// ---- SLIPPING PAST YOU: how anything that lives in the caves gets to your other side (user's rule: every mob can) --------
+// Skeletons roll, the spider darts through flat to the ground. A new ground creature leaps over without a line of code; give it its own
+// `slip` in CREATURES to change that. Fliers cross with an attack of their own (the bat's dive).
+//   style: 'roll' (rig figures) | 'dart' | 'leap'      tell, go, settle: seconds of warning, crossing, and standing open afterwards
+//   reach: how near you must be    past: room left behind you    far: longest crossing    high: top of a leap
+//   rest: seconds between two      whim: chance per second       react: the same just as you swing at it
+// It never hurts you. Blows miss while it crosses, but not during the warning or afterwards. Lengths grow with `size`.
+const RIG_SLIP = { style: 'roll', tell: 0, go: 0.44, settle: 0.06, reach: 165, past: 46, far: 380, rest: 5.5, whim: 0.35, react: 5 };
+const LEAP_SLIP = { style: 'leap', tell: 0.24, go: 0.52, settle: 0.24, reach: 230, past: 60, far: 480, high: 190, rest: 6, whim: 0.35, react: 4 };
+const slipOf = e => e.kind ? CREATURES[e.kind].slip || LEAP_SLIP : RIG_SLIP;
+const slipState = e => e.kind ? 'slip' : 'roll';
+const inSlip = e => e.hp > 0 && !e.pid && e.state === slipState(e);
+function slipPhase(e) { // from the time alone, so a guest's copy looks the same
+  const p = slipOf(e), go = p.go * Math.sqrt(e.size || 1), t = e.stateTime, u = clamp((t - p.tell) / go, 0, 1), end = p.tell + go;
+  return { p, u, moving: t >= p.tell && t < end, done: t >= end + p.settle, low: p.style === 'dart' ? clamp(t / Math.max(0.01, p.tell * 0.7), 0, 1) * clamp((end + p.settle * 0.6 - t) / (p.settle * 0.6), 0, 1) : 0 };
+}
+const slipsAway = e => inSlip(e) && slipPhase(e).moving; // no body to bump into and nothing to hit
+// Where it would come out, or null: never off its own ground, over a gap or up a wall
+function slipEnd(e, p, dir) {
+  const x = quarry.x + dir * (bodyHalf(e) + BODY.player + p.past * (e.size || 1)); if (x < e.minX || x > e.maxX) return null;
+  return [x, (x + e.x) / 2].every(q => { const g = groundUnder(q, e.y - 80); return g && Math.abs(g.y - e.y) < 80; }) ? x : null;
+}
+function trySlip(e, dt) {
+  if (e.kind && CREATURES[e.kind].flies) return false;
+  if (e.slipWait === undefined) e.slipWait = 1 + Math.random() * 2;
+  const p = slipOf(e), dx = quarry.x - e.x, near = Math.abs(dx) < p.reach * (e.size || 1) && Math.abs(quarry.y - e.y) < 80; if (near) e.slipWait -= dt;
+  if (!near || e.slipWait > 0 || e.hp <= 0 || !['idle', 'walk', 'run'].includes(e.state) || !e.onGround || e.vineTimer > 0 || e.chillTimer > 0 || (e.kind && !e.awake)) return false;
+  if (quarry.hp <= 0 || !quarry.onGround || ['death', 'roll'].includes(quarry.state) || roomEnemies.some(inSlip)) return false; // one at a time
+  const dir = dx >= 0 ? 1 : -1, swung = SWING_STATES.has(quarry.state) && quarry.stateTime < 0.25 && quarry.facing === -dir;
+  if (Math.random() >= 1 - Math.exp(-(swung ? p.react : p.whim) * dt)) return false;
+  const x1 = slipEnd(e, p, dir); if (x1 === null) return false;
+  startAction(e, slipState(e)); e.facing = dir; e.slip = { x0: e.x, x1, dir, off: false }; AUDIO.playAttack('roll'); return true;
+}
+function slipStep(e, dt) {
+  if (!inSlip(e)) return false;
+  const s = slipPhase(e), w = e.slip, p = s.p, floor = mobFloor(e); if (e.kind) e.floorY = floor;
+  if (!w || s.done) {
+    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
+    return true;
+  }
+  if (s.moving) {
+    if (!w.off) { w.off = true; w.x0 = e.x; spawnDust(e.x, floor, -w.dir, 6, 1.2); }
+    if (s.u < 0.5) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
+    const x = clamp(lerp(w.x0, w.x1, smoothstep(s.u)), e.minX, e.maxX); e.vx = (x - e.x) / Math.max(dt, 0.001); e.x = x;
+    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
+  } else {
+    e.vx = 0; e.vy = 0; e.y = floor; e.onGround = true;
+    if (w.off && !w.down) { w.down = true; spawnDust(e.x, floor, w.dir, 5, 1.1); if (e.kind) e.facing = quarry.x >= e.x ? 1 : -1; }
+  }
+  return true;
+}
 // Once-only creatures (a `title` in the region file): health bar, and a drop that is kept for good
 const titledFight = () => roomEnemies.find(e => e.title && e.hp > 0 && e.awake && e.deep === inPassage() && player.state !== 'death') || null;
 function claimFelled(e) {
@@ -337,5 +393,6 @@ function claimFelled(e) {
 function updateCreature(e, dt) {
   e.clock += dt; if (Math.abs(e.x - quarry.x) > 2200) return; // too far off to matter
   if (e.hp <= 0 && e.state !== 'death') startAction(e, 'death');
+  if (slipStep(e, dt) || trySlip(e, dt)) return;
   CREATURE_AI[e.kind](e, dt);
 }

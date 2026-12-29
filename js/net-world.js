@@ -12,6 +12,9 @@
 // ROOM: 1 partner, and 1 invader, or 2 while a partner is there (user's rule). Dying: a guest goes home; when the host dies, everybody does (user's rule).
 //
 // FINDING EACH OTHER, without a server of our own: PeerJS gives everyone a name on its public matchmaker.
+//   ONLY OVER A SHARED ALTAR (user's rule): both must have rested at it. For partners it is the one where the host searches (or last
+//   rested since); an invader arrives at one that he and the host have both used. If the host's is new to the one asking, but not the
+//   other way round, the host goes to him instead (`hint`).
 //   A player who can be joined holds a SIGN, one of a few fixed names. Whoever is looking asks at the signs and gets the name of
 //   the player's private DOOR and a ticket for it. The game itself runs over the door only, which is also where a dropped link comes back.
 const WORLD_NET = { name: 'ASHENW1', signs: 10, haunts: 18, send: 45, beat: 1000, stale: 7000, staleHidden: 60000, hold: 20000, dial: 10000, ticket: 25000 };
@@ -23,7 +26,7 @@ const party = {
   up: null, caller: null, at: '', key: '', // guest: the line to the host, and what is needed to dial it again
   door: null, doorId: '', opening: null, tickets: new Map(), nextPid: 1,
   sign: null, haunt: null, haunting: false, // names held on the matchmaker: for partners, for invaders
-  seeking: null, seekGen: 0, code: '', note: '',
+  seeking: null, seekGen: 0, code: '', note: '', meet: '', hint: '', // meet: the altar partners are met at. hint: the sign of someone we can go to
   home: null, visitGen: 0, down: 0, heardAt: 0, paused: false, lastSend: 0, sendCount: 0, apart: 0, over: false, short: null, hidden: false, rx: 0
 };
 let quarry = null; // whom the enemy being moved right now is after. Alone it is always the player
@@ -48,6 +51,20 @@ function readStoredFlag(key) { try { return localStorage.getItem(key) === '1'; }
 // Ready for the experience system: more per kill while this is true
 const invasionsOn = () => invasionsAllowed;
 function setInvasions(on) { invasionsAllowed = Boolean(on); try { localStorage.setItem(INVASION_KEY, on ? '1' : '0'); } catch (_) {} guardWorld(); syncPartyUi(); }
+
+// ---- Altars in common ----
+const myAltars = () => [...litAltars, ...(introEscaped ? START_REGION.bonfires.filter(b => b.x < CAVE_LEN).map(b => b.id) : [])]; // the one behind the cave-in can never be reached again: it stands open to all who are out
+const cleanAltars = l => (Array.isArray(l) ? l.slice(0, 200).filter(id => typeof id === 'string') : []);
+function altarName(id) {
+  for (const r of Object.values(REGIONS)) { const b = r.bonfires.find(q => q.id === id); if (b) return (r.zones.find(z => !z.deep && b.x >= z.x0 && b.x <= z.x1 && b.y >= z.y0 && b.y <= z.y1) || r).name; }
+  return '';
+}
+const REST_FIRST = 'Rest at this altar first. You can only meet players who have used the same altar.';
+// The altar a search is about: the one you stand at, else the last one. '' when you have not used it yet
+function altarForSearch() {
+  const here = altarAt(activeRegion, player.x, player.y); if (here) return litAltars.has(here.id) ? here.id : '';
+  const last = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); return last && litAltars.has(last.id) ? last.id : [...litAltars].pop() || '';
+}
 
 // ---- Enemies and whom they are after ------------------------------------------------------------------------------
 // Invaders are never chosen: the creatures of the cave leave them alone (user's rule)
@@ -140,7 +157,7 @@ function applyMob(e, s, snap = false) {
   if (fl & 16 && first) e.exploded = true;
   if (now < (e.mine || 0) && !(fl & 4) && st !== 'parried' && hp > 0) return; // I have just stunned it and the host has not heard yet
   if (st !== e.state || tm < e.stateTime - 0.3) {
-    const known = ANIMS[st] || ['idle', 'walk', 'run', 'fly'].includes(st) || (e.kind && (CREATURE_MOVES[e.kind] || {})[st]); if (!known) return;
+    const known = ANIMS[st] || ['idle', 'walk', 'run', 'fly', slipState(e)].includes(st) || (e.kind && (CREATURE_MOVES[e.kind] || {})[st]); if (!known) return;
     startAction(e, st); e.stateTime = tm; e.boomed = tm > 0.8; e.landed = Boolean(fl & 2); if (!first) mobActed(e, wasUp);
   } else if (Math.abs(tm - e.stateTime) > 0.15) e.stateTime = tm;
   e.parried = Boolean(fl & 4); e.landed = Boolean(fl & 2);
@@ -149,6 +166,7 @@ function applyMob(e, s, snap = false) {
 function mobActed(e, wasUp) {
   if (Math.abs(e.x - player.x) > 1500) return; const st = e.state;
   if (st === 'death') { if (wasUp && !e.exploded) { AUDIO.playAttack('death'); spawnParticles(e.x, e.y - 95, '#a81414', 26, 230); } return; }
+  if (st === slipState(e)) { AUDIO.playAttack('roll'); return; }
   if (!e.kind) { if (st === 'heavy' || st === 'light1') AUDIO.playAttack(st); return; }
   if (e.kind === 'spider') { if (st === 'slam') AUDIO.playAttack('heavy'); else if (st === 'stab') AUDIO.playAttack('light2'); }
   else if (st === 'claw') AUDIO.playAttack('light1'); else if (st === 'dive') AUDIO.playAttack('sprint_attack'); else if (st === 'slammed') { const g = groundUnder(e.x, e.y - 40); batBoom(e, g ? g.y : e.y); }
@@ -288,12 +306,14 @@ function followHost(host) {
 
 // ---- Drawing ------------------------------------------------------------------------------------------------------
 const PARTY_LOOK = { host: ['HOST', '229,181,103'], friend: ['PARTNER', '229,181,103'], foe: ['INVADER', '214,44,32'] };
+// How red a fighter burns: invaders, and yourself while you are one
+const foeGlow = ch => (ch.role === 'foe' || (ch === player && invading()) ? 0.86 + 0.14 * Math.sin(performance.now() * 0.004) : 0);
 function drawParty(dt) {
   partyHere().forEach(a => {
     if (scene || a.raw.away === 1) return; // in a film everybody sees only himself
     if (a.x < cameraX - 300 || a.x > cameraX + viewW + 300 || (a.deep && passageShow <= 0)) return;
     const [, rgb] = PARTY_LOOK[a.role] || PARTY_LOOK.friend, unseen = a.buffs.invisible > 0;
-    if (!unseen && a.hp > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(a.x, a.y - 88, 135, [[0, `rgba(${rgb},${a.role === 'foe' ? 0.34 : 0.17})`], [1, `rgba(${rgb},0)`]]); ctx.restore(); }
+    if (!unseen && a.hp > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(a.x, a.y - 88, 135, [[0, `rgba(${rgb},${a.role === 'foe' ? 0.5 : 0.17})`], [1, `rgba(${rgb},0)`]]); ctx.restore(); }
     renderCharacter(a, animateCharacter(a, dt), debugMode, storyFloorBelowPlayer(a), a.state === 'run');
   });
 }
@@ -379,9 +399,9 @@ function hearFrom(conn, gen) {
 // ---- Coming and going: host side ----------------------------------------------------------------------------------
 const roomFor = role => (role === 'friend' ? party.seeking === 'coop' && countRole('friend') < 1 : invasionsOn() && introEscaped && party.role !== 'friend' && countRole('foe') < (countRole('friend') ? 2 : 1));
 // An invader arrives at a shrine well away from everyone (user's rule)
-function invaderShrine() {
-  const folk = [player, ...partners()], far = b => Math.min(...folk.map(c => Math.hypot(c.x - b.x, c.y - b.y))), open = activeRegion.bonfires.filter(b => b.x > CAVE_LEN).sort((a, b) => far(b) - far(a)), good = open.filter(b => far(b) > 3000);
-  return good.length ? good[Math.floor(Math.random() * good.length)] : open[0];
+function invaderShrine(shared) {
+  const folk = [player, ...partners()], far = b => Math.min(...folk.map(c => Math.hypot(c.x - b.x, c.y - b.y))), open = activeRegion.bonfires.filter(b => b.x > CAVE_LEN && litAltars.has(b.id) && shared.includes(b.id)).sort((a, b) => far(b) - far(a)), good = open.filter(b => far(b) > 3000);
+  return good.length ? good[Math.floor(Math.random() * good.length)] : open.length && far(open[0]) > 1200 ? open[0] : null; // the only one in common is right beside them: later
 }
 function openDoor() { // the private line, kept for as long as anybody may come
   if (party.door && !party.door.destroyed) return Promise.resolve(party.door); if (party.opening) return party.opening;
@@ -399,7 +419,8 @@ function atDoor(conn, m) {
   if (!tk || Date.now() > tk.until || m.b !== BUILD_VERSION) { refuse('gone'); return; }
   if (!roomFor(tk.role)) { refuse('busy'); return; } if (!canReceive()) { refuse('later'); return; }
   const pid = 'g' + party.nextPid++, key = Math.random().toString(36).slice(2), l = { pid, role: tk.role, key, conn, rx: Date.now(), lost: 0, leaving: false, hidden: false, fig: newFigure(pid, tk.role) };
-  const at = tk.role === 'foe' ? invaderShrine() : player; if (!at) { refuse('later'); return; }
+  if (tk.role === 'friend' && !tk.lit.includes(party.meet)) { refuse('altar'); return; }
+  const at = tk.role === 'foe' ? invaderShrine(tk.lit) : player; if (!at) { refuse('later'); return; }
   party.links.set(pid, l); party.others.set(pid, l.fig); if (!party.role) { party.role = 'host'; party.pid = 'h'; clearGhosts(); }
   hearFromGuest(l, conn);
   post(conn, { t: 'welcome', pid, key, role: tk.role, spawn: { x: r1(at.x), y: r1(at.y) }, world: { r: activeRegion.roomId, out: introEscaped, bosses: [...defeatedBosses], e: roomEnemies.map(mobState) } });
@@ -459,57 +480,63 @@ function ringUp(peer, id, first, keep) {
     let conn, settled = false; const end = v => { if (settled) return; settled = true; clearTimeout(tm); delete peer.dials[id]; if (!keep || !v || v.no) setTimeout(() => { try { conn && conn.close(); } catch (_) {} }, 50); done(v); }, tm = setTimeout(() => end(null), WORLD_NET.dial);
     peer.dials[id] = () => end(null);
     try { conn = peer.connect(id, { reliable: true, serialization: 'json' }); } catch (_) { end(null); return; } if (!conn) { end(null); return; }
-    conn.on('open', () => post(conn, first)); conn.on('data', m => { if (!settled && m && typeof m === 'object') end(m.no ? { no: m.no, b: m.b } : { m, conn }); }); conn.on('close', () => end(null)); conn.on('error', () => end(null));
+    conn.on('open', () => post(conn, first)); conn.on('data', m => { if (!settled && m && typeof m === 'object') end(m.no ? { no: m.no, b: m.b, altar: m.altar } : { m, conn }); }); conn.on('close', () => end(null)); conn.on('error', () => end(null));
   });
 }
 const knock = (peer, id, o) => ringUp(peer, id, { t: 'join', b: BUILD_VERSION, ...o }, true);
 async function askSigns(peer, ids, role, code) { // several at once; the first in line that says yes
-  let old = false, busy = false;
+  let old = false, busy = false, altar = null; const me = { lit: myAltars(), meet: party.meet, sign: party.sign ? party.sign.name : '' };
   for (let i = 0; i < ids.length; i += 6) {
-    const got = await Promise.all(ids.slice(i, i + 6).map(id => ringUp(peer, id, { t: 'ask', role, code, b: BUILD_VERSION }, false))); got.forEach(r => { if (r && r.no) { if (r.no === 'version') old = true; else busy = true; } });
+    const got = await Promise.all(ids.slice(i, i + 6).map(id => ringUp(peer, id, { t: 'ask', role, code, b: BUILD_VERSION, ...me }, false))); got.forEach(r => { if (r && r.no) { if (r.no === 'version') old = true; else if (r.no === 'altar') altar = altar || String(r.altar || '?'); else busy = true; } });
     const yes = got.filter(r => r && r.m && r.m.at && r.m.at !== party.doorId); if (yes.length) return { yes: role === 'foe' ? yes[Math.floor(Math.random() * yes.length)].m : yes[0].m };
   }
-  return { old, busy };
+  return { old, busy, altar };
 }
 function holdSign(p, role) { // answers whoever asks
   p.on('connection', conn => { setTimeout(() => { try { conn.close(); } catch (_) {} }, WORLD_NET.dial); conn.on('data', m => {
-    if (!m || m.t !== 'ask' || m.role !== role) return; let out;
-    if (m.b !== BUILD_VERSION) out = { no: 'version', b: BUILD_VERSION }; else if (!roomFor(role) || p.closing) out = { no: 'busy' }; else if (!canReceive() || !party.door || party.door.disconnected) out = { no: 'later' };
-    else { const key = Math.random().toString(36).slice(2); party.tickets.forEach((t, k) => { if (Date.now() > t.until) party.tickets.delete(k); }); party.tickets.set(key, { role, until: Date.now() + WORLD_NET.ticket }); out = { at: party.doorId, key }; }
+    if (!m || m.t !== 'ask' || m.role !== role) return; let out; const lit = cleanAltars(m.lit);
+    if (m.b !== BUILD_VERSION) out = { no: 'version', b: BUILD_VERSION }; else if (!roomFor(role) || p.closing) out = { no: 'busy' }; else if (role === 'friend' ? !lit.includes(party.meet) : !activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id) && lit.includes(b.id))) {
+      out = { no: 'altar', altar: role === 'friend' ? party.meet : '' };
+      if (role === 'friend' && typeof m.sign === 'string' && SIGN_SHAPE.test(m.sign) && myAltars().includes(m.meet)) party.hint = m.sign; // he cannot come here, but we can go to him
+    } else if (!canReceive() || !party.door || party.door.disconnected) out = { no: 'later' };
+    else { const key = Math.random().toString(36).slice(2); party.tickets.forEach((t, k) => { if (Date.now() > t.until) party.tickets.delete(k); }); party.tickets.set(key, { role, lit, until: Date.now() + WORLD_NET.ticket }); out = { at: party.doorId, key }; }
     post(conn, { t: 'answer', ...out });
   }); });
 }
-const signName = (role, code, i) => `${WORLD_NET.name}_${role === 'foe' ? 'I_' + i : code ? 'C_' + code : 'P_' + i}`;
+const signName = (role, code, i) => `${WORLD_NET.name}_${role === 'foe' ? 'I_' + i : code ? 'C_' + code + (i ? '-' + i : '') : 'P_' + i}`;
+const SIGN_SHAPE = new RegExp(`^${WORLD_NET.name}_(P_\\d{1,2}|C_[A-Z0-9]{1,8}(-1)?)$`);
 
 function stopSeeking(keepCaller = false) {
-  party.seekGen++; party.seeking = null; party.note = ''; if (party.sign) { endPeer(party.sign.peer); party.sign = null; }
+  party.seekGen++; party.seeking = null; party.note = ''; party.hint = ''; if (party.sign) { endPeer(party.sign.peer); party.sign = null; }
   if (party.scout && !keepCaller) endPeer(party.scout); party.scout = null; syncPartyUi();
 }
 // Partners: ask at the signs; if nobody is waiting put up our own and carry on playing. Whoever waited first is the host.
 async function seekPartner(raw) {
-  const code = cleanCode(raw).slice(0, 8); stopSeeking(); const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'coop', code, note: 'Connecting...' }); syncPartyUi();
-  const ids = code ? [signName('friend', code)] : Array.from({ length: WORLD_NET.signs }, (_, i) => signName('friend', '', i));
+  const code = cleanCode(raw).slice(0, 8), meet = altarForSearch(); stopSeeking(); if (!meet) { party.note = REST_FIRST; syncPartyUi(); return; } party.meet = meet; const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'coop', code, note: 'Connecting...' }); syncPartyUi();
+  const ids = code ? [0, 1].map(i => signName('friend', code, i)) : Array.from({ length: WORLD_NET.signs }, (_, i) => signName('friend', '', i));
   while (alive()) {
     if (!party.scout || party.scout.destroyed || party.scout.disconnected) { endPeer(party.scout); const p = await raisePeer(null, alive); if (!alive()) { endPeer(p); return; } if (p.error) { party.scout = null; party.note = 'Cannot reach the matchmaking server, trying again...'; syncPartyUi(); await wait(3000); continue; } party.scout = p; }
     const upTo = party.sign ? party.sign.slot : ids.length; let r = {};
-    if (!partyLive() && canTravel() && upTo > 0) {
-      r = await askSigns(party.scout, ids.slice(0, upTo), 'friend', code); if (!alive()) return;
+    const ask = [...new Set([party.hint, ...ids.slice(0, upTo)])].filter(id => id && id !== party.sign?.name); party.hint = '';
+    if (!partyLive() && canTravel() && ask.length) {
+      r = await askSigns(party.scout, ask, 'friend', code); if (!alive()) return;
       if (r.yes && canTravel()) { if (party.sign) party.sign.peer.closing = true; const ok = await travel(party.scout, r.yes, gen); if (ok || !alive()) return; if (party.sign) party.sign.peer.closing = false; }
     }
+    const fresh = !party.sign && Boolean(r.altar); // our sign goes up now: ask him again at once, so that he learns of it
     if (!party.sign) {
       await openDoor(); if (!alive()) return;
-      for (let i = 0; i < ids.length && alive() && !party.sign; i++) { const p = await raisePeer(ids[i], alive); if (!alive()) { endPeer(p); return; } if (p.taken || p.error) continue; party.sign = { peer: p, slot: i }; holdSign(p, 'friend'); }
+      for (let i = 0; i < ids.length && alive() && !party.sign; i++) { const p = await raisePeer(ids[i], alive); if (!alive()) { endPeer(p); return; } if (p.taken || p.error) continue; party.sign = { peer: p, slot: i, name: ids[i] }; holdSign(p, 'friend'); }
     } else if (party.sign.peer.destroyed) party.sign = null;
-    party.note = r.old ? 'Someone is here with a different game version. Both of you: reload the page.' : code ? `Waiting for a friend with the code ${code}` : 'Waiting for a partner. You can keep playing.'; syncPartyUi();
-    await wait(!party.sign ? 900 : party.sign.slot === 0 ? 4000 : 8000);
+    party.note = r.old ? 'Someone is here with a different game version. Both of you: reload the page.' : r.altar ? `Someone is waiting at the altar of ${altarName(r.altar) || 'a place you have not found'}. Rest there once to join them. Still looking.` : code ? `Waiting for a friend with the code ${code}` : 'Waiting for a partner. You can keep playing.'; syncPartyUi();
+    for (let left = !party.sign || fresh ? 900 : party.sign.slot === 0 ? 4000 : 8000; left > 0 && alive() && !party.hint; left -= 300) await wait(300);
   }
 }
 async function seekWorld() {
-  stopSeeking(); const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'foe', code: '', note: 'Looking for a world to invade...' }); syncPartyUi();
+  stopSeeking(); if (!activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id))) { party.note = REST_FIRST; syncPartyUi(); return; } const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'foe', code: '', note: 'Looking for a world to invade...' }); syncPartyUi();
   const ids = Array.from({ length: WORLD_NET.haunts }, (_, i) => signName('foe', '', i)).filter(id => id !== party.haunt?.name);
   while (alive()) {
     if (!party.scout || party.scout.destroyed || party.scout.disconnected) { endPeer(party.scout); const p = await raisePeer(null, alive); if (!alive()) { endPeer(p); return; } party.scout = p.error ? null : p; if (p.error) { party.note = 'Cannot reach the matchmaking server, trying again...'; syncPartyUi(); await wait(3000); continue; } }
-    if (canTravel()) { const r = await askSigns(party.scout, ids, 'foe', ''); if (!alive()) return; if (r.yes && canTravel()) { if (await travel(party.scout, r.yes, gen) || !alive()) return; } party.note = 'No open world found yet. Still looking, you can keep playing.'; syncPartyUi(); }
+    if (canTravel()) { const r = await askSigns(party.scout, ids, 'foe', ''); if (!alive()) return; if (r.yes && canTravel()) { if (await travel(party.scout, r.yes, gen) || !alive()) return; } party.note = r.altar ? 'There are open worlds, but none shares an altar with you yet. Rest at more altars. Still looking.' : 'No open world found yet. Still looking, you can keep playing.'; syncPartyUi(); }
     await wait(5000);
   }
 }
