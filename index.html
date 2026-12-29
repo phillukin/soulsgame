@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 16 Swords + 15 Shields + P2P (v3.35-ROCKFALL)</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/menus.css">
+<script type="application/json" id="dungeon-design-rules">
+{
+  "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
+  "parallax_background": "background/2-0.jpeg",
+  "sheets_3x3": {
+    "2-1.png": ["plat_rock_cap_l", "plat_rock_mid", "plat_rock_cap_r", "plat_crystal_mid", "stairs_rock_r", "stairs_rock_l", "ledge_float_rock", "pillar_stalag_top", "bridge_stone_arch"],
+    "2-2.png": ["stalact_cluster_lg", "stalact_needle", "stalact_crystal", "stalag_tall", "stalag_crystal_pair", "boulder_cluster", "waterfall_stream", "waterfall_pool", "crystal_cluster"],
+    "2-3.png": ["bridge_rope", "scaffold_wood", "crane_wood", "ruin_arch_gothic", "ruin_pillar_cap", "bridge_ruin_span", "prop_brazier", "shrine_bonfire", "prop_cage_hang"],
+    "2-4.png": ["cap_cliff_l", "cap_cliff_r", "floor_vine_slab", "cap_vine_l", "cap_vine_r", "floor_flagstone_slab", "slope_vine_up_r", "slope_vine_dn_r", "cap_flagstone_r"],
+    "2-5.png": ["fill_bedrock_crystal", "fill_rock_earth", "fill_crystal_veins", "base_rubble_mound", "under_bridge_arch", "pillar_base_roots", "cap_under_crystal", "cap_under_stalact", "debris_boulders"],
+    "2-6.png": ["rock_cluster_crystal", "rock_cluster_low", "rock_spire_cluster", "rock_cluster_vine", "rock_stalagmite_group", "rock_stepped_outcrop", "floor_vine_wide", "rock_rubble_scatter", "ledge_grey_float"]
+  },
+  "collision_and_layering": {
+    "visual_style": "Hand-drawn Soulslike cavern: use 2-5.png under_bridge_arch as the main walkable rock floor rim on all solid platforms and slopes, ALWAYS backed by a smooth fade-to-black gradient down to solid #05060a black, plus procedural rising mist/steam fog at the bottom.",
+    "bridges_rule": "A bridge MUST ALWAYS connect one solid cliff/landmass to another solid cliff/landmass — NEVER connect a bridge to a floating platform.",
+    "cliff_edges_rule": "Do NOT stick boulders/rocks onto the vertical sides of cliffs. Let the cliff rim end cleanly with a soft horizontal fade-to-black shadow under the overhang.",
+    "columns_rule": "NEVER place a column or arch overhanging a cliff edge or floating in mid-air; every column/arch must sit 100% over solid ground with its base tucked behind the floor rim.",
+    "floor_rocks_rule": "Match floor rock style: use 2-5.png base_rubble_mound and debris_boulders (varied sizes & flips). Big rocks MUST sit behind the floor rim (layer: bg, tucked below pl.y); smaller rocks can sit on/in front of the floor.",
+    "aspect_ratio_rule": "NEVER distort, stretch, or squish the aspect ratio of ANY sprite (ruins, columns, lanterns, cages, rocks, bonfires, stalactites, bridges, ladders, platforms). Always derive width from height (or height from width) using natural img.width / img.height.",
+    "hanging_props_rule": "Hanging lanterns/cages (prop_cage_hang) MUST NEVER float in empty air. Only hang them directly from solid ruin arches or ceiling rock.",
+    "solid_cliffs": "No S+Space drop-through; blocks walk-in-front occlusion; under_bridge_arch rock rim fading into solid black.",
+    "drop_through_spans": "One-way top with S+Space and double jump; jumping puzzle platforms (floating_ledge, cap_under_crystal, cap_under_stalact).",
+    "world_mode": "Single continuous interconnected world space with one persistent camera (no room reloads).",
+    "enemy_rules": "Provisional open placeholder; keep current edge-aware skeleton chase and foot-aligned colliders until updated."
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-title">ASHEN DUEL</div>
+  <div class="loading-sub">Forging Arena &amp; Armory</div>
+  <div class="loading-bar-outer">
+    <div class="loading-bar-inner" id="loadingBarFill"></div>
+  </div>
+  <div class="loading-meta" id="loadingMeta">Loading assets... 0% (0 / 21)</div>
+</div>
+
+<div class="main-menu hidden" id="mainMenu">
+  <div class="menu-title-wrap">
+    <h1 class="menu-title">ASHEN DUEL</h1>
+    <div class="menu-tagline">2D Soulslike 1v1 Arena</div>
+  </div>
+  <div class="menu-actions">
+    <button class="menu-btn primary" id="btnMenuStartGame">Start Game</button>
+    <button class="menu-btn" id="btnMenuSandbox">Sandbox Arena</button>
+    <button class="menu-btn" id="btnMenuCreate">Character Creation</button>
+  </div>
+</div>
+
+<div class="save-backdrop hidden" id="saveSelectModal">
+  <div class="save-modal">
+    <div class="options-header">
+      <h2>SELECT SAVE FILE</h2>
+      <button type="button" class="btn" id="btnCloseSaves">Back</button>
+    </div>
+    <div id="saveSlotList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #352f29;padding-top:10px;">
+      <span class="char-create-sub">Saves locally • Export/Import JSON to back up to your drive</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" id="btnExportSave">Export JSON</button>
+        <button type="button" class="btn" id="btnImportSave">Import JSON</button>
+        <input type="file" id="importSaveInput" class="hidden-input" accept="application/json">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="boss-bar-wrap" id="bossBarWrap">
+  <div class="boss-name" id="bossNameLabel">GRAVEWARDEN SENTINEL</div>
+  <div class="boss-bar-outer"><div class="boss-bar-fill" id="bossBarFill"></div></div>
+</div>
+<div class="world-toast" id="worldToast"></div>
+<div class="interact-prompt" id="interactPrompt"></div>
+
+<div class="char-create-backdrop hidden" id="charCreateModal">
+  <div class="char-create-modal">
+    <div class="char-create-header">
+      <h2>CHARACTER CREATION</h2>
+      <span class="char-create-sub">Select your head variant (all heads share uniform orc-matched scale &amp; death.png swap)</span>
+    </div>
+    <div class="char-head-grid" id="charHeadGrid"></div>
+    <div class="char-create-footer">
+      <div class="char-create-selected" id="charCreateSelected">Selected: Nosferatu</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn pvp-find" id="btnConfirmCreate">Enter Arena</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="inv-backdrop hidden" id="invModal">
+  <div class="inv-modal">
+    <div class="inv-header">
+      <h2>EQUIPMENT INVENTORY</h2>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="char-create-sub">Press [I] or [Esc] to close • Combat paused while open</span>
+        <button class="btn" id="btnCloseInv">Close</button>
+      </div>
+    </div>
+    <div class="inv-equipped-bar" id="invEquippedBar"></div>
+    <div class="inv-tabs" id="invTabs">
+      <button class="inv-tab active" data-tab="weapons">Weapons (Swords &amp; Shields)</button>
+      <button class="inv-tab" data-tab="helmet">Helmets (30)</button>
+      <button class="inv-tab" data-tab="chest">Chest (30)</button>
+      <button class="inv-tab" data-tab="arms">Arms (30)</button>
+      <button class="inv-tab" data-tab="legs">Legs (30)</button>
+    </div>
+    <div class="inv-grid" id="invGrid"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" class="hidden-input" accept="image/png,image/webp,image/jpeg" multiple>
+
+<div class="hud-top-left">
+  <div class="bar-wrap"><div id="hpBar" class="bar-fill hp-fill" style="width:100%"></div></div>
+  <div id="stamWrap" class="bar-wrap" style="width:210px; height:14px;">
+    <div id="stamBar" class="bar-fill stamina-fill" style="width:100%"></div>
+    <div id="stamThreshold" class="stam-threshold-mark" title="20% recharge threshold"></div>
+    <span id="stamPctLabel" class="stam-pct-label">100%</span>
+    <div id="stamRechargeBadge" class="stam-recharge-badge">RECHARGING &lt;20%</div>
+  </div>
+  <div class="hud-meta" id="stateReadout">STATE: IDLE | ROLL: MEDIUM | FLASKS: 5</div>
+</div>
+
+<div class="death-overlay" id="deathOverlay">
+  <div class="death-banner">
+    <div class="death-title">YOU WERE KILLED</div>
+    <div class="death-sub">Press [R] or Tap Respawn</div>
+    <button type="button" class="death-respawn-btn" id="btnRespawn">Respawn</button>
+  </div>
+</div>
+
+<button type="button" class="btn mobile-quick-fs" id="btnMobileFullscreen">Full</button>
+<button type="button" class="btn options-trigger" id="btnOptions">Options</button>
+
+<div class="net-hud-floating" id="netHudFloating">
+  <span class="conn-dot" id="pvpConnDot"></span>
+  <span id="pvpStatusPill">PVP: IDLE</span>
+  <span id="pvpDiag">LINK: OFF | RX: 0 | PING: --</span>
+</div>
+
+<div class="net-console" id="netConsole">
+  <div class="net-console-top">
+    <span>NETWORK CONSOLE</span>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="btn" id="btnClearNetLog" style="padding:2px 7px;font-size:10px;">Clear</button>
+      <button type="button" class="btn" id="btnCloseNetLog" style="padding:2px 7px;font-size:10px;">Hide</button>
+    </div>
+  </div>
+  <div class="net-console-log" id="netConsoleLog"></div>
+</div>
+
+<div class="options-backdrop hidden" id="optionsModal">
+  <div class="options-modal">
+    <div class="options-header">
+      <h2>OPTIONS</h2>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="build-tag" id="buildTag">v3.35-ROCKFALL</span>
+        <button type="button" class="btn" id="btnCloseOptions">Close</button>
+      </div>
+    </div>
+    <div class="options-tabs" id="optionsTabs">
+      <button type="button" class="options-tab active" data-opt="general">General &amp; Gear</button>
+      <button type="button" class="options-tab" data-opt="network">Network Multiplayer</button>
+      <button type="button" class="options-tab" data-opt="inspector">Inspector &amp; Anims</button>
+    </div>
+
+    <div class="options-pane active" id="optPaneGeneral">
+      <div class="options-grid">
+        <button class="btn" id="btnInventory">Inventory [I]</button>
+        <button class="btn" id="btnDummy">Remove Dummy</button>
+        <button class="btn" id="btnHead">Head: Nosferatu</button>
+        <button class="btn" id="btnShield">Shield: Kite Shield</button>
+        <button class="btn" id="btnWeight">Roll: Med</button>
+        <button class="btn" id="btnSpeed">Speed: 1.0x</button>
+        <button class="btn active" id="btnMusic">Music: ON</button>
+        <button class="btn active" id="btnSfx">SFX: ON</button>
+        <button class="btn" id="btnFullscreen">Fullscreen</button>
+        <button class="btn" id="btnNewCharacter">New Character</button>
+        <button class="btn" id="btnDebug">IK / Floor Debug</button>
+        <button class="btn" id="btnReturnMainMenu">Main Menu</button>
+      </div>
+      <div class="mobile-fs-note" id="mobileFsNote"></div>
+    </div>
+
+    <div class="options-pane" id="optPaneNetwork">
+      <div class="panel-row" style="flex-wrap:wrap;">
+        <button class="btn pvp-find" id="btnPvpMatch">Find Match</button>
+        <button class="btn" id="btnPvpHost">Host Match</button>
+        <button class="btn" id="btnPvpJoin">Join Server</button>
+        <div class="pvp-code-box" id="pvpCodeBox">
+          <input class="pvp-code-input" id="pvpCodeInput" maxlength="4" placeholder="CODE">
+          <button class="btn pvp-find" id="btnPvpCodeConfirm">Create</button>
+        </div>
+      </div>
+      <div class="panel-row" style="flex-wrap:wrap;">
+        <button class="btn" id="btnToggleNetHud">Show Network On Screen: OFF</button>
+        <button class="btn" id="btnToggleNetConsole">Network Console: OFF</button>
+        <span class="pvp-sub" id="pvpSub">1v1 P2P Arena</span>
+      </div>
+    </div>
+
+    <div class="options-pane" id="optPaneInspector">
+      <div class="panel-section">
+        <h3>Sprite Auto-Loader (20 Sheets)</h3>
+        <div class="panel-row">
+          <span id="spriteStatusLabel" style="color:#a99e8e;">Loading modular sheets...</span>
+          <button class="btn" id="reloadBtn">Reload</button>
+        </div>
+        <div class="panel-row">
+          <label>BG White Cutoff</label>
+          <input type="range" id="bgTolSlider" min="15" max="90" value="42">
+          <span id="bgTolVal">42</span>
+        </div>
+        <button class="btn" style="width:100%;" id="uploadAltBtn">Load Sprite Sheets Manually</button>
+      </div>
+      <div class="panel-section">
+        <h3>Animation Tester (Lock &amp; Inspect)</h3>
+        <div class="panel-row">
+          <button class="btn" id="btnPlayPause" style="flex:1;">Pause</button>
+          <button class="btn" id="btnStepBack" title="Step Back">-1f</button>
+          <button class="btn" id="btnStepFwd" title="Step Forward">+1f</button>
+          <button class="btn" id="btnFreePlay">Play Mode</button>
+        </div>
+        <div class="anim-grid" id="animButtons"></div>
+      </div>
+      <div class="panel-section">
+        <h3>Equipped &amp; Core Parts (<span id="sliceCount">0</span> total)</h3>
+        <div class="slice-preview-grid" id="sliceGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status-banner" id="statusBanner">
+  <div id="statusText">Loading sprite sheets...</div>
+  <div>
+    <button class="btn" id="pickSpriteBtn">Select Sprite Sheets</button>
+  </div>
+</div>
+
+
+<div class="cutscene-letterbox hidden" id="cutsceneLetterbox">
+  <button type="button" class="btn cutscene-skip" id="btnCutsceneSkip">Skip [Esc]</button>
+</div>
+<div class="dialogue-box hidden" id="dialogueBox" role="dialog" aria-label="Dialogue">
+  <div class="dialogue-speaker" id="dialogueSpeaker"></div>
+  <div class="dialogue-text" id="dialogueText"></div>
+  <div class="dialogue-choices" id="dialogueChoices"></div>
+  <div class="dialogue-hint">Space / Tap</div>
+</div>
+
+<div class="hud-bottom">
+  <span><kbd>I</kbd> Inventory</span>
+  <span><kbd>A</kbd><kbd>D</kbd> Walk</span>
+  <span><kbd>Shift</kbd> Run</span>
+  <span><kbd>Space</kbd> Jump</span>
+  <span><kbd>S</kbd> Crouch</span>
+  <span><kbd>Ctrl</kbd> Roll</span>
+  <span><kbd>J</kbd>/LMB Light</span>
+  <span><kbd>K</kbd>/RMB Heavy</span>
+  <span><kbd>Q</kbd> Unique</span>
+  <span><kbd>F</kbd> Block</span>
+  <span><kbd>R</kbd> Parry</span>
+  <span><kbd>E</kbd> Heal</span>
+  <span><kbd>1</kbd>/<kbd>2</kbd> Hurt</span>
+  <span><kbd>3</kbd> Die / <kbd>R</kbd> Respawn</span>
+</div>
+
+<div class="mobile-controls" id="mobileControls" aria-label="Mobile touch controls">
+  <div class="mobile-left-pad" id="mStickZone">
+    <div class="m-stick" id="mStick" aria-label="Move. Pull down to crouch, up to climb.">
+      <span class="m-stick-dir up" id="mStickUp"></span>
+      <span class="m-stick-dir down" id="mBtnCrouch"></span>
+      <span class="m-stick-dir left" id="mBtnLeft"></span>
+      <span class="m-stick-dir right" id="mBtnRight"></span>
+      <div class="m-stick-knob" id="mStickKnob"></div>
+    </div>
+  </div>
+  <div class="mobile-right-pad">
+    <button type="button" class="m-btn m-light" id="mBtnLight" aria-label="Light attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4l-9.5 9.5M20 4l-4 .6-8 8 3.4 3.4 8-8z"/><path d="M6 11l7 7M8.5 15.5L4 20"/></svg></button>
+    <button type="button" class="m-btn m-heavy" id="mBtnHeavy" aria-label="Heavy attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3l-5.5 1-7 7 4.5 4.5 7-7z"/><path d="M5.5 10.5l8 8M8 16l-4.5 4.5"/><path d="M3 7a9 9 0 0 1 6-4M21 15a9 9 0 0 1-5 6"/></svg></button>
+    <button type="button" class="m-btn m-roll" id="mBtnRoll" aria-label="Roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 9A8 8 0 1 0 20 13.5"/><path d="M20.5 4v5.5H15"/><circle cx="12" cy="12" r="2"/></svg></button>
+    <button type="button" class="m-btn m-jump" id="mBtnJump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l7-7 7 7M5 19l7-7 7 7"/></svg></button>
+    <button type="button" class="m-btn m-sprint" id="mBtnSprint" aria-label="Sprint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l7 7-7 7M12.5 5l7 7-7 7"/></svg></button>
+    <button type="button" class="m-btn m-block" id="mBtnBlock" aria-label="Block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.5V12c0 4.5-3.2 7.5-7.5 9-4.3-1.5-7.5-4.5-7.5-9V5.5z"/><path d="M12 7v9.5M8.5 10.5h7"/></svg></button>
+    <button type="button" class="m-btn m-parry" id="mBtnParry" aria-label="Parry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l12.5 12.5M20 4L7.5 16.5"/><path d="M14 19l5-5M10 19l-5-5M17.5 17.5L20 20M6.5 17.5L4 20"/></svg></button>
+    <button type="button" class="m-btn m-q" id="mBtnQ" aria-label="Weapon skill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/></svg></button>
+    <button type="button" class="m-btn m-heal" id="mBtnHeal" aria-label="Heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v5.5a6.5 6.5 0 1 0 3 0V3"/><path d="M12 12v5M9.5 14.5h5"/></svg><span class="m-badge" id="mFlaskCount">5</span></button>
+    <button type="button" class="m-btn m-interact" id="mBtnInteract" aria-label="Use"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.3 7-6 7-3 0-4.5-1.5-6-4.5L3.3 13c-.6-1.5 1.2-2.4 2.2-1.2z"/></svg></button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/combat-ik.js"></script>
+<script src="js/vfx-special.js"></script>
+<script src="js/lighting.js"></script>
+<script src="js/npc-ai.js"></script>
+<script src="js/cutscene.js"></script>
+<script src="js/net-p2p.js"></script>
+<script src="js/world-story.js"></script>
+<script src="js/ui-modals.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
