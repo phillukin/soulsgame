@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.40-PAD';
+const BUILD_VERSION = 'v3.41-ARENA';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -16,7 +16,7 @@ let ctx = canvas.getContext('2d'); // swapped while a character is drawn on its 
 // =========================================================================
 const WORLD_W = 3840, VIRTUAL_H = 1080;
 let W = WORLD_W, H = VIRTUAL_H, groundY = 918, dpr = 1;
-let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraY = 0, roomFadeAlpha = 0;
+let viewScale = 1, viewW = 1920, cameraX = Math.round((WORLD_W - 1920) * 0.5), cameraY = 0, arenaCamY = 0, roomFadeAlpha = 0;
 
 const keys = {};
 const player = {
@@ -88,6 +88,7 @@ function resize() {
   const isMobileZoom = document.body.classList.contains('mobile-mode');
   viewScale = (vh / VIRTUAL_H) * (isMobileZoom ? 1.38 : 1.0);
   viewW = vw / viewScale;
+  arenaCamY = isMobileZoom ? VIRTUAL_H - vh / viewScale : 0; // the phone zoom shows less height: keep the arena floor in view
   W = WORLD_W;
   H = VIRTUAL_H;
   if (typeof gameMode === 'undefined' || gameMode !== 'story') {
@@ -668,7 +669,7 @@ function tick(now) {
   const targetCam = maxCam > 0 ? clamp(focusX - viewW * 0.5, gameMode === 'story' ? activeRegion.camMinX || 0 : 0, maxCam) : -(viewW - activeWorldW) * 0.5;
   cameraX = lerp(cameraX, targetCam, Math.min(1, rawDt * 10));
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H);
-  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : 0;
+  const targetCamY = maxCamY > 0 ? clamp(focusY - VIRTUAL_H * 0.68, 0, maxCamY) : (gameMode === 'story' ? 0 : arenaCamY);
   cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * 8));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -686,10 +687,10 @@ function tick(now) {
     const bgOffset = maxCam > 0
       ? (camRatio * maxCam * bgParallax + maxCam * (1 - bgParallax) * 0.5)
       : cameraX;
-    ctx.drawImage(arenaLayers.bg, -bgOffset, 0, WORLD_W, VIRTUAL_H);
+    ctx.drawImage(arenaLayers.bg, -bgOffset, -arenaCamY, WORLD_W, VIRTUAL_H);
   } else if (!arenaLayers.fgReady) {
     ctx.save();
-    ctx.translate(-cameraX, 0);
+    ctx.translate(-cameraX, -arenaCamY);
     drawBackdrop();
     ctx.restore();
   }
