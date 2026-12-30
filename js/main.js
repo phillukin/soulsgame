@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.78-FALL';
+const BUILD_VERSION = 'v3.79-SMOOTH';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -50,33 +50,46 @@ function getLogicalViewport() {
   return { vw: window.innerWidth, vh: window.innerHeight };
 }
 
-// ---- Mobile graphics budget (never active on desktop) ----
-// Phones start at 2x resolution instead of 3x, and step down only while real play stays slow.
-const MOBILE_DPR = [2, 1.6, 1.3], MOBILE_MAX_PARTICLES = 160;
-let mobileGfx = false, mobileLevel = 0;
-const mobileLowFx = () => mobileGfx && mobileLevel === MOBILE_DPR.length - 1;
-const mobilePerf = { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false };
+// ---- Resolution: steps down only while real play stays slow ----
+// Phones start at 2x resolution instead of 3x. Desktop starts at the monitor's full resolution, and a computer that keeps up never leaves it.
+const MOBILE_DPR = [2, 1.6, 1.3], DESKTOP_LINES = [1080, 900, 720], MOBILE_MAX_PARTICLES = 160;
+let mobileGfx = false, gfxLevel = 0;
+const mobileLowFx = () => mobileGfx && gfxLevel === MOBILE_DPR.length - 1;
+const gfxPerf = { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen: '' };
+// Every resolution this screen may be drawn at, sharpest first
+function gfxSteps() {
+  const native = Math.max(1, window.devicePixelRatio || 1), { vh } = getLogicalViewport();
+  return mobileGfx ? MOBILE_DPR.map(d => Math.min(native, d)) : [native, ...DESKTOP_LINES.filter(h => h < vh * native * 0.92).map(h => h / vh)];
+}
 function sizeGameCanvas() {
-  const native = Math.max(1, window.devicePixelRatio || 1), { vw, vh } = getLogicalViewport();
-  dpr = mobileGfx ? Math.min(native, MOBILE_DPR[mobileLevel]) : native;
+  const steps = gfxSteps(), { vw, vh } = getLogicalViewport();
+  dpr = steps[Math.min(gfxLevel, steps.length - 1)];
   const w = Math.round(vw * dpr), h = Math.round(vh * dpr);
-  if (mobileGfx && canvas.width === w && canvas.height === h) return; // reallocating is slow on phones
+  if (canvas.width === w && canvas.height === h) return; // reallocating is slow on phones
   canvas.width = w;
   canvas.height = h;
 }
+function setGfxLevel(n) {
+  gfxLevel = n; sizeGameCanvas();
+  if (!mobileGfx) [bodyCv, rimCv, castCv].forEach(c => { c.width = c.height = 1; }); // these only ever grow (js/lighting.js): start them again at the new size
+}
+// Another window size or monitor on desktop: judge it afresh, from full resolution
+function noteScreen() {
+  const { vw, vh } = getLogicalViewport(), screen = mobileGfx ? 'phone' : `${vw}x${vh}@${window.devicePixelRatio}`;
+  if (screen !== gfxPerf.screen) { gfxLevel = 0; Object.assign(gfxPerf, { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen }); }
+}
 // Runs before anything is drawn, so a change of resolution never shows a blank frame
-function watchMobileSpeed(frameMs) {
-  if (mobilePerf.locked) return;
-  if (gameFlowMode !== 'gameplay' || frameMs > 250) { mobilePerf.time = mobilePerf.frames = 0; return; } // menus, app switches
-  mobilePerf.time += frameMs; mobilePerf.frames++;
-  if (mobilePerf.time < 1500) return;
-  const avg = mobilePerf.time / mobilePerf.frames; mobilePerf.time = mobilePerf.frames = 0;
-  if (mobileLevel === MOBILE_DPR.length - 1) {
+function watchSpeed(frameMs) {
+  const p = gfxPerf, last = gfxSteps().length - 1; if (p.locked || last < 1) return;
+  if (gameFlowMode !== 'gameplay' || frameMs > 250) { p.time = p.frames = 0; return; } // menus, app switches
+  p.time += frameMs; p.frames++;
+  if (p.time < 1500) return;
+  const avg = p.time / p.frames; p.time = p.frames = 0;
+  if (gfxLevel >= last) {
     // Lowest step and no faster: something else sets the pace (Low Power Mode holds iPhones at 30fps), so keep the sharper picture
-    if (avg > mobilePerf.firstAvg * 0.88) mobileLevel = 0;
-    mobilePerf.locked = true; sizeGameCanvas();
-  } else if (avg <= 20) mobilePerf.slow = 0;
-  else if (++mobilePerf.slow >= 2) { mobilePerf.slow = 0; if (!mobilePerf.firstAvg) mobilePerf.firstAvg = avg; mobileLevel++; sizeGameCanvas(); } // 3 slow seconds in a row, not one hiccup
+    p.locked = true; if (avg > p.firstAvg * 0.88) setGfxLevel(0);
+  } else if (avg <= 20) p.slow = 0;
+  else if (++p.slow >= 2) { p.slow = 0; if (!p.firstAvg) p.firstAvg = avg; setGfxLevel(Math.min(last, gfxLevel + (!mobileGfx && avg > 40 ? 2 : 1))); } // 3 slow seconds in a row, not one hiccup
 }
 // Same text again would still make the phone lay the HUD out again
 const setHudText = (id, text) => { const el = document.getElementById(id); if (mobileGfx && el.hudText === text) return; el.hudText = text; el.textContent = text; };
@@ -84,7 +97,7 @@ const setHudText = (id, text) => { const el = document.getElementById(id); if (m
 function resize() {
   mobileGfx = document.body.classList.contains('mobile-mode');
   const { vw, vh } = getLogicalViewport();
-  sizeGameCanvas();
+  noteScreen(); sizeGameCanvas();
   const isMobileZoom = document.body.classList.contains('mobile-mode');
   viewScale = (vh / VIRTUAL_H) * (isMobileZoom ? 1.38 : 1.0);
   viewW = vw / viewScale;
@@ -675,10 +688,8 @@ const stamBarEl = document.getElementById('stamBar'), stamThresholdEl = document
 let lastT = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
-  if (mobileGfx) {
-    if (gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
-    watchMobileSpeed(now - lastT);
-  }
+  if (mobileGfx && gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
+  watchSpeed(now - lastT);
   const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
   let pPose, ePose = null; const hasPvpConn = pvp.mode === 'matched', inPvp = hasPvpConn; // the match outlives a dropped socket
   // Impact freeze: bodies grind almost to a halt (blood keeps flying), then the blade drags free

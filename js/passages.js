@@ -118,6 +118,8 @@ function preparePassage(P) {
 function drawPassage() {
   const P = activeRegion.passage; if (!P || cameraX > P.mouth + 100 || cameraY + VIRTUAL_H < passageTop(P)) return;
   if (passageOf !== P) { passageOf = P; passagePaint = null; }
+  // Far off and out of sight: let the paint go BEFORE preparing any, or it is made and thrown away again every frame
+  if (passageShow <= 0 && (P.closed ? player.x < P.x0 - 2500 || player.x > P.mouth + 2500 : Math.abs(player.x - P.mouth) > 2500)) { passagePaint = null; return; }
   if (!passagePaint) { const bake = preparePassage(P); if (!bake) return; passagePaint = { bake, strips: {} }; }
   const st = passagePaint.strips, cw = PASSAGE_W, th = PASSAGE_H, top = passageTop(P), end = Math.floor(P.mouth / cw) + (P.closed ? 1 : 0), rows = Math.ceil((P.height + 40 - top) / th), first = Math.floor((P.x0 - 1400) / cw);
   const bake = (i, j) => { const k = i + ',' + j; if (st[k] || i < first || i > end || j < 0 || j >= rows) return false; st[k] = passagePaint.bake(i, j); return true; };
