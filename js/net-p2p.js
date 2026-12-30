@@ -356,16 +356,18 @@ function takeRivalBlow(ev, foe, reply) {
   const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
   if (player.state === 'parry') {
     parryFx(player);
-    reply({ kind: 'parried' });
+    if (!ev.shot) reply({ kind: 'parried' }); // an arrow is only knocked away: nobody near to stun
   } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== foe.facing) {
     player.stamina = Math.max(0, player.stamina - Math.round(dmg * 1.8)); player.vx = foe.facing * 120;
-    AUDIO.playAttack('block'); bladeClash(foe, player, Boolean(ev.heavy));
+    AUDIO.playAttack('block');
+    if (ev.shot) { wardHit(player); spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, 14); jolt(player, foe.facing, 0.7, player.y - 112); } else bladeClash(foe, player, Boolean(ev.heavy));
   } else {
     player.hp = Math.max(0, player.hp - dmg);
     if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
-    else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
+    else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (Number.isFinite(ev.push) && ev.push) player.vx = clamp(ev.push, -900, 900); if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
       const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
-      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)), foe.buffs && foe.buffs.fire > 0 && setAlight(player, null, foe.facing); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); } }
+      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)), foe.buffs && foe.buffs.fire > 0 && setAlight(player, null, foe.facing); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); }
+      if (ev.fate) suffer(player, ev.fate, foe); }
   }
 }
 
@@ -418,6 +420,7 @@ function updateGhosts(dt) {
   }
   for (let i = ghosts.shots.length - 1; i >= 0; i--) {
     const p = ghosts.shots[i]; if (p.delay > 0) { p.delay -= dt; continue; }
+    if (isMissile(p)) { if (stepMissile(p, dt, false)) ghosts.shots.splice(i, 1); continue; }
     p.life -= dt; p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.kind === 'lava' && p.y >= getFloorYAt(p.x, p.y)) {
       const f = getFloorYAt(p.x, p.y); shake = Math.max(shake, 8); AUDIO.playAttack('lava_explode'); spawnVfx(14, p.x, f - 62, Math.sign(p.vx) || 1, 0.45, 165, 155, false, 0, 0, 4, 6); spawnParticles(p.x, f - 6, '#ff5500', 26, 250); p.life = 0;
@@ -434,13 +437,14 @@ function updateGhosts(dt) {
 }
 // The caster says a shot connected: take that one out of the air here too
 function ghostImpact(kind) {
-  if (!['wave', 'vine', 'ice'].includes(kind)) return;
+  if (!['wave', 'vine', 'ice', 'arrow', 'spear'].includes(kind)) return;
   let best = -1, bd = 420; ghosts.shots.forEach((p, i) => { const d = Math.abs(p.x - player.x); if (p.kind === kind && d < bd) { bd = d; best = i; } });
   if (best >= 0) ghosts.shots.splice(best, 1);
 }
 // Hear and see the opponent's ordinary actions as they start
 function remoteActed(st, vy, r = pvp.remote) {
   if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'roll', 'parry', 'heal'].includes(st)) AUDIO.playAttack(st);
+  else if (MOVES[st]) { if (MOVES[st].snd) AUDIO.playAttack(MOVES[st].snd); if (/^bow_.*loose/.test(st)) AUDIO.playAttack('bow_loose'); }
   else if (st === 'jump') { if (vy < -350) AUDIO.playAttack('jump'); }
   else if (st === 'death') setTimeout(() => { if (r.state === 'death' && !r.exploded) { AUDIO.playAttack('death'); spawnParticles(r.x, r.y - 100, '#a81414', 32, 240); shake = Math.max(shake, 8); } }, 90);
 }

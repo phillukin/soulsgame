@@ -529,6 +529,17 @@ input[type="range"] { width: 130px; accent-color: #c45b3b; }
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
+/* Phones: what is worn in one row, so the list below gets the room */
+.mobile-mode .inv-equipped-bar { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.mobile-mode .inv-slot-card { padding: 5px 7px; min-width: 0; }
+.mobile-mode .inv-slot-title { font-size: 9px; letter-spacing: 0; }
+.mobile-mode .inv-slot-val { font-size: 11px; }
+.mobile-mode .inv-slot-top { flex-wrap: wrap; gap: 3px; }
+.mobile-mode .inv-slot-pick { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+.mobile-mode .inv-item canvas { width: 50px; height: 50px; }
+.inv-slots { grid-column: 1 / -1; display: flex; gap: 8px; }
+.inv-slot-pick { flex: 1; min-width: 0; min-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-slot-pick.active { border-color: #ffd166; color: #ffe6b8; }
 .inv-section-header {
   grid-column: 1 / -1;
   font-size: 11px;
@@ -877,6 +888,10 @@ body.controls-off .mobile-controls *,
 .m-parry  { --s: 0.88; --x: 2.53; --y: 2.53; }
 .m-q      { --s: 0.88; --x: 1.74; --y: 3.06; }
 .m-heal   { --s: 0.88; --x: 0.8;  --y: 3.25; }
+/* The second weapon: shows what a tap would put in your hand */
+.m-swap   { --s: 0.88; --x: 2.72; --y: 3.5; }
+.m-swap canvas { width: 78%; height: 78%; pointer-events: none; }
+.m-swap.off { display: none; }
 /* Only there while something is in reach to use, take or talk to */
 .m-interact { --x: 4.15; --y: 2.2; opacity: 0; pointer-events: none; transform: scale(0.7); }
 .m-party { --x: 4.15; --y: 3.35; opacity: 0; pointer-events: none; transform: scale(0.7); } /* at a shrine only */

@@ -949,6 +949,7 @@ function updateRoomEnemies(sdt) {
     re.stateTime += sdt;
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
+    if (tossStep(re, sdt)) return; // on a blade, thrown, or flat on the floor (js/weapons.js)
     if (re.kind) { updateCreature(re, sdt); return; }
     if (slipStep(re, sdt) || trySlip(re, sdt)) return; // rolls to your other side (js/creatures.js)
     const reFloor = mobFloor(re);

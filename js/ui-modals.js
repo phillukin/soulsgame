@@ -67,13 +67,14 @@ function drawCompositeThumb(c, imgA, imgB) {
   }
 }
 
+let bagSlot = 0; // which of the two weapons the bag is choosing
 const thumbOf = key => spriteParts[key] || thumbParts[key];
 function renderInventoryModal() {
   const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
   const chestMeta = getArmorSetMeta(player.gear.chest);
   const armsMeta = getArmorSetMeta(player.gear.arms);
   const legsMeta = getArmorSetMeta(player.gear.legs);
-  const swordMeta = SWORD_ROSTER.find(s => s.id === player.gear.sword) || SWORD_ROSTER[0];
+  const second = Number.isInteger(player.gear.alt) ? player.gear.alt : null; if (activeInvTab !== 'weapons') bagSlot = 0;
   const shieldMeta = player.gear.shield && player.gear.shield !== 'none'
     ? (SHIELD_ROSTER.find(s => s.id === player.gear.shield) || SHIELD_ROSTER[0])
     : null;
@@ -81,9 +82,10 @@ function renderInventoryModal() {
   invEquippedBar.innerHTML = `
       <div class="inv-slot-card">
         <div class="inv-slot-top">
-          <span class="inv-slot-title">Sword (Q Skill)</span>
+          <span class="inv-slot-title">Weapons ${cap('KeyC')}</span>
+          ${second !== null ? '<button class="inv-unequip-btn" id="btnUnequipSecond">Unequip 2nd</button>' : ''}
         </div>
-        <div class="inv-slot-val">#${swordMeta.id} ${swordMeta.name}</div>
+        <div class="inv-slot-val">${weaponName(player.gear.sword)}${second !== null ? ' + ' + weaponName(second) : ''}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top">
@@ -121,6 +123,7 @@ function renderInventoryModal() {
       rebuildSliceGrid();
     });
   }
+  document.getElementById('btnUnequipSecond')?.addEventListener('click', () => { player.gear.alt = null; syncSwapButton(); renderInventoryModal(); });
   const unequipShieldBtn = document.getElementById('btnUnequipShield');
   if (unequipShieldBtn) {
     unequipShieldBtn.addEventListener('click', () => {
@@ -138,33 +141,28 @@ function renderInventoryModal() {
   invGrid.innerHTML = '';
 
   if (activeInvTab === 'weapons') {
-    const swHeader = document.createElement('div');
-    swHeader.className = 'inv-section-header';
-    swHeader.textContent = 'Swords (16) — Press [Q] in Arena for Unique Attack';
-    invGrid.appendChild(swHeader);
-
-    SWORD_ROSTER.filter(sw => !ownedInventory || ownedInventory.swords.includes(sw.id)).forEach(sw => {
-      const isEquipped = player.gear.sword === sw.id;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = thumbOf('sword_' + (sw.id || 1));
-      drawThumbnailToCanvas(c, src);
-      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
-      const skill = document.createElement('span'); skill.className = 'inv-item-skill'; skill.textContent = `Q: ${sw.skill}`;
-      btn.appendChild(c); btn.appendChild(name); btn.appendChild(skill);
-      btn.addEventListener('click', () => {
-        if (player.gear.sword !== sw.id) {
-          player.buffs.redLightning = 0;
-          player.buffs.fire = 0;
-        }
-        player.gear.sword = sw.id;
-        renderInventoryModal();
-        rebuildSliceGrid();
-      });
-      invGrid.appendChild(btn);
+    // Two slots: choose which one to fill, then the weapon
+    const pick = document.createElement('div'); pick.className = 'inv-slots';
+    [['In hand', player.gear.sword], ['Second weapon', second]].forEach(([label, id], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn inv-slot-pick' + (bagSlot === i ? ' active' : ''); b.setAttribute('aria-pressed', bagSlot === i);
+      b.textContent = `${label}: ${id === null ? 'none' : weaponName(id)}`; b.addEventListener('click', () => { bagSlot = i; renderInventoryModal(); }); pick.appendChild(b);
     });
+    invGrid.appendChild(pick);
+    const owned = id => !ownedInventory || ownedInventory.swords.includes(id);
+    const shelf = (title, list, line) => {
+      const mine = list.filter(w => owned(w.id)); if (!mine.length) return;
+      const head = document.createElement('div'); head.className = 'inv-section-header'; head.textContent = title; invGrid.appendChild(head);
+      mine.forEach(w => {
+        const at = player.gear.sword === w.id ? 'In hand' : second === w.id ? 'Second' : '', btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'inv-item' + ((bagSlot ? second : player.gear.sword) === w.id ? ' equipped' : '');
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72; drawThumbnailToCanvas(c, thumbOf('sword_' + (w.id || 1)));
+        const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = w.name;
+        const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = at || line(w);
+        btn.append(c, name, text); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
+      });
+    };
+    shelf('Swords (Q: skill)', SWORD_ROSTER, w => `Q: ${w.skill}`);
+    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), () => k.name));
 
     const shHeader = document.createElement('div');
     shHeader.className = 'inv-section-header';
@@ -288,7 +286,7 @@ const INSPECT_LIST = [
   ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'], ['parried', 'Parried (Stunned)'],
   ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
   ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ['roll', 'Dodge Roll'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
   ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
 ];
 const animButtonsEl = document.getElementById('animButtons');
@@ -828,6 +826,7 @@ document.querySelector('.mobile-right-pad').addEventListener('pointerdown', e =>
 
 let shownFlasks = null;
 function syncTouchHud() {
+  syncSwapButton();
   const left = bodyOf(Math.max(0, keysOwner())).flasks; if (left === shownFlasks) return;
   shownFlasks = left;
   document.getElementById('mFlaskCount').textContent = shownFlasks;
@@ -835,8 +834,9 @@ function syncTouchHud() {
 }
 document.body.classList.add('controls-off'); // the game opens on a menu; syncGameFlow() takes over from here
 
-bindTapButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerLightAttack(); });
-bindTapButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeavyAttack(); });
+bindHoldButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyJ = true; triggerLightAttack(); } }, () => { keys.KeyJ = false; });
+bindHoldButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyK = true; triggerHeavyAttack(); } }, () => { keys.KeyK = false; });
+bindTapButton('mBtnSwap', () => { if (!isModalBlockingInput()) swapWeapon(); });
 bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerRoll(); });
 bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
@@ -850,7 +850,7 @@ bindTapButton('mBtnJump',  () => {
   }
   if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
     player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
-  } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'parried', 'death', 'jump_heavy'].includes(player.state)) {
+  } else if (!player.onGround && player.jumpsRemaining > 0 && !noAirJump()) {
     player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
     castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
   }

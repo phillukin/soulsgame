@@ -6,7 +6,7 @@
 const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
 const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
 const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
-const isSolidBody = e => e.hp > 0 && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
+const isSolidBody = e => e.hp > 0 && !e.skewer && !e.toss && e.state !== 'flat' && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
 // Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
 const bodiesCollide = () => gameMode === 'story' && !invading() && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
 const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;
@@ -51,7 +51,7 @@ function spreadBodies(dt) {
 // Which side of him you are on is remembered: at a sprint, lag can show him behind you before he was ever seen to touch you.
 const RIVAL = { slack: 8, ease: 130, patience: 0.4 };
 const newRival = () => ({ side: 0, sure: false, over: 0 }), pvpRival = newRival(); // over: how long you have been inside each other
-const slipsBy = c => c.state === 'roll' || c.state === 'death' || c.hp <= 0 || c.exploded;
+const slipsBy = c => ['roll', ...TOSSED].includes(c.state) || c.state === 'death' || c.hp <= 0 || c.exploded;
 function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mode === 'matched' && !pvp.linkDown, first = pvp.role === 'p1') {
   const room = BODY.player * 2;
   // An invisible opponent is not solid: bumping into him would give him away

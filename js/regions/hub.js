@@ -197,6 +197,11 @@
       { id: 'loot_hub_arms_3', x: 18990, y: 3260, slot: 'arms', itemId: 3, label: 'Wanderer Wraps Arms (#3)', chest: true },
       { id: 'loot_hub_sword_1', x: 18990, y: 3960, slot: 'sword', itemId: 1, label: 'Knight Longsword (Sword #1)' },
       { id: 'loot_hub_chest_4', x: 14440, y: 2990, slot: 'chest', itemId: 4, label: 'Brigand Studded Chest (#4)', chest: true, after: 'bandit_king' },
+      // One plain weapon of each new kind (js/weapons.js); the user will place the others
+      { id: 'loot_hub_mace_1', x: 2650, y: 2241, slot: 'sword', itemId: 46, label: 'Knight Mace' },
+      { id: 'loot_hub_bow_1', x: 5250, y: 1975, slot: 'sword', itemId: 31, label: 'Knight Bow', chest: true },
+      { id: 'loot_hub_greatsword_1', x: 16700, y: 2290, slot: 'sword', itemId: 16, label: 'Knight Greatsword', chest: true },
+      { id: 'loot_hub_spear_1', x: 20200, y: 2290, slot: 'sword', itemId: 61, label: 'Knight Spear' },
       // At the bottom of the deep caves
       { id: 'loot_hub_shield_4', x: 2830, y: 4080, slot: 'shield', itemId: 's4', label: 'Buckler (S4)', chest: true },
       { id: 'loot_hub_shield_13', x: 7220, y: 3980, slot: 'shield', itemId: 's13', label: 'Hexagonal Shield (S13)' },

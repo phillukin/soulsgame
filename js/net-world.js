@@ -107,7 +107,7 @@ function tellRival(foe, ev) { // straight at one player
   const m = { ...ev, k: 'blow', to: foe.pid };
   if (hosting()) post(party.links.get(foe.pid)?.conn, { t: 'e', ...m, from: 'h' }); else tellHost(m);
 }
-const blowPacket = o => ({ o: { kb: o.kbMult || 1, up: o.kbUp || 0, sp: Boolean(o.special), vine: Boolean(o.vine), chill: Boolean(o.chill), kind: o.hitKind || '', col: o.color || '', c: o.contact ? { x: r1(o.contact.x), y: r1(o.contact.y), dx: r2(o.contact.dx), dy: r2(o.contact.dy) } : null }, f: player.facing });
+const blowPacket = o => ({ o: { kb: o.kbMult || 1, up: o.kbUp || 0, sp: Boolean(o.special), vine: Boolean(o.vine), chill: Boolean(o.chill), kind: o.hitKind || '', col: o.color || '', fate: o.fate || '', push: Math.round(o.vx || 0), c: o.contact ? { x: r1(o.contact.x), y: r1(o.contact.y), dx: r2(o.contact.dx), dy: r2(o.contact.dy) } : null }, f: player.facing });
 // You turned a blow aside in the host's world: his game must stun the attacker too
 function tellStun(e) { if (!visiting() || !e || !e.id || e.pid) return; e.mine = performance.now() + 450; tellHost({ k: 'stun', id: e.id }); }
 
@@ -118,7 +118,7 @@ function myState() {
 }
 const cleanGear = g => {
   const n = (v, def) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : def), id = (v, def) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : def); g = g && typeof g === 'object' ? g : {};
-  return { head: id(g.head, 'orc'), helmet: n(g.helmet, null), chest: n(g.chest, 1), arms: n(g.arms, 1), legs: n(g.legs, 1), sword: n(g.sword, 0), shield: id(g.shield, 'none'), weight: ['light', 'medium', 'heavy'].includes(g.weight) ? g.weight : 'medium' };
+  return { head: id(g.head, 'orc'), helmet: n(g.helmet, null), chest: n(g.chest, 1), arms: n(g.arms, 1), legs: n(g.legs, 1), sword: n(g.sword, 0), alt: n(g.alt, null), shield: id(g.shield, 'none'), weight: ['light', 'medium', 'heavy'].includes(g.weight) ? g.weight : 'medium' };
 };
 function newFigure(pid, role) {
   return { pid, role, x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, facing: 1, onGround: true, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0, exploded: false, vineTimer: 0, chillTimer: 0,
@@ -175,6 +175,7 @@ const hostHeard = () => !party.paused && !party.down && performance.now() - part
 // A guest's copy of an enemy: goes where the host says, and strikes this game's own player by the usual rules
 function puppetEnemy(e, dt) {
   if (e.nx === undefined) return;
+  if (e.skewer) { if (holdOnBlade(e, dt)) return; e.skewer = null; } // on my own blade: here he hangs where I see it, and the host throws him
   if (hostHeard()) { const lead = performance.now() - e.heard < 250; if (lead) { e.nx += e.nvx * dt; if (!e.onGround || CREATURES[e.kind]?.flies) e.ny += e.nvy * dt; } e.stateTime += dt; if (e.kind) e.clock += dt; }
   const k = 1 - Math.exp(-16 * dt), x0 = e.x; e.x = lerp(e.x, e.nx, k); e.y = lerp(e.y, e.ny, k); e.vx = e.nvx; e.vy = e.nvy; const went = Math.abs(e.x - x0);
   if (e.vineTimer > 0) e.vineTimer = Math.max(0, e.vineTimer - dt); if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
@@ -223,7 +224,7 @@ function hearGuest(link, m) { // host
   if (m.k === 'mob') {
     const e = link.role === 'friend' && findFoe(m.id), o = m.o || {}; if (!e || e.hp <= 0 || scene || (isWyrm(e) && !e.awake)) return;
     a.facing = m.f < 0 ? -1 : 1; const c = o.c && Number.isFinite(o.c.x) ? { x: fin(o.c.x, -500, 60000), y: fin(o.c.y, -3000, 12000), dx: fin(o.c.dx, -1, 1), dy: fin(o.c.dy, -1, 1) } : null;
-    quietly(() => hurtMob(e, fin(m.d, 0, 600), Boolean(m.h), { contact: c, kbMult: fin(o.kb, 0, 4, 1), kbUp: fin(o.up, 0, 900), special: Boolean(o.sp), vine: Boolean(o.vine), chill: Boolean(o.chill), hitKind: typeof o.kind === 'string' && o.kind ? o.kind : undefined, color: /^#[0-9a-f]{3,8}$/i.test(o.col) ? o.col : undefined }, a));
+    quietly(() => hurtMob(e, fin(m.d, 0, 600), Boolean(m.h), { contact: c, kbMult: fin(o.kb, 0, 4, 1), kbUp: fin(o.up, 0, 900), special: Boolean(o.sp), vine: Boolean(o.vine), chill: Boolean(o.chill), fate: FATES.has(o.fate) ? o.fate : '', vx: fin(o.push, -900, 900), hitKind: typeof o.kind === 'string' && o.kind ? o.kind : undefined, color: /^#[0-9a-f]{3,8}$/i.test(o.col) ? o.col : undefined }, a));
   } else if (m.k === 'stun') {
     const e = link.role === 'friend' && findFoe(m.id); if (!e || e.hp <= 0) return;
     quietly(() => { if (isWyrm(e)) { if (e.awake && (e.state === 'claw' || e.state === 'bite')) stunWyrm(e); } else parryStun(e, a); });

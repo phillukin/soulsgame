@@ -4,6 +4,7 @@
     python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
+    python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
@@ -223,6 +224,27 @@ def cut_forest():
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)
     return built
 
+# New weapon sheets come on flat blue: cut that out first with tools/key-blue.py. 15 equal cells each, read left to right, top to bottom.
+# They are numbered on from the swords (sword_1 to sword_15), so saves, loot and online play need nothing new: see js/weapons.js
+WEAPONS = {'greatswords': (3, 5, 16), 'bows': (5, 3, 31), 'maces': (3, 5, 46), 'spears': (3, 5, 61)} # columns, rows, first number
+def cut_weapons():
+    """character/<kind>.webp -> character/parts/sword_<n>.webp, and small pictures of all of them for the bag"""
+    built = {}; small = {}
+    def save(name, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=92, alpha_quality=100, method=6); data = buf.getvalue(); path = f'character/parts/{name}' # slightly lossy: these came from JPEGs
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    for sheet, (cols, rows, first) in WEAPONS.items():
+        im = Image.open(f'{ROOT}/character/{sheet}.webp').convert('RGBA'); w, h = im.width / cols, im.height / rows; solid = im.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+        def gap(c, r): # a spike may reach past the middle between two rows: cut through the empty strip nearest to it
+            y = round(r * h); x0, x1 = round(c * w), round(c * w + w)
+            return y if r in (0, rows) else min((q for q in range(y - round(h * .3), y + round(h * .3)) if not solid.crop((x0, q, x1, q + 1)).getbbox()), key=lambda q: abs(q - y))
+        for i in range(cols * rows):
+            c, r = i % cols, i // cols; cell = im.crop((round(c * w), gap(c, r), round(c * w + w), gap(c, r + 1))); box = cell.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+            assert box and box[0] > 0 and box[2] < cell.width, f'{sheet}: weapon {i + 1} leaves its cell'
+            pic = cell.crop(box); save(f'sword_{first + i}', {f'sword_{first + i}': pic}); t = pic.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); small[f'sword_{first + i}'] = t
+    save('thumbs_weapons', small)
+    return built
+
 def write_manifest(manifest):
     with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
         f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(manifest.items(), key=lambda kv: kv[1]['file'][:-5])) + '\n}\n')
@@ -236,6 +258,9 @@ def main():
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('forest_')}
         new = {p.split('/')[-1]: v for p, v in cut_forest().items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'weapons' in sys.argv[1:]:
+        new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
+        print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
     r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
@@ -266,7 +291,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_forest())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_forest()); built.update(cut_weapons())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

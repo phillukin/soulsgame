@@ -687,7 +687,7 @@ function solveSwordArm(p, grounded) {
   // A swing plane is tilted in depth: when the blade passes low it foreshortens instead of cutting through the floor
   const phi = ang, k = typeof p.tilt === 'number' ? p.tilt : 1; let len = 1;
   if (k < 0.999) { const vx = Math.cos(phi), vy = Math.sin(phi) * k; ang = phi + wrapPi(Math.atan2(vy, vx) - phi); len = Math.max(0.3, Math.hypot(vx, vy)); }
-  const drop = BLADE_TIP * len * Math.sin(ang), room = 7 - fistY;
+  const drop = (p.tip || BLADE_TIP) * len * Math.sin(ang), room = 7 - fistY;
   if (grounded && drop > room && Math.abs(p.bodyRoll || 0) < 0.02) len *= clamp(room / drop, 0.34, 1);
   return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
 }
@@ -707,6 +707,11 @@ function canonicalPose(p) {
   return o;
 }
 
+// A move that turns the whole body over (`wheel`) takes the blade's path round with it, about the same point drawFigure() uses
+function turnWithBody(g, m, a) {
+  const ox = m.hipX, oy = m.hipY - 12, c = Math.cos(a), s = Math.sin(a), turn = (kx, ky) => { const x = g[kx] - ox, y = g[ky] - oy; g[kx] = ox + x * c - y * s; g[ky] = oy + x * s + y * c; };
+  turn('fistX', 'fistY'); turn('fgShX', 'fgShY'); g.ang += a;
+}
 let motionFrame = 0;
 const newRig = () => ({ out: null, vel: {}, off: {}, ov: {}, st: '', t: 0, hl: 0.06, frame: -9, prev: null, px: 0, py: 0, facing: 1, trail: [], ghosts: [], segs: [], tipVx: 0, tipVy: 0, tipSpeed: 0, step: {}, imp: { lean: 0, leanV: 0, head: 0, headV: 0, hip: 0, hipV: 0, arm: 0, armV: 0, guard: 0, guardV: 0 }, struck: 0, lag: 0 });
 const rigOf = ch => ch.rig || (ch.rig = newRig());
@@ -802,6 +807,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (r.struck > 0) r.struck -= dt;
   pose.usePolarArm = 1; pose.wristOff = pose.swordAng - pose.armAng;
   const palm = palmOf(ch.gear.arms || 1); pose.gripA = palm.a; pose.gripL = palm.l;
+  const wf = WEAPON_FIT[holds(ch)], TIP = pose.tip = wf ? wf.tip : BLADE_TIP, BASE = wf ? wf.base : BLADE_BASE, wheel = ANIMS[st]?.wheel; r.pad = wf ? wf.pad : 0;
 
   // Sample the blade between last frame and this one so a fast cut is a continuous sweep, not a jump
   const sc = ch.renderScale || 1, grounded = ch.onGround !== false;
@@ -810,14 +816,14 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (mdt > 0.00001) {
     const swinging = SWING_STATES.has(st);
     if (r.prev && r.facing === ch.facing) {
-      const A = r.prev, dA = wrapPi(pose.swordAng - A.swordAng), dR = wrapPi(pose.armAng - A.armAng);
-      const N = clamp(Math.ceil(Math.max(Math.abs(dA) / 0.07, Math.abs(dR) / 0.09, Math.hypot(ch.x - r.px, pose.hipX - A.hipX) / 14)), 1, 44);
+      const A = r.prev, dA = wrapPi(pose.swordAng - A.swordAng), dR = wrapPi(pose.armAng - A.armAng), dW = wheel ? wrapPi(pose.bodyRoll - A.bodyRoll) : 0;
+      const N = clamp(Math.ceil(Math.max(Math.abs(dA) / 0.07, Math.abs(dR) / 0.09, Math.abs(dW) / 0.09, Math.hypot(ch.x - r.px, pose.hipX - A.hipX) / 14)), 1, 44);
       for (let i = 0; i <= N; i++) {
-        const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL };
+        const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL, tip: TIP };
         m.armAng = A.armAng + dR * q; m.wristOff = A.swordAng + dA * q - m.armAng;
-        const g = solveSwordArm(m, grounded), cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
-        r.segs.push({ sx: ox + ch.facing * g.fgShX, sy: oy + g.fgShY, bx: ox + ch.facing * (g.fistX + cx * BLADE_BASE), by: oy + g.fistY + sy * BLADE_BASE, tx: ox + ch.facing * (g.fistX + cx * BLADE_TIP), ty: oy + g.fistY + sy * BLADE_TIP });
-        if (i < N && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
+        const g = solveSwordArm(m, grounded); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
+        r.segs.push({ sx: ox + ch.facing * g.fgShX, sy: oy + g.fgShY, bx: ox + ch.facing * (g.fistX + cx * BASE), by: oy + g.fistY + sy * BASE, tx: ox + ch.facing * (g.fistX + cx * TIP), ty: oy + g.fistY + sy * TIP });
+        if (i < N && !wheel && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
       }
       let travel = 0; for (let i = 1; i <= N; i++) travel += Math.hypot(r.segs[i].tx - r.segs[i - 1].tx, r.segs[i].ty - r.segs[i - 1].ty);
       r.tipSpeed = travel / mdt; r.tipVx = (r.segs[N].tx - r.segs[0].tx) / mdt; r.tipVy = (r.segs[N].ty - r.segs[0].ty) / mdt;
@@ -863,7 +869,7 @@ function segDist(ax, ay, bx, by, cx, cy, dx, dy) { // closest approach of two se
 }
 function bladeTouch(att, tgt) {
   const r = att.rig; if (!r || !r.segs.length) return null;
-  const k = att.renderScale || 1, pad = att === player ? STRIKE_PAD : ENEMY_STRIKE_PAD, X = x => att.x + (x - att.x) * k, Y = y => att.y + (y - att.y) * k, boxes = hurtboxes(tgt);
+  const k = att.renderScale || 1, pad = (att === player ? STRIKE_PAD : ENEMY_STRIKE_PAD) + (r.pad || 0), X = x => att.x + (x - att.x) * k, Y = y => att.y + (y - att.y) * k, boxes = hurtboxes(tgt);
   let arm = null;
   for (const g of r.segs) for (const h of boxes) {
     const m = segDist(X(g.bx), Y(g.by), X(g.tx), Y(g.ty), h.a[0], h.a[1], h.b[0], h.b[1]);
@@ -977,6 +983,7 @@ function drawTorso(set, x, y, rot, twist, solid) {
   }
 }
 function drawHeldSword(img, key, x, y, ang, len, alpha) {
+  if (img && fitOf(key)) { drawBigWeapon(img, key, x, y, ang, len, alpha); return; }
   if (!img) return; const f = PART_FIT.sword;
   ctx.save(); if (alpha < 1) ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len, 1);
   ctx.drawImage(img, -f.w * hiltOf(key), -f.h * f.py, f.w, f.h); ctx.restore();
@@ -1082,10 +1089,10 @@ function drawHitBursts() {
   ctx.restore();
 }
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
-function lungeRoom(ch) {
+function lungeRoom(ch, near = 98) { // near: how far from him it stops
   let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
   if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { rivalsHere().forEach(look); if (!invading()) { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } } else if (enemy.enabled) look(enemy);
-  return clamp((gap - 98) / 34, 0, 1);
+  return clamp((gap - near) / 34, 0, 1);
 }
 // Knock a body around from a blow travelling in world direction `dir`
 function jolt(ch, dir, power, contactY) {
@@ -1227,10 +1234,11 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const { fgShX, fgShY, bgShX, bgShY, fistX, fistY } = upper;
   const fgArm = upper.arm, effSwordAng = upper.ang, bladeLen = upper.len;
   // Off-hand 2H grip sits right below the main hand on the pommel
-  const hiltGripX = fistX + Math.cos(effSwordAng) * (-11);
-  const hiltGripY = fistY + Math.sin(effSwordAng) * (-11);
+  const wKind = holds(ch), gripGap = wKind === 'sword' ? 11 : WEAPON_FIT[wKind].gap, bow = wKind === 'bow', slung = twoHanded(ch.gear);
+  const hiltGripX = fistX + Math.cos(effSwordAng) * (-gripGap);
+  const hiltGripY = fistY + Math.sin(effSwordAng) * (-gripGap);
   // When the body turns through a cut the shield arm tucks to the chest instead of trailing out behind the back
-  const tuckX = lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
+  const tuckX = bow ? pose.bgHandX : lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
   const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
   const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
   const bgArm = solve2BoneIK(bgShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
@@ -1238,8 +1246,10 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
   const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
+  const bowParts = bow && spriteParts[swordKey] ? bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
   const drawSword = () => {
-    if (swordThrown) return;
+    if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
+    if (swordThrown || weaponAway(ch)) return;
     const pw = rig.power || 0;
     // Real motion blur: the blade drawn along the path it covered this frame
     if (pw > 0.05) rig.ghosts.forEach(g => drawHeldSword(spriteParts[swordKey], swordKey, g.x, g.y, g.ang, g.len, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
@@ -1250,10 +1260,11 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
-  const swordBehind = twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
+  const swordBehind = !bow && twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
   if (swordBehind) drawSword();
 
-  if (ch.gear.shield && ch.gear.shield !== 'none') {
+  if (bowParts) drawBowStave(bowParts);
+  if (ch.gear.shield && ch.gear.shield !== 'none' && !slung) {
     const shId = ch.gear.shield;
     const shMeta = SHIELD_ROSTER.find(s => s.id === shId);
     const isRound = shMeta ? shMeta.round : (shId === 'buckler');
@@ -1420,7 +1431,7 @@ function explodeCharacter(ch, dir = 1) {
     { key: resolveArmorKey('legs', legsSet, 'thigh_bg'), fit: 'thigh_bg', ox: 12, oy: 26 },
     { key: resolveArmorKey('legs', legsSet, 'shin_bg'), fit: 'shin_bg', ox: 14, oy: 56 },
     { key: resolveArmorKey('legs', legsSet, 'boot_bg'), fit: 'boot_bg', ox: 16, oy: 80 },
-    { key: swordKey, fit: 'sword', ox: 26, oy: -12 }
+    { key: swordKey, fit: fitOf(swordKey) ? (holds(ch) === 'bow' ? 'big_bow' : 'big_weapon') : 'sword', ox: 26, oy: -12 }
   ];
 
   if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
@@ -1542,7 +1553,9 @@ function renderGibs() {
 }
 const getRollDuration = w => w === 'light' ? 0.44 : (w === 'heavy' ? 0.68 : 0.54);
 
-function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
+function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) { return carryWeapon(ch, forcedAnim || ch.state, forcedAnim ? forcedTime : ch.stateTime, basePose(ch, dt, forcedAnim, forcedTime)); }
+const AIR_CUTS = new Set(['jump_light', 'mc_bonk', 'sp_airpoke', 'sp_airthrow']);
+function basePose(ch, dt, forcedAnim, forcedTime) {
   const st = forcedAnim || ch.state, t = forcedAnim ? forcedTime : ch.stateTime;
   if (st === 'walk') return makeWalkPose(forcedAnim ? t * 1.59 : ch.gaitPhase);
   if (st === 'run') return makeRunPose(forcedAnim ? t * 2.22 : ch.gaitPhase);
@@ -1553,7 +1566,7 @@ function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
     const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);
-    if (st === 'jump_light' && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
+    if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);
     }

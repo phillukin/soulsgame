@@ -36,8 +36,8 @@ function receiveFx(t, d, who = pvp.remote) {
     spawnVfx(N(d[0], 1, 15, 1), N(d[1], -big, big), N(d[2], -big, big), d[3] < 0 ? -1 : 1, N(d[4], 0.05, 3, 0.5), N(d[5], 10, 600, 150), N(d[6], 10, 600, 150), Boolean(d[7]), N(d[8], -400, 400), N(d[9], -400, 400), N(d[10], 0, 6), Number.isFinite(d[11]) ? N(d[11], 0, 6) : null);
     activeVfx[activeVfx.length - 1].owner = who;
   } else if (t === 'bits' && Array.isArray(d)) spawnParticles(N(d[0], -big, big), N(d[1], -big, big), col(d[2]), N(d[3], 0, 60), N(d[4], 0, 600, 180));
-  else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice'].includes(d.kind)) {
-    const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color) };
+  else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice', ...MISSILES].includes(d.kind)) {
+    const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color), ...(isMissile(d) ? cleanMissile(d, N) : {}) };
     if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
   } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playAttack('quake_slam_land'); }
   else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
@@ -52,6 +52,7 @@ function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer
 
 function triggerUniqueAttack() {
   if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
+  if (holds(player) !== 'sword') return; // greatswords, bows, maces and spears have no skill yet (user's choice)
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;
@@ -238,6 +239,7 @@ function updateCasts(dt, hasPvpConn) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.delay && p.delay > 0) { p.delay -= dt; continue; }
+    if (isMissile(p)) { if (stepMissile(p, dt, true)) projectiles.splice(projectiles.indexOf(p), 1); continue; }
     p.life -= dt;
     if (p.gravity) p.vy += p.gravity * dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -398,7 +400,8 @@ function renderSpecialEntities() {
     if (p.delay && p.delay > 0) return;
     ctx.save();
     const d = Math.sign(p.vx || player.facing || 1);
-    if (p.kind === 'stalagmite') {
+    if (isMissile(p)) drawMissile(p);
+    else if (p.kind === 'stalagmite') {
       const frames = vfxFrames[11];
       if (frames && frames.length) {
         const fi = Math.min(frames.length - 1, Math.floor((1 - clamp(p.life / p.maxLife, 0, 1)) * frames.length));

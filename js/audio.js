@@ -27,6 +27,9 @@ const AUDIO = (() => {
     light3: 'sfx_light3.mp3',
     parry_success: 'sfx_parry_success.mp3',
     roll: 'sfx_roll.mp3',
+    bow_draw: 'sfx_bow_draw.mp3',
+    bow_loose: 'sfx_bow_loose.mp3',
+    arrow_hit: 'sfx_arrow_hit.mp3',
     q1: 'sfx_q1_green_thrust.mp3',
     q2: 'sfx_q2_red_lightning.mp3',
     q3: 'sfx_q3_holy_laser.mp3',
@@ -309,6 +312,15 @@ const AUDIO = (() => {
       case 'death':
         playMp3('hit_heavy', 0.95, 0.78);
         break;
+      case 'bow_draw': case 'bow_loose': case 'arrow_hit':
+        playMp3(kind, 0.9, 0.96 + Math.random() * 0.08);
+        break;
+      case 'charged': // a held blow has reached its full strength
+        playMp3('parry_success', 0.45, 1.5);
+        break;
+      case 'swap':
+        playMp3('block', 0.4, 1.5);
+        break;
       case 'explode':
         playMp3('explode', 1.0, 1.0);
         break;
@@ -343,7 +355,7 @@ const AUDIO = (() => {
     if (!sfxOn) return;
     const heavyKinds = new Set([
       'heavy', 'crouch_heavy', 'jump_heavy', 'sprint_heavy',
-      'wave', 'quake', 'stalagmite', 'lava', 'laser'
+      'wave', 'quake', 'stalagmite', 'lava', 'laser', 'spear'
     ]);
     if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
     else if (heavyKinds.has(hitKind)) {

@@ -1270,7 +1270,7 @@ async function fetchImageRetry(url) {
   }
 }
 function unpackArt(name, img) {
-  const thumbs = name === 'thumbs', cave = /^(cave|forest)_/.test(name);
+  const thumbs = name.startsWith('thumbs'), cave = /^(cave|forest)_/.test(name);
   artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
@@ -1289,7 +1289,7 @@ function pumpPacks() {
     packsActive++; packState[name] = 'loading';
     fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
       .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
-      .then(() => { packsActive--; if (name !== 'thumbs') scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
+      .then(() => { packsActive--; if (!name.startsWith('thumbs')) scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
   }
 }
 // `urgent` jumps the queue. Failed packs are tried again only when `retry` is set, so drawing never hammers a dead link.
@@ -1307,18 +1307,18 @@ function requestPacks(names, urgent = false, retry = false) {
 
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
-  'sword_' + (g.sword || 1), 'shield_' + g.shield // sword 0 is the same art as sword 1
+  'sword_' + (g.sword || 1), 'sword_' + g.alt, 'shield_' + g.shield // `alt`: the second weapon, ready to be swapped to. Sword 0 is the same art as sword 1
 ].filter(isPack);
 // Called for every figure drawn, so it only does work when the gear object holds something new
 function wantGear(g) {
   if (!artPacks || !g) return;
   const missing = n => isPack(n) && !packState[n];
   if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
-    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
+    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('sword_' + g.alt) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
 }
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_') || n === 'guard');
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
-const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+const basePacks = () => ['thumbs', 'thumbs_weapons', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
 const bossPacks = b => b.kind ? creaturePacks(b.kind).filter(isPack) : [...gearPacks({ shield: 'none', ...b.gear }), ...(b.ambush ? regionPacks(REGIONS[b.gate.next]).filter(isPack) : [])]; // an ambush carries you straight into the next region, so that must be in too
 // How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
 const bossArtIn = new Set();
