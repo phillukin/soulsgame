@@ -317,7 +317,7 @@ function updateHollow(dt) {
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
-  const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
+  const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const need = c === player ? airNeed(c, 176) : 176, top = lineAt(CAVE.ceil, c.x) + need; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - need, 2, 30); } } };
   roofed(player); if (!visiting()) roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
   player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
 }

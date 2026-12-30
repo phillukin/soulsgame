@@ -31,11 +31,11 @@ function updatePassage(dt) {
 function holdInPassage() {
   const p = activeRegion.passage; if (!p || !inPassage()) return;
   player.x = Math.max(player.x, p.x0 + 70); if (p.closed) player.x = Math.min(player.x, p.mouth - 70);
-  const top = passageRoof(player.x) + 176; // rock overhead is solid
+  const top = passageRoof(player.x) + airNeed(player, 176); // rock overhead is solid
   if (player.y < top && !player.onGround) { player.y = top; player.vy = Math.max(player.vy, 60); }
   const low = lineAt(p.walk, player.x); if (p.closed && player.y > low + 45) Object.assign(player, { y: low, vy: 0, onGround: true, jumpsRemaining: 2 }); // never lost below the world
   if (!player.onGround) islesAt(p, player.x, 14).forEach(s => { // so is the underside of a floor above you
-    const under = lineAt(s.line, player.x) + s.thick; if (player.y > under && player.y < under + 150) { player.y = under + 150; player.vy = Math.max(player.vy, 60); }
+    const under = lineAt(s.line, player.x) + s.thick, need = airNeed(player, 150); if (player.y > under && player.y < under + need) { player.y = under + need; player.vy = Math.max(player.vy, 60); }
   });
 }
 
