@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.03-ROCKBURST';
+const BUILD_VERSION = 'v4.04-FAIRFIGHT';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -174,9 +174,17 @@ function respawnInStory() {
   heroBodies().forEach(freshBody);
   enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
 }
+// After every death both fighters stand on opposite sides again (user's rule), the winner too: nobody comes back on top of the other. Close enough that each sees the other
+const CORNER = 380, cornerOf = role => Math.round(W * 0.5 + (role === 'p2' ? CORNER : -CORNER)), otherRole = r => (r === 'p2' ? 'p1' : 'p2');
+function takeCorners() {
+  const role = pvp.role === 'p2' ? 'p2' : 'p1'; Object.assign(player, { x: cornerOf(role), y: groundY, vx: 0, vy: 0, onGround: true, facing: role === 'p2' ? -1 : 1, skewer: null, toss: null, reel: null, rolled: null, spin: 0, ice: 0, grip: 0, muck: 0, lame: 0, frost: 0, colWas: null });
+  if (player.state !== 'death' || player.hp > 0) { player.state = 'idle'; player.stateTime = 0; } projectiles.length = quakeWaves.length = 0; activeBoomerang = activeLaser = null; clearGhosts();
+  if (pvp.mode === 'matched') { const r = pvp.remote; r.x = r.tx = cornerOf(otherRole(role)); r.y = r.ty = groundY; r.vx = 0; pvpRival.side = 0; }
+  else if (enemy.hp > 0 && enemy.state !== 'death') Object.assign(enemy, { x: cornerOf('p2'), y: groundY, vx: 0, vy: 0, onGround: true, facing: -1, state: 'idle', stateTime: 0, skewer: null, toss: null, reel: null, rolled: null, spin: 0, colWas: null });
+}
 function respawnPlayer() {
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = false; player.sprintLocked = false; player.exploded = false;
-  player.x = pvp.role === 'p2' ? Math.round(W * 0.58) : Math.round(W * 0.42); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0; player.skewer = player.toss = null;
+  takeCorners();
   deathOverlay.classList.remove('show');
   if (pvp.mode === 'matched') { sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'respawn' } }); sendPvpPacket(buildStatePacket()); }
 }
@@ -325,8 +333,9 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   if (rivalHit) {
     if (rivalHit.hp <= 0 || (hasPvpConn ? pvp.linkDown : rivalHit.away)) return; // no free hits on someone who is reconnecting
     const foe = rivalHit, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
-    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot) };
+    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot), bolt: opts.bolt || '', bs: opts.bs || 0 };
     if (hasPvpConn) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...blow } }); else tellRival(foe, blow);
+    if (mirrored(foe) && isFlying(blow)) { if (boltNow) boltNow.t = 99; if (!(fxClock - (foe.mirrorAt ?? -9) < 0.18)) AUDIO.playAttack('parry_success'); foe.mirrorAt = fxClock; return; } // it comes back: his game sends it
     if (opts.dot) { drip(foe, opts.color); if (opts.color === FIRE_RED) setAlight(foe, null, player.facing); return; } if (warded(foe)) { foe.wardAt = fxClock; AUDIO.playAttack('block'); return; }
     // Show what the other player is actually doing about it: shield up = clash, rolling or parrying = their call
     if (evading) return;

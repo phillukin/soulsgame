@@ -71,7 +71,7 @@ const slipsBy = c => ['roll', ...TOSSED].includes(c.state) || c.state === 'death
 function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mode === 'matched' && !pvp.linkDown, first = pvp.role === 'p1') {
   const room = BODY.player * 2;
   // An invisible opponent is not solid: bumping into him would give him away
-  if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r)) { rival.side = 0; rival.over = 0; return; }
+  if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r) || r.state === 'ga_portal' || player.state === 'ga_portal') { rival.side = 0; /* stepping through a portal changes sides: remembering the old one would push him back in front */ rival.over = 0; return; }
   if (!rival.side) { rival.side = Math.sign(fromX - r.tx) || -player.facing; rival.sure = Math.abs(fromX - r.tx) >= room - RIVAL.slack; }
   const gap = (fromX - r.x) * rival.side; // below 0: past each other
   if (gap >= room - RIVAL.slack) {

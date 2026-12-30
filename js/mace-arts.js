@@ -25,8 +25,8 @@ Object.assign(ART_LIST, {
   54: { name: 'Blood Harvest', cost: 0.25, go: 'ma_blood' },
   55: { name: 'Summon Dragonling', cost: 0.50, go: 'ma_call' },
   56: { name: 'Mirror Shield (10s)', cost: 0.30, go: 'ma_mirror', rest: 30 },
-  57: { name: 'Earth Pillar (heavy x2 topples it)', cost: 0.32, go: 'ma_pillar' },
-  58: { name: 'Cursed Skulls', cost: 0.38, go: 'ma_skulls' },
+  57: { name: 'Earth Pillar (heavy topples it)', cost: 0.32, go: 'ma_pillar' },
+  58: { name: 'Cursed Skull', cost: 0.24, go: 'ma_skulls' },
   59: { name: 'Flamethrower (hold)', cost: 0.10, go: 'ma_flame' },
   60: { name: 'Icethrower (hold)', cost: 0.10, go: 'ma_frost' }
 });
@@ -34,7 +34,7 @@ Object.assign(ART_LIST, {
 const MACE = {
   acid: { dmg: 16, slow: 6, tick: 3, puddle: 4 }, leg: { dmg: 30, long: 12 }, beam: { dmg: 7, every: 0.16, reach: 900, drain: 24 }, hook: { dmg: 20, reach: 720, out: 1350, back: 1000 },
   grow: { long: 20, size: 1.95, dmg: 1.5 }, shift: { dmg: 24, side: 5, gap: 112 }, boulder: { r0: 34, r1: 112, grow: 900, speed: 440, dmg: 18, more: 20, end: 26, reach: 1500 },
-  dome: { push: 640 }, blood: { dmg: 95, r: 290 }, mirror: { long: 10, dmg: 26 }, pillar: { long: 14, h: 298, half: 60, dmg: 28, fall: 44 }, skull: { dmg: 24, r: 110, life: 6 },
+  dome: { push: 640 }, blood: { dmg: 95, r: 290 }, mirror: { long: 10, dmg: 26 }, pillar: { long: 14, h: 298, half: 60, dmg: 28, fall: 44, knocks: 5 }, skull: { dmg: 24, r: 110, life: 6 },
   flame: { dmg: 7, every: 0.18, reach: 330, drain: 22 }, frost: { dmg: 3, every: 0.2, reach: 350, drain: 20, full: 3, ice: 6 }, whelp: { hp: 140, bite: 15, dive: 28, fire: 5, leash: 620 }
 };
 
@@ -67,7 +67,7 @@ const aimMace = (kick, lean) => (ch, t) => {
 Object.assign(ANIMS, {
   ma_acid: redo(ANIMS.mc_bat, { dur: 0.78 }), ma_roll: redo(ANIMS.mc_bat, { dur: 0.86 }),
   ma_break: redo(ANIMS.mc_bat, { dur: 0.86 }, q => (q.t > 0.1 && q.t < 0.9 ? { ...q, hipY: q.hipY + 22, torsoLean: q.torsoLean + 0.22, fgHandY: q.fgHandY + 44, swordAng: q.swordAng + (q.t > 0.3 && q.t < 0.55 ? 0.30 : 0) } : q)), // the same swing, down at the shins
-  ma_beam: { dur: 9, frames: [], pose: aimMace(3, 0.10) }, ma_flame: { dur: 9, frames: [], pose: aimMace(4, 0.14) }, ma_frost: { dur: 9, frames: [], pose: aimMace(4, 0.14) },
+  ma_beam: { dur: 9, frames: [], pose: (ch, t) => ({ ...aimMace(3, 0.0)(ch, t), hipY: -96, fgHandY: lerp(-104, -166 + Math.sin(t * 41) * 0.5, smoothstep(t / 0.26)), headPitch: -0.04 }) }, ma_flame: { dur: 9, frames: [], pose: aimMace(4, 0.14) }, ma_frost: { dur: 9, frames: [], pose: aimMace(4, 0.14) },
   ma_hook: { dur: 9, frames: [], pose: (ch, t) => {
     const back = { ...IDLE_KF, usePolarArm: 0, hipX: -14, hipY: -84, torsoLean: 0.02, twist: -1, fgHandX: -26, fgHandY: -112, swordAng: -0.10, fgFootX: -40, bgFootX: 30, bgHandX: 54, bgHandY: -118 };
     const out = { ...IDLE_KF, usePolarArm: 0, hipX: 26, hipY: -80, torsoLean: 0.32, twist: 0.9, headPitch: -0.20, fgHandX: 88, fgHandY: -114, swordAng: 0.0, fgFootX: -44, bgFootX: 62, bgHandX: 18, bgHandY: -106 };
@@ -213,7 +213,7 @@ Object.assign(ART_KINDS, {
   // ---- 12: stands there like rock until its time is up, or somebody knocks it over ----
   column: { long: MACE.pillar.long + 0.5, /* hurt: 1 when struck, dies away: it shudders */ begin(a) { spawnDust(a.x, a.y, 1, 12, 2); spawnDust(a.x, a.y, -1, 12, 2); stonesFly(a.x, a.y, 22, 520); if (near(a.x)) { AUDIO.playGs('erupt'); AUDIO.playGs('rumble', 1.1); shake = Math.max(shake, 18); kickCamera(0, 9, 0.012); } }, tick(a, dt) { if (a.hurt > 0) a.hurt = Math.max(0, a.hurt - dt * 4); if (a.t >= MACE.pillar.long && !a.fell && !a.tipped) { a.fell = true; a.gone = true; stonesFly(a.x, a.y - 120, 40, 420); spawnDust(a.x, a.y, 1, 12, 2.2); spawnDust(a.x, a.y, -1, 12, 2.2); if (near(a.x)) AUDIO.playGs('rumble', 1.2); } }, step(a) {
     if (a.t < 0.34) smite(a.x - 74, a.y - MACE.pillar.h * columnUp(a), a.x + 74, a.y + 10, a.got, MACE.pillar.dmg, true, t => ({ color: '#d4a373', kbUp: canToss(t) ? 620 : 0, ...away(a.x, 320)(t) }));
-  }, floor(a) { /* behind the player, so he is seen striking it */ if (a.tipped || a.fell) return; const w = 340, up = columnUp(a), jig = a.t < 0.34 ? Math.sin(a.t * 90) * 3 : a.hurt > 0 ? Math.sin(a.t * 95) * 9 * a.hurt * (a.hurtS || 1) : 0; ctx.save(); ctx.beginPath(); ctx.rect(a.x - w, a.y - w * 1.2, w * 2, w * 1.2 + 10); ctx.clip(); mart(14, a.x + jig, a.y - w * 0.445 + (1 - up) * w * 0.92, w); ctx.restore(); } },
+  }, floor(a) { /* behind the player, so he is seen striking it */ if (a.tipped || a.fell) return; const w = 340, up = columnUp(a), jig = a.t < 0.34 ? Math.sin(a.t * 90) * 3 : a.hurt > 0 ? Math.sin(a.t * 95) * 9 * a.hurt * (a.hurtS || 1) : 0; ctx.save(); ctx.beginPath(); ctx.rect(a.x - w, a.y - w * 1.2, w * 2, w * 1.2 + 10); ctx.clip(); mart(14, a.x + jig, a.y - w * 0.445 + (1 - up) * w * 0.92, w); if (a.knocks > 0) drawCracks(a, jig); ctx.restore(); } },
   // A blow on it: slabs and stones burst out of the side that was struck. Made on every screen by columnBlows(), never sent. d: which way they fly, s: how hard
   rockhit: { long: 0.55, begin(a) {
     const n = Math.round((mobileGfx ? 9 : 18) * a.s); for (let i = 0; i < n; i++) particles.push({ kind: 'chip', x: a.x, y: a.y + (Math.random() - 0.5) * 50 * a.s, vx: a.d * (60 + Math.random() * 480) * a.s, vy: -60 - Math.random() * 400 * a.s, life: 0.6 + Math.random() * 0.7, maxLife: 1.3, size: 3 + Math.random() * 8 * a.s, color: ['#3b3128', '#6a5946', '#8d7a62', '#a8957a'][i % 4], floor: a.floor });
@@ -222,18 +222,22 @@ Object.assign(ART_KINDS, {
   }, floor(a) { /* the slabs behind whoever struck it, the loose stones in front */ const u = a.t / 0.55, w = (120 + 90 * easeOutCubic(clamp(u * 2.4, 0, 1))) * a.s; ctx.save(); ctx.translate(a.x, a.y); for (const [r, k] of [[0.95, 1], [0.15, 0.8], [1.75, 0.8]]) { ctx.save(); ctx.rotate(a.d * r); mart(8, 0, -w * k * 0.34, w * k, { d: a.d, a: gone(u, 0.3, 1) }); ctx.restore(); } ctx.restore(); } },
   topple: { long: 2.6, begin(a) { const c = arts.find(q => standing(q) && Math.abs(q.x - a.x) < 12); if (c) { c.tipped = true; breakColumn(c); } rockBurst(a.x - a.d * 14, a.y - 122, -a.d, 1.5, a.y); if (near(a.x)) { AUDIO.playGs('hit', 0.8); AUDIO.playGs('rumble', 0.95); shake = Math.max(shake, 10); } stonesFly(a.x, a.y - 100, 14, 300); }, tick(a) {
     if (a.t >= 0.62 && !a.down) { a.down = true; const x = a.x + a.d * 170, g = floorBy(x, a.y) || a; spawnDust(x, g.y, 1, 14, 2.4); spawnDust(x, g.y, -1, 14, 2.4); stonesFly(x, g.y, 40, 560); groundStrike(x, g.y, a.d, 1.8); if (near(a.x)) { AUDIO.playGs('boom', 0.85); AUDIO.playGs('slam', 0.9); shake = Math.max(shake, 26); kickCamera(0, 13, 0.016); } }
-  }, step(a) { if (a.t >= 0.56 && !a.hit) { a.hit = true; smite(a.x + a.d * 10, a.y - 150, a.x + a.d * (MACE.pillar.h + 40), a.y + 14, a.got, MACE.pillar.fall, true, t => { if (!isBossBody(t) && !t.title) t.dazeRest = 0; return { color: '#d4a373', kbMult: 0.2, fate: 'daze' }; }); } },
+      if (a.s > 1.5 && a.t >= 0.56 && !a.fellOn) { a.fellOn = true; const x = a.x + a.d * (MACE.pillar.h + 40); eachHero(() => { if (touchesPlayer(Math.min(a.x, x), a.y - 150, Math.max(a.x, x), a.y + 14)) creatureStrikes(null, a.x - a.d * 30, 26, true, true); }); } // s 2: an enemy knocked it over: it falls on you. Every game judges its own player
+  }, step(a) { if (a.s < 1.5 && a.t >= 0.56 && !a.hit) { a.hit = true; smite(a.x + a.d * 10, a.y - 150, a.x + a.d * (MACE.pillar.h + 40), a.y + 14, a.got, MACE.pillar.fall, true, t => { if (!isBossBody(t) && !t.title) t.dazeRest = 0; return { color: '#d4a373', kbMult: 0.2, fate: 'daze' }; }); } },
   floor(a) {
     const w = 340, u = clamp(a.t / 0.62, 0, 1), r = a.d * (u * u * u) * Math.PI / 2; if (a.t < 0.70) { ctx.save(); ctx.beginPath(); ctx.rect(a.x - 700, a.y - 700, 1400, 710); ctx.clip(); ctx.translate(a.x + a.d * MACE.pillar.half * 0.8 * u, a.y); ctx.rotate(r); mart(14, -a.d * MACE.pillar.half * 0.8 * u, -w * 0.445, w); ctx.restore(); }
     if (a.t < 0.62) return; const f = gone(a.t, 1.9, 2.6); for (const [d, k] of [[95, 0.8], [215, 1]]) { const x = a.x + a.d * d, g = floorBy(x, a.y) || a; mart(15, x, g.y - 210 * k * 0.29, 210 * k, { d: d > 100 ? 1 : -1, a: f }); } } },
-  // ---- 13: s is which of the three ----
+  // ---- 13: one at a time; whoever rolls through it is rid of it (user's rules): it flies on and goes out ----
   skull: { long: MACE.skull.life, begin(a) { a.n = Math.round(a.s); a.vx = a.d * (60 + a.n * 40); a.vy = -170 + a.n * 40; if (near(a.x)) AUDIO.playUnique(14); embers(a.x, a.y, '#ff9a3c', 10, 40, 120); }, tick(a, dt) {
-    const wait = 0.45 + a.n * 0.22, foes = a.mine ? preyList() : hostileTo(a.owner), q = a.t > wait ? foes.filter(t => Math.hypot(t.x - a.x, (t.y - 90 - a.y) * 1.3) < 900).sort((p, r) => Math.abs(p.x - a.x) - Math.abs(r.x - a.x))[0] : null;
+    const wait = 0.45 + a.n * 0.22, foes = a.mine ? preyList() : hostileTo(a.owner), q = a.t > wait && !a.lost ? foes.filter(t => Math.hypot(t.x - a.x, (t.y - 90 - a.y) * 1.3) < 900).sort((p, r) => Math.abs(p.x - a.x) - Math.abs(r.x - a.x))[0] : null;
+    if (!a.lost && a.t > 0.3 && foes.some(e => (e.state === 'roll' || slipping(e)) && Math.abs(e.x - a.x) < 62 && Math.abs(e.y - 80 - a.y) < 90)) { a.lost = true; a.t = Math.max(a.t, MACE.skull.life - 0.9); a.vx = (Math.sign(a.vx) || a.d) * 430; }
+    if (a.lost) { a.x += a.vx * dt; a.y += a.vy * 0.3 * dt; if (Math.random() < 0.6) embers(a.x - a.d * 14, a.y - 10, '#ff8a2a', 1, 26, 90); return; }
     let tx, ty, v; if (q) { const b = hurtboxes(q)[0]; tx = (b.a[0] + b.b[0]) / 2; ty = (b.a[1] + b.b[1]) / 2; v = 430; } else { const o = a.owner; tx = o.x + o.facing * (70 + 60 * a.n) + Math.sin(a.t * 2 + a.n * 2) * 20; ty = o.y - 190 - (a.n % 2) * 45 + Math.sin(a.t * 3 + a.n) * 14; v = 260; }
     const dx = tx - a.x, dy = ty - a.y, L = Math.hypot(dx, dy) || 1, k = 1 - Math.exp(-(q ? 4.5 : 3) * dt), s = q ? v : Math.min(v, L * 3); a.vx = lerp(a.vx, dx / L * s, k); a.vy = lerp(a.vy, dy / L * s, k); a.x += a.vx * dt; a.y += a.vy * dt + Math.sin(a.t * 9 + a.n) * 0.5; if (q || Math.abs(a.vx) > 40) a.d = a.vx < 0 ? -1 : 1; if (Math.random() < 0.6) embers(a.x - a.d * 14, a.y - 10, '#ff8a2a', 1, 26, 90);
   }, step(a) {
-    let hit = a.t > MACE.skull.life - 0.1 || (a.t > 0.6 && inRock(a.x, a.y)); if (!hit && a.t > 0.3) hit = preyList().some(t => boxTouch(t, a.x - 20, a.y - 22, a.x + 20, a.y + 22)); if (!hit) return false;
-    const R = MACE.skull.r; castArt({ k: 'skullburst', x: a.x, y: a.y, d: a.d }); smite(a.x - R, a.y - R, a.x + R, a.y + R, a.got, MACE.skull.dmg, true, t => ({ color: '#ff7a1a', ...away(a.x, 260)(t) })); a.got.forEach(t => { if (t.hp > 0) strike(t, 3, false, { dot: true, color: FIRE_RED }); }); return true;
+    if (a.lost && a.t < MACE.skull.life - 0.1 && !inRock(a.x, a.y)) return false; const rolls = t => dodging(t) || t.state === 'roll';
+    let hit = a.t > MACE.skull.life - 0.1 || (a.t > 0.6 && inRock(a.x, a.y)); if (!hit && a.t > 0.3) hit = preyList().some(t => !rolls(t) && boxTouch(t, a.x - 20, a.y - 22, a.x + 20, a.y + 22)); if (!hit) return false;
+    const R = MACE.skull.r; castArt({ k: 'skullburst', x: a.x, y: a.y, d: a.d }); smite(a.x - R, a.y - R, a.x + R, a.y + R, a.got, MACE.skull.dmg, true, t => ({ color: '#ff7a1a', ...away(a.x, 260)(t) }), rolls); a.got.forEach(t => { if (t.hp > 0) strike(t, 3, false, { dot: true, color: FIRE_RED }); }); return true;
   }, draw(a) { const w = 92; flameTuft(a.x - a.d * 6, a.y + 6, 1, a.t + a.n * 3, -a.vx * 0.0016); mart(17, a.x, a.y, w, { d: a.d, rot: clamp(a.vy / 900, -0.4, 0.4) * a.d }); lightMote2(a.x, a.y, 70, 0.5 + 0.15 * Math.sin(a.t * 19)); } },
   skullburst: { long: 0.6, begin(a) { const g = arts.filter(q => q.k === 'skull' && q.owner === a.owner && !q.mine).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; if (g) g.t = 99; embers(a.x, a.y, '#ff9a3c', 26, 60, 320); if (near(a.x)) { AUDIO.playGs('boom', 1.25); shake = Math.max(shake, 11); }
     if (artInSight(a.x)) { const B = setBlaze(a.x, a.y + 60); B.hot = 0.8; for (let i = 0; i < 14; i++) { const q = Math.random() * 7, v = 200 + Math.random() * 420; jet(B, a.x, a.y, Math.cos(q) * v, Math.sin(q) * v - 60, 9 + Math.random() * 12, 0.14 + Math.random() * 0.24); } } }, draw(a) { const u = a.t / 0.6, w = 100 + 130 * easeOutCubic(u); mart(18, a.x, a.y, w, { d: a.d, a: gone(u, 0.15, 0.7) }); lightMote2(a.x, a.y, 190 * (1 - u), 1 - u); } },
@@ -247,6 +251,8 @@ function maceTip(ch) {
   const S = ch.rig && ch.rig.segs, g = S && S.length ? S[S.length - 1] : null; if (g && Math.abs(g.tx - ch.x) < 420) { ch.tipWas = { x: g.tx - ch.x, y: g.ty - ch.y, f: ch.facing }; return { x: g.tx, y: g.ty }; }
   const w = ch.tipWas && ch.tipWas.f === ch.facing ? ch.tipWas : { x: ch.facing * 170, y: -118 }; return { x: ch.x + w.x, y: ch.y + w.y };
 }
+// The beam: a thin line at head height, over anybody who crouches (user's rule). A crouching body ends at 152, a standing one at 184
+const BEAM = { y: 168, half: 7 }, beamY = ch => ch.y - BEAM.y;
 // How far a stream gets before rock, a wall or a pillar stops it
 function sprayRoom(ch, m, reach) { const f = ch.facing; for (let d = 0; d <= reach; d += 20) { const x = m.x + f * d; if (wall({ x, y: m.y }) || (gameMode === 'story' && wallBetween({ x: ch.x, y: m.y + 60 }, { x, y: m.y + 60 }))) return Math.max(0, d - 14); } return reach; }
 const SPRAY = { ma_beam: 0.36, ma_flame: 0.32, ma_frost: 0.32 }, spraying = ch => SPRAY[ch.state] > 0 && ch.stateTime > SPRAY[ch.state];
@@ -260,7 +266,7 @@ const bloodFill = ch => clamp(((ch.buffs && ch.buffs.blood || 0) - 1) / 10, 0, 1
 function maceArt() { // Q with a mace in hand
   const id = player.gear.sword, A = ART_LIST[id]; if (!A || player.state === 'death' || !player.onGround || !STANDING.includes(player.state)) return;
   if (bloodReady(player)) { goreSmash(); return; }
-  const wait = (player.artRest && player.artRest[id]) || 0, on = { 50: onHim(player, 'grow'), 54: onHim(player, 'blood'), 55: Boolean(player.pet && player.pet.hp > 0), 56: mirrored(player) }[id];
+  const wait = (player.artRest && player.artRest[id]) || 0, on = { 50: onHim(player, 'grow'), 54: onHim(player, 'blood'), 55: Boolean(player.pet && player.pet.hp > 0), 58: arts.some(q => q.k === 'skull' && q.mine && q.owner === player), 56: mirrored(player) }[id];
   if (wait > 0 || on) { showWorldToast(wait > 0 ? `${A.name.replace(/ \(.*/, '').toUpperCase()}: ${Math.ceil(wait)}s` : id === 54 ? `BLOOD ${Math.round(bloodFill(player) * 100)}%` : 'ALREADY ACTIVE', 900); return; }
   const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost; player.sprayAt = 0; beginMove2(A.go, true); player.artHits = []; if (id === 55 || id === 59) AUDIO.loadWyrm();
 }
@@ -280,8 +286,8 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     if (t > SPRAY[st]) {
       drain(M.drain); shake = Math.max(shake, st === 'ma_beam' ? 3 : 2); if (once('blast', SPRAY[st])) { shake = Math.max(shake, 8); kickCamera(-f * 6, 0, 0.008); }
       if (t >= (player.sprayAt || 0)) {
-        player.sprayAt = t + M.every; const m = maceTip(player), room = sprayRoom(player, m, M.reach), tall = st === 'ma_beam' ? 42 : 92; /* fire and ice spread upwards, so a bat overhead is caught too */ const n = Math.round(t / M.every), gust = n % 5 === 0;
-        if (room > 10) smite(player.x + f * 40, m.y - tall, m.x + f * room, m.y + (st === 'ma_beam' ? tall : 96), [], M.dmg, false, () => (st === 'ma_beam' ? (gust ? { color: '#ffe9a0', kbMult: 1.1 } : { dot: true, color: '#ffe066' }) : st === 'ma_flame' ? (gust ? { color: FIRE_RED, vx: f * 260 } : { dot: true, color: FIRE_RED }) : { dot: true, color: '#bfeaff', fate: 'frost' }));
+        player.sprayAt = t + M.every; const m = maceTip(player), room = sprayRoom(player, m, M.reach), tall = st === 'ma_beam' ? BEAM.half : 92; /* fire and ice spread upwards, so a bat overhead is caught too */ const n = Math.round(t / M.every), gust = n % 5 === 0;
+        if (room > 10) { const y = st === 'ma_beam' ? beamY(player) : m.y; smite(player.x + f * 40, y - tall, m.x + f * room, y + (st === 'ma_beam' ? tall : 96), [], M.dmg, false, () => ({ bolt: 'ray', ...(st === 'ma_beam' ? (gust ? { color: '#ffe9a0', kbMult: 1.1 } : { dot: true, color: '#ffe066' }) : st === 'ma_flame' ? (gust ? { color: FIRE_RED, vx: f * 260 } : { dot: true, color: FIRE_RED }) : { dot: true, color: '#bfeaff', fate: 'frost' }) })); }
       }
     }
     if ((t > SPRAY[st] + 0.25 && !held) || player.stamina <= 0.02) { if (st === 'ma_flame') AUDIO.hushWyrm(['fire_breath']); neutral(); return; }
@@ -306,16 +312,15 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
   } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playWyrm('roar', 1.7, 0.5); } }
   else if (st === 'ma_mirror') { if (once('up', a.dur * 0.32)) { player.buffs.mirror = MACE.mirror.long; player.mirrorAt = fxClock; castParticles(player.x + f * 40, player.y - 100, '#e8f2f6', 26, 220); } }
-  else if (st === 'ma_skulls') { for (let i = 0; i < 3; i++) if (once('s' + i, a.dur * (0.32 + i * 0.12))) castArt({ k: 'skull', x: player.x + f * (20 + i * 46), y: player.y - 210 - (i % 2) * 36, s: i }); }
+  else if (st === 'ma_skulls') { if (once('call', a.dur * 0.34)) castArt({ k: 'skull', x: player.x + f * 40, y: player.y - 210, s: 0 }); }
   if (!driven && player.onGround) player.vx *= Math.pow(0.001, dt);
   if (t >= a.dur) neutral();
 }
-// The second heavy blow (the baseball swing) against a pillar: over it goes, away from him. From weaponStep()
-function tipColumn() {
-  const f = player.facing, c = columnsUp().filter(q => { const d = (q.x - player.x) * f; return d > 0 && d < 220 && Math.abs(q.y - player.y) < 120; }).sort((p, q) => Math.abs(p.x - player.x) - Math.abs(q.x - player.x))[0]; if (!c) return;
-  castArt({ k: 'topple', x: c.x, y: c.y, d: f });
-  const struck = player.struck || (player.struck = []); preyList().forEach(t => { if ((t.x - c.x) * f > 0) struck.push(t); }); // the swing ends in the stone: whoever stands behind it is left to the stone (asked only now: while it stood, it hid them)
-  hitstop = Math.max(hitstop, 0.10); spawnSparks(c.x - f * 50, player.y - 110, -f, -0.4, 14);
+// Over goes a pillar, away from whoever struck it. From knockStone()
+function tipColumn(c, d, by) {
+  castArt({ k: 'topple', x: c.x, y: c.y, d });
+  const struck = by.struck || (by.struck = []); preyList().forEach(t => { if ((t.x - c.x) * d > 0) struck.push(t); }); // the swing ends in the stone: whoever stands behind it is left to the stone (asked only now: while it stood, it hid them)
+  hitstop = Math.max(hitstop, 0.10); spawnSparks(c.x - d * 50, by.y - 110, -d, -0.4, 14);
 }
 
 // ---- For `player`, from updateArts() ----
@@ -332,14 +337,30 @@ function maceBuffs(dt) {
 function domeHit(heavy) { spendGuard(heavy); kickCamera(-player.facing * 4, 0, 0.006); embers(player.x, player.y - 100, '#ffe9a0', 14, 240, 160); }
 function domeThrows(e) { const d = e.x >= player.x ? 1 : -1; if (canToss(e)) toss(e, d * MACE.dome.push, -240, { dmg: 0, by: player }); else { e.vx = d * 380; if (!isBossBody(e) && !e.title) startAction(e, 'hurt_heavy'); } }
 function mirrorFlash(x, y) { player.mirrorAt = fxClock; spawnSparks(x, y, Math.sign(x - player.x) || 1, -0.3, 18, '#eef6fa'); if (!(fxClock - (player.mirrorRang || -9) < 0.1)) { player.mirrorRang = fxClock; AUDIO.playAttack('parry_success'); } shake = Math.max(shake, 5); }
+const slipping = e => Boolean(e.kind || e.def) && !e.pid && inSlip(e) && slipPhase(e).moving;
 const FLYING = new Set(['wave', 'vine', 'lava', 'ice', 'laser', 'boomerang', 'arrow', 'spear']);
 function mirrorStep() {
   const cy = player.y - 95, foeAt = () => { const q = preyList().filter(t => Math.abs(t.x - player.x) < 1500).sort((p, r) => Math.abs(p.x - player.x) - Math.abs(r.x - player.x))[0]; return q ? artId(q) : ''; };
   for (let i = acidShots.length - 1; i >= 0; i--) { const s = acidShots[i]; if (s.turned || Math.hypot(s.x - player.x, s.y - cy) > 135) continue; acidShots.splice(i, 1); mirrorFlash(s.x, s.y); castArt({ k: 'returned', x: s.x, y: s.y, d: Math.sign(-s.vx) || 1, s: 1, id: s.by && findFoe(s.by) && findFoe(s.by).hp > 0 ? s.by : foeAt() }); }
   const w = gameMode === 'story' && theWyrm(); if (w && w.rocks) for (let i = w.rocks.length - 1; i >= 0; i--) { const r = w.rocks[i]; if (r.t < 0 || Math.hypot(r.x - player.x, r.y - cy) > 150) continue; w.rocks.splice(i, 1); mirrorFlash(r.x, r.y); castArt({ k: 'returned', x: r.x, y: r.y, d: 1, s: 2, id: w.id }); }
-  ghosts.shots.forEach(s => { if (!s.turned && !s.stuck && Math.hypot(s.x - player.x, s.y - cy) < 135) { s.turned = true; s.vx = -s.vx * 1.2; s.vy = -Math.abs(s.vy) * 0.3; mirrorFlash(s.x, s.y); } }); // the blow itself goes back in takeRivalBlow()
 }
-
+// Everything that flies, the special moves of every weapon included, goes back to whoever sent it (user's rule). From takeRivalBlow(): his game says it reached you, yours sends
+// a real one of your own the other way, so it can miss, be blocked or be turned again. `ev.bolt`: the kind of art it was, or 'ray' for a beam, fire or icy breath
+const BOLTS = new Set(['blast', 'spike', 'icicle', 'meteor', 'slime', 'hook', 'boulder', 'skull', 'returned']);
+const isFlying = ev => Boolean(ev.bolt || ev.shot || FLYING.has(ev.hitKind));
+function sendBack(ev, foe) {
+  const d = foe.x >= player.x ? 1 : -1, x = player.x + d * 78, dmg = clamp(Number(ev.dmg) || 10, 0, 90), plain = o => { const f = player.facing; player.facing = d; strike(foe, dmg, Boolean(ev.heavy), { target: foe, special: true, hitKind: 'mirrored', kbMult: 1, ...o }); player.facing = f; };
+  if (ev.bolt !== 'ray' || fxClock - (player.mirrorAt || -9) > 0.18) mirrorFlash(player.x + d * 78, player.y - 105);
+  if (ev.bolt === 'ray') { plain({ dot: Boolean(ev.dot), color: ev.color, fate: ev.fate === 'frost' ? 'frost' : '', hitKind: 'light1' }); return; }
+  if (BOLTS.has(ev.bolt)) {
+    const g = arts.filter(q => q.k === ev.bolt && !q.mine && q.owner === foe && q.t < 90).sort((p, q) => Math.abs(p.x - player.x) - Math.abs(q.x - player.x))[0]; if (g) g.t = 99; const s = clamp(Number(ev.bs) || 0, 0, 3);
+    if (ev.bolt === 'meteor') { const q = floorBy(foe.x, foe.y, 70, 200) || { y: player.y }; castArt({ k: 'meteor', x: foe.x, y: q.y, d, s: clamp(s, 0.25, 1) }); } else castArt({ k: ev.bolt, x, y: ev.bolt === 'boulder' ? player.y : player.y - 114, d, s, id: artId(foe) }); return;
+  }
+  if (ev.hitKind === 'laser') { castLaser({ x, y: player.y - 108, dir: d, life: 0.42, maxLife: 0.42, hit: false }); return; }
+  const near1 = ghosts.shots.filter(q => (q.kind === ev.hitKind || (ev.shot && isMissile(q))) && !q.stuck).sort((p, q) => Math.abs(p.x - player.x) - Math.abs(q.x - player.x))[0]; if (near1) ghosts.shots.splice(ghosts.shots.indexOf(near1), 1);
+  if (!near1 || near1.kind === 'gsword' || near1.kind === 'vine') { plain({}); return; }
+  castShot({ kind: near1.kind, x, y: near1.kind === 'wave' ? player.y - 24 : player.y - 112, vx: d * Math.max(420, Math.abs(near1.vx)), vy: near1.kind === 'lava' ? -240 : 0, gravity: near1.gravity, life: near1.kind === 'lava' ? 1.7 : 1.4, maxLife: 1.4, r: near1.r, color: near1.color, dmg, heavy: Boolean(ev.heavy), ...(isMissile(near1) ? { w: near1.w } : {}) });
+}
 // ---- 9: all the blood in sight runs to the mace ----
 const gore = []; // { x, y, vx, vy, w: size, v: worth, to: whose mace }
 function drinkBlood(dt) {
@@ -431,31 +452,57 @@ function maceWorld(dt) {
   if (!still) {
     if (gameMode === 'story') [...roomEnemies, ...regionBosses].forEach(e => ailStep(e, dt)); else ailStep(enemy, dt);
     [...partyHere(), ...(pvpOn() ? [pvp.remote] : [])].forEach(c => { const q = c.pet; if (!q) return; q.stateTime += dt; q.clock += dt; const k = 1 - Math.exp(-14 * dt); q.x = lerp(q.x, q.tx, k); q.y = lerp(q.y, q.ty, k); if (c.hp <= 0) c.pet = null; });
-    pushFromColumns(); columnBlows(); maceSprays(dt);
+    pushFromColumns(dt); columnBlows(); maceSprays(dt);
   }
 }
 // Nobody walks through a pillar, neither side. Goes by which side of it he was on
 function columnSide(e, c) { const m = e.colWas || (e.colWas = new Map()), k = c; let s = m.get(k); if (!s) { s = e.x >= c.x ? 1 : -1; m.set(k, s); if (m.size > 6) m.delete(m.keys().next().value); } return s; }
-function keepOut(e, half, tall) {
+function keepOut(e, half, tall) { let shut = null; // the pillar he is pressed against
   for (const c of columnsUp()) {
     const room = MACE.pillar.half + half, by = e.y > c.y - MACE.pillar.h * columnUp(c) && e.y - tall < c.y - 2; if (!by || Math.abs(e.x - c.x) > room + 60) { if (e.colWas) e.colWas.delete(c); continue; }
     const s = columnSide(e, c); if ((e.x - c.x) * s < room) { const want = c.x + s * room, step = c.t < 0.4 ? 26 : 1e9; e.x += clamp(want - e.x, -step, step); if (e.vx * s < 0) e.vx = 0; }
+    if ((e.x - c.x) * s < room + 8) shut = c;
   }
+  return shut;
 }
-function pushFromColumns() {
-  if (!arts.length || visiting()) return; const list = gameMode === 'story' ? roomEnemies : pvpOn() ? [] : [enemy];
-  list.forEach(e => { if (e.hp <= 0 || e.reel || e.rolled || (e.kind && CREATURES[e.kind].flies)) return; keepOut(e, bodyHalf(e) * 0.8, bodyTall(e)); });
+function pushFromColumns(dt) {
+  if (!arts.length || visiting()) return; const lord = gameMode === 'story' && dungeonBoss && dungeonBoss.kind !== 'dragon' && inArena(dungeonBoss) ? [dungeonBoss] : [], list = gameMode === 'story' ? [...roomEnemies, ...lord] : pvpOn() ? [] : [enemy];
+  list.forEach(e => { if (e.hp <= 0 || e.reel || e.rolled || (e.kind && CREATURES[e.kind].flies)) return; const c = keepOut(e, bodyHalf(e) * 0.8, bodyTall(e)); if (c && e.onGround !== false && (c.x - e.x) * e.facing > 0) hackAt(e, dt); });
+}
+// It stands between him and you: he hacks at it until it comes down (user's rule)
+function hackAt(e, dt) {
+  if (!['idle', 'walk', 'run'].includes(e.state) || e.telegraphTimer > 0 || player.state === 'death') return; e.hack = (e.hack ?? 0.35) - dt; if (e.hack > 0) return; e.hack = 0.55; const f = e.facing;
+  if (e.kind) { if (!CREATURE_MOVES[e.kind].stab) return; beginMove(e, 'stab'); e.facing = f; AUDIO.playAttack('light2'); return; }
+  const st = e === enemy || Math.random() < 0.5 ? 'light1' : 'heavy'; startAction(e, st); e.vx = 0; AUDIO.playAttack(st);
 }
 // Steel on a pillar, whoever swings it: goes by the blade that is seen, so every screen shows it by itself. Once a swing
 function rockBurst(x, y, d, s, floor) { const a = { k: 'rockhit', x, y, d, s, floor, t: 0, owner: player, mine: false, got: [], id: '' }; arts.push(a); artBegins(a); }
+// His own pillar goes over at the first heavy blow; for everybody else it takes MACE.pillar.knocks (a light blow counts 1, a heavy one 2, a boss's double) (user's rule).
+// Every screen counts, for the cracks; the one who strikes, or for enemies the host, decides that it falls
+const HEAVY_BLOW = /heavy|sprint|mc_(bat|dive|bull|ram|whirl|upper)|gs_(lift|rise|leap|crash|drag)|sp_(dash|light3)|^[gm]a_/;
+function knockStone(c, e, side, n) {
+  c.hurt = 1; c.hurtS = c.hurtS || 1; const him = isHim(e); if (c.owner === e) { if (n > 1 && !/^[gm]a_/.test(e.state) && him) tipColumn(c, -side, e); return; }
+  c.knocks = (c.knocks || 0) + n * (!him && (isBossBody(e) || e.title) ? 2 : 1); if (c.knocks < MACE.pillar.knocks) return;
+  if (him) tipColumn(c, -side, e); else if (!e.pid && e !== pvp.remote && !visiting()) castArt({ k: 'topple', x: c.x, y: c.y, d: -side, s: 2 });
+}
+function drawCracks(a, jig) { // more with every blow
+  const n = Math.min(6, a.knocks + 1), x0 = a.x + jig, top = a.y - 250; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) { let x = x0 + (rnd() - 0.5) * 80, y = top + rnd() * 170; const dir = rnd() < 0.5 ? -1 : 1, p = [[x, y]]; for (let j = 0; j < 5; j++) { x = clamp(x + dir * (4 + rnd() * 15) * (rnd() < 0.25 ? -1 : 1), x0 - 50, x0 + 50); y += 7 + rnd() * 16; p.push([x, y]); } for (const [col, w, o] of [['rgba(205,180,145,0.45)', 2, 2], ['rgba(16,11,8,0.92)', 4.5, 0]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); p.forEach(([u, v], j) => ctx[j ? 'lineTo' : 'moveTo'](u + o, v)); ctx.stroke(); } }
+  ctx.restore();
+}
 function columnBlows() {
   const up = columnsUp(); if (!up.length) return;
   for (const e of [...artBodies(), ...(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : pvpOn() ? [] : [enemy])]) {
+    if (e && e.kind && e.kind !== 'dragon' && e.hp > 0) { // a creature: goes by the timing of its move
+      const m = creatureMove(e), live = m && m.hit && e.stateTime >= m.hit.t0 && e.stateTime < m.hit.t0 + 0.2; if (!live) { e.rockSwing = ''; continue; } if (e.rockSwing || CREATURES[e.kind].flies) continue;
+      const c = up.find(q => (q.x - e.x) * e.facing > 0 && Math.abs(q.x - e.x) < 235 * e.size && Math.abs(q.y - e.y) < 120); if (!c) continue; e.rockSwing = e.state; const side = e.x < c.x ? -1 : 1; rockBurst(c.x + side * 30, c.y - 90, side, 1.15, c.y); knockStone(c, e, side, 2); continue;
+    }
     if (!e || e.kind || !e.rig) continue; const on = e.hp > 0 && e.rig.active && SWING_STATES.has(e.state); if (!on || e.rockSwing !== e.state) e.rockSwing = ''; if (!on || e.rockSwing) continue;
     const k = e.renderScale || 1, h = MACE.pillar.half * 0.8; let hit = null;
     for (const c of up) { if (hit || Math.abs(c.x - e.x) > 460 * k || Math.abs(c.y - e.y) > 420) continue; const top = c.y - MACE.pillar.h * columnUp(c), side = e.x < c.x ? -1 : 1;
       for (const g of e.rig.segs) { for (let i = 0; i <= 4 && !hit; i++) { const x = e.x + (lerp(g.bx, g.tx, i / 4) - e.x) * k, y = e.y + (lerp(g.by, g.ty, i / 4) - e.y) * k; if (Math.abs(x - c.x) < h && y > top && y < c.y) hit = { c, side, y: clamp(y, top + 20, c.y - 24) }; } if (hit) break; } }
     if (!hit) continue; e.rockSwing = e.state; const s = /light|poke|kick|bonk|crouch_l/.test(e.state) ? 0.75 : 1.15; hit.c.hurt = 1; hit.c.hurtS = s; const g = e.rig.segs[e.rig.segs.length - 1], tx = e.x + (g.tx - e.x) * k, ty = e.y + (g.ty - e.y) * k; rockBurst(clamp(tx, hit.c.x - h, hit.c.x + h) + (Math.abs(tx - hit.c.x) > h ? 0 : hit.side * 12), clamp(lerp(hit.y, ty, 0.6), hit.c.y - MACE.pillar.h + 40, hit.c.y - 30), hit.side, s, hit.c.y); // where the head of the weapon is if (isHim(e)) { holdHit(s > 1 ? 0.10 : 0.06); kickCamera(-hit.side * 6 * s, 0, 0.006 * s); }
+    knockStone(hit.c, e, hit.side, HEAVY_BLOW.test(e.state) ? 2 : 1);
   }
 }
 const holdAtColumns = () => { if (arts.length && player.state !== 'death' && !player.rolled) keepOut(player, 24, BODY.tall); }; // from updatePlayer(), after the walls
@@ -499,12 +546,12 @@ function flameTuft(x, y, k, t, bend) {
 }
 // The beam: a white-hot core in gold light, streaks running along it, and a star where it bites
 function drawBeam(ch) {
-  const t = ch.stateTime - SPRAY.ma_beam, f = ch.facing, m = maceTip(ch), room = sprayRoom(ch, m, MACE.beam.reach), on = clamp(t / 0.12, 0, 1); if (room < 6) return; const now = performance.now() / 1000, h = (46 + Math.sin(now * 31) * 4 + Math.sin(now * 53) * 3) * on;
+  const t = ch.stateTime - SPRAY.ma_beam, f = ch.facing, tip = maceTip(ch), m = { x: tip.x, y: beamY(ch) }; let room = sprayRoom(ch, m, MACE.beam.reach); for (const e of hostileSeen(ch)) if (mirrored(e) && (e.x - m.x) * f > 0 && Math.abs(e.y - ch.y) < 90) room = Math.min(room, Math.max(8, Math.abs(e.x - m.x) - 70)); const on = clamp(t / 0.12, 0, 1); if (room < 6) return; const now = performance.now() / 1000, h = (13 + Math.sin(now * 31) * 1.2 + Math.sin(now * 53)) * on;
   const strip = stamp('beam', 8, 64, x => { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,190,60,0)'); g.addColorStop(0.28, 'rgba(255,206,90,0.35)'); g.addColorStop(0.42, 'rgba(255,240,180,0.95)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,240,180,0.95)'); g.addColorStop(0.72, 'rgba(255,206,90,0.35)'); g.addColorStop(1, 'rgba(255,190,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 8, 64); });
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(m.x, m.y); ctx.scale(f, 1); ctx.globalAlpha = 0.45; ctx.drawImage(strip, 0, -h * 1.5, room, h * 3); ctx.globalAlpha = 1; ctx.drawImage(strip, 0, -h * 0.62, room, h * 1.24);
   for (let i = 0; i < (mobileGfx ? 8 : 16); i++) { const p = (now * (1.6 + (i % 5) * 0.3) + i * 0.618) % 1, y = Math.sin(i * 5.1 + now * 6) * h * 0.55, l = 50 + (i % 4) * 26; ctx.globalAlpha = 0.6 * Math.sin(p * Math.PI); ctx.drawImage(goldMote(), p * room - l / 2, y - 3, Math.min(l, room), 6); }
-  ctx.restore(); moteOf(goldMote(), m.x, m.y, 62 + Math.sin(now * 40) * 6, on); if (room < MACE.beam.reach - 24) mart(5, m.x + f * room, m.y, 190 + Math.sin(now * 37) * 18, { rot: now * 2, a: on, add: true });
-  for (const e of hostileSeen(ch)) { const at = boxTouch(e, Math.min(m.x, m.x + f * room), m.y - 26, Math.max(m.x, m.x + f * room), m.y + 26); if (at) mart(5, clamp(e.x, Math.min(m.x, m.x + f * room), Math.max(m.x, m.x + f * room)), m.y, 150 + Math.sin(now * 41 + e.x) * 20, { rot: -now * 3, a: 0.9 * on, add: true }); }
+  ctx.restore(); moteOf(goldMote(), m.x, m.y, 34 + Math.sin(now * 40) * 4, on); if (room < MACE.beam.reach - 24) mart(5, m.x + f * room, m.y, 96 + Math.sin(now * 37) * 10, { rot: now * 2, a: on, add: true });
+  for (const e of hostileSeen(ch)) { const at = boxTouch(e, Math.min(m.x, m.x + f * room), m.y - BEAM.half, Math.max(m.x, m.x + f * room), m.y + BEAM.half); if (at) mart(5, clamp(e.x, Math.min(m.x, m.x + f * room), Math.max(m.x, m.x + f * room)), m.y, 84 + Math.sin(now * 41 + e.x) * 10, { rot: -now * 3, a: 0.9 * on, add: true }); }
   if (Math.random() < 0.7) embers(m.x + f * Math.random() * room, m.y, '#ffe9a0', 1, 30, 40);
 }
 const hostileSeen = ch => (isHim(ch) ? preyList() : hostileTo(ch));

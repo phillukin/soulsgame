@@ -289,7 +289,7 @@ const ART_KINDS = {
   } },
   // ---- 14: s: how high the roof is above the spot, in units of 640 ----
   meteor: { long: 1.25, begin(a) { if (near(a.x)) AUDIO.playGs('meteor_fall'); }, step(a) {
-    if (a.hit || a.t < METEOR.lands) return; a.hit = true; const R = ART.meteor.r; smite(a.x - R, a.y - 190, a.x + R, a.y + 14, a.got, ART.meteor.dmg, true, t => ({ color: '#ff7a1a', kbUp: canToss(t) ? 420 : 120, ...away(a.x, 460)(t) })); castArt({ k: 'boom', x: a.x, y: a.y, s: 1.25 }); castArt({ k: 'lava', x: a.x, y: a.y });
+    if (a.hit || a.t < METEOR.lands) return; a.hit = true; const R = ART.meteor.r; smite(a.x - R, a.y - 190, a.x + R, a.y + 14, a.got, ART.meteor.dmg, true, t => ({ color: '#ff7a1a', kbUp: canToss(t) ? 420 : 120, ...away(a.x, 460)(t) })); if (a.t > 90) return true; /* turned back by a mirror */ castArt({ k: 'boom', x: a.x, y: a.y, s: 1.25 }); castArt({ k: 'lava', x: a.x, y: a.y });
   }, tick(a) {
     if (a.t > METEOR.falls && a.t < METEOR.lands) { const [x, y] = meteorAt(a); embers(x, y, '#ffae42', 2, 50, 60); if (artInSight(a.x)) { const B = setBlaze(a.x, a.y), was = a.tail || [x, y]; for (let i = 0; i < 5; i++) stoke(B, lerp(was[0], x, i / 4), lerp(was[1], y, i / 4), 34 + Math.random() * 8, 1); B.hot = Math.max(B.hot, 0.35); a.tail = [x, y]; } if (near(a.x)) shake = Math.max(shake, 5); }
     if (!a.loud && a.t >= METEOR.lands) { a.loud = 1; if (near(a.x)) { AUDIO.playGs('boom', 0.88); AUDIO.playGs('slam', 0.92); shake = Math.max(shake, 26); kickCamera(0, 12, 0.016); } groundStrike(a.x, a.y, a.d, 1.7); }
@@ -316,9 +316,10 @@ const near = x => Math.abs(x - player.x) < 1500;
 const meteorAt = a => { const u = clamp((a.t - METEOR.falls) / (METEOR.lands - METEOR.falls), 0, 1), e = u * u, h = 640 * a.s; return [a.x - a.d * h * 0.75 * (1 - e), a.y - 40 - h * (1 - e), u]; };
 function iceChips(x, y, n) { for (let i = 0; i < n; i++) particles.push({ kind: 'chip', x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 520, vy: -60 - Math.random() * 340, life: 0.4 + Math.random() * 0.5, maxLife: 0.9, size: 3 + Math.random() * 6, color: Math.random() < 0.5 ? '#dff6ff' : '#8fd0ee', floor: y + 120 }); }
 
+let boltNow = null; // what is flying while its blow is dealt: a mirror shield sends it back (js/mace-arts.js)
 function runArt(a, dt) { // true: over
   const K = ART_KINDS[a.k]; a.t += dt; if (K.tick) K.tick(a, dt);
-  if (a.mine) { if (K.step && a.owner.hp > 0 && K.step(a, dt) === true) return true; } else if (K.glide) { a.x += a.d * K.glide * dt; if (wall(a)) return true; }
+  if (a.mine) { if (K.step && a.owner.hp > 0) { boltNow = BOLTS.has(a.k) ? a : null; let over; try { over = K.step(a, dt) === true; } finally { boltNow = null; } if (over) return true; } } else if (K.glide) { a.x += a.d * K.glide * dt; if (wall(a)) return true; }
   return a.t >= K.long;
 }
 function clearArts() { arts.length = puffs.length = gore.length = 0; clearBlazes(); }
@@ -430,10 +431,10 @@ function swordArt() { // Q with a greatsword in hand
 }
 const PORTAL = { step: 0.30, jump: 0.40, out: 0.46 };
 const veiled = ch => ch.state === 'ga_portal' && ch.stateTime > PORTAL.step + 0.06 && ch.stateTime < PORTAL.out;
-// Behind him, on his own ground, not in the rock and not through a boss's gate. Null: no such place
+// Far enough behind him to be clear of his body, near enough for the next cut (user's wish): 145. Behind him, on his own ground, not in the rock and not through a boss's gate. Null: no such place
 function behind(t) {
   for (const d of [-(t.facing || 1), t.facing || 1]) {
-    const x = t.x + d * (96 + (t.girth || 0)), g = floorBy(x, t.y, 60, 90); if (!g || x < 80 || x > getActiveWorldW() - 80 || inRock(x, g.y - 60) || (gameMode === 'story' && inPassage({ x, y: g.y - 40 }) !== inPassage())) continue;
+    const x = (t.tx ?? t.x) + clamp(t.vx || 0, -300, 300) * 0.08 + d * (145 + (t.girth || 0) * 0.7), g = floorBy(x, t.y, 60, 90); if (!g || x < 80 || x > getActiveWorldW() - 80 || inRock(x, g.y - 60) || (gameMode === 'story' && inPassage({ x, y: g.y - 40 }) !== inPassage())) continue;
     const m = mateUp(); if (m && Math.abs(x - m.x) > leashLong()) continue; return { x, y: g.y, d: t.x >= x ? 1 : -1 };
   }
   return null;
@@ -443,7 +444,7 @@ function portalOut() {
   let to = t && behind(t);
   if (!to) for (let d = 260; d >= 60 && !to; d -= 50) { const x = from + f * d, g = floorBy(x, y0, 60, 90), m = mateUp(); let clear = Boolean(g) && x > 80 && x < getActiveWorldW() - 80 && !(m && Math.abs(x - m.x) > leashLong()); for (let q = 20; q <= d && clear; q += 20) if (inRock(from + f * q, y0 - 70)) clear = false; if (clear) to = { x, y: g.y, d: f }; }
   if (!to) to = { x: from, y: y0, d: f };
-  player.x = to.x; player.y = to.y; player.facing = to.d; if (gameMode === 'story') holdAtGate(from); player.vx = player.vy = 0; castArt({ k: 'portal', x: player.x - player.facing * 6, y: player.y });
+  player.x = to.x; player.y = to.y; player.facing = to.d; if (gameMode === 'story') holdAtGate(from); player.vx = player.vy = 0; pvpRival.side = 0; rivalsHere().forEach(r => { r.rival = null; }); castArt({ k: 'portal', x: player.x - player.facing * 6, y: player.y });
 }
 // One frame of a move from here, for `player`: called by weaponStep()
 function artStep(dt, moveDir, m) {
@@ -671,7 +672,7 @@ function drakeStep(dt, st, t, once, drive) {
     if (once('blow', 0.38)) { AUDIO.playWyrm('fire_breath', 1.12, 0.8); player.fireAt = 0.42; player.gusts = 0; shake = Math.max(shake, 6); }
     if (t > 0.38) {
       player.stamina = Math.max(0, player.stamina - F.drain * dt); shake = Math.max(shake, 2.5);
-      if (t >= player.fireAt) { player.fireAt = t + F.every; const m = drakeMouth(player), room = fireRoom(player, m); if (room > 30) { const gust = (player.gusts = (player.gusts || 0) + 1) % 3 === 1; smite(player.x + f * 60, player.y - 215, m.x + f * room * 0.8, player.y + 4, [], F.dmg, false, () => (gust ? { color: FIRE_RED, vx: f * 460, kbMult: 1.5 } : { dot: true, color: FIRE_RED })); } }
+      if (t >= player.fireAt) { player.fireAt = t + F.every; const m = drakeMouth(player), room = fireRoom(player, m); if (room > 30) { const gust = (player.gusts = (player.gusts || 0) + 1) % 3 === 1; smite(player.x + f * 60, player.y - 215, m.x + f * room * 0.8, player.y + 4, [], F.dmg, false, () => ({ bolt: 'ray', ...(gust ? { color: FIRE_RED, vx: f * 460, kbMult: 1.5 } : { dot: true, color: FIRE_RED }) })); } }
       if ((t > 0.80 && !keys.KeyK) || t > 0.36 + F.long || player.stamina <= 0.01) { AUDIO.hushWyrm(['fire_breath', 'fire_charge']); beginMove2('drk_ember', true); return; }
     }
   } else if (st === 'drk_tail') { if (t > 0.27 && t < 0.56) { const front = t > 0.32; smite(player.x - f * (front ? 60 : 250), player.y - 110, player.x + f * (front ? 235 : 40), player.y + 8, hits, 26, true, q => ({ kbMult: 1, fate: 'trip', vx: undefined })); if (Math.random() < 0.6) spawnDust(player.x + f * 190, player.y, f, 1, 1.2); } }

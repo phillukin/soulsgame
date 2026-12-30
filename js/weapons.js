@@ -588,8 +588,7 @@ function weaponStep(dt, moveDir) {
     if (t < LEAP_AT) { driven = true; player.vx = dir * 400; }
     else if (!player.shot) { player.shot = true; player.vy = -560; player.vx = dir * 470; player.onGround = false; spawnDust(player.x, player.y, -dir, 7, 1.2); }
     else { player.vx = lerp(player.vx, dir * 470 * Math.max(0.12, lungeRoom(player, 175)), dt * 14); if (player.vy > 0) player.vy += 1500 * dt; } // comes down harder than he went up, and in front of them, not on top
-  } else if (st === 'mc_bat') { if (u > 0.38 && !player.shot) { player.shot = true; tipColumn(); } } // knocks over a pillar (js/mace-arts.js)
-  else if (st === 'mc_ram') {
+  } else if (st === 'mc_ram') {
     if (t > 0.26 && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); } // the mace hits those the shield has hit
   } else if (st === 'mc_whirl') {
     if (t > 0.05 && t < WHIRL.from + WHIRL.turn * 2) { driven = true; player.vx = lerp(player.vx, dir * (t < WHIRL.from ? 460 : 340) * lungeRoom(player, 92), dt * 12); }
@@ -658,7 +657,7 @@ function preyList() {
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || Boolean(e.deep) === inPassage()));
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
-const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !drakeOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
+const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, bolt: boltNow ? boltNow.k : '', bs: boltNow ? boltNow.s : 0, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !drakeOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
 function around(x, y, r, f) { preyList().filter(t => Math.abs(t.x - x) < r + (t.girth || 0) && Math.abs(t.y - y) < 110 && (t.onGround !== false)).forEach(f); }
 function boxTouch(tgt, x0, y0, x1, y1) { // the point of contact, or null
   for (const h of hurtboxes(tgt)) for (let i = 0; i <= 6; i++) {

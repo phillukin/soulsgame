@@ -203,10 +203,10 @@ function adoptLink(conn, role, hello, label, gen) {
   conn.on('close', () => linkLost(conn, gen, 'closed')); conn.on('error', () => linkLost(conn, gen, 'error'));
   if (!resumed) {
     pvp.remoteId = hello.sender; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0; pvp.rxCount = 0; pvp.outbox = []; pvp.remoteHidden = false; pvp.label = label;
-    player.x = Math.round(W * (role === 'p2' ? 0.58 : 0.42)); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.exploded = false; player.state = 'idle'; player.stateTime = 0;
+    player.x = cornerOf(role); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.exploded = false; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
     const r = pvp.remote; if (hello.state) applyRemoteState(hello.state, true);
-    r.x = r.tx = Math.round(W * (role === 'p2' ? 0.42 : 0.58)); r.y = r.ty = groundY; r.facing = role === 'p2' ? 1 : -1; r.hp = player.maxHp; r.state = 'idle'; r.stateTime = 0; r.exploded = false;
+    r.x = r.tx = cornerOf(otherRole(role)); r.y = r.ty = groundY; r.facing = role === 'p2' ? 1 : -1; r.hp = player.maxHp; r.state = 'idle'; r.stateTime = 0; r.exploded = false;
     if (hello.build !== BUILD_VERSION) logNet(`Different game versions: you ${BUILD_VERSION}, them ${hello.build || 'older'}. Both should update.`);
     startHeartbeat(gen);
   }
@@ -352,9 +352,9 @@ function applyRemoteState(s, snapNow = false) {
 
 // Another player says his blow reached you; what becomes of it is decided here. `reply` tells him. Used by the arena and by invasions.
 function takeRivalBlow(ev, foe, reply) {
+  if (mirrored(player) && player.hp > 0 && isFlying(ev)) { sendBack(ev, foe); return; } // js/mace-arts.js
   if (ev.dot) { dotPlayer(typeof ev.dmg === 'number' ? ev.dmg : 5, /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : undefined, foe); if (ev.fate === 'frost' && !(player.invuln > 0) && player.hp > 0) suffer(player, 'frost', foe); return; } // bleeding, burning ground, icy breath
   ghostImpact(ev.hitKind);
-  if (mirrored(player) && (ev.shot || FLYING.has(ev.hitKind))) { mirrorFlash(player.x - foe.facing * 80, player.y - 105); const f = player.facing; player.facing = -foe.facing; strike(foe, clamp(Number(ev.dmg) || 18, 0, 60), Boolean(ev.heavy), { target: foe, special: true, hitKind: 'mirrored', kbMult: 1 }); player.facing = f; return; } // back to the sender
   if (warded(player)) { const dome = domed(player); wardFlash(player.x - foe.facing * 90, player.y - 110, Boolean(ev.heavy)); if (dome && ev.melee) { const f = player.facing; player.facing = -foe.facing; strike(foe, 1, true, { target: foe, special: true, hitKind: 'bash', vx: -foe.facing * 700, kbUp: 200 }); player.facing = f; } return; }
   if (player.invuln > 0) return;
   const dmg = (ev.fate === 'freeze' ? 0 : breakIce(player)) + (typeof ev.dmg === 'number' ? ev.dmg : 18);
@@ -394,7 +394,7 @@ function handlePvpPacket(msg) {
     } else if (ev.kind === 'exploded') {
       explodeCharacter(pvp.remote, ev.dir || player.facing);
     } else if (ev.kind === 'respawn') {
-      pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0; pvp.remote.y = pvp.remote.ty = groundY; pvp.remote.exploded = false;
+      pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0; pvp.remote.y = pvp.remote.ty = groundY; pvp.remote.exploded = false; takeCorners(); sendPvpPacket(buildStatePacket());
     }
   }
 }
