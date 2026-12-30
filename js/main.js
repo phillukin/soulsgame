@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.04-FAIRFIGHT';
+const BUILD_VERSION = 'v4.05-LIVEFIRE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -809,7 +809,7 @@ function tick(now) {
   // 2. World-space camera transform for Foreground (1-0.webp), decals, characters, VFX, and gibs
   ctx.translate(-cameraX, -cameraY);
   if (gameMode !== 'story' && arenaLayers.fgReady && arenaLayers.fg) {
-    ctx.drawImage(arenaLayers.fg, 0, 0, WORLD_W, VIRTUAL_H);
+    ctx.drawImage(arenaLayers.fg, 0, 0, WORLD_W, VIRTUAL_H); paintedFires(ARENA_PAINTED, arenaLayers.fg, 0, 0, WORLD_W / arenaLayers.fg.width, VIRTUAL_H / arenaLayers.fg.height, cameraX, now, true);
   }
   renderBloodDecals();
   const pSprinting = !inspectAnim && player.state === 'run';

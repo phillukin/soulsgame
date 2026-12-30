@@ -150,7 +150,7 @@ function drawForestBack(now) {
   const clump = caveParts.f_clump; if (clump) F.boughs.forEach(b => { if (b.under && b.side > 0 && inSight(b.x, 260)) ctx.drawImage(clump, b.x - 175, b.y - 34, 350, 249); }); // hides where the two halves meet
   (F.rungs || []).forEach(drawRungs);
   drawForestGround();
-  F.decor.forEach(([k, x, h, f]) => drawStanding(k, x, h, f));
+  F.decor.forEach(([k, x, h, f]) => { drawStanding(k, x, h, f); const im = caveParts.f_lantern; if (k === 'lantern' && im && inSight(x, h)) lanternFlame(x - h * im.width / im.height / 2, forestFloor(x) - h * (1 - SINK.lantern), h, now); });
   undergrowth().forEach(g => { if (!g.near) drawStanding(g.k, g.x, g.h, g.flip, rooted(g.k)); });
   activeRegion.loot.forEach(it => { if (it.chest && !inPassage(it)) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
   ctx.restore();
@@ -172,9 +172,9 @@ function drawForestFront(now) {
   ctx.restore();
 }
 // The camp's fire: rest here as at any altar. The ring of stones is drawn flat enough to lie on the strip of ground there is, and half sunk into it
-const FIRE = { w: 214, h: 82, foot: 15 }; let fireRing = null, flameCv = null;
+const FIRE = { w: 214, h: 82, foot: 15 }; let fireRing = null;
 function drawCampfire(b, now) {
-  const pit = caveParts.f_fire_pit, flame = caveParts.f_flame, t = now * 0.001; if (!pit) return;
+  const pit = caveParts.f_fire_pit; if (!pit) return;
   if (!fireRing) { // ash and shadow on the ground around it, then the ring with its foot melting into the earth
     fireRing = makeCanvas(640, 240); const x = fireRing.getContext('2d'); x.scale(2, 2); x.save(); x.translate(160, 72); x.scale(1, 0.26); const g = x.createRadialGradient(0, 0, 30, 0, 0, 150); g.addColorStop(0, 'rgba(14,8,6,0.92)'); g.addColorStop(0.62, 'rgba(20,11,8,0.62)'); g.addColorStop(1, 'rgba(30,16,10,0)'); x.fillStyle = g; x.fillRect(-160, -160, 320, 320); x.restore();
     const r = makeCanvas(pit.width * 2, pit.height * 2), q = r.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(pit, 0, 0, r.width, r.height); q.globalCompositeOperation = 'source-atop'; const d = q.createLinearGradient(0, r.height * 0.55, 0, r.height); d.addColorStop(0, 'rgba(20,10,8,0)'); d.addColorStop(1, 'rgba(20,10,8,0.55)'); q.fillStyle = d; q.fillRect(0, 0, r.width, r.height); fadeEdges(r, { b: 0.10 });
@@ -182,9 +182,7 @@ function drawCampfire(b, now) {
   }
   ctx.drawImage(fireRing, b.x - 160, b.y + FIRE.foot - 96, 320, 120);
   const litter = caveParts.f_litter; if (litter) [[-122, 26, 0], [126, 22, 1]].forEach(([x, h, f]) => drawCaveSprite(litter, b.x + x - h * 1.6, b.y - 4, h * 3.2, h, Boolean(f), false, 1)); // leaves blown up against the stones
-  if (!flame) return; if (!flameCv) flameCv = makeCanvas(flame.width + 40, flame.height); const c = flameCv.getContext('2d'), H = flame.height, step = 2;
-  c.clearRect(0, 0, flameCv.width, H); for (let r = 0; r < H; r += step) { const up = 1 - r / H, sway = (Math.sin(t * 6 + up * 5) * 7 + Math.sin(t * 13.7 + up * 9) * 3) * up * up; c.drawImage(flame, 0, r, flame.width, step, 20 + sway, r, flame.width, step); } // whole rows, none overlapping, so no seams show
-  const s = 0.86, grow = 1 + 0.09 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 17), w = flameCv.width * s, h = H * s * grow, x = b.x - w / 2, y = b.y + FIRE.foot - FIRE.h * 0.36 - h; ctx.drawImage(flameCv, x, y, w, h); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.28 + 0.08 * Math.sin(t * 11); ctx.drawImage(flameCv, x + 5, y + h * 0.18, w - 10, h * 0.82); ctx.restore();
+  standingFire(b.x, b.y + FIRE.foot - FIRE.h * 0.42, 104, 0, now, { kind: PYRE, sparks: 9, halo: 0.55 }); // js/fires.js
 }
 
 // ---- From one region into the next ---------------------------------------------------------------------------------

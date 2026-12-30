@@ -230,11 +230,12 @@ function seatRock(k, cx, base, w, h, flip, stay = /^(ruin|gothic)/.test(k)) { //
   u.forEach((up, i) => { if (up > 0.3) return; const q = i / (u.length - 1), sx = x + ((flip ? 1 - q : q) - 0.5) * w * 0.98, g = terrainY(sx, y); if (g !== null) bottom = Math.max(bottom, g - 4 + up * h); });
   return { x, bottom: Math.min(bottom, base + h * 0.5) };
 }
-function drawDressed(p) {
+function drawDressed(p, now) {
   const fire = p.k === 'prop_brazier' || p.k === 'prop_cage_hang', img = fire ? caveParts[p.k] : dressed(p.k, p.k.startsWith('ruin_') ? 'ruin' : 'bg'); if (!img) return;
   const h = p.h, w = h * img.width / img.height; let x = p.centerX ? p.x - w / 2 : p.x, y = typeof p.bottomY === 'number' ? p.bottomY - h : p.y;
   if (!fire && typeof p.bottomY === 'number') { if (!p.seat) p.seat = seatRock(p.k, p.centerX ? p.x : p.x + w / 2, (p.k.startsWith('ruin_') ? p.bottomY - 26 : p.bottomY - 14), w, h, Boolean(p.flipX)); x = p.seat.x - w / 2; y = p.seat.bottom - h; }
-  drawCaveSprite(img, x, y, w, h, Boolean(p.flipX), false, 1);
+  if (p.k === 'prop_brazier') { brazierFire(x + w / 2, y, h, now, true); return; } // js/fires.js
+  drawCaveSprite(img, x, y, w, h, Boolean(p.flipX), false, 1); if (p.k === 'prop_cage_hang') cageFlame(x + w / 2, y, h, now);
 }
 
 // ---- Tunnel, painted once into strips ----------------------------------------------------------------
@@ -260,7 +261,6 @@ function prepareCave() {
     ['crystal_cluster', 3130, 942, 105, 0], ['wood_scaffold', 3265, 942, 195, 0], ['rock_cluster_low', 3700, 882, 170, 0], ['crystal_cluster', 4250, 882, 125, 0], ['wood_scaffold', 4380, 884, 190, 1], ['rock_cluster_crystal', 4800, 962, 170, 1], ['ruined_pillar', 4990, 962, 250, 0], ['crystal_cluster', 5612, 902, 95, 1], ['gothic_arch', 5960, 934, 270, 0], ['rock_spire_cluster', 6130, 932, 190, 1],
     ['rock_stalagmite_group', 6540, 1012, 180, 0], ['crystal_cluster', 6620, 1012, 120, 1], ['wood_scaffold', 7110, 942, 205, 0], ['crystal_cluster', 7420, 982, 130, 0], ['rock_cluster_low', 7930, 882, 160, 0], ['rock_spire_cluster', 8260, 838, 250, 1]
   ];
-  const braziers = [[1180, 934], [3470, 906], [4900, 964], [5990, 934], [7060, 944], [7850, 884]];
   return i => {
     const X0 = i * chunkW, X1 = X0 + chunkW, near = (x, m) => x > X0 - m && x < X1 + m, mk = () => { const c = makeCanvas(chunkW * scale + 1, (bottom - top) * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-X0, -top); return [c, x]; };
     // back wall
@@ -270,7 +270,7 @@ function prepareCave() {
     [150, 110, 78, 50, 28].forEach(w => { opening(b); b.strokeStyle = 'rgba(2,3,6,0.24)'; b.lineWidth = w; b.lineJoin = 'round'; b.stroke(); });
     props.forEach(([k, x, y, h, f]) => { const img = dressed(k, 'bg'); if (!img) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, lineAt(CAVE.walk, x), w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     if (near(330, 200) && caveParts.hanging_cage) { const im = caveParts.hanging_cage, h = 150; b.drawImage(im, 330 - h * im.width / im.height / 2, 632, h * im.width / im.height, h); }
-    braziers.forEach(([x, y]) => { const im = caveParts.brazier, h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, y - h + 8, h * im.width / im.height, h); });
+    CAVE_BRAZIERS.forEach(([x, y]) => { const im = coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, y - h + 8, h * im.width / im.height, h); });
     b.restore();
     if (X1 > 3650 + LONGER) { b.globalCompositeOperation = 'destination-out'; const g = b.createLinearGradient(3700 + LONGER, 0, 4180 + LONGER, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,1)'); b.fillStyle = g; b.fillRect(X0 - 4, top, chunkW + 10, bottom - top); b.globalCompositeOperation = 'source-over'; }
     PITS.forEach(p => { if (!near(p[0], 300)) return; const g = b.createLinearGradient(0, p[1] - 30, 0, p[1] + 200); g.addColorStop(0, 'rgba(2,3,6,0)'); g.addColorStop(1, 'rgba(2,3,6,1)'); b.fillStyle = g; b.fillRect(p[0] - 60, p[1] - 30, p[2] - p[0] + 120, 800); });
@@ -294,13 +294,13 @@ function prepareCave() {
     return { x: X0, bc, fc };
   };
 }
-function drawTunnel() {
+function drawTunnel(now) {
   if (!activeRegion.tunnel || cameraX > CAVE_LEN + 400) return; if (!CAVE.bake && !(CAVE.bake = prepareCave())) return;
   const h = CAVE.bottom - CAVE.top, cw = CAVE.chunkW, end = Math.ceil((CAVE_LEN + 300) / cw), i0 = clamp(Math.floor((cameraX - 60) / cw), CAVE.first, end), i1 = clamp(Math.floor((cameraX + viewW + 60) / cw), CAVE.first, end - 1);
   for (let i = i0; i <= i1; i++) if (!CAVE.chunks[i]) CAVE.chunks[i] = CAVE.bake(i);
   for (let i = i1 + 1; i < end && i < i1 + 4; i++) if (!CAVE.chunks[i]) { CAVE.chunks[i] = CAVE.bake(i); break; } // paint ahead, one strip a frame
   for (const k in CAVE.chunks) if (k < i0 - 3 || k > i1 + 5) delete CAVE.chunks[k];
-  for (const layer of ['bc', 'fc']) for (let i = i0; i <= i1; i++) ctx.drawImage(CAVE.chunks[i][layer], CAVE.chunks[i].x, CAVE.top, cw + 1 / CAVE.scale, h);
+  for (const layer of ['bc', 'fc']) { for (let i = i0; i <= i1; i++) ctx.drawImage(CAVE.chunks[i][layer], CAVE.chunks[i].x, CAVE.top, cw + 1 / CAVE.scale, h); if (layer === 'bc') drawTunnelFires(now); }
 }
 
 // ---- The cave-in -------------------------------------------------------------------------------------
@@ -1084,6 +1084,7 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
     const py = maxCamY > 0 ? -Math.min(1, cameraY / maxCamY) * Math.max(0, bh - VIRTUAL_H) : -(bh - VIRTUAL_H) * 0.5;
     ctx.drawImage(painting, px, py, bw, bh);
     if (world.paintedFalls && cameraX + viewW > CAVE_LEN - 700) drawPaintedFalls(painting, px, py, bgScale, now);
+    if (world.backdrop === 'caveBg') paintedFires(CAVE_PAINTED, painting, px, py, bgScale, bgScale, 0, now);
     // Dark atmospheric haze so background recedes and playable floor/characters pop (Hollow Knight / hand-drawn Soulslike look)
     ctx.fillStyle = world.haze || 'rgba(6, 9, 16, 0.48)';
     ctx.fillRect(-60, -60, viewW + 120, VIRTUAL_H + 120); // past the edges: the picture shakes
@@ -1113,7 +1114,7 @@ function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   if (arenaLayers.caveReady) {
     (world.props || []).filter(p => p.layer === 'far' || p.layer === 'bg').forEach(p => {
       if (p.x < cameraX - 520 || p.x > cameraX + viewW + 520) return;
-      drawDressed(p);
+      drawDressed(p, now);
     });
   }
 
@@ -1177,7 +1178,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     ctx.restore();
   });
 
-  drawTunnel(); drawTunnelMouth();
+  drawTunnel(now); drawTunnelMouth();
   drawCaveIn(now);
   drawPassage();
 
@@ -1334,7 +1335,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     if (bf.x < cameraX - 240 || bf.x > cameraX + viewW + 240) return;
     if (bf.fire) { drawCampfire(bf, now); return; }
     if (arenaLayers.caveReady && caveParts.bonfire_shrine) {
-      const bfImg = caveParts.bonfire_shrine;
+      const bfImg = coldShrine();
       const bfH = bf.h || 186;
       const bfW = Math.round(bfH * (bfImg.width / Math.max(1, bfImg.height)));
       ctx.drawImage(bfImg, bf.x - bfW * 0.5, bf.y - bfH + 16, bfW, bfH);
@@ -1343,6 +1344,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     const g = ctx.createRadialGradient(bf.x, bf.y - 64, 4, bf.x, bf.y - 64, glowR);
     g.addColorStop(0, 'rgba(255, 200, 95, 0.78)'); g.addColorStop(1, 'rgba(255, 110, 20, 0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bf.x, bf.y - 64, glowR, 0, Math.PI * 2); ctx.fill();
+    if (arenaLayers.caveReady && caveParts.bonfire_shrine) { const h = bf.h || 186, w = Math.round(h * caveParts.bonfire_shrine.width / Math.max(1, caveParts.bonfire_shrine.height)); shrineFlames(bf, bf.x - w * 0.5, bf.y - h + 16, w, now); }
   });
 
   // PASS I: Glowing Loot Pickups

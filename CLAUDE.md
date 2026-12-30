@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.04-FAIRFIGHT`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.05-LIVEFIRE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -138,6 +138,10 @@
 - Hauled in or rolled up (`e.reel`, `e.rolled`): `maceHeld()` owns the body then, like `tossStep()`.
 - Fire and the holy beam are live, never pictures. The other effects are the user's art: `effects/mace-arts.webp` (5 x 4 cells), `effects/dragonling.webp` (4 x 4); `python3 tools/cut-sprites.py maces`. Packs `maces` and `whelp` load with the weapon (`artPacksOf()`).
 - Still borrowed: all mace Q sounds are older ones (greatsword, dragon and sword sounds).
+
+## Standing Fires
+- `js/fires.js`: every brazier, campfire, candle and lantern, and the fires inside the big paintings, burn live (user's rule: no still fire anywhere). All share a few small heat fields, so more of them cost next to nothing.
+- The painted flame is taken out in code (`coldBrazier()`, `coldShrine()`, `unpaint()`); the sheets keep it. `prop_brazier`, `braziers`, shrines and `lantern` decor burn by themselves. New art with a fire in it: take its flame out and call `standingFire()`, `candleFlame()` or `lampFlame()`; for a new painting, a list like `CAVE_PAINTED`.
 
 ## Weapon Buffs
 - `js/blade-aura.js` draws the fire and red lightning buffs. The user rejected the old ones (flat sprites laid over the blade): the steel must stay visible, flames rise in the world and trail the swing, lightning is struck anew all the time. A new weapon buff belongs there, not in a sprite glued to the sword.

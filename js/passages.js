@@ -85,7 +85,7 @@ function preparePassage(P) {
     });
     P.dressing.forEach(([k, x, h, f, y]) => { const img = dressed(k, 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
-    P.braziers.forEach(q => { const [x, y] = [q].flat(), im = caveParts.brazier, h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
+    P.braziers.forEach(q => { const [x, y] = [q].flat(), im = coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
     b.restore();
     // surrounding rock, swallowed by black further in
     const [tc, t] = mk(); tile(t, rock, 360, X0, X1);
@@ -137,7 +137,7 @@ function drawPassage() {
   const i0 = Math.floor((cameraX - 60) / cw), i1 = Math.min(end, Math.floor((cameraX + viewW + 60) / cw)), j0 = Math.max(0, Math.floor((cameraY - 60 - top) / th)), j1 = Math.min(rows - 1, Math.floor((cameraY + VIRTUAL_H + 60 - top) / th));
   ctx.save(); ctx.globalAlpha = passageShow;
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { bake(i, j); const c = st[i + ',' + j]; if (c) ctx.drawImage(c, i * cw, top + j * th, c.width / PASSAGE_SCALE, c.height / PASSAGE_SCALE); }
-  drawDaylight(P); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
+  drawPassageFires(P, performance.now()); drawDaylight(P); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
   ctx.restore();
   ahead: for (const j of [j1 + 1, j0 - 1]) for (let i = i0; i <= i1; i++) if (bake(i, j)) break ahead; // paint ahead, one a frame each way: a fall is faster than a run
   sides: for (const i of [i0 - 1, i1 + 1]) for (let j = j0; j <= j1; j++) if (bake(i, j)) break sides;
