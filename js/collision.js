@@ -16,7 +16,7 @@ function holdAtBodies(fromX, dt) {
   if (!bodiesCollide()) return;
   const stop = e => {
     if (!isSolidBody(e) || !inTheWay(e)) return;
-    const room = bodyHalf(e) + (drakeOn(player) ? DRAKE.half * drakeSize(player) : BODY.player), side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
+    const room = bodyHalf(e) + (drakeOn(player) ? DRAKE.half : BODY.player), side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
     // Already inside (a roll that ended there, a landing on top): slide out, never snap
     const least = Math.min(room, gap + BODY.ease * dt);
     if ((player.x - e.x) * side >= least) return;
@@ -32,7 +32,7 @@ const inWall = (x, y) => wallsNear(x, 0).some(w => w.h > 120 && y > w.y - w.h &&
 const wallBetween = (a, b) => gameMode === 'story' && !inPassage() && (activeRegion.walls || []).some(w => w.h > 120 && (a.x - (w.x1 + w.x2) / 2) * (b.x - (w.x1 + w.x2) / 2) < 0 && Math.min(a.y, b.y) - 60 < w.y && Math.max(a.y, b.y) > w.y - w.h && Math.abs(a.y - b.y) < 170);
 // Goes by where he was at the end of the last frame, so whatever moved him since is covered. A longer way than any step is a teleport
 function holdAtWalls(dt) {
-  const was = player.wallAt, from = was && was.r === activeRegion && Math.abs(player.x - was.x) < 170 && Math.abs(player.y - was.y) < 170 ? was.x : player.x, half = drakeOn(player) ? 42 + 108 * drakeSize(player) : 42; // room for the weapon in his hand too
+  const was = player.wallAt, from = was && was.r === activeRegion && Math.abs(player.x - was.x) < 170 && Math.abs(player.y - was.y) < 170 ? was.x : player.x, half = drakeOn(player) ? 150 : 42; // room for the weapon in his hand too
   if (gameMode === 'story' && !inPassage()) wallsNear(player.x, 260).forEach(w => {
     if (player.y <= w.y - w.h || player.y - BODY.tall >= w.y) return;
     const side = from < (w.x1 + w.x2) / 2 ? -1 : 1, face = side < 0 ? w.x1 : w.x2, least = Math.min(half, (from - face) * side + BODY.ease * dt); // came up through the floor right beside it: slides out, never snaps
