@@ -63,7 +63,12 @@ Object.assign(ANIMS, {
   ga_thrust1: thrustMove(0.40, 0), ga_thrust2: thrustMove(0.38, 6), ga_thrust3: thrustMove(0.66, 14),
   ga_morph: raiseMove(0.60, 0.50), ga_ward: raiseMove(0.62, 0.30), ga_green: raiseMove(0.70, 0.40), ga_hand: raiseMove(0.80, 0.30), ga_meteor: raiseMove(0.90, 0.34),
   ga_slam: twoHanded2(ANIMS.heavy, { dur: 0.62 }), ga_quake: twoHanded2(ANIMS.heavy, { dur: 0.96 }),
-  ga_crash: { ...ANIMS.gs_crash, dur: 0.72 },
+  ga_crash: { dur: 0.80, frames: [ // lands with the blade already in the ground, sinks in behind it, and stays there a moment
+    arc(0.00, CROUCH_KF, 0.80, 69, 0.52, { ...TWO, hard: 1, hipX: 28, hipY: -56, torsoLean: 0.64, twist: 1, headPitch: -0.38, fgFootX: -42, fgFootAng: 0.46, bgFootX: 56 }),
+    arc(0.10, CROUCH_KF, 0.86, 69, 0.54, { ...TWO, hard: 1, hipX: 32, hipY: -48, torsoLean: 0.70, twist: 1, headPitch: -0.42, fgFootX: -42, fgFootAng: 0.50, bgFootX: 56 }),
+    arc(0.62, CROUCH_KF, 0.80, 68, 0.50, { ...TWO, hipX: 28, hipY: -54, torsoLean: 0.62, twist: 0.95, headPitch: -0.36, fgFootX: -42, fgFootAng: 0.44, bgFootX: 55 }),
+    line(1.00, IDLE_KF, 26, -112, -2.00, { ...TWO, hipX: 6, hipY: -92, torsoLean: 0.14 })
+  ] },
   ga_impale: { ...ANIMS.gs_heavy, dur: 0.98 },
   ga_loose: thrustMove(0.62, 10), ga_burst: thrustMove(0.62, 12), ga_ice: thrustMove(0.62, 4),
   ga_shout: { dur: 1.00, frames: [
@@ -81,7 +86,11 @@ Object.assign(ANIMS, {
     line(0.70, IDLE_KF, 34, -116, 1.48, { ...TWO, hipX: 0, hipY: -99, torsoLean: -0.12, headPitch: 0.06, fgFootX: -40, bgFootX: 42 }),
     carried(1.00, IDLE_KF, TWO)
   ] },
-  ga_flip: { dur: 9, frames: [], pose: (ch, t) => ({ ...leapPose(ch, t + LEAP_AT), bodyRoll: Math.PI * 2 * smoothstep((t - 0.10) / 0.44) }) },
+  // Over once, the blade far back over his head, and down with it on the last stretch: it reaches the ground together with his feet (the user noticed it stayed up)
+  ga_flip: { dur: 9, frames: [], pose: (ch, t) => {
+    const up = getFloorYAt(ch.x, ch.y) - ch.y, down = ch.vy > 0 ? smoothstep((135 - up) / 125) : 0, back = smoothstep(t / 0.16);
+    return { ...JUMP_KF, ...TWO, usePolarArm: 1, bodyRoll: Math.PI * 2 * smoothstep((t - 0.08) / 0.40), hipX: lerp(-6, 26, down), hipY: lerp(-104, -64, down), torsoLean: lerp(lerp(0.3, -0.36, back), 0.62, down), twist: lerp(-1, 1, down), headPitch: lerp(0.16, -0.36, down), fgFootX: lerp(-30, -42, down), fgFootY: lerp(-62, GROUND, down), fgFootAng: lerp(0.6, 0.46, down), bgFootX: lerp(28, 56, down), bgFootY: lerp(-70, GROUND, down), bgFootAng: lerp(0.2, 0, down),
+      armAng: lerp(lerp(-1.5, -2.1, back), 0.80, down), armReach: 68, wristOff: lerp(-0.7, -0.28, down), hitbox: down > 0.05 }; } },
   ga_nado: { dur: 9, frames: [], pose: (ch, t) => { // the blade held up in front of him, shaking more the longer it lasts
     const k = smoothstep(t / 0.22), n = clamp(t / ART.nado.full, 0, 1), up = { ...IDLE_KF, ...TWO, usePolarArm: 0, hipX: -6, hipY: -84 + Math.sin(t * 5) * 1.5, torsoLean: 0.02 - n * 0.10, headPitch: -0.10, fgFootX: -42, bgFootX: 40, fgHandX: 40 + Math.sin(t * 47) * n * 2, fgHandY: -126 + Math.sin(t * 39) * n * 2, swordAng: -1.22 + Math.sin(t * 43) * n * 0.03 };
     return blendPose({ ...IDLE_KF, ...TWO, ...onShoulder(IDLE_KF, 1) }, up, k); } },
@@ -89,7 +98,7 @@ Object.assign(ANIMS, {
   ga_portal: { dur: 0.80, frames: [], pose: (ch, t) => { const p = t < 0.36 ? makeRunPose(t * 1.6) : IDLE_KF; return { ...p, ...TWO, usePolarArm: 0, ...onShoulder(p, 1) }; } },
   frozen: { dur: 99, frames: [], pose: () => ({ ...IDLE_KF, usePolarArm: 0, hipY: -90, torsoLean: -0.16, headPitch: 0.24, fgHandX: 34, fgHandY: -120, swordAng: -0.70, bgHandX: 46, bgHandY: -134 }) }
 });
-Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length && !['ga_crash', 'ga_impale'].includes(k)).forEach(k => compileFlow(ANIMS[k]));
+Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length && k !== 'ga_impale').forEach(k => compileFlow(ANIMS[k]));
 const REX_MOVES = { rex_bite: 0.56, rex_claw: 0.50, rex_grab: 1.42, rex_tail: 0.78, rex_pounce: 9, rex_stomp: 0.55 };
 Object.entries(REX_MOVES).forEach(([k, dur]) => { ANIMS[k] = { dur, frames: [], pose: () => ({ ...IDLE_KF }) }; }); // his own bones move him: rexAngles()
 
@@ -157,6 +166,8 @@ const ART_KINDS = {
   boom: { long: 0.62, begin(a) { shake = Math.max(shake, 18); embers(a.x, a.y - 40, '#ff9a3c', 26, 120, 380); }, draw(a) {
     const u = a.t / 0.62, w = 330 * a.s * (0.62 + 0.50 * easeOutCubic(clamp(u * 2.2, 0, 1))); artPic(3, a.x, a.y - w * 0.40, w, { d: a.d, a: gone(u, 0.45, 1) });
   } },
+  // The same behind him, so that the blade in the ground stays in sight
+  slam: { long: 0.62, begin(a) { ART_KINDS.boom.begin(a); }, floor(a) { ART_KINDS.boom.draw(a); } },
   // ---- 5: from the green blade ----
   blast: { long: 0.9, step(a, dt) {
     a.x += a.d * 860 * dt; if (smite(a.x - 50, a.y - 46, a.x + 50, a.y + 46, a.got, ART.blast, false, () => ({ color: '#39ff7a', vx: a.d * 220 }))) { castArt({ k: 'flash', x: a.x, y: a.y, d: a.d }); return true; }
@@ -434,7 +445,7 @@ function artStep(dt, moveDir, m) {
 function artLands(y) {
   const f = player.facing;
   if (player.state === 'ga_flip') {
-    beginMove2('ga_crash', true); player.artHits = []; player.vx = f * 60; const x = player.x + f * 125, g = floorBy(x, y) || { y }; AUDIO.playAttack('quake_slam_land'); AUDIO.playAttack('explode'); groundSmash(x, g.y, f, 260, true); castArt({ k: 'boom', x, y: g.y, s: 1.1 }); kickCamera(0, 11, 0.014);
+    beginMove2('ga_crash', true); player.artHits = []; player.vx = f * 60; const x = player.x + f * 125, g = floorBy(x, y) || { y }; AUDIO.playAttack('quake_slam_land'); AUDIO.playAttack('explode'); groundSmash(x, g.y, f, 260, true); castArt({ k: 'slam', x: x + f * 30, y: g.y, s: 1.1 }); kickCamera(0, 11, 0.014);
     smite(x - 165, g.y - 200, x + 165, g.y + 12, player.artHits, ART.slam[1], true, q => ({ color: '#ff9a3c', kbUp: canToss(q) ? 340 : 0, ...away(x, 420)(q) })); return true;
   }
   if (player.state === 'rex_pounce') {
