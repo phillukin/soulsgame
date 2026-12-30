@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.93-SLAM`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.94-IMPALE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -113,6 +113,7 @@
 - What is left in the world is an entry in `ART_KINDS`: only its owner's game does damage, everybody else just draws it (`tellFx('art', ...)`). What is on a fighter is in `buffs` (`ward`, `green`, `roar`, `rex`), sent in the state packets.
 - `dot: true` on a blow (bleeding, lava) hurts without staggering and leaves ice whole. Every wound of the player's goes through `softened()` (the war shout): new enemy attacks must too.
 - While `rexOn(player)` he keeps his ordinary states; drawing, width, hurtboxes and attacks change. No blocking, healing, ladders or weapon swap. The bones are in `REX`, the poses in `REX_POSES`.
+- A sword left in somebody goes THROUGH him (user's rule): `stuckBlade()` draws it behind his body, only the handle in front, in up to the guard, with blood where it enters and leaves (`woundWash()`: dark stains at the edges of the body, never round holes).
 - Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
 - Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/allosaurus.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `rex` load with the weapon (`artPacksOf()`).
 

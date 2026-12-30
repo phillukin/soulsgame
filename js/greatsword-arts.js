@@ -175,13 +175,15 @@ const ART_KINDS = {
   }, glide: 860, draw(a) { artPic(4, a.x - a.d * 14, a.y, 172 + Math.sin(a.t * 40) * 8, { d: a.d, up: spun(a.t * 0.7), a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.7, 0.9), add: true }); if (Math.random() < 0.5) embers(a.x - a.d * 50, a.y, '#5dff97', 1, 40, 30); } },
   flash: { long: 0.24, begin(a) { spawnSparks(a.x, a.y, a.d, -0.4, 12, '#a8ffc4'); }, draw(a) { const u = a.t / 0.24; artPic(4, a.x, a.y, 150 + 130 * u, { d: a.d, a: 1 - u, add: true }); } },
   // ---- 6: a greatsword left in somebody, and what runs out of him ----
-  stuck: { long: ART.bleed.long + 0.5, begin(a) { a.on = a.on || bodyById(a.id); a.n = 0; }, step(a) {
-    const e = a.on; if (!e || e.hp <= 0 || e.state === 'death') { a.t = Math.max(a.t, ART.bleed.long); return a.lost = true; }
-    if (a.t >= (a.n + 1) * ART.bleed.every && a.n < ART.bleed.long / ART.bleed.every) { a.n++; strike(e, ART.bleed.tick, false, { dot: true, color: '#c4141c' }); }
+  // The sword is drawn by renderCharacter() behind his body, so that it goes through him (user's rule): stuckBlade(), woundWash()
+  stuck: { long: ART.bleed.long + 0.5, begin(a) { a.on = a.on || bodyById(a.id); a.n = 0; if (a.on) { a.side = a.d * (a.on.facing || 1); const w = woundOf(a); spurt(w.out, w.dir, 16, 420); spurt(w.in, -w.dir, 9, 240); } }, step(a) {
+    const e = a.on; if (e && e.hp > 0 && a.t >= (a.n + 1) * ART.bleed.every && a.n < ART.bleed.long / ART.bleed.every) { a.n++; strike(e, ART.bleed.tick, false, { dot: true, color: '#c4141c' }); }
+  }, tick(a, dt) {
+    const e = a.on; if (!e || e.hp <= 0 || e.state === 'death') { a.t = Math.max(a.t, ART.bleed.long); return; } if (a.t > ART.bleed.long || !artInSight(e.x) || e.exploded) return;
+    if (Math.random() < dt * (mobileGfx ? 9 : 20)) { const w = woundOf(a), back = Math.random() < 0.6; spurt(back ? w.out : w.in, (back ? 1 : -1) * w.dir * 0.25, 1, 70); } // runs out of both holes all the while
   }, draw(a) {
-    const e = a.on; if (!e || (e.hp <= 0 && a.t > 0.2) || e.state === 'death' || e.exploded) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, y = e.y - (e.kind === 'dragon' ? 210 : 98 * k) - 0, x = e.kind === 'dragon' ? a.x : e.x - a.d * 10, beat = a.t % ART.bleed.every;
-    const key = 'sword_21', img = spriteParts[key]; if (img) { ctx.save(); ctx.globalAlpha *= gone(a.t, ART.bleed.long, ART.bleed.long + 0.5); ctx.translate(x, y); ctx.rotate(a.d > 0 ? 0.10 : Math.PI - 0.10); if (a.d < 0) ctx.scale(1, -1); const w = 212, h = w * img.height / img.width; ctx.drawImage(img, -w * 0.72, -h / 2, w, h); ctx.restore(); }
-    if (beat < 0.34 && a.t < ART.bleed.long) artPic(5, x + a.d * 58, y + 8, 120 + 60 * beat, { d: a.d, rot: a.d * 0.25, a: gone(beat, 0.16, 0.34) });
+    const e = a.on; if (!e || e.exploded) return; const w = woundOf(a), beat = a.t % ART.bleed.every; if (e.kind === 'dragon') stuckBlade(a);
+    if (beat < 0.34 && a.t < ART.bleed.long && e.hp > 0) { const k = gone(beat, 0.16, 0.34); artPic(5, w.out[0] + w.dir * 46, w.out[1] + 6, 118 + 70 * beat, { d: w.dir, rot: w.dir * 0.22, a: k }); artPic(5, w.in[0] - w.dir * 26, w.in[1] + 10, 70 + 40 * beat, { d: -w.dir, rot: -w.dir * 0.35, a: k * 0.9 }); }
   } },
   // ---- 7 ----
   shout: { long: 0.95, begin(a) { shake = Math.max(shake, 12); spawnDust(a.x, a.y, 1, 8, 1.4); spawnDust(a.x, a.y, -1, 8, 1.4); }, draw(a) {
@@ -453,6 +455,42 @@ function artLands(y) {
     smite(x - 190, y - 160, x + 200, y + 12, player.artHits, 46, true, q => ({ kbUp: canToss(q) ? 360 : 0, ...away(x, 440)(q) })); return true;
   }
   return false;
+}
+// ---- A sword through somebody: where it goes in and comes out, in the world. It turns and falls with his body
+function woundOf(a) {
+  const e = a.on, dir = (a.side || a.d) * (e.facing || 1); if (e.kind === 'dragon') return { at: [a.x, e.y - 210], in: [a.x - a.d * 10, e.y - 210], out: [a.x + a.d * 60, e.y - 200], dir: a.d, ang: 0, half: 30 };
+  const h = hurtboxes(e)[0], p = !e.kind && !rexOn(e) && e.rig && e.rig.out, half = h.r * (e.kind ? 1 : 0.80), roll = p ? (p.bodyRoll || 0) * e.facing : 0; let x = lerp(h.a[0], h.b[0], 0.55), y = lerp(h.a[1], h.b[1], 0.55);
+  if (roll) { const k = e.renderScale || 1, ox = e.x + e.facing * p.hipX * k, oy = e.y + (p.hipY - 12) * k, c = Math.cos(roll), q = Math.sin(roll), dx = x - ox, dy = y - oy; x = ox + dx * c - dy * q; y = oy + dx * q + dy * c; }
+  const ang = 0.10 * dir + (p ? clamp(p.torsoLean, -1.6, 1.6) * e.facing * 0.8 + roll : e.tilt || 0), c = Math.cos(ang) * dir * half, q = Math.sin(ang) * dir * half; return { at: [x, y], in: [x - c, y - q], out: [x + c, y + q], dir, ang, half };
+}
+function spurt(at, d, n, v) { for (let i = 0; i < (mobileGfx ? Math.ceil(n / 2) : n); i++) particles.push({ kind: 'blood', isBlood: true, x: at[0], y: at[1] + (Math.random() - 0.5) * 10, vx: d * v * (0.3 + Math.random()) + (Math.random() - 0.5) * 50, vy: -Math.random() * v * 0.5, life: 0.7 + Math.random() * 0.4, maxLife: 1.1, size: 2 + Math.random() * 3, color: Math.random() < 0.5 ? '#7d0b0b' : '#a81212', floor: floorUnder2(at) }); }
+const floorUnder2 = at => { const g = groundUnder(at[0], at[1]); return g ? g.y : at[1] + 200; };
+const stuckIn = ch => (arts.length ? arts.find(a => a.k === 'stuck' && a.on === ch) : null);
+// In up to the guard: the hilt on one side of him, most of the blade out of the other, red where it has been through
+// Bigger people are drawn with everything scaled up round their feet: take that out again, woundOf() already knows their size
+const unscale = (c, e) => { const k = !e.kind && e.renderScale || 1; if (k !== 1) { c.translate(e.x, e.y); c.scale(1 / k, 1 / k); c.translate(-e.x, -e.y); } };
+// hilt: only what is still outside on the near side, drawn over his arms and shield
+function stuckBlade(a, hilt = false) {
+  const key = 'sword_21', img = spriteParts[key], w = woundOf(a); if (!img) return; const L = 212, H = L * img.height / img.width, sink = easeOutCubic(clamp(a.t / 0.10, 0, 1)), at = clamp((57 + w.half) / L, 0.36, 0.60) + (1 - sink) * 0.22;
+  ctx.save(); ctx.globalAlpha *= gone(a.t, ART.bleed.long, ART.bleed.long + 0.5); unscale(ctx, a.on); ctx.translate(w.at[0], w.at[1]); ctx.rotate(w.ang); ctx.scale(w.dir, 1); if (hilt) { ctx.beginPath(); ctx.rect(-L, -H, L - w.half * 0.72, H * 2); ctx.clip(); } ctx.drawImage(img, -L * at, -H * gripOf(key).py, L, H); ctx.drawImage(redSteel(img), -L * at, -H * gripOf(key).py, L, H); ctx.restore();
+}
+const redBlade = { img: null, c: null };
+function redSteel(img) { // the same blade running with blood, thickest where it leaves the body
+  if (redBlade.img === img) return redBlade.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'), W2 = c.width, H2 = c.height, g = x.createLinearGradient(W2 * 0.27, 0, W2, 0); g.addColorStop(0, 'rgba(64,4,6,0.70)'); g.addColorStop(0.32, 'rgba(70,4,6,0.72)'); g.addColorStop(0.55, 'rgba(84,6,8,0.28)'); g.addColorStop(0.8, 'rgba(84,6,8,0.05)'); g.addColorStop(1, 'rgba(84,6,8,0)'); x.fillStyle = g; x.fillRect(W2 * 0.27, 0, W2, H2);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { x.fillStyle = ['rgba(52,3,4,0.75)', 'rgba(110,9,10,0.6)', 'rgba(76,5,6,0.75)'][i % 3]; x.beginPath(); x.ellipse(W2 * (0.28 + 0.70 * Math.pow(rnd(), 1.9)), H2 * (0.25 + 0.5 * rnd()), W2 * (0.004 + rnd() * 0.035), H2 * (0.01 + rnd() * 0.035), 0, 0, 7); x.fill(); }
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0); redBlade.img = img; redBlade.c = c; return c;
+}
+const woundStamp = () => stamp('wound', 96, 150, x => { // seen from the side: no hole, only the soaked cloth where the steel goes through, ragged, and what runs down from it
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, blot = (px, py, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(px, py, rx, ry, (rnd() - 0.5) * 0.8, 0, 7); x.fill(); };
+  for (let i = 0; i < 26; i++) { const t = rnd() * 7, d = Math.pow(rnd(), 0.8) * 24; blot(48 + Math.cos(t) * d, 40 + Math.sin(t) * d * 0.9, 4 + rnd() * 9, 4 + rnd() * 8, `rgba(${58 + rnd() * 34 | 0},4,6,${0.34 + rnd() * 0.3})`); }
+  blot(48, 40, 15, 13, 'rgba(44,2,4,0.75)');
+  for (const [px, w, h] of [[34, 4, 50], [43, 6, 92], [54, 5, 70], [63, 3, 38]]) { const q = x.createLinearGradient(0, 40, 0, 42 + h); q.addColorStop(0, 'rgba(70,4,6,0.85)'); q.addColorStop(0.8, 'rgba(84,5,7,0.65)'); q.addColorStop(1, 'rgba(84,5,7,0)'); x.fillStyle = q; x.beginPath(); x.ellipse(px, 42 + h / 2, w / 2, h / 2, 0, 0, 7); x.fill(); }
+});
+// From renderCharacter(), on the figure's own layer: only his body takes the stain. It spreads while he bleeds
+function woundWash(ch, off, M, ox, oy) {
+  const a = stuckIn(ch); if (!a) return; const w = woundOf(a), img = woundStamp(), k = 0.55 + 0.45 * clamp(a.t / 3, 0, 1); off.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy); unscale(off, ch); off.globalCompositeOperation = 'source-atop'; off.globalAlpha = gone(a.t, ART.bleed.long, ART.bleed.long + 0.5);
+  for (const [p, big] of [[w.in, 0.8], [w.out, 1]]) { const s = big * k * clamp(w.half / 19, 0.8, 1.7), x = lerp(p[0], w.at[0], -0.12); off.drawImage(img, x - 26 * s, p[1] - 23 * s, 52 * s, 81 * s); }
+  off.globalAlpha = 1; off.globalCompositeOperation = 'source-over';
 }
 // The greatsword is in somebody else, and the next one is not here yet
 const swordLeft = ch => ch.state === 'ga_impale' && (ch === player || heroBodies().includes(ch) ? Boolean(ch.gone) : arts.some(a => a.k === 'stuck' && a.owner === ch && a.t < 0.4)) && ch.stateTime < ANIMS.ga_impale.dur * 0.82;

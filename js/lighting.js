@@ -129,13 +129,15 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   const stun = stunGlow(ch); // parried: blue through the body and a halo round it
   if (stun > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(58,140,255,${0.40 * stun})`; off.fillRect(0, 0, W2, H2); }
+  woundWash(ch, off, M, ox, oy); const run = stuckIn(ch); // a sword through him (js/greatsword-arts.js)
   const foe = unseen === 1 ? foeGlow(ch) * (1 - dead) : 0; // an invader: red on his body and burning round his outline (user's rule)
   if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
   if (aura) { updateAura(ch, M, ox, oy, dead); drawAura(ch, false, unseen); }
+  if (run) stuckBlade(run);
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
   if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
-  main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
+  main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore(); if (run) stuckBlade(run, true);
   drawGuardGlow(ch); drawBladeTrail(ch); if (aura) drawAura(ch, true, unseen); if (debugMode) drawHitDebug(ch);
 }
 
