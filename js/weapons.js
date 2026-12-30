@@ -9,7 +9,7 @@
 //   gear.alt is the second weapon, or null. swapWeapon() trades the two.
 // Art: character/greatswords.webp, bows.webp, maces.webp, spears.webp, cut with `python3 tools/cut-sprites.py weapons`.
 //
-// THE MOVES (user's list). The greatswords' Q moves are in js/greatsword-arts.js; bows, maces and spears have none yet (user's choice).
+// THE MOVES (user's list). The Q moves of the greatswords are in js/greatsword-arts.js, those of the maces in js/mace-arts.js; bows and spears have none yet (user's choice).
 //   GREATSWORD, two hands   light: lunge, uppercut, shoulder bash    heavy: runs you through, lifts you and throws you behind (bigger enemies: just a hard thrust)
 //                           crouch: low sweep that trips | rising launcher    air: spinning attack | sword hurled into the ground, earthquake
 //   BOW, two hands          light: hold to shoot further    heavy: kick, and if it lands (user's rule) leap back    crouch: shot diagonally up, hold for distance | uppercut with the bow
@@ -67,9 +67,10 @@ function gripOf(key) {
   }
   return (gripCache[key] = out);
 }
+let weaponScale = 1; // the grown mace (js/mace-arts.js); set by drawFigure() while it draws a weapon
 function drawBigWeapon(img, key, x, y, ang, len, alpha) {
   const f = fitOf(key), g = gripOf(key), h = f.w * img.height / img.width;
-  ctx.save(); if (alpha < 1) ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len, 1); ctx.drawImage(img, -f.w * g.px, -h * g.py, f.w, h); ctx.restore();
+  ctx.save(); if (alpha < 1) ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len * weaponScale, weaponScale); ctx.drawImage(img, -f.w * g.px, -h * g.py, f.w, h); ctx.restore();
 }
 
 // =========================================================================
@@ -526,6 +527,7 @@ const STANDING = ['idle', 'walk', 'run', 'crouch', 'block'];
 // The attack buttons, for everything that is not a sword
 function weaponButton(which) {
   if (player.state === 'death') return; if (drakeOn(player)) { drakeButton(which); return; }
+  if (bloodReady(player) && player.onGround && STANDING.includes(player.state)) { goreSmash(); return; } // js/mace-arts.js
   const kind = holds(player), light = which === 'light', now = MOVES[player.state];
   if (now) { if (now.then && now.then[which] && player.stateTime > 0.14) player.queued = which; return; }
   if (!player.onGround) {
@@ -586,7 +588,8 @@ function weaponStep(dt, moveDir) {
     if (t < LEAP_AT) { driven = true; player.vx = dir * 400; }
     else if (!player.shot) { player.shot = true; player.vy = -560; player.vx = dir * 470; player.onGround = false; spawnDust(player.x, player.y, -dir, 7, 1.2); }
     else { player.vx = lerp(player.vx, dir * 470 * Math.max(0.12, lungeRoom(player, 175)), dt * 14); if (player.vy > 0) player.vy += 1500 * dt; } // comes down harder than he went up, and in front of them, not on top
-  } else if (st === 'mc_ram') {
+  } else if (st === 'mc_bat') { if (u > 0.38 && !player.shot) { player.shot = true; tipColumn(); } } // knocks over a pillar (js/mace-arts.js)
+  else if (st === 'mc_ram') {
     if (t > 0.26 && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); } // the mace hits those the shield has hit
   } else if (st === 'mc_whirl') {
     if (t > 0.05 && t < WHIRL.from + WHIRL.turn * 2) { driven = true; player.vx = lerp(player.vx, dir * (t < WHIRL.from ? 460 : 340) * lungeRoom(player, 92), dt * 12); }
@@ -670,7 +673,7 @@ function weaponHits(pose, hasPvpConn) {
   if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
   const struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : bash ? bash[6] : last ? 30 : m.dmg; let lifted = null;
   for (const tgt of meleeTargets(hasPvpConn)) {
-    if (struck.includes(tgt) || tgt.skewer) continue;
+    if (struck.includes(tgt) || tgt.skewer || columnBetween(player, tgt)) continue; // not through a pillar
     const at = A ? boxTouch(tgt, Math.min(player.x + f * A[0], player.x + f * A[2]), player.y + A[1], Math.max(player.x + f * A[0], player.x + f * A[2]), player.y + A[3]) : meleeContact(player, tgt); if (!at) continue;
     struck.push(tgt); player.hitApplied = true; let fate = last ? 'bowl' : m.fate || ''; const big = !canToss(tgt);
     if (fate === 'daze' && c < 0.85) fate = ''; // only a full swing rings the bell
@@ -705,7 +708,7 @@ function daze(e, by) {
 }
 const FATES = new Set(['skewer', 'bounce', 'bowl', 'trip', 'daze', 'drag']);
 function suffer(e, fate, by) {
-  if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0) return;
+  if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0) return; if (maceFate(e, fate, by)) return; // js/mace-arts.js
   if (fate === 'daze') { daze(e, by); return; }
   if (fate === 'freeze') { if (canFreeze(e)) holdBody(e, 'ice', ART.ice.long); return; }
   if (!canToss(e) || fate === 'drag') return;
@@ -728,6 +731,7 @@ function holdOnBlade(e, dt) { // true while he hangs there
 // Moves a body that is not its own master. True: nothing else may move it this frame.
 function tossStep(e, dt) {
   if (heldStep(e, dt)) return true; // in the ice, or in a fist
+  if (maceHeld(e, dt)) return true; // on a rope, or rolled up (js/mace-arts.js)
   if (e.skewer) {
     if (holdOnBlade(e, dt)) return true;
     const by = e.skewer.by; e.skewer = null;
@@ -795,7 +799,7 @@ function swordQuake(x, y) {
   around(x, y, 215, t => strike(t, 40, true, { kbMult: 1.4, kbUp: canToss(t) ? 420 : 160 }));
 }
 const castQuakeRing = (x, y) => castQuake({ x, y, radius: 30, life: 0.55, maxLife: 0.55, hit: true }); // only to look at: swordQuake() does the damage
-const inRock = (x, y) => gameMode === 'story' && ((!inPassage() && inWall(x, y)) || (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH));
+const inRock = (x, y) => inColumn(x, y) || gameMode === 'story' && ((!inPassage() && inWall(x, y)) || (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH));
 // Moves one along its way in small steps, so nothing is passed through at any frame rate. True: gone.
 function stepMissile(p, dt, mine) {
   if (p.stuck) { p.life -= dt; return p.life <= 0; }

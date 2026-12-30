@@ -5,6 +5,7 @@
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
     python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
+    python3 tools/cut-sprites.py maces        only the maces' Q moves (effects/mace-arts.webp, effects/dragonling.webp)
     python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
@@ -14,7 +15,7 @@ It opens the game with the packs blocked, so the game slices the original sheets
 """
 import base64, functools, hashlib, http.server, io, json, os, re, shutil, sys, threading
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -126,6 +127,29 @@ def cut_arts():
     save('arts', {f'art_{i + 1}': im.crop((i % 5 * c, i // 5 * c, i % 5 * c + c, i // 5 * c + c)) for i in range(20)})
     im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA'); boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
     save('drake', {f'drk_{n}': im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA') for n, b in boxes.items()}, 84)
+    return built
+
+# The maces' Q moves (js/mace-arts.js): 20 effects in 5 x 4 cells, and the dragonling in 4 x 4. New sheets: cut the blue out with tools/key-blue.py first.
+LEG_CUT = [(385, 415), (470, 372), (530, 338), (640, 358), (655, 420), (745, 420), (712, 478), (748, 585), (738, 655), (690, 690), (585, 652), (565, 765), (450, 755), (436, 610), (380, 560)] # in 900ths of its cell: only the wound, so it fits any armor
+def cut_mace_arts():
+    """effects/mace-arts.webp -> effects/parts/maces.webp as mart_1 to mart_20, effects/dragonling.webp -> effects/parts/whelp.webp as whelp_1 to whelp_16. Whole cells, so nothing jumps"""
+    built = {}
+    def save(name, pics, quality=90):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    def small(im, side): return im.convert('RGBa').resize((side, side), Image.LANCZOS).convert('RGBA')
+    im = Image.open(f'{ROOT}/effects/mace-arts.webp').convert('RGBA'); w, h = im.width / 5, im.height / 4; pics = {}
+    for i in range(20):
+        c = im.crop((round(i % 5 * w), round(i // 5 * h), round(i % 5 * w + w), round(i // 5 * h + h))); n = i + 1; r, g, b, a = c.split()
+        if n in (1, 2, 3): b = ImageChops.darker(b, g.point(lambda v: round(v * .62)))                    # acid: no blue left from the background
+        elif n not in (16, 19, 20): b = ImageChops.darker(b, ImageChops.lighter(g.point(lambda v: round(v * .95)), r.point(lambda v: round(v * .20)))) # warm art: no violet in glows and dust
+        c = Image.merge('RGBA', (r, g, b, a))
+        if n == 4: mask = Image.new('L', c.size); ImageDraw.Draw(mask).polygon([(x * c.width / 900, y * c.height / 900) for x, y in LEG_CUT], fill=255); c.putalpha(ImageChops.multiply(c.getchannel('A'), mask.filter(ImageFilter.GaussianBlur(3))))
+        pics[f'mart_{n}'] = small(c, 420)
+    save('maces', pics)
+    im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
+    r, g, b, a = im.split(); im = Image.merge('RGBA', (r, ImageChops.darker(g, r.point(lambda v: round(v * 1.05))), ImageChops.darker(b, r.point(lambda v: round(v * 1.06))), a)) # charcoal, not blue
+    save('whelp', {f'whelp_{i + 1}': small(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)), 400) for i in range(16)})
     return built
 
 # The hub's art. New sheets come on flat blue: cut that out first with tools/key-blue.py.
@@ -309,6 +333,8 @@ def main():
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
+    if 'maces' in sys.argv[1:]:
+        write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_mace_arts().items()}}); return
     if 'arts' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_arts().items()}}); return
     r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
@@ -339,7 +365,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_forest()); built.update(cut_weapons())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_weapons())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

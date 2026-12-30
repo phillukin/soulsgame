@@ -807,7 +807,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (r.struck > 0) r.struck -= dt;
   pose.usePolarArm = 1; pose.wristOff = pose.swordAng - pose.armAng;
   const palm = palmOf(ch.gear.arms || 1); pose.gripA = palm.a; pose.gripL = palm.l;
-  const wf = WEAPON_FIT[holds(ch)], TIP = pose.tip = wf ? wf.tip : BLADE_TIP, BASE = wf ? wf.base : BLADE_BASE, wheel = ANIMS[st]?.wheel; r.pad = wf ? wf.pad : 0;
+  const wf = WEAPON_FIT[holds(ch)], big = maceSize(ch), TIP = pose.tip = wf ? wf.tip * big : BLADE_TIP, BASE = wf ? wf.base * big : BLADE_BASE, wheel = ANIMS[st]?.wheel; r.pad = wf ? wf.pad * big : 0; // a grown mace reaches further (js/mace-arts.js)
 
   // Sample the blade between last frame and this one so a fast cut is a continuous sweep, not a jump
   const sc = ch.renderScale || 1, grounded = ch.onGround !== false;
@@ -851,7 +851,7 @@ const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the 
 const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
-  if (ch.kind === 'dragon') return wyrmBoxes(ch);
+  if (ch.isPet) return petBoxes(ch); if (ch.kind === 'dragon') return wyrmBoxes(ch);
   if (ch.kind) return creatureBoxes(ch); if (drakeOn(ch)) return drakeBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
@@ -1250,14 +1250,15 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
   const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
   const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
-  const drawSword = () => {
+  const drawSword = () => { weaponScale = maceSize(ch); try { drawHeld(); } finally { weaponScale = 1; } };
+  const drawHeld = () => {
     if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
     if (swordLeft(ch)) { if (!isInvis) drawForging(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); return; } // js/greatsword-arts.js
     if (swordThrown || weaponAway(ch)) return;
     const pw = rig.power || 0;
     // Real motion blur: the blade drawn along the path it covered this frame
     if (pw > 0.05) rig.ghosts.forEach(g => drawHeldSword(spriteParts[swordKey], swordKey, g.x, g.y, g.ang, g.len, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
-    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1); if (!isInvis) { drawGreenBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawForged(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); }
+    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1); if (!isInvis) { drawGreenBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawForged(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawBloodMace(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); }
     if (ch.bladeBlood > 0.03 && !isInvis) {
       drawHeldSword(getBloodOverlay(swordKey), swordKey, fistX, fistY, effSwordAng, bladeLen, Math.min(0.75, ch.bladeBlood));
     }
@@ -1308,8 +1309,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_fg'), 'thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
+  const bootFg = () => drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng), shinFg = resolveArmorKey('legs', legsSet, 'shin_fg');
+  if (ch.lame > 0) drawBrokenShin(ch, shinFg, fgLeg, bootFg); // js/mace-arts.js
+  else { bootFg(); drawPartWithFit(shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
 
   if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top

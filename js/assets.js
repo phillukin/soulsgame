@@ -1305,7 +1305,10 @@ function requestPacks(names, urgent = false, retry = false) {
   pumpPacks();
 }
 
-const artPacksOf = g => [g.sword, g.alt].some(i => i >= 16 && i <= 30) ? (g.sword === 17 || g.alt === 17 ? ['arts', 'drake'] : ['arts']) : []; // the greatswords' Q moves (js/greatsword-arts.js)
+const artPacksOf = g => { // the greatswords' and maces' Q moves (js/greatsword-arts.js, js/mace-arts.js)
+  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (!has(16, 30) && !has(46, 60)) return [];
+  return [...(has(16, 30) || has(60) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : [])]; // 60 borrows the block of ice
+};
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
   'sword_' + (g.sword || 1), 'sword_' + g.alt, 'shield_' + g.shield, ...artPacksOf(g) // `alt`: the second weapon, ready to be swapped to. Sword 0 is the same art as sword 1

@@ -321,7 +321,8 @@ function buildStatePacket() {
       nx: clamp((player.x - 70) / Math.max(1, W - 140), 0, 1), gy: Math.min(0, player.y - groundY),
       vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
       hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear,
-      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer, player.buffs.ward, player.buffs.green, player.buffs.roar, player.buffs.drake, player.ice].map(v => Math.max(0, Math.round((v || 0) * 10) / 10))
+      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer, player.buffs.ward, player.buffs.green, player.buffs.roar, player.buffs.drake, player.ice, ...MACE_FX(player)].map(v => Math.max(0, Math.round((v || 0) * 10) / 10)),
+      pet: petPacket(player), px: Math.round(player.x), py: Math.round(player.y)
     }
   };
 }
@@ -336,7 +337,8 @@ function applyRemoteState(s, snapNow = false) {
   if (typeof s.facing === 'number') r.facing = s.facing;
   r.onGround = s.onGround !== false;
   if (typeof s.hp === 'number') r.hp = s.hp;
-  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; r.vineTimer = v(3); r.chillTimer = v(4); r.ice = v(9); }
+  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; r.vineTimer = v(3); r.chillTimer = v(4); r.ice = v(9); readMaceFx(r, v); }
+  readPet(r, s.pet, mappedX - (Number(s.px) || 0), mappedY - (Number(s.py) || 0)); // his arena may be wider than mine
   if (typeof s.state === 'string' && typeof s.stateTime === 'number') {
     const began = s.state !== r.state || s.stateTime < r.stateTime - 0.2;
     if (began && !snapNow) remoteActed(s.state, r.vy);
@@ -350,9 +352,10 @@ function applyRemoteState(s, snapNow = false) {
 
 // Another player says his blow reached you; what becomes of it is decided here. `reply` tells him. Used by the arena and by invasions.
 function takeRivalBlow(ev, foe, reply) {
-  if (ev.dot) { dotPlayer(typeof ev.dmg === 'number' ? ev.dmg : 5, /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : undefined, foe); return; } // bleeding, burning ground
+  if (ev.dot) { dotPlayer(typeof ev.dmg === 'number' ? ev.dmg : 5, /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : undefined, foe); if (ev.fate === 'frost' && !(player.invuln > 0) && player.hp > 0) suffer(player, 'frost', foe); return; } // bleeding, burning ground, icy breath
   ghostImpact(ev.hitKind);
-  if (warded(player)) { wardFlash(player.x - foe.facing * 90, player.y - 110); return; }
+  if (mirrored(player) && (ev.shot || FLYING.has(ev.hitKind))) { mirrorFlash(player.x - foe.facing * 80, player.y - 105); const f = player.facing; player.facing = -foe.facing; strike(foe, clamp(Number(ev.dmg) || 18, 0, 60), Boolean(ev.heavy), { target: foe, special: true, hitKind: 'mirrored', kbMult: 1 }); player.facing = f; return; } // back to the sender
+  if (warded(player)) { const dome = domed(player); wardFlash(player.x - foe.facing * 90, player.y - 110, Boolean(ev.heavy)); if (dome && ev.melee) { const f = player.facing; player.facing = -foe.facing; strike(foe, 1, true, { target: foe, special: true, hitKind: 'bash', vx: -foe.facing * 700, kbUp: 200 }); player.facing = f; } return; }
   if (player.invuln > 0) return;
   const dmg = (ev.fate === 'freeze' ? 0 : breakIce(player)) + (typeof ev.dmg === 'number' ? ev.dmg : 18);
   const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');

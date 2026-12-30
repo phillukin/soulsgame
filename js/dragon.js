@@ -129,6 +129,7 @@ function fellWyrm(e) {
 // ---- The fight ---------------------------------------------------------------------------------------------------
 // Once per swing. Returns 'parry' when it was turned aside.
 function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
+  if (player.state !== 'death' && domed(player) && !(fxClock - (player.wyrmRang || -9) < 0.4) && touchesPlayer(x0, y0, x1, y1)) { player.wyrmRang = fxClock; wardFlash(player.x + 90, player.y - 110, heavy); }
   if (player.state === 'death' || player.invuln > 0 || !touchesPlayer(x0, y0, x1, y1)) return null;
   const from = Math.max(player.x + 40, e.x), parry = isParrying(player) && player.facing === 1; // blows always come from his side
   return creatureStrikes(e, from, dmg, heavy, true) ? (parry ? 'parry' : 'hit') : null;

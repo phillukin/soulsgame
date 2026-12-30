@@ -55,7 +55,8 @@ function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer
 function triggerUniqueAttack() {
   if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
   if (holds(player) === 'greatsword') { swordArt(); return; } // js/greatsword-arts.js
-  if (holds(player) !== 'sword') return; // bows, maces and spears have no skill yet (user's choice)
+  if (holds(player) === 'mace') { maceArt(); return; } // js/mace-arts.js
+  if (holds(player) !== 'sword') return; // bows and spears have no skill yet (user's choice)
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;

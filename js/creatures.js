@@ -192,7 +192,7 @@ function spitAcid(e, s) { (e.size > 1.4 ? [0, -210, 210] : [0]).forEach(off => t
 function throwAcid(e, s, off) {
   const x = e.x + e.facing * s.x * e.size, y = e.y + s.y * e.size, tx = quarry.x + off + clamp(quarry.vx, -160, 160) * 0.25, ty = quarry.y - 85, dist = Math.hypot(tx - x, ty - y), fly = clamp(dist / 560, 0.35, 1.0), G = 520;
   const vx = clamp((tx - x) / fly, -700, 700); if (vx * e.facing < 60 && !CREATURES[e.kind].flies) return;
-  const shot = { x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power) };
+  const shot = { x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power), by: e.id };
   acidShots.push(shot); tellAll({ k: 'acid', a: shot });
   AUDIO.playAttack('vine_stab');
 }
@@ -205,7 +205,7 @@ function updateAcid(dt) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
     let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
-    if (spent) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    if (spent || inColumn(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
     else if (a.life <= 0 || a.y > Math.max(activeRegion.height, activeRegion.passage ? activeRegion.passage.height : 0) + 80) acidShots.splice(i, 1);
   }
@@ -258,7 +258,7 @@ const CREATURE_AI = {
       if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; spawnDust(e.x, floor, 1, 6, 1.2); spawnDust(e.x, floor, -1, 6, 1.2); shake = Math.max(shake, 4); }
       return;
     }
-    const slow = e.chillTimer > 0 ? 0.5 : 1, rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = quarry.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
+    const slow = (e.chillTimer > 0 ? 0.5 : 1) * hobble(e), rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 3.1) * 14, dx = quarry.x - e.x, adx = Math.abs(dx), m = creatureMove(e);
     const top = Math.max((floor ?? e.homeY) - 340, e.deep ? passageRoof(e.x) + 165 : -1e9), low = floor !== null ? floor - 22 : e.homeY + 60;
     const steer = (tx, ty, sp) => { const k = 1 - Math.exp(-4.5 * dt), vx = clamp((tx - e.x) * 2.6, -sp, sp), vy = clamp((ty - e.y) * 3.2, -sp, sp); e.vx = lerp(e.vx, rooted ? 0 : vx * slow, k); e.vy = lerp(e.vy, rooted ? 0 : vy * slow, k); };
     let tilt = 0;
@@ -308,7 +308,7 @@ const CREATURE_AI = {
     const floor = mobFloor(e); e.floorY = floor;
     const fall = () => { if (!e.onGround || e.vy < 0) { e.onGround = false; e.vy += 1380 * dt; e.y += e.vy * dt; if (e.y >= floor) { e.y = floor; e.vy = 0; e.onGround = true; } } else e.y = floor; };
     const drag = () => { e.vx *= Math.pow(e.onGround ? 0.002 : 0.35, dt); };
-    const dx = quarry.x - e.x, adx = Math.abs(dx), slow = e.chillTimer > 0 ? 0.5 : 1, m = e.hp > 0 && creatureMove(e);
+    const dx = quarry.x - e.x, adx = Math.abs(dx), slow = (e.chillTimer > 0 ? 0.5 : 1) * hobble(e), m = e.hp > 0 && creatureMove(e);
     if (e.hp <= 0) drag();
     else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.min(e.aiTimer, 0.3); } }
     else if (m) {

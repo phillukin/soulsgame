@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.01-ROOMTOROAR';
+const BUILD_VERSION = 'v4.02-MACEMAGIC';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -165,7 +165,7 @@ function killPlayer(explode = false, blastDir = 1) {
   partyDeath(explode, blastDir);
 }
 // Alive, rested and standing: after a death, and whenever a save is loaded or begun
-function freshBody(c) { Object.assign(c, { hp: c.maxHp, stamina: c.maxStamina, flasks: 5, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0, skewer: null, toss: null }); deathOverlay.classList.remove('show'); }
+function freshBody(c) { Object.assign(c, { hp: c.maxHp, stamina: c.maxStamina, flasks: 5, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0, skewer: null, toss: null, reel: null, rolled: null, spin: 0, muck: 0, lame: 0, frost: 0, pet: null }); deathOverlay.classList.remove('show'); }
 // Story mode: back at the last bonfire, or, from somebody else's world, back in your own. Dying fills the flasks and brings every monster back (user's rule).
 function respawnInStory() {
   if (partyLive() && sharesFate()) return; // co-op: the other one brings you back, or you both return together (js/net-world.js)
@@ -310,6 +310,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   const hadRed = !opts.dot && player.buffs.redLightning > 0;
   const hadFire = !opts.dot && player.buffs.fire > 0;
   let wasCrit = false;
+  if (opts.contact && onHim(player, 'grow')) finalDmg = Math.round(finalDmg * MACE.grow.dmg);
   if (hadRed) finalDmg += 10;
   if (hadFire) finalDmg += 10;
   if (!opts.dot && player.buffs.invisible > 0) {
@@ -344,7 +345,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     return;
   }
   if (!enemy.enabled || enemy.state === 'death') return;
-  if (opts.dot) { drip(enemy, opts.color); if (opts.color === FIRE_RED) setAlight(enemy, null, player.facing); enemy.hp = Math.max(0, enemy.hp - finalDmg); if (enemy.hp <= 0) { startAction(enemy, 'death'); AUDIO.playAttack('death'); } return; }
+  if (opts.dot) { if (opts.fate !== 'frost') drip(enemy, opts.color); if (opts.color === FIRE_RED) setAlight(enemy, null, player.facing); enemy.hp = Math.max(0, enemy.hp - finalDmg); if (enemy.hp <= 0) { startAction(enemy, 'death'); AUDIO.playAttack('death'); } else if (opts.fate) suffer(enemy, opts.fate, player); return; }
   if (opts.fate !== 'freeze') finalDmg += breakIce(enemy);
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
   enemy.hp = Math.max(opts.fate === 'skewer' ? 1 : 0, enemy.hp - finalDmg); // on the blade: the throw finishes him
@@ -484,7 +485,7 @@ function updatePlayer(dt) {
   if (['idle', 'walk', 'crouch'].includes(player.state)) player.stamina = Math.min(player.maxStamina, player.stamina + (player.exhausted ? 22 : 34) * dt);
   else if (player.state === 'block') player.stamina = Math.max(0, player.stamina - BLOCK_COST.hold * dt);
   const moveDir = isModalBlockingInput() ? cutsceneDrive() : ((keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0));
-  const sprinting = shiftHeld && !player.sprintLocked && !player.exhausted && player.stamina > 0.01;
+  const sprinting = shiftHeld && !(player.lame > 0) && !player.sprintLocked && !player.exhausted && player.stamina > 0.01;
   if (weaponBusy()) weaponStep(dt, moveDir);
   else if (ANIMS[player.state]) {
     const a = ANIMS[player.state], u = player.stateTime / a.dur;
@@ -526,7 +527,7 @@ function updatePlayer(dt) {
   else if (!player.onGround) { player.state = 'jump'; if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * (drakeGlides() ? 350 : 220), dt * 5); } }
   else if (!isModalBlockingInput() && keys['KeyF'] && !player.exhausted && holds(player) !== 'bow' && !drakeOn(player)) { if (player.state !== 'block') startAction(player, 'block'); player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
   else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
-  else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 447.81; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 234.6; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
+  else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 447.81 * hobble(player); player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 234.6 * hobble(player); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
   else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
   const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
@@ -546,6 +547,7 @@ function updatePlayer(dt) {
     }
     holdAtWalls(dt); holdAtGate(prevPlayerX);
   }
+  holdAtColumns(); // js/mace-arts.js
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
   const curRoom = gameMode === 'story' ? activeRegion : null;
   const deepNow = inPassage(), roomFloor = deepNow ? 1e9 : curRoom ? getRoomFloorY(curRoom) : groundY; // a passage has no floor but its own
@@ -652,7 +654,7 @@ function updateEnemy(dt) {
   if (enemy.state === 'death') { enemy.vx *= Math.pow(0.002, dt); enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90); enemy.y = groundY; if (enemy.stateTime > 3.2) { enemy.hp = enemy.maxHp; enemy.state = 'idle'; enemy.stateTime = 0; enemy.exploded = false; } return; }
   if (['hurt_light', 'hurt_heavy', 'parried', 'light1'].includes(enemy.state)) { enemy.vx *= Math.pow(enemy.onGround ? 0.002 : 0.35, dt); if (enemy.stateTime >= ANIMS[enemy.state].dur && enemy.onGround) { enemy.state = 'idle'; enemy.stateTime = 0; } }
   else if (player.state === 'death' || isModalBlockingInput()) { enemy.vx *= Math.pow(0.002, dt); enemy.state = 'idle'; }
-  else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = enemy.chillTimer > 0 ? 58 : 122; enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 121.43) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); AUDIO.playAttack('enemy_swing'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
+  else if (enemy.onGround) { enemy.facing = dx >= 0 ? 1 : -1; enemy.aiTimer -= dt; if (enemy.vineTimer > 0) { enemy.vx = 0; enemy.state = 'idle'; } else if (dist > 145) { const spd = (enemy.chillTimer > 0 ? 58 : 122) * hobble(enemy); enemy.state = 'walk'; enemy.vx = enemy.facing * spd; enemy.gaitPhase = (enemy.gaitPhase + (Math.abs(enemy.vx) * dt) / 121.43) % 1; } else { enemy.vx *= Math.pow(0.002, dt); if (enemy.aiTimer <= 0) { startAction(enemy, 'light1'); AUDIO.playAttack('enemy_swing'); enemy.aiTimer = 1.9 + Math.random() * 1.1; } else enemy.state = 'idle'; } }
   enemy.x = clamp(enemy.x + enemy.vx * dt, 90, W - 90);
   if (!enemy.onGround || enemy.vy < 0) { enemy.onGround = false; enemy.vy += 1380 * dt; enemy.y += enemy.vy * dt; if (enemy.y >= groundY) { enemy.y = groundY; enemy.vy = 0; enemy.onGround = true; } } else enemy.y = groundY;
 }

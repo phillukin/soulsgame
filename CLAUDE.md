@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.01-ROOMTOROAR`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.02-MACEMAGIC`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -101,7 +101,7 @@
 - A weapon is a number in `gear.sword`, like a sword: 16-30 greatswords, 31-45 bows, 46-60 maces, 61-75 spears, each in the order of `WEAPON_THEMES`. Bag (`swords`), loot (`slot: 'sword'`), packs (`sword_<id>`) and online gear are the same as for swords. Never renumber: saves hold these.
 - `gear.alt` is the second weapon (user's choice: two carried, swapped with C, R3 or the touch button). An altar in reach keeps R3 for the multiplayer menu.
 - The bag shows one kind of weapon at a time (`bagShelf`), so the new ones are not buried under the swords. The sandbox has everything (`ownedInventory` is null there).
-- Bows, maces and spears have no Q skill yet (user's choice); the greatswords do (below). Each kind has its own sprint light and sprint heavy (`run: true` in `MOVES`).
+- Bows and spears have no Q skill yet (user's choice); the greatswords and maces do (below). Each kind has its own sprint light and sprint heavy (`run: true` in `MOVES`).
 - Two-handed ones (greatsword, bow) hide the shield. The greatsword blocks and parries with the blade; the bow can do neither. Arrows are unlimited; every shot and throw is expensive in stamina (user's rule); one that costs more than there is still works and drains the bar to 0 (user's rule, `staminaFor()`: it takes a bar three quarters full to start), a full charge takes about two seconds (user's rule). The bow's kick only leaps back if it lands (user's rule).
 - The greatsword must never cut through his arm or shoulder (the user noticed): he carries it on the NEAR shoulder (user's choice), hilt close to the chest, elbows bent back, blade steep; a big sword may cover part of the face (user's rule). `onShoulder()` places the hands, `swordCarried` draws it in front of chest, head and shoulder (user's choice), under the forearms only. The far arm shows too (user's choice): elbow out in front, forearm down onto the end of the grip (`reach` in `drawFigure`). Look at new poses up close, with a slim and a heavy armor.
 - Holding a button charges: `keys.KeyJ` / `keys.KeyK` stay true while keyboard, mouse, touch or pad hold it. The charge is read from `stateTime`, so others see it without extra packets.
@@ -124,6 +124,17 @@
 - Fire is never a picture (the user noticed a painted blast does not move): blasts, meteor and lava burn live through `setBlaze()` / `stoke()` / `jet()` in `js/blade-aura.js`. Use them for any new fire.
 - Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
 - Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/dragon-form.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `drake` load with the weapon (`artPacksOf()`).
+
+## Mace Q Moves (`js/mace-arts.js`)
+- One unique move per mace (the user's list, weapons 46-60 in sheet order), on the greatswords' engine: same `ART_LIST`, `ART_KINDS`, `castArt()`. Numbers to tune are in `MACE`; the header explains the design.
+- User's rules: stamina only, except the mirror shield (10 s, then rests 30 s). Harpoon: ANYBODY hit is pulled in and stunned (bosses only stumble closer). The dome drains like the shield (`BLOCK_COST`), covers all sides and throws attackers back. The ice freezes solid after 3 s on the same enemy.
+- Blood Harvest: all blood in sight flies to the mace (`drinkBlood()`), which glows redder; full, the next attack of any kind is the blood smash (`goreSmash()`).
+- Earth Pillar: solid for everybody, blows, shots and enemy swings included (`inColumn()`, `columnBetween()`, `keepOut()`). Only the second heavy (`mc_bat`) topples it, and what it falls on is stunned.
+- Dragonling: one at a time, can be killed, leaves when the weapon is changed (user's rules). `player.pet`, moved by its owner's game, sent in the state packets. Ordinary enemies go for it when it is nearer than its owner (`petPrey()` in `aimAt()`); a new enemy attack must be able to hurt it (`petDanger()`).
+- On a victim: `muck` (acid), `lame` (broken leg), `frost`. `hobble(e)` is the slower walk they give: every new way of walking must multiply its speed by it. The broken leg (`drawBrokenShin()`) splits the shin of ANY armor and lays the user's wound over it.
+- Hauled in or rolled up (`e.reel`, `e.rolled`): `maceHeld()` owns the body then, like `tossStep()`.
+- Fire and the holy beam are live, never pictures. The other effects are the user's art: `effects/mace-arts.webp` (5 x 4 cells), `effects/dragonling.webp` (4 x 4); `python3 tools/cut-sprites.py maces`. Packs `maces` and `whelp` load with the weapon (`artPacksOf()`).
+- Still borrowed: all mace Q sounds are older ones (greatsword, dragon and sword sounds).
 
 ## Weapon Buffs
 - `js/blade-aura.js` draws the fire and red lightning buffs. The user rejected the old ones (flat sprites laid over the blade): the steel must stay visible, flames rise in the world and trail the swing, lightning is struck anew all the time. A new weapon buff belongs there, not in a sprite glued to the sword.

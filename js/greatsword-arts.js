@@ -37,7 +37,7 @@ const ART = {
   ice: { dmg: 14, long: 10, shatter: 26 }, drake: 20, held: 1.5 // held: the most a player may be frozen or gripped
 };
 const onHim = (ch, b) => Boolean(ch && ch.buffs && ch.buffs[b] > 0);
-const drakeOn = ch => onHim(ch, 'drake') || Boolean(ch) && (ch.state === 'drk_back' || ch.state === 'drk_morph'), warded = ch => onHim(ch, 'ward');
+const drakeOn = ch => onHim(ch, 'drake') || Boolean(ch) && (ch.state === 'drk_back' || ch.state === 'drk_morph'), warded = ch => onHim(ch, 'ward') || domed(ch); // domed(): js/mace-arts.js
 const softened = (d, rival = false) => { if (!rival && coopHard()) d = Math.round(d * HARD.blow); return onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d; }; // every wound of the player's goes through this
 
 // =========================================================================
@@ -123,7 +123,7 @@ const GS_CUES = {
 };
 const gsHeard = new Map(); // body -> { st, t: how far into it he was heard, hum: the whirlwind round his blade }
 function gsSounds() { // once a frame, from updateGhostArts()
-  const all = artBodies(), still = isModalBlockingInput() && !bodyKeepsMoving(); if (all.some(ch => ch.gear && ch.gear.sword >= 16 && ch.gear.sword <= 30)) AUDIO.loadGs();
+  const all = artBodies(), still = isModalBlockingInput() && !bodyKeepsMoving(); if (all.some(ch => ch.gear && (holds(ch) === 'greatsword' || holds(ch) === 'mace'))) AUDIO.loadGs();
   for (const [ch, q] of gsHeard) if (!all.includes(ch)) { if (q.hum) q.hum.pause(); gsHeard.delete(ch); }
   for (const ch of all) {
     const q = gsHeard.get(ch) || { st: '', t: -1, hum: null }, t = ch.stateTime || 0, close = near(ch.x); gsHeard.set(ch, q);
@@ -321,7 +321,7 @@ function runArt(a, dt) { // true: over
   if (a.mine) { if (K.step && a.owner.hp > 0 && K.step(a, dt) === true) return true; } else if (K.glide) { a.x += a.d * K.glide * dt; if (wall(a)) return true; }
   return a.t >= K.long;
 }
-function clearArts() { arts.length = 0; clearBlazes(); }
+function clearArts() { arts.length = puffs.length = gore.length = 0; clearBlazes(); }
 // For `player`, from updateCasts(): what he has cast, and what is on him
 function updateArts(dt) {
   if (artsPlace !== activeRegion || (gameMode !== 'story' && arts.some(a => a.on && a.on.id))) { artsPlace = activeRegion; clearArts(); }
@@ -335,19 +335,19 @@ function updateArts(dt) {
   if (b.green > 0 && player.gear.sword !== 20) b.green = 0;
   if (b.drake > 0 && player.gear.sword !== 17) b.drake = 0;
   if (was > 0 && !(b.drake > 0)) drakeEnds();
-  if (b.ward > 0) holdWard(dt);
+  if (b.ward > 0) holdWard(dt); maceBuffs(dt);
   if (b.green > 0 && player.state === 'gs_light1') { if (player.stateTime < 0.1) player.blasted = false; else if (!player.blasted && player.stateTime >= ANIMS.gs_light1.dur * ANIMS.gs_light1.contact) { player.blasted = true; castArt({ k: 'blast', x: player.x + player.facing * 150, y: player.y - 112 }); castSkillSound(1); } }
   for (let i = arts.length - 1; i >= 0; i--) { const a = arts[i]; if (a && a.mine && a.owner === player && runArt(a, dt)) { const at = arts.indexOf(a); if (at >= 0) arts.splice(at, 1); } }
 }
 // Once a frame, from updateSharedFx()
 function updateGhostArts(dt) {
-  gsSounds(); drakeFlames(); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
+  gsSounds(); drakeFlames(); maceWorld(dt); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
   for (let i = arts.length - 1; i >= 0; i--) if (!arts[i].mine && runArt(arts[i], dt)) arts.splice(i, 1);
   if (gameMode !== 'story' && enemy.taunt && enemy.taunt.until > fxClock) enemy.aiTimer = Math.min(enemy.aiTimer, 0.2);
 }
 
 // ---- The holy ward: nothing gets through, and what tries is thrown back ----
-function wardFlash(x, y) { player.wardAt = fxClock; spawnSparks(x, y, Math.sign(x - player.x), -0.4, 16, '#ffe9a0'); if (!(fxClock - (player.wardRang || -9) < 0.12)) { player.wardRang = fxClock; AUDIO.playAttack('block'); } shake = Math.max(shake, 5); }
+function wardFlash(x, y, heavy = false) { player.wardAt = fxClock; if (domed(player)) domeHit(heavy); spawnSparks(x, y, Math.sign(x - player.x), -0.4, 16, '#ffe9a0'); if (!(fxClock - (player.wardRang || -9) < 0.12)) { player.wardRang = fxClock; AUDIO.playAttack('block'); } shake = Math.max(shake, 5); }
 function holdWard(dt) {
   player.invuln = Math.max(player.invuln, 0.12); player.burnTimer = 0; const cy = player.y - 90;
   if (gameMode === 'story' && !invading()) [...roomEnemies, dungeonBoss].forEach(e => { if (e && e.hp > 0) bounceOff(e, dt); }); else if (gameMode !== 'story' && enemy.enabled && enemy.hp > 0 && !pvpOn()) bounceOff(enemy, dt);
@@ -358,7 +358,8 @@ function bounceOff(e, dt) {
   if (e.kind === 'dragon' || Math.abs(e.y - player.y) > 220 || Math.abs(e.x - player.x) > 230 * (e.size || e.renderScale || 1)) return;
   const m = e.kind && creatureMove(e), a = ANIMS[e.state], at = m ? m.hit && m.hit.t0 : ['light1', 'light2', 'light3', 'heavy'].includes(e.state) && a && a.contact ? a.dur * a.contact : 0;
   if (!at || (player.x - e.x) * e.facing < -30 || e.stateTime < at || e.stateTime - dt * 1.5 >= at || fxClock - (e.bounced || -9) < 0.25) return;
-  e.bounced = fxClock; const d = e.x >= player.x ? 1 : -1; e.hitApplied = true; wardFlash(player.x + d * 92, e.y - 110);
+  e.bounced = fxClock; const d = e.x >= player.x ? 1 : -1; e.hitApplied = true; wardFlash(player.x + d * 92, e.y - 110, e.state === 'heavy' || Boolean(m && m.hit.heavy));
+  if (domed(player)) { if (!visiting()) domeThrows(e); else { const f = player.facing; player.facing = d; strike(e, 1, true, { special: true, kbMult: 1, vx: d * MACE.dome.push }); player.facing = f; } return; }
   if (!visiting()) { e.vx = d * (canToss(e) ? 420 : 140); if (!e.kind && canToss(e)) startAction(e, 'hurt_light'); }
 }
 
@@ -389,8 +390,8 @@ function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stag
 function drip(e, c = '#c4141c') { for (let i = 0; i < (mobileGfx ? 5 : 10); i++) particles.push({ kind: c === '#c4141c' ? 'blood' : 'spark', isBlood: c === '#c4141c', x: e.x + (Math.random() - 0.5) * 24, y: e.y - 95 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, life: 0.5, maxLife: 0.6, size: 2 + Math.random() * 2.5, color: c, floor: floorUnder(e) }); }
 function dotMob(e, dmg, opts, by) {
   if (opts.color === FIRE_RED) setAlight(e, null, by.facing);
-  drip(e, opts.color); if (visiting()) { tellHost({ k: 'mob', id: e.id, d: dmg, h: false, ...blowPacket(opts) }); return; }
-  e.hp = Math.max(0, e.hp - dmg); if (e.hp <= 0) mobFalls(e, by.facing, false, 0.5);
+  if (opts.fate !== 'frost') drip(e, opts.color); if (visiting()) { tellHost({ k: 'mob', id: e.id, d: dmg, h: false, ...blowPacket(opts) }); return; }
+  e.hp = Math.max(0, e.hp - dmg); if (e.hp <= 0) mobFalls(e, by.facing, false, 0.5); else if (opts.fate) suffer(e, opts.fate, by);
 }
 function dotPlayer(dmg, color, foe) { if (player.invuln > 0 || player.state === 'death') return; player.hp = Math.max(0, player.hp - softened(dmg, true)); drip(player, color); if (color === FIRE_RED) setAlight(player, null, foe.facing); if (player.hp <= 0) killPlayer(false, foe.facing); }
 // Shouted at: whoever is close enough goes for the shouter. The host's game decides it for enemies
@@ -451,7 +452,7 @@ function artStep(dt, moveDir, m) {
   if (player.artDone && (player.artDone.st !== st || player.artDone.from > t)) player.artDone = null;
   const drive = (v, stop = 120) => { driven = true; player.vx = lerp(player.vx, f * v * lungeRoom(player, stop), 1 - Math.exp(-30 * dt)); };
   const go = next => { beginMove2(next, true); player.artHits = []; };
-  if (st.startsWith('drk_')) { drakeStep(dt, st, t, once, drive); return; }
+  if (st.startsWith('drk_')) { drakeStep(dt, st, t, once, drive); return; } if (st.startsWith('ma_')) { maceStep(dt, st, t, once, drive, moveDir); return; }
 
   if (st.startsWith('ga_thrust')) {
     const n = Number(st.slice(-1)) - 1; if (t < 0.02 && moveDir && n) player.facing = moveDir;
@@ -759,11 +760,11 @@ const artInSight = x => x > cameraX - 700 && x < cameraX + viewW + 700;
 function drawArtFloor() { drawBlazes(true); for (const a of arts) { const K = ART_KINDS[a.k]; if (K.floor && artInSight(a.x)) K.floor(a); } } // under the players' feet
 function drawArts() {
   for (const a of arts) { const K = ART_KINDS[a.k]; if (K.draw && (artInSight(a.x) || a.on)) K.draw(a); }
-  drawBlazes(false);
+  drawBlazes(false); drawMaceArts();
   const now = performance.now() / 1000;
   artBodies().forEach(ch => {
     if (!ch || ch.hp <= 0 || !artInSight(ch.x)) return;
-    if (warded(ch)) { const hit = clamp(1 - (fxClock - (ch.wardAt ?? -9)) / 0.3, 0, 1), left = ch.buffs.ward, w = 370 + Math.sin(now * 4) * 5 + hit * 16, k = Math.min(1, left / 0.35) * (left < 1.2 ? 0.65 + 0.35 * Math.sin(now * 22) : 1); artPic(2, ch.x, ch.y - w * 0.32, w, { a: 0.62 * k, add: true }); if (hit > 0) artPic(2, ch.x, ch.y - w * 0.32, w * 1.04, { a: hit, add: true }); }
+    if (onHim(ch, 'ward')) { const hit = clamp(1 - (fxClock - (ch.wardAt ?? -9)) / 0.3, 0, 1), left = ch.buffs.ward, w = 370 + Math.sin(now * 4) * 5 + hit * 16, k = Math.min(1, left / 0.35) * (left < 1.2 ? 0.65 + 0.35 * Math.sin(now * 22) : 1); artPic(2, ch.x, ch.y - w * 0.32, w, { a: 0.62 * k, add: true }); if (hit > 0) artPic(2, ch.x, ch.y - w * 0.32, w * 1.04, { a: hit, add: true }); }
     if (ch.state === 'ga_nado') { const n = clamp(ch.stateTime / ART.nado.full, 0, 1), k = smoothstep(ch.stateTime / 0.25), w = 120 + 230 * n, x = ch.x + ch.facing * 74, y = ch.y - 190 - 40 * n; artPic(7, x, y, w, { d: spun(ch.stateTime), rot: ch.facing * 0.26, a: 0.95 * k }); artPic(7, x, y, w * 1.12, { d: -spun(ch.stateTime + 0.03), rot: ch.facing * 0.26, a: 0.5 * k, add: true }); if (Math.random() < 0.3 + n * 0.5) embers(x, y, Math.random() < 0.5 ? '#ffe9a8' : '#cfe0ff', 1, w * 0.7, 90); }
     if (onHim(ch, 'roar')) { const k = 0.20 + 0.10 * Math.sin(now * 7); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const r = 120, g = ctx.createRadialGradient(ch.x, ch.y - 90, 8, ch.x, ch.y - 90, r); g.addColorStop(0, `rgba(255,170,60,${k})`); g.addColorStop(1, 'rgba(255,150,40,0)'); ctx.fillStyle = g; ctx.fillRect(ch.x - r, ch.y - 90 - r, r * 2, r * 2); ctx.restore(); }
   });
@@ -771,4 +772,4 @@ function drawArts() {
     if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
   });
 }
-const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : []);
+const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : [], maceTags(one));

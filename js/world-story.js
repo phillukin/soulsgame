@@ -965,7 +965,7 @@ function updateRoomEnemies(sdt) {
       if (re.vineTimer > 0) {
         re.vx = 0; re.state = 'idle';
       } else {
-        const spd = re.chillTimer > 0 ? 60 : re.speed, reach = 135 * (re.title ? 1.15 : 1);
+        const spd = (re.chillTimer > 0 ? 60 : re.speed) * hobble(re), reach = 135 * (re.title ? 1.15 : 1);
         const nextX = re.x + re.facing * spd * sdt;
         const atEdge = (re.facing < 0 && nextX <= re.minX) || (re.facing > 0 && nextX >= re.maxX);
         if (adx > reach && !atEdge) {
@@ -1050,7 +1050,7 @@ function updateBoss(sdt) {
         dungeonBoss.aiTimer -= sdt * bossPace();
         if (badx > 180) {
           dungeonBoss.state = 'walk';
-          dungeonBoss.vx = dungeonBoss.facing * 145;
+          dungeonBoss.vx = dungeonBoss.facing * 145 * hobble(dungeonBoss);
           dungeonBoss.gaitPhase = (dungeonBoss.gaitPhase + (145 * sdt) / 121.43) % 1;
         } else if (dungeonBoss.aiTimer <= 0) { dungeonBoss.vx = 0; dungeonBoss.telegraphTimer = 0.65; dungeonBoss.aiTimer = 2.1; }
         else { dungeonBoss.vx *= Math.pow(0.002, sdt); dungeonBoss.state = 'idle'; }

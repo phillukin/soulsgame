@@ -82,6 +82,7 @@ const meetsAt = lit => lit.includes(party.meet) || lit.includes(altarAt(activeRe
 // Invaders are never chosen: the creatures of the cave leave them alone (user's rule)
 function aimAt(e) {
   const loud = tauntedBy(e); if (loud) return (quarry = loud); // js/greatsword-arts.js
+  const pet = petPrey(e, [player, ...(hosting() || couch.on ? partners() : [])]); if (pet) return (quarry = petQuarry(pet)); // a dragonling in the way (js/mace-arts.js)
   if (!hosting() && !couch.on) return (quarry = player);
   let best = null, near = 1e12; const lord = isBossBody(e) || Boolean(e.title), folk = [player, ...partners()];
   if (lord && folk.length > 1 && !(e.swapAt > fxClock)) { e.swapAt = fxClock + 5 + Math.random() * 4; e.prey = folk.find(c => c !== e.prey && c.hp > 0 && c.state !== 'death') || e.prey; } // turns on the other one now and then
@@ -128,7 +129,7 @@ function tellStun(e) { if (!visiting() || !e || !e.id || e.pid) return; e.mine =
 function myState() {
   const p = player, b = p.buffs, up = v => Math.max(0, r1(v || 0));
   return { r: activeRegion.roomId, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), g: p.onGround ? 1 : 0, f: p.facing, hp: r1(p.hp), mh: p.maxHp, st: p.state, tm: r2(p.stateTime), gp: r2(p.gaitPhase),
-    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.rex, p.ice].map(up), gear: p.gear, away: scene || p.puppet || party.watch ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
+    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.drake, p.ice, ...MACE_FX(p)].map(up), pet: petPacket(p), gear: p.gear, away: scene || p.puppet || party.watch ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
 }
 const cleanGear = g => {
   const n = (v, def) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : def), id = (v, def) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : def); g = g && typeof g === 'object' ? g : {};
@@ -145,7 +146,8 @@ function applyFigure(a, s) {
   if (first || Math.abs(a.tx - a.x) > 420 || Math.abs(a.ty - a.y) > 420) { a.x = a.tx; a.y = a.ty; }
   a.onGround = Boolean(s.g); a.facing = s.f < 0 ? -1 : 1; a.maxHp = fin(s.mh, 1, 5000, 100); a.hp = fin(s.hp, 0, a.maxHp, 100); a.gaitPhase = fin(s.gp, 0, 1);
   if (a.hp > 0 && was <= 0) a.exploded = false;
-  if (Array.isArray(s.fx)) { const v = i => fin(s.fx[i], 0, 99); a.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; a.vineTimer = v(3); a.chillTimer = v(4); a.ice = v(9); }
+  if (Array.isArray(s.fx)) { const v = i => fin(s.fx[i], 0, 99); a.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; a.vineTimer = v(3); a.chillTimer = v(4); a.ice = v(9); readMaceFx(a, v); }
+  readPet(a, s.pet);
   if (typeof s.st === 'string' && (ANIMS[s.st] || ['idle', 'walk', 'run', 'crouch', 'block', 'jump', 'roll'].includes(s.st))) {
     const tm = fin(s.tm, 0, 1e6), began = s.st !== a.state || tm < a.stateTime - 0.2;
     if (began && !first && a.here && Math.abs(a.x - player.x) < 1500) remoteActed(s.st, a.vy, a);
@@ -155,7 +157,7 @@ function applyFigure(a, s) {
 }
 
 // ---- Enemies as the host sees them ----
-const mobState = e => [e.id, r1(e.x), r1(e.y), Math.round(e.vx || 0), Math.round(e.vy || 0), e.facing, e.state, r2(e.stateTime), Math.round(e.hp), (e.onGround ? 1 : 0) | (e.landed ? 2 : 0) | (e.parried ? 4 : 0) | (e.awake ? 8 : 0) | (e.exploded ? 16 : 0), r2(e.stagger || 0), r2(e.tilt || 0), r2(e.telegraphTimer || 0), r1(e.burnTimer || 0), r1(e.ice || 0)];
+const mobState = e => [e.id, r1(e.x), r1(e.y), Math.round(e.vx || 0), Math.round(e.vy || 0), e.facing, e.state, r2(e.stateTime), Math.round(e.hp), (e.onGround ? 1 : 0) | (e.landed ? 2 : 0) | (e.parried ? 4 : 0) | (e.awake ? 8 : 0) | (e.exploded ? 16 : 0), r2(e.stagger || 0), r2(e.tilt || 0), r2(e.telegraphTimer || 0), r1(e.burnTimer || 0), r1(e.ice || 0), r1(e.muck || 0), r1(e.lame || 0), r1(e.frost || 0)];
 const wyrmState = e => ({ id: e.id, hp: Math.round(e.hp), st: e.state, tm: r2(e.stateTime), turn: e.turn || 0, aim: Math.round(e.aim), rage: e.raged ? 1 : 0, up: e.awake ? 1 : 0, bn: r1(e.burnTimer || 0) });
 function worldPacket(all, near) {
   const wyrm = theWyrm(), mobs = [...roomEnemies, ...regionBosses.filter(b => !isWyrm(b) && !b.def.ambush)];
@@ -167,7 +169,7 @@ function applyMob(e, s, snap = false) {
   if (e.hp <= 0 && hp > 0) { e.exploded = false; e.landed = false; e.state = 'idle'; e.stateTime = 0; } // it is up again
   e.nx = fin(s[1], -500, 60000); e.ny = fin(s[2], -3000, 12000); e.nvx = fin(s[3], -3000, 3000); e.nvy = fin(s[4], -3000, 3000); e.heard = now;
   if (first || Math.abs(e.nx - e.x) > 320 || Math.abs(e.ny - e.y) > 320) { e.x = e.nx; e.y = e.ny; }
-  const wasUp = e.hp > 0; e.hp = hp; e.onGround = Boolean(fl & 1); e.awake = Boolean(fl & 8); e.stagger = fin(s[10], 0, 9); e.netTilt = fin(s[11], -2, 2); if (e.ice > 0 && !(s[14] > 0)) breakIce(e); e.ice = fin(s[14], 0, 20); e.telegraphTimer = fin(s[12], 0, 5); if (!(now < (e.burnMine || 0))) e.burnTimer = fin(s[13], 0, 9); if (e.telegraphTimer > 0 || !(now < (e.mine || 0))) e.facing = s[5] < 0 ? -1 : 1;
+  const wasUp = e.hp > 0; e.hp = hp; e.onGround = Boolean(fl & 1); e.awake = Boolean(fl & 8); e.stagger = fin(s[10], 0, 9); e.netTilt = fin(s[11], -2, 2); if (e.ice > 0 && !(s[14] > 0)) breakIce(e); e.ice = fin(s[14], 0, 20); e.muck = fin(s[15], 0, 20); e.lame = fin(s[16], 0, 30); e.frost = fin(s[17], 0, 3); e.telegraphTimer = fin(s[12], 0, 5); if (!(now < (e.burnMine || 0))) e.burnTimer = fin(s[13], 0, 9); if (e.telegraphTimer > 0 || !(now < (e.mine || 0))) e.facing = s[5] < 0 ? -1 : 1;
   if (fl & 16 && first) e.exploded = true;
   if (now < (e.mine || 0) && !(fl & 4) && st !== 'parried' && hp > 0) return; // I have just stunned it and the host has not heard yet
   if (st !== e.state || tm < e.stateTime - 0.3) {
