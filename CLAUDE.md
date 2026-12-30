@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.76-SHRINES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.77-SHRINES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -126,6 +126,7 @@
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
 - Esc opens the options and must not end fullscreen (user's rule): `escapeToOptions()`, `lockGameKeys()`. Browser shortcuts are blocked while playing, never in menus or text boxes; F11 and F12 always work.
+- The user plays with the phone upright (portrait lock), the page turned by `force-landscape-rotate`: there `vh` and `vw` are swapped. Size new windows in %, or add them to that block in `css/styles.css`, and test at 375 x 812 as well as 812 x 375.
 - Keep `ctx` swaps inside `renderCharacter()` strictly inside `try/finally`.
 - Reuse `bodyCv`, `castCv`, `rimCv`, and `darkCv` (resize on `resize()`, never per frame).
 - Springs and other physics must stay stable at 20 fps (`rawDt` is capped at 0.05); split long steps as `updateKick()` does.

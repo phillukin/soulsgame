@@ -425,13 +425,14 @@ function setOptionsOpen(open) {
 const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
 const shrineName = (r, b) => { const z = r.zones.find(q => !q.deep && b.x >= q.x0 && b.x <= q.x1 && b.y >= q.y0 && b.y <= q.y1); return z ? z.name : b.id; };
 function showShrineList(on) {
-  shrineListEl.classList.toggle('hidden', !on); btnTeleport.classList.toggle('active', on); if (!on) return;
+  shrineListEl.classList.toggle('hidden', !on); [btnTeleport.parentElement, document.getElementById('mobileFsNote')].forEach(el => el.classList.toggle('hidden', on)); if (!on) return; // a page of its own: on a phone both would not fit
   shrineListEl.replaceChildren(...Object.values(REGIONS).filter(r => r.bonfires.length).flatMap(r => {
     const title = document.createElement('h3'), grid = document.createElement('div'); title.textContent = r.name; grid.className = 'options-grid';
     r.bonfires.forEach(b => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn'; el.textContent = shrineName(r, b); el.addEventListener('click', () => teleportToShrine(r, b)); grid.append(el); });
     return [title, grid];
   }));
-  shrineListEl.scrollIntoView({ block: 'nearest' });
+  const back = document.createElement('button'); back.type = 'button'; back.className = 'btn'; back.textContent = 'Back'; back.addEventListener('click', () => showShrineList(false)); shrineListEl.lastChild.append(back);
+  optionsModal.firstElementChild.scrollTop = 0;
 }
 const teleportBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : player.state === 'death' ? 'NOT WHILE YOU ARE DEAD' : scene || leaving ? 'NOT RIGHT NOW' : '';
 let teleportNote = 0;
