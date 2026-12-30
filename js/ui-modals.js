@@ -67,6 +67,7 @@ function drawCompositeThumb(c, imgA, imgB) {
   }
 }
 
+let bagShelf = ''; // which kind of weapon the bag shows; empty: the kind in the chosen slot
 let bagSlot = 0; // which of the two weapons the bag is choosing
 const thumbOf = key => spriteParts[key] || thumbParts[key];
 function renderInventoryModal() {
@@ -138,6 +139,7 @@ function renderInventoryModal() {
     tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
   });
 
+  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons');
   invGrid.innerHTML = '';
 
   if (activeInvTab === 'weapons') {
@@ -145,10 +147,16 @@ function renderInventoryModal() {
     const pick = document.createElement('div'); pick.className = 'inv-slots';
     [['In hand', player.gear.sword], ['Second weapon', second]].forEach(([label, id], i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn inv-slot-pick' + (bagSlot === i ? ' active' : ''); b.setAttribute('aria-pressed', bagSlot === i);
-      b.textContent = `${label}: ${id === null ? 'none' : weaponName(id)}`; b.addEventListener('click', () => { bagSlot = i; renderInventoryModal(); }); pick.appendChild(b);
+      b.textContent = `${label}: ${id === null ? 'none' : weaponName(id)}`; b.addEventListener('click', () => { bagSlot = i; bagShelf = ''; renderInventoryModal(); }); pick.appendChild(b);
     });
     invGrid.appendChild(pick);
     const owned = id => !ownedInventory || ownedInventory.swords.includes(id);
+    // One button per kind, so nobody has to scroll past the swords to find a bow
+    const kinds = [['sword', 'Swords'], ...Object.entries(WEAPON_KINDS).map(([k, w]) => [k, w.title]), ['shield', 'Shields']].filter(([k]) => k === 'shield' || (k === 'sword' ? SWORD_ROSTER : WEAPON_ROSTER.filter(w => w.kind === k)).some(w => owned(w.id)));
+    const inSlot = bagSlot ? second : player.gear.sword, want = bagShelf || (inSlot === null ? kinds[0][0] : kindOf(inSlot)), show = kinds.some(([k]) => k === want) ? want : kinds[0][0];
+    const chips = document.createElement('div'); chips.className = 'inv-kinds';
+    kinds.forEach(([k, label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'inv-tab' + (k === show ? ' active' : ''); b.textContent = label; b.setAttribute('aria-pressed', k === show); b.addEventListener('click', () => { bagShelf = k; renderInventoryModal(); invGrid.scrollTop = 0; }); chips.appendChild(b); });
+    invGrid.appendChild(chips);
     const shelf = (title, list, line) => {
       const mine = list.filter(w => owned(w.id)); if (!mine.length) return;
       const head = document.createElement('div'); head.className = 'inv-section-header'; head.textContent = title; invGrid.appendChild(head);
@@ -161,8 +169,12 @@ function renderInventoryModal() {
         btn.append(c, name, text); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
       });
     };
-    shelf('Swords (Q: skill)', SWORD_ROSTER, w => `Q: ${w.skill}`);
-    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), () => k.name));
+    if (bagSlot && second !== null && show !== 'shield') {
+      const none = document.createElement('button'); none.type = 'button'; none.className = 'btn inv-none'; none.textContent = `Put away ${weaponName(second)}`; none.addEventListener('click', () => { player.gear.alt = null; syncSwapButton(); renderInventoryModal(); }); chips.appendChild(none);
+    }
+    if (show === 'sword') shelf('Swords (Q: skill)', SWORD_ROSTER, w => `Q: ${w.skill}`);
+    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => show === kind && shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), () => k.name));
+    if (show !== 'shield') return;
 
     const shHeader = document.createElement('div');
     shHeader.className = 'inv-section-header';

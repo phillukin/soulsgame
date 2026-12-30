@@ -537,9 +537,14 @@ input[type="range"] { width: 130px; accent-color: #c45b3b; }
 .mobile-mode .inv-slot-top { flex-wrap: wrap; gap: 3px; }
 .mobile-mode .inv-slot-pick { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
 .mobile-mode .inv-item canvas { width: 50px; height: 50px; }
+.mobile-mode .inv-item { padding: 5px; }
 .inv-slots { grid-column: 1 / -1; display: flex; gap: 8px; }
 .inv-slot-pick { flex: 1; min-width: 0; min-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inv-slot-pick.active { border-color: #ffd166; color: #ffe6b8; }
+.inv-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+/* Phones: the two weapon buttons already say what is worn, so the weapons themselves get that room */
+.mobile-mode .on-weapons .inv-equipped-bar, .mobile-mode .on-weapons .inv-section-header { display: none; }
+.inv-none { margin-left: auto; }
 .inv-section-header {
   grid-column: 1 / -1;
   font-size: 11px;

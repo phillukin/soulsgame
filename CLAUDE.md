@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.81-CHARGE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.82-RACK`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -98,6 +98,7 @@
 - Its header lists every move (the user's list) and how to add one: `ANIMS`, a line in `MOVES`, and where it starts. Swords (ids 0 to 15) stay exactly as they are (user's rule) and never enter that file.
 - A weapon is a number in `gear.sword`, like a sword: 16-30 greatswords, 31-45 bows, 46-60 maces, 61-75 spears, each in the order of `WEAPON_THEMES`. Bag (`swords`), loot (`slot: 'sword'`), packs (`sword_<id>`) and online gear are the same as for swords. Never renumber: saves hold these.
 - `gear.alt` is the second weapon (user's choice: two carried, swapped with C, R3 or the touch button). An altar in reach keeps R3 for the multiplayer menu.
+- The bag shows one kind of weapon at a time (`bagShelf`), so the new ones are not buried under the swords. The sandbox has everything (`ownedInventory` is null there).
 - No Q skills for the new weapons yet (user's choice). Each kind has its own sprint light and sprint heavy (`run: true` in `MOVES`).
 - Two-handed ones (greatsword, bow) hide the shield. The greatsword blocks and parries with the blade; the bow can do neither. Arrows are unlimited and cost stamina.
 - Holding a button charges: `keys.KeyJ` / `keys.KeyK` stay true while keyboard, mouse, touch or pad hold it. The charge is read from `stateTime`, so others see it without extra packets.

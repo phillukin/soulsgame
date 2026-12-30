@@ -1246,7 +1246,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
   const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
-  const bowParts = bow && spriteParts[swordKey] ? bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
+  const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
   const drawSword = () => {
     if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
     if (swordThrown || weaponAway(ch)) return;
