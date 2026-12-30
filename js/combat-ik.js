@@ -1260,7 +1260,8 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
-  const swordBehind = !bow && twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
+  // A greatsword pointing back over him lies on the far shoulder: all of it behind the body, never half in front and half behind (the user noticed)
+  const swordBehind = !bow && ((twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2) || (wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3));
   if (swordBehind) drawSword();
 
   if (bowParts) drawBowStave(bowParts);
