@@ -16,7 +16,7 @@ function holdAtBodies(fromX, dt) {
   if (!bodiesCollide()) return;
   const stop = e => {
     if (!isSolidBody(e) || !inTheWay(e)) return;
-    const room = bodyHalf(e) + BODY.player, side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
+    const room = bodyHalf(e) + (rexOn(player) ? REX.half : BODY.player), side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
     // Already inside (a roll that ended there, a landing on top): slide out, never snap
     const least = Math.min(room, gap + BODY.ease * dt);
     if ((player.x - e.x) * side >= least) return;

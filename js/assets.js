@@ -1305,16 +1305,17 @@ function requestPacks(names, urgent = false, retry = false) {
   pumpPacks();
 }
 
+const artPacksOf = g => [g.sword, g.alt].some(i => i >= 16 && i <= 30) ? (g.sword === 17 || g.alt === 17 ? ['arts', 'rex'] : ['arts']) : []; // the greatswords' Q moves (js/greatsword-arts.js)
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
-  'sword_' + (g.sword || 1), 'sword_' + g.alt, 'shield_' + g.shield // `alt`: the second weapon, ready to be swapped to. Sword 0 is the same art as sword 1
+  'sword_' + (g.sword || 1), 'sword_' + g.alt, 'shield_' + g.shield, ...artPacksOf(g) // `alt`: the second weapon, ready to be swapped to. Sword 0 is the same art as sword 1
 ].filter(isPack);
 // Called for every figure drawn, so it only does work when the gear object holds something new
 function wantGear(g) {
   if (!artPacks || !g) return;
   const missing = n => isPack(n) && !packState[n];
   if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
-    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('sword_' + g.alt) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
+    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('sword_' + g.alt) || missing('shield_' + g.shield) || artPacksOf(g).some(missing)) requestPacks(gearPacks(g), true);
 }
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_') || n === 'guard');
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way

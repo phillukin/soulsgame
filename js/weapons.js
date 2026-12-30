@@ -9,7 +9,7 @@
 //   gear.alt is the second weapon, or null. swapWeapon() trades the two.
 // Art: character/greatswords.webp, bows.webp, maces.webp, spears.webp, cut with `python3 tools/cut-sprites.py weapons`.
 //
-// THE MOVES (user's list). None of these weapons has a Q skill yet (user's choice).
+// THE MOVES (user's list). The greatswords' Q moves are in js/greatsword-arts.js; bows, maces and spears have none yet (user's choice).
 //   GREATSWORD, two hands   light: lunge, uppercut, shoulder bash    heavy: runs you through, lifts you and throws you behind (bigger enemies: just a hard thrust)
 //                           crouch: low sweep that trips | rising launcher    air: spinning attack | sword hurled into the ground, earthquake
 //   BOW, two hands          light: hold to shoot further    heavy: kick, and if it lands (user's rule) leap back    crouch: shot diagonally up, hold for distance | uppercut with the bow
@@ -512,7 +512,7 @@ Object.keys(MOVES).forEach(k => SWING_STATES.add(k)); SWING_STATES.add('tumble')
 const TOSSED = ['skewered', 'tumble', 'flat'];
 const chargeOf = (ch, m = MOVES[ch.state]) => (m && m.hold && m.hold[0] ? clamp((ch.stateTime - m.hold[1]) / (m.hold[2] - m.hold[1]), 0, 1) : 0);
 const weaponBusy = () => Boolean(MOVES[player.state]) || TOSSED.includes(player.state);
-const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', ...TOSSED].includes(player.state);
+const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', 'ga_flip', 'rex_pounce', ...TOSSED].includes(player.state);
 
 // A move may cost more than the whole bar (user's rule): it can still be used, and takes all there is. So none ever asks for more than this share of it
 const MOST_ASKED = 0.75, staminaFor = cost => Math.min(cost, player.maxStamina * MOST_ASKED);
@@ -525,7 +525,7 @@ function beginMove2(st, free = false) {
 const STANDING = ['idle', 'walk', 'run', 'crouch', 'block'];
 // The attack buttons, for everything that is not a sword
 function weaponButton(which) {
-  if (player.state === 'death') return;
+  if (player.state === 'death') return; if (rexOn(player)) { rexButton(which); return; }
   const kind = holds(player), light = which === 'light', now = MOVES[player.state];
   if (now) { if (now.then && now.then[which] && player.stateTime > 0.14) player.queued = which; return; }
   if (!player.onGround) {
@@ -546,6 +546,7 @@ function weaponButton(which) {
 function weaponStep(dt, moveDir) {
   if (TOSSED.includes(player.state)) { tossStep(player, dt); return; }
   const st = player.state, m = MOVES[st], a = ANIMS[st], t = player.stateTime, u = t / a.dur, dir = player.facing; let driven = false;
+  if (m.art) { artStep(dt, moveDir, m); return; } // js/greatsword-arts.js
   const drive = v => { driven = true; player.vx = lerp(player.vx, dir * v * lungeRoom(player, m.near), 1 - Math.exp(-30 * dt)); };
   const go = (next, ms = 0) => { beginMove2(next, true); player.charge = ms; };
   if (m.drive && u > m.drive[0] && u < m.drive[1] && player.onGround) drive(m.drive[2]);
@@ -628,7 +629,7 @@ function chargeFlash(ch) {
 }
 // Feet on the ground again, however that came about. True if it was the end of a dive
 function weaponLands(y) {
-  const dir = player.facing;
+  const dir = player.facing; if (artLands(y)) return true;
   if (player.state === 'gs_hurl') {
     const i = projectiles.findIndex(p => p.kind === 'gsword'), s = projectiles[i];
     if (!player.shot || (s && !s.stuck)) { if (s) projectiles.splice(i, 1); swordQuake(player.x + dir * 58, y); } // he got there first: driven in by hand
@@ -691,7 +692,7 @@ const drag = t => -player.facing * clamp((Math.abs(t.x - player.x) - 92) * 6.2, 
 // The game that owns a body decides this: the host for enemies, every player for himself. Others only see the states go by.
 // =========================================================================
 const isBossBody = e => e === dungeonBoss || regionBosses.includes(e);
-const canToss = e => (e === player || e === enemy || e === pvp.remote || e.pid || heroBodies().includes(e)) ? true : !isBossBody(e) && !e.title && (e.kind ? Boolean(CREATURES[e.kind].flies) && e.size <= 1.05 : (e.renderScale || 1) <= 1.05); // the same size as you, or smaller
+const canToss = e => rexOn(e) ? false : (e === player || e === enemy || e === pvp.remote || e.pid || heroBodies().includes(e)) ? true : !isBossBody(e) && !e.title && (e.kind ? Boolean(CREATURES[e.kind].flies) && e.size <= 1.05 : (e.renderScale || 1) <= 1.05); // the same size as you, or smaller
 function toss(e, vx, vy, o = {}) {
   e.skewer = null; startAction(e, e.kind ? 'hurt_heavy' : 'tumble'); if (e.kind) e.stagger = 9;
   Object.assign(e, { vx, vy, onGround: false, toss: { dmg: 0, bowl: 0, dir: Math.sign(vx) || 1, got: [e], by: null, ...o } });
@@ -706,7 +707,9 @@ const FATES = new Set(['skewer', 'bounce', 'bowl', 'trip', 'daze', 'drag']);
 function suffer(e, fate, by) {
   if (!FATES.has(fate) || e.kind === 'dragon' || e.hp <= 0) return;
   if (fate === 'daze') { daze(e, by); return; }
+  if (fate === 'freeze') { if (canFreeze(e)) holdBody(e, 'ice', ART.ice.long); return; }
   if (!canToss(e) || fate === 'drag') return;
+  if (fate === 'squeeze') { holdBody(e, 'grip', ART.hand.hold); return; }
   const d = by.facing;
   if (fate === 'skewer') { if (e.toss) e.toss = null; e.skewer = { by, t: 0 }; startAction(e, e.kind ? 'hurt_heavy' : 'skewered'); e.facing = -d; e.onGround = false; e.vx = e.vy = 0; }
   else if (fate === 'bounce') { toss(e, d * 70, -500, { dmg: 6, by }); groundStrike(e.x, floorUnder(e), d, 0.8); }
@@ -715,20 +718,21 @@ function suffer(e, fate, by) {
 }
 const floorUnder = e => (e.kind || (gameMode === 'story' && typeof e.baseY === 'number') ? mobFloor(e) : gameMode === 'story' ? getFloorYAt(e.x, e.y) : groundY);
 // Where on the blade he hangs, in the world
-function skewerSpot(by) { const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; return g ? { x: lerp(g.bx, g.tx, 0.42), y: lerp(g.by, g.ty, 0.42) } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
+function skewerSpot(by) { if (rexOn(by)) return rexMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; return g ? { x: lerp(g.bx, g.tx, 0.42), y: lerp(g.by, g.ty, 0.42) } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
 function holdOnBlade(e, dt) { // true while he hangs there
-  const s = e.skewer; if (!s) return false; s.t += dt; const by = s.by, up = by.state === 'gs_lift', done = up ? by.stateTime > ANIMS.gs_lift.dur * 0.655 : s.t > 0.3 || by.hp <= 0;
+  const s = e.skewer; if (!s) return false; s.t += dt; const by = s.by, till = heldUntil(by), done = till ? by.stateTime > till : s.t > 0.3 || by.hp <= 0;
   if (done || s.t > 1.4) return false;
   const p = skewerSpot(by), k = 1 - Math.exp(-38 * dt); e.x = lerp(e.x, p.x - by.facing * 4, k); e.y = lerp(e.y, Math.min(p.y + 88, by.y + 4), k); e.vx = e.vy = 0; e.onGround = false; e.facing = -by.facing; if (e === player) player.invuln = Math.max(player.invuln, 0.12); // nobody else can hit him up there
   if (e.kind) e.stateTime = 0.1; if (Math.random() < 0.5) sprayBlood({ x: p.x, y: p.y, dx: 0.1, dy: 0.9 }, false, by.y); return true;
 }
 // Moves a body that is not its own master. True: nothing else may move it this frame.
 function tossStep(e, dt) {
+  if (heldStep(e, dt)) return true; // in the ice, or in a fist
   if (e.skewer) {
     if (holdOnBlade(e, dt)) return true;
-    const by = e.skewer.by, thrown = by.state === 'gs_lift' && by.hp > 0; e.skewer = null;
+    const by = e.skewer.by; e.skewer = null;
     if (visiting() && e !== player) return true; // the host throws him
-    if (thrown) toss(e, -by.facing * 640, -300, { dmg: 26, by }); else toss(e, 0, 0, { by });
+    if (!throwOff(e, by)) toss(e, 0, 0, { by });
     return true;
   }
   const T = e.toss;
@@ -782,7 +786,7 @@ function throwSpear(air) {
 }
 // While it is out of the hand
 function weaponAway(ch) {
-  const st = ch.state, t = ch.stateTime;
+  const st = ch.state, t = ch.stateTime; if (swordLeft(ch)) return true;
   if (st === 'sp_throw' || st === 'sp_airthrow') { const u = t / ANIMS[st].dur; return u > 0.52 && u < 0.86; }
   return st === 'gs_hurl' && t > HURL_AT;
 }
@@ -854,7 +858,7 @@ function drawBowString(b, ch) {
 // =========================================================================
 let swapAt = -9;
 function swapWeapon() {
-  const g = player.gear; if (player.state === 'death' || weaponBusy() || ANIMS[player.state] || player.state === 'roll' || fxClock - swapAt < 0.25) return;
+  const g = player.gear; if (player.state === 'death' || weaponBusy() || rexOn(player) || ANIMS[player.state] || player.state === 'roll' || fxClock - swapAt < 0.25) return;
   if (!Number.isInteger(g.alt)) { showWorldToast(cap('KeyI') + ' CHOOSE A SECOND WEAPON IN YOUR BAG', 1800); return; }
   swapAt = fxClock; [g.sword, g.alt] = [g.alt, g.sword]; changedWeapon(); AUDIO.playAttack('swap');
   const im = rigOf(player).imp; im.armV -= 7; im.leanV += 2; if (gameMode === 'story' && couch.cur === 0) syncSwapButton();

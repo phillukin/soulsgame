@@ -173,7 +173,7 @@ function renderInventoryModal() {
       const none = document.createElement('button'); none.type = 'button'; none.className = 'btn inv-none'; none.textContent = `Put away ${weaponName(second)}`; none.addEventListener('click', () => { player.gear.alt = null; syncSwapButton(); renderInventoryModal(); }); chips.appendChild(none);
     }
     if (show === 'sword') shelf('Swords (Q: skill)', SWORD_ROSTER, w => `Q: ${w.skill}`);
-    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => show === kind && shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), () => k.name));
+    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => show === kind && shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), w => ART_LIST[w.id] ? `Q: ${ART_LIST[w.id].name}` : k.name));
     if (show !== 'shield') return;
 
     const shHeader = document.createElement('div');
@@ -298,7 +298,7 @@ const INSPECT_LIST = [
   ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'], ['parried', 'Parried (Stunned)'],
   ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
   ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('rex_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
   ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
 ];
 const animButtonsEl = document.getElementById('animButtons');
@@ -850,7 +850,7 @@ bindHoldButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state 
 bindHoldButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyK = true; triggerHeavyAttack(); } }, () => { keys.KeyK = false; });
 bindTapButton('mBtnSwap', () => { if (!isModalBlockingInput()) swapWeapon(); });
 bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerRoll(); });
-bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
+bindHoldButton('mBtnQ',    () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyQ = true; triggerUniqueAttack(); } }, () => { keys.KeyQ = false; });
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
 bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });

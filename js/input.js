@@ -47,7 +47,8 @@ function playPad(p, s, hit, ax, ay) {
   padHold(s, 'KeyJ', Boolean(s.down[PAD.RB])); padHold(s, 'KeyK', Boolean(s.down[PAD.RT])); // held: some weapons charge (js/weapons.js)
   if (hit(PAD.SELECT)) { openBag(couch.cur); return; }
   if (hit(PAD.START)) { setLead(couch.cur); setOptionsOpen(true); return; }
-  if (hit(PAD.Y)) { if (lookAround()) { pressKey('KeyG'); return; } pressKey('KeyQ'); keys.KeyQ = false; } // use what is in reach, else the sword's skill
+  if (hit(PAD.Y)) { if (lookAround()) { pressKey('KeyG'); return; } pressKey('KeyQ'); s.held.KeyQ = true; } // use what is in reach, else the weapon's skill, which some hold
+  if (!s.down[PAD.Y]) padHold(s, 'KeyQ', false);
   for (const b in PAD_TAPS) if (hit(Number(b)) && gameFlowMode === 'gameplay') { const code = PAD_TAPS[b] === 'KeyX' && !canOpenPartyMenu() ? 'KeyC' : PAD_TAPS[b]; pressKey(code); if (code !== 'KeyJ' && code !== 'KeyK') keys[code] = false; } // R3 swaps weapons, except where it opens the multiplayer menu
 }
 function pollPads(now) {

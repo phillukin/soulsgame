@@ -176,7 +176,7 @@ function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
     spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; if (!spriteParts.guard_3_3) hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
   } else {
-    player.hp = Math.max(0, player.hp - dmg); AUDIO.playHit(heavy ? 'heavy' : 'light1');
+    player.hp = Math.max(0, player.hp - softened(dmg)); AUDIO.playHit(heavy ? 'heavy' : 'light1');
     sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
     holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
     if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * Math.max(heavy ? 240 : 120, push); }

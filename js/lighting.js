@@ -80,7 +80,7 @@ const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350
 // Every blow and rock zooms the camera a touch, so these layers grow a little. Phones take some room to spare: a new size in mid-fight is a hitch there
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
-  if (ch.exploded) return; BOX = ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
+  if (ch.exploded || veiled(ch)) return; BOX = rexOn(ch) ? BOX_REX : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;

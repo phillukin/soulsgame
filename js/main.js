@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.90-SHRINES';
+const BUILD_VERSION = 'v3.91-GREATSWORDS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -116,7 +116,7 @@ function resize() {
   const maxCam = Math.max(0, activeWorldW - viewW);
   cameraX = maxCam > 0 ? clamp(player.x - viewW * 0.5, 0, maxCam) : -(viewW - activeWorldW) * 0.5;
 }
-const startAction = (ch, state) => { ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.struck = null; ch.parried = false; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
+const startAction = (ch, state) => { if (state === 'hurt_light' && rexOn(ch)) return; ch.state = state; ch.stateTime = 0; ch.hitApplied = false; ch.struck = null; ch.parried = false; ch.comboQueued = false; ch.lungeBoost = 1; if (state === 'jump_heavy') ch.slamLanded = false; };
 const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 
 // ---- Game flow: the one place that decides who gets the controls ------------------------------------------
@@ -262,9 +262,11 @@ function mobFalls(e, dir, boom = false, kb = 0) {
 
 // A blow landing on something that lives in the caves. `by` is you, or in co-op a guest whose game says he hit it.
 function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
+  if (opts.dot) { dotMob(stTarget, finalDmg, opts, by); return; } // bleeding, burning ground: no stagger
   if (by === player && slipsAway(stTarget)) return; // rolling or darting past you. A guest's blow was judged on his own screen
   if (stTarget.kind === 'dragon') hitAudioOpts.bone = true;
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+  if (opts.fate !== 'freeze') { const more = breakIce(stTarget); if (!visiting()) finalDmg += more; } // a guest's blow: the host adds it
   const visit = visiting(); if (visit) tellHost({ k: 'mob', id: stTarget.id, d: finalDmg, h: heavy, ...blowPacket(opts) }); // the host takes it off his health
   else stTarget.hp = Math.max(0, stTarget.hp - finalDmg);
   if (opts.lifesteal) {
@@ -304,12 +306,12 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
 }
 function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   let finalDmg = dmg;
-  const hadRed = player.buffs.redLightning > 0;
-  const hadFire = player.buffs.fire > 0;
+  const hadRed = !opts.dot && player.buffs.redLightning > 0;
+  const hadFire = !opts.dot && player.buffs.fire > 0;
   let wasCrit = false;
   if (hadRed) finalDmg += 10;
   if (hadFire) finalDmg += 10;
-  if (player.buffs.invisible > 0) {
+  if (!opts.dot && player.buffs.invisible > 0) {
     finalDmg = Math.round(finalDmg * 2);
     player.buffs.invisible = 0;
     wasCrit = true;
@@ -321,8 +323,9 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   if (rivalHit) {
     if (rivalHit.hp <= 0 || (hasPvpConn ? pvp.linkDown : rivalHit.away)) return; // no free hits on someone who is reconnecting
     const foe = rivalHit, guarding = foe.state === 'block' && foe.facing !== player.facing, evading = foe.state === 'roll' || foe.state === 'parry';
-    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot) };
+    const blow = { kind: 'hit', dmg: finalDmg, heavy, special: Boolean(opts.special), kbMult: opts.kbMult || 1, kbUp: opts.kbUp || 0, hitKind: opts.hitKind || (heavy ? 'heavy' : 'light1'), melee: Boolean(opts.contact), color: opts.color, vine: Boolean(opts.vine), chill: Boolean(opts.chill), fate: opts.fate || '', push: Math.round(opts.vx || 0), shot: Boolean(opts.shot), dot: Boolean(opts.dot) };
     if (hasPvpConn) sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, ...blow } }); else tellRival(foe, blow);
+    if (opts.dot) { drip(foe, opts.color); return; } if (warded(foe)) { foe.wardAt = fxClock; AUDIO.playAttack('block'); return; }
     // Show what the other player is actually doing about it: shield up = clash, rolling or parrying = their call
     if (evading) return;
     if (guarding) { AUDIO.playAttack('block'); if (opts.contact) bladeClash(player, foe, heavy); else { spawnSparks(foe.x + foe.facing * 36, foe.y - 115, foe.facing, -0.4, 14); wardHit(foe); } return; }
@@ -340,6 +343,8 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     return;
   }
   if (!enemy.enabled || enemy.state === 'death') return;
+  if (opts.dot) { drip(enemy, opts.color); enemy.hp = Math.max(0, enemy.hp - finalDmg); if (enemy.hp <= 0) { startAction(enemy, 'death'); AUDIO.playAttack('death'); } return; }
+  if (opts.fate !== 'freeze') finalDmg += breakIce(enemy);
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
   enemy.hp = Math.max(opts.fate === 'skewer' ? 1 : 0, enemy.hp - finalDmg); // on the blade: the throw finishes him
   if (opts.lifesteal) {
@@ -373,8 +378,8 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     if ((!opts.contact && !opts.spot) || opts.color !== '#c92a2a') spawnParticles(enemy.x, enemy.y - 100, opts.color || '#c92a2a', 14, 180);
   }
 }
-function triggerParry() { if (holds(player) !== 'bow' && player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); AUDIO.playAttack('parry'); } }
-function triggerHeal() { if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); AUDIO.playAttack('heal'); } }
+function triggerParry() { if (rexOn(player)) return; if (holds(player) !== 'bow' && player.state !== 'death' && player.onGround && ['idle', 'walk', 'run', 'block'].includes(player.state)) { if (player.exhausted) { flashStaminaDenied(); return; } startAction(player, 'parry'); AUDIO.playAttack('parry'); } }
+function triggerHeal() { if (rexOn(player)) return; if (player.state !== 'death' && player.onGround && player.flasks > 0 && ['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) { player.flasks--; startAction(player, 'heal'); AUDIO.playAttack('heal'); } }
 
 // ---- Browser shortcuts: off while playing (Ctrl is roll, so Ctrl+D, Ctrl+S, Ctrl+W... come up in every fight). Menus keep them all.
 // Ctrl+W, T and N belong to the browser: only fullscreen can hold those (lockGameKeys() in js/ui-modals.js); in a window the player is asked before leaving.
@@ -518,7 +523,7 @@ function updatePlayer(dt) {
     if (player.stateTime >= a.dur) { player.state = !player.onGround ? 'jump' : (isCrouchingInput() ? 'crouch' : 'idle'); player.stateTime = 0; }
   } else if (player.state === 'roll') { player.invuln = 0.05; player.vx *= Math.pow(0.28, dt); if (player.stateTime >= getRollDuration(player.gear.weight)) { player.state = 'idle'; player.stateTime = 0; } }
   else if (!player.onGround) { player.state = 'jump'; if (moveDir !== 0) { player.facing = moveDir; player.vx = lerp(player.vx, moveDir * 220, dt * 5); } }
-  else if (!isModalBlockingInput() && keys['KeyF'] && !player.exhausted && holds(player) !== 'bow') { if (player.state !== 'block') startAction(player, 'block'); player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
+  else if (!isModalBlockingInput() && keys['KeyF'] && !player.exhausted && holds(player) !== 'bow' && !rexOn(player)) { if (player.state !== 'block') startAction(player, 'block'); player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
   else if (!isModalBlockingInput() && isCrouchingInput()) { player.state = 'crouch'; player.vx *= Math.pow(0.001, dt); if (moveDir !== 0) player.facing = moveDir; }
   else if (moveDir !== 0) { player.facing = moveDir; if (sprinting) { player.state = 'run'; player.vx = moveDir * 447.81; player.stamina = Math.max(0, player.stamina - 16 * dt); player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 200) % 1; } else { player.state = 'walk'; player.vx = moveDir * 234.6; player.gaitPhase = (player.gaitPhase + (Math.abs(player.vx) * dt) / 121.43) % 1; } }
   else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
@@ -546,7 +551,7 @@ function updatePlayer(dt) {
 
   // Ladder climbing (W / ArrowUp to climb up, S / ArrowDown to climb down)
   let onLadder = false;
-  if (curRoom && curRoom.ladders && !isModalBlockingInput() && player.state !== 'death') {
+  if (curRoom && curRoom.ladders && !rexOn(player) && !isModalBlockingInput() && player.state !== 'death') {
     const upHeld = Boolean(keys['KeyW'] || keys['ArrowUp']);
     const downHeld = Boolean(keys['KeyS'] || keys['ArrowDown']);
     const lad = curRoom.ladders.find(l => Math.abs(player.x - l.x) < 42 && player.y >= l.yTop - 16 && player.y <= l.yBottom + 16);
@@ -695,7 +700,7 @@ function checkEnemySwing(ePose, hasPvpConn) {
     enemy.hitApplied = true; if (player.invuln > 0) return;
     if (isParrying(player) && player.facing !== enemy.facing) parryStun(enemy, player);
     else if (player.state === 'block' && player.facing !== enemy.facing) { spendGuard(false); AUDIO.playAttack('block'); bladeClash(enemy, player, false); }
-    else { player.hp = Math.max(0, player.hp - 20); AUDIO.playHit('light1'); bladeBite(enemy, player, contact, false); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_light'); shake = 5; } }
+    else { player.hp = Math.max(0, player.hp - softened(20)); AUDIO.playHit('light1'); bladeBite(enemy, player, contact, false); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_light'); shake = 5; } }
   }
 }
 
@@ -803,6 +808,7 @@ function tick(now) {
     if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
   }
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
+  drawArtFloor();
   drawBurns(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : [hasPvpConn ? pvp.remote : enemy]);
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
   if (gameMode === 'story') drawParty(simDt);
@@ -834,6 +840,7 @@ function tick(now) {
   if (one.buffs.redLightning > 0) buffTags.push(`RED LIGHTNING ${Math.ceil(one.buffs.redLightning)}s`);
   if (one.buffs.fire > 0) buffTags.push(`FIRE ${Math.ceil(one.buffs.fire)}s`);
   if (one.buffs.invisible > 0) buffTags.push(`INVIS ${Math.ceil(one.buffs.invisible)}s (2x)`);
+  buffTags.push(...artTags(one));
   setHudText('stateReadout', couch.on ? (upright(one) ? `PLAYER 1 | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}` : 'FALLEN | WAITING FOR PLAYER 2') : `STATE: ${(inspectAnim || one.state).toUpperCase()}${one.exhausted ? ' (RECHARGING <20%)' : ''} | ROLL: ${one.gear.weight.toUpperCase()} | FLASKS: ${one.flasks}${buffTags.length ? ' | ' + buffTags.join(' + ') : ''}`);
 }
 window.addEventListener('pointerdown', tryAutoFullscreenOnce, { once: true, passive: true });

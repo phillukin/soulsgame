@@ -436,7 +436,7 @@ function rockImpact(r, y, dir, power) {
 // Returns true when the hit kills
 function rockHitsPlayer(r, dmg, where) {
   const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
-  player.hp = Math.max(0, player.hp - (blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
+  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
   if (blocked) { player.vx = away * 340; return false; }
@@ -911,7 +911,7 @@ function skeletonBlow(re) {
       if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
       else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
       else {
-        player.hp = Math.max(0, player.hp - dmg);
+        player.hp = Math.max(0, player.hp - softened(dmg));
         AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
         bladeBite(re, player, bite, re.state === 'heavy');
         if (player.hp <= 0) killPlayer();
@@ -934,7 +934,7 @@ function champSlam(re) {
   eachHero(() => {
     if (Math.abs(player.x - x) > 190 || !player.onGround || Math.abs(player.y - re.y) > 70 || player.invuln > 0 || ['death', 'roll'].includes(player.state) || (re.struck || []).includes(player) || re.hitApplied) return;
     if (player.state === 'block') { spendGuard(true); player.vx = Math.sign(player.x - re.x) * 260; AUDIO.playAttack('block'); return; }
-    player.hp = Math.max(0, player.hp - Math.round(16 * re.power)); AUDIO.playHit('heavy'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_heavy'); player.vx = Math.sign(player.x - re.x || 1) * 420; }
+    player.hp = Math.max(0, player.hp - softened(Math.round(16 * re.power))); AUDIO.playHit('heavy'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_heavy'); player.vx = Math.sign(player.x - re.x || 1) * 420; }
   });
 }
 // Skeletons and bandits
@@ -984,7 +984,7 @@ function updateRoomEnemies(sdt) {
           re.gaitPhase = (re.gaitPhase + (spd * sdt) / 121.43) % 1;
         } else if (adx <= reach && re.aiTimer <= 0) {
           re.vx = 0;
-          const useHeavy = Math.random() < (re.title ? 0.45 : 0.36);
+          const useHeavy = !spamsLight(re) && Math.random() < (re.title ? 0.45 : 0.36);
           startAction(re, useHeavy ? 'heavy' : 'light1');
           AUDIO.playAttack(useHeavy ? 'heavy' : 'light1');
           re.aiTimer = re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
@@ -1015,7 +1015,7 @@ function bossBlow() {
     if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
     else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
     else {
-      player.hp = Math.max(0, player.hp - dmg);
+      player.hp = Math.max(0, player.hp - softened(dmg));
       AUDIO.playHit('heavy');
       bladeBite(dungeonBoss, player, bite, true);
       if (player.hp <= 0) killPlayer();

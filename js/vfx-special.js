@@ -14,7 +14,7 @@ let activeLaser = null;
 // cast*() does the thing locally and tells the opponent. Replayed copies are visual only: damage is always
 // decided by the caster and arrives separately, so nothing can hit twice.
 const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
-const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; };
+const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; clearArts(); };
 const liveLasers = () => [activeLaser, otherCasts().laser, ghosts.laser].filter(Boolean);
 const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
 function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
@@ -43,6 +43,7 @@ function receiveFx(t, d, who = pvp.remote) {
   else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
   else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
   else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
+  else if (t === 'art') receiveArt(d, who, N);
   else if (t === 'snd') AUDIO.playUnique(N(d, 0, 15));
 }
 
@@ -52,7 +53,8 @@ function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer
 
 function triggerUniqueAttack() {
   if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
-  if (holds(player) !== 'sword') return; // greatswords, bows, maces and spears have no skill yet (user's choice)
+  if (holds(player) === 'greatsword') { swordArt(); return; } // js/greatsword-arts.js
+  if (holds(player) !== 'sword') return; // bows, maces and spears have no skill yet (user's choice)
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;
@@ -188,6 +190,7 @@ function triggerUniqueAttack() {
 
 // What `player` has cast, and what is on him
 function updateCasts(dt, hasPvpConn) {
+  updateArts(dt);
   if (player.vineTimer > 0) player.vineTimer -= dt;
   if (player.chillTimer > 0) player.chillTimer -= dt;
   if (player.buffs.redLightning > 0) player.buffs.redLightning = Math.max(0, player.buffs.redLightning - dt);
@@ -313,7 +316,7 @@ function updateCasts(dt, hasPvpConn) {
 // Once a frame, whoever cast it
 function updateSharedFx(dt) {
   updateOtherBurns(dt);
-  updateGhosts(dt);
+  updateGhosts(dt); updateGhostArts(dt);
   if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
   if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
   for (let i = activeVfx.length - 1; i >= 0; i--) {
@@ -501,4 +504,5 @@ function renderSpecialEntities() {
     }
     ctx.restore();
   });
+  drawArts();
 }

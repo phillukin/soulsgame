@@ -321,7 +321,7 @@ function buildStatePacket() {
       nx: clamp((player.x - 70) / Math.max(1, W - 140), 0, 1), gy: Math.min(0, player.y - groundY),
       vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
       hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear,
-      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer].map(v => Math.max(0, Math.round((v || 0) * 10) / 10))
+      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer, player.buffs.ward, player.buffs.green, player.buffs.roar, player.buffs.rex, player.ice].map(v => Math.max(0, Math.round((v || 0) * 10) / 10))
     }
   };
 }
@@ -336,7 +336,7 @@ function applyRemoteState(s, snapNow = false) {
   if (typeof s.facing === 'number') r.facing = s.facing;
   r.onGround = s.onGround !== false;
   if (typeof s.hp === 'number') r.hp = s.hp;
-  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2) }; r.vineTimer = v(3); r.chillTimer = v(4); }
+  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), rex: v(8) }; r.vineTimer = v(3); r.chillTimer = v(4); r.ice = v(9); }
   if (typeof s.state === 'string' && typeof s.stateTime === 'number') {
     const began = s.state !== r.state || s.stateTime < r.stateTime - 0.2;
     if (began && !snapNow) remoteActed(s.state, r.vy);
@@ -350,9 +350,11 @@ function applyRemoteState(s, snapNow = false) {
 
 // Another player says his blow reached you; what becomes of it is decided here. `reply` tells him. Used by the arena and by invasions.
 function takeRivalBlow(ev, foe, reply) {
+  if (ev.dot) { dotPlayer(typeof ev.dmg === 'number' ? ev.dmg : 5, /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : undefined, foe); return; } // bleeding, burning ground
   ghostImpact(ev.hitKind);
+  if (warded(player)) { wardFlash(player.x - foe.facing * 90, player.y - 110); return; }
   if (player.invuln > 0) return;
-  const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
+  const dmg = (ev.fate === 'freeze' ? 0 : breakIce(player)) + (typeof ev.dmg === 'number' ? ev.dmg : 18);
   const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
   if (player.state === 'parry') {
     parryFx(player);
@@ -362,7 +364,7 @@ function takeRivalBlow(ev, foe, reply) {
     AUDIO.playAttack('block');
     if (ev.shot) { wardHit(player); spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, 14); jolt(player, foe.facing, 0.7, player.y - 112); } else bladeClash(foe, player, Boolean(ev.heavy));
   } else {
-    player.hp = Math.max(0, player.hp - dmg);
+    player.hp = Math.max(0, player.hp - softened(dmg));
     if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
     else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (Number.isFinite(ev.push) && ev.push) player.vx = clamp(ev.push, -900, 900); if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
       const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
