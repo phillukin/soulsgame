@@ -413,7 +413,7 @@ function updateRockfall(dt) {
     const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
     let landed = false; eachHero(() => { if (!landed && strikes(player) && player.invuln <= 0 && player.state !== 'death') { landed = true; r.hit.add(player); rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open'); } });
     if (landed) { fallers.splice(i, 1); if (player.state === 'death') return; continue; }
-    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 900; e.vy = -430; e.onGround = false; } }); // they are not safe either
+    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
       spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playAttack('jump_heavy_land'); shake = Math.max(shake, 9);
@@ -439,10 +439,10 @@ function rockHitsPlayer(r, dmg, where) {
   player.hp = Math.max(0, player.hp - (blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
-  if (blocked) { player.vx = away * 1000; return false; }
+  if (blocked) { player.vx = away * 340; return false; }
   sprayBlood({ x: player.x, y, dx: away, dy: -0.4 }, true, player.y);
-  const [vx, vy, state] = { open: [1320, -560, 'hurt_heavy'], ledge: [800, -430, 'hurt_light'], chase: [430, -300, 'hurt_light'] }[where]; // on platforms and in the chase you stay loose enough to jump again in mid-air
-  let v = vx, up = vy; if (where === 'open') { const air = 2 * -vy / 1380; while (v > 250 && !groundUnder(player.x + away * (v * air + 60), player.y - 200)) v -= 60; } // thrown hard, but not straight off a cliff
+  const [vx, vy, state] = { open: [440, -260, 'hurt_heavy'], ledge: [270, -230, 'hurt_light'], chase: [430, -300, 'hurt_light'] }[where]; // on platforms and in the chase you stay loose enough to jump again in mid-air
+  let v = vx, up = vy; if (where === 'open') { const air = 2 * -vy / 1380; while (v > 250 && !groundUnder(player.x + away * (v * air + 60), player.y - 200)) v -= 60; } // about as hard as a champion's slam (the user found more too crazy), and not straight off a cliff
   if (where === 'chase') { caveIn.v = Math.min(caveIn.v, 200); const over = PITS.find(q => player.x > q[0] - 45 && player.x < q[2] + 10 && !player.onGround); if (over) { v = clamp((over[2] + 55 - player.x) / 0.55, 120, 430); up = -400; } else if (PITS.some(q => q[0] > player.x - 10 && q[0] - player.x < 300)) v = 170; } // flung on ahead of the collapse, but not into the next pit
   startAction(player, state); player.vx = away * v; player.vy = up; player.onGround = false; player.jumpsRemaining = Math.max(1, player.jumpsRemaining); player.invuln = Math.max(player.invuln, 0.7); return false;
 }
