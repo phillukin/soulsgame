@@ -26,6 +26,7 @@ const castAlly = o => { allies.push(o); tellFx('ally', o); };
 const castLaser = o => { activeLaser = o; tellFx('laser', o); };
 const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
 const castSkillSound = sw => { AUDIO.playUnique(sw); tellFx('snd', sw); };
+const castGs = name => { AUDIO.playGs(name); tellFx('snd', 100 + AUDIO.gsNumber(name)); }; // one of the greatswords' own
 
 function receiveFx(t, d, who = pvp.remote) {
   const N = (v, lo, hi, def = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : def, big = 20000, col = c => /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#ffffff';
@@ -44,7 +45,7 @@ function receiveFx(t, d, who = pvp.remote) {
   else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
   else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
   else if (t === 'art') receiveArt(d, who, N);
-  else if (t === 'snd') AUDIO.playUnique(N(d, 0, 15));
+  else if (t === 'snd') { if (d >= 100) AUDIO.playGs(Math.round(N(d, 100, 200)) - 100); else AUDIO.playUnique(N(d, 0, 15)); }
 }
 
 function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer = false, ox = 0, oy = 0, fStart = 0, fEnd = null) {

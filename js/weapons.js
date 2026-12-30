@@ -458,21 +458,21 @@ function carryWeapon(ch, st, t, p) {
 // cost: stamina    dmg: [quick, fully charged] or one number    heavy: staggers and counts as a heavy blow    kb, up: knockback, and up into the air
 // fate: what becomes of the body (suffer())    area: [x0, y0, x1, y1, from, to] a blow with the body or the bow, live between two moments (s), instead of the blade's path
 // drive: [from, to, speed] shares of the move in which he is carried forward    near: how close a lunge stops    then: what the light or heavy button leads to, and from when
-// hold: [button, soonest release, fully charged] in seconds, and what it becomes    snd: its sound    air: goes on in the air
+// hold: [button, soonest release, fully charged] in seconds, and what it becomes    snd: its sound (greatswords: GS_CUES in js/greatsword-arts.js)    air: goes on in the air
 const MOVES = {
-  gs_light1: { cost: 20, dmg: 28, heavy: true, kb: 0.8, drive: [0.28, 0.54, 480], near: 124, then: { light: ['gs_light2', 0.60] }, snd: 'sprint_attack' },
-  gs_light2: { cost: 20, dmg: 32, heavy: true, kb: 0.5, up: 300, drive: [0.14, 0.44, 260], near: 104, then: { light: ['gs_light3', 0.58] }, snd: 'heavy' },
-  gs_light3: { cost: 18, dmg: 22, heavy: true, kb: 3.2, area: [14, -165, 104, -30, 0.19, 0.40], drive: [0.20, 0.58, 520], near: 62, snd: 'roll' },
-  gs_heavy: { cost: 32, dmg: 40, heavy: true, kb: 2.8, fate: 'skewer', drive: [0.36, 0.60, 520], near: 118, snd: 'heavy' },
+  gs_light1: { cost: 20, dmg: 28, heavy: true, kb: 0.8, drive: [0.28, 0.54, 480], near: 124, then: { light: ['gs_light2', 0.60] } },
+  gs_light2: { cost: 20, dmg: 32, heavy: true, kb: 0.5, up: 300, drive: [0.14, 0.44, 260], near: 104, then: { light: ['gs_light3', 0.58] } },
+  gs_light3: { cost: 18, dmg: 22, heavy: true, kb: 3.2, area: [14, -165, 104, -30, 0.19, 0.40], drive: [0.20, 0.58, 520], near: 62 },
+  gs_heavy: { cost: 32, dmg: 40, heavy: true, kb: 2.8, fate: 'skewer', drive: [0.36, 0.60, 520], near: 118 },
   gs_lift: {},
-  gs_low: { cost: 18, dmg: 22, kb: 0.6, fate: 'trip', drive: [0.30, 0.50, 120], snd: 'light2' },
-  gs_rise: { cost: 32, dmg: 44, heavy: true, kb: 1.2, up: 700, drive: [0.12, 0.56, 260], near: 104, snd: 'crouch_heavy' },
-  gs_spin: { cost: 22, dmg: 19, kb: 1, air: true, again: 0.5, snd: 'heavy' },
+  gs_low: { cost: 18, dmg: 22, kb: 0.6, fate: 'trip', drive: [0.30, 0.50, 120] },
+  gs_rise: { cost: 32, dmg: 44, heavy: true, kb: 1.2, up: 700, drive: [0.12, 0.56, 260], near: 104 },
+  gs_spin: { cost: 22, dmg: 19, kb: 1, air: true, again: 0.5 },
   gs_skid: {},
-  gs_hurl: { cost: 34, air: true, snd: 'jump_heavy' },
+  gs_hurl: { cost: 34, air: true },
   gs_wrench: {},
-  gs_drag: { cost: 26, dmg: 38, heavy: true, kb: 1.4, up: 560, drive: [0.02, 0.50, 450], near: 108, snd: 'sprint_heavy', run: true },
-  gs_leap: { cost: 36, dmg: 48, heavy: true, kb: 2, air: true, snd: 'jump_heavy', run: true },
+  gs_drag: { cost: 26, dmg: 38, heavy: true, kb: 1.4, up: 560, drive: [0.02, 0.50, 450], near: 108, run: true },
+  gs_leap: { cost: 36, dmg: 48, heavy: true, kb: 2, air: true, run: true },
   gs_crash: { dmg: 48, heavy: true, kb: 2 },
   mc_ram: { cost: 24, dmg: 27, heavy: true, kb: 2.4, bash: [10, -170, 112, -50, 0.06, 0.20, 11], drive: [0.02, 0.56, 420], near: 78, snd: 'roll', run: true },
   mc_whirl: { cost: 34, dmg: 17, heavy: true, kb: 0.4, snd: 'heavy', run: true },
@@ -558,14 +558,14 @@ function weaponStep(dt, moveDir) {
     if (m.air) { player.vy = Math.min(player.vy, st === 'bow_airdraw3' ? 20 : 170); player.vx *= Math.pow(0.2, dt); if (player.onGround) { player.state = 'bow_draw'; if (t < soon) return; } } // hangs in the air while he aims
     if (t >= soon && (!key || !keys[key] || (m.air && t >= full))) { const c = chargeOf(player, m); go(next, c); if (next.startsWith('bow')) looseArrows(next, c); }
   } else if (st === 'gs_lift') {
-    if (t > a.dur * 0.60 && !player.shot) { player.shot = true; AUDIO.playAttack('heavy'); shake = Math.max(shake, 6); }
+    if (t > a.dur * 0.60 && !player.shot) { player.shot = true; shake = Math.max(shake, 6); }
   } else if (st === 'gs_spin') {
-    if (u > m.again && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('light2'); } // the second turn cuts again
+    if (u > m.again && !player.shot) { player.shot = true; player.struck = []; } // the second turn cuts again
     player.vx = lerp(player.vx, dir * 300, dt * 5); if (u > 0.1 && u < 0.7) player.vy = Math.min(player.vy, 260);
     if (player.onGround) { startAction(player, 'gs_skid'); player.vx = dir * 210; spawnDust(player.x, player.y, dir, 8, 1.2); return; }
   } else if (st === 'gs_hurl') {
     if (t < HURL_AT) { player.vy = Math.min(player.vy, 60); player.vx *= Math.pow(0.1, dt); }
-    else if (!player.shot) { player.shot = true; player.vy = -120; castShot({ kind: 'gsword', w: player.gear.sword, x: player.x + dir * 54, y: player.y - 96, vx: dir * 430, vy: 1500, gravity: 600, life: 3, r: 26, dmg: 30, color: '#d4a373' }); AUDIO.playAttack('sprint_heavy'); shake = Math.max(shake, 5); }
+    else if (!player.shot) { player.shot = true; player.vy = -120; castShot({ kind: 'gsword', w: player.gear.sword, x: player.x + dir * 54, y: player.y - 96, vx: dir * 430, vy: 1500, gravity: 600, life: 3, r: 26, dmg: 30, color: '#d4a373' }); shake = Math.max(shake, 5); }
     else { const s = projectiles.find(p => p.kind === 'gsword'); if (s && s.stuck) player.vx = clamp((s.x - dir * 58 - player.x) * 5, -520, 520); player.vy = Math.max(player.vy, 120); } // comes down beside it
   } else if (st === 'mc_dive') { // like the sword's dive slam: hangs, drops like a stone, and waits for the ground
     if (player.onGround) player.slamLanded = true;
@@ -582,7 +582,6 @@ function weaponStep(dt, moveDir) {
     if (t > long + DASH.rest) { neutral(); return; }
   } else if (st === 'gs_drag') { // the point strikes sparks off the stones until the cut
     if (u > 0.06 && u < 0.38 && player.onGround && player.rig && player.rig.segs.length) { const g = player.rig.segs[player.rig.segs.length - 1]; spawnSparks(g.tx, player.y - 3, -dir, -0.5, mobileGfx ? 1 : 3); if (Math.random() < 0.3) spawnDust(g.tx, player.y, -dir, 1, 0.8); }
-    if (u > 0.40 && !player.shot) { player.shot = true; AUDIO.playAttack('crouch_heavy'); }
   } else if (st === 'gs_leap') {
     if (t < LEAP_AT) { driven = true; player.vx = dir * 400; }
     else if (!player.shot) { player.shot = true; player.vy = -560; player.vx = dir * 470; player.onGround = false; spawnDust(player.x, player.y, -dir, 7, 1.2); }
@@ -637,7 +636,7 @@ function weaponLands(y) {
     startAction(player, 'gs_wrench'); player.vx = 0; return true;
   }
   if (player.state === 'gs_leap' && player.shot) { // the blade comes down with him
-    const got = player.struck || []; startAction(player, 'gs_crash'); player.struck = got; player.vx = dir * 60; const x = player.x + dir * 135; AUDIO.playAttack('quake_slam_land');
+    const got = player.struck || []; startAction(player, 'gs_crash'); player.struck = got; player.vx = dir * 60; const x = player.x + dir * 135;
     shake = Math.max(shake, 18); groundSmash(x, y, dir, 240, true); spawnDust(x, y, 1, 9, 1.5); spawnDust(x, y, -1, 9, 1.5); spawnSparks(x, y - 4, dir * 0.5, -1, 16); kickCamera(0, 9, 0.010);
     around(x, y, 120, t => { if (!got.includes(t)) { got.push(t); strike(t, Math.abs(t.x - x) < 80 + (t.girth || 0) ? 48 : 30, true, { kbMult: 1.2, kbUp: canToss(t) ? 300 : 0 }); } }); return true;
   }
@@ -656,7 +655,7 @@ function preyList() {
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || Boolean(e.deep) === inPassage()));
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
-const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, color: '#c92a2a', hitKind: heavy ? 'heavy' : 'light1', ...opts });
+const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !rexOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
 function around(x, y, r, f) { preyList().filter(t => Math.abs(t.x - x) < r + (t.girth || 0) && Math.abs(t.y - y) < 110 && (t.onGround !== false)).forEach(f); }
 function boxTouch(tgt, x0, y0, x1, y1) { // the point of contact, or null
   for (const h of hurtboxes(tgt)) for (let i = 0; i <= 6; i++) {
@@ -667,7 +666,8 @@ function boxTouch(tgt, x0, y0, x1, y1) { // the point of contact, or null
 }
 function weaponHits(pose, hasPvpConn) {
   const st = player.state, m = MOVES[st]; if (!m || !m.dmg) return;
-  const t = player.stateTime, f = player.facing, bash = m.bash && t < 0.24 ? m.bash : null, A = m.area || bash, last = st === 'mc_whirl' && player.shot; // the shield first, then the mace; the whirl's last turn if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
+  const t = player.stateTime, f = player.facing, bash = m.bash && t < 0.24 ? m.bash : null, A = m.area || bash, last = st === 'mc_whirl' && player.shot; // the shield first, then the mace; the whirl's last turn
+  if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
   const struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : bash ? bash[6] : last ? 30 : m.dmg; let lifted = null;
   for (const tgt of meleeTargets(hasPvpConn)) {
     if (struck.includes(tgt) || tgt.skewer) continue;
@@ -676,7 +676,7 @@ function weaponHits(pose, hasPvpConn) {
     if (fate === 'daze' && c < 0.85) fate = ''; // only a full swing rings the bell
     if (fate === 'skewer' && (big || lifted || dodging(tgt))) fate = '';
     if (fate === 'skewer') lifted = tgt;
-    const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : bash ? 0.3 : last ? 3 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (fate === 'drag') opts.vx = drag(tgt);
+    const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : bash ? 0.3 : last ? 3 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (st === 'gs_light3') opts.hitKind = 'bash'; if (fate === 'drag') opts.vx = drag(tgt);
     strike(tgt, fate === 'skewer' ? 18 : dmg, Boolean(m.heavy), opts);
     if (st === 'mc_bull') { player.shot = true; player.hitAtT = t; AUDIO.playAttack('block'); }
   }
@@ -791,7 +791,7 @@ function weaponAway(ch) {
   return st === 'gs_hurl' && t > HURL_AT;
 }
 function swordQuake(x, y) {
-  AUDIO.playAttack('quake_slam_land'); shake = Math.max(shake, 22); castQuakeRing(x, y); groundSmash(x, y, player.facing, 270, true); castParticles(x, y - 6, '#d4a373', 30, 300); spawnDust(x, y, 1, 10, 1.6); spawnDust(x, y, -1, 10, 1.6); kickCamera(0, 10, 0.012);
+  AUDIO.playGs('slam', 1.05); AUDIO.playGs('ground_stab'); shake = Math.max(shake, 22); castQuakeRing(x, y); groundSmash(x, y, player.facing, 270, true); castParticles(x, y - 6, '#d4a373', 30, 300); spawnDust(x, y, 1, 10, 1.6); spawnDust(x, y, -1, 10, 1.6); kickCamera(0, 10, 0.012);
   around(x, y, 215, t => strike(t, 40, true, { kbMult: 1.4, kbUp: canToss(t) ? 420 : 160 }));
 }
 const castQuakeRing = (x, y) => castQuake({ x, y, radius: 30, life: 0.55, maxLife: 0.55, hit: true }); // only to look at: swordQuake() does the damage
@@ -811,7 +811,7 @@ function stepMissile(p, dt, mine) {
     }
     const g = gameMode === 'story' ? groundUnder(p.x, y0 - 14) : { y: groundY }, floor = g && p.vy > 0 && p.y >= g.y - 2 && y0 <= g.y + 16;
     if (floor || inRock(p.x, p.y)) {
-      if (floor) p.y = g.y + 2; p.stuck = true; p.ang = Math.atan2(p.vy, p.vx); p.life = p.kind === 'arrow' ? 5 : p.kind === 'gsword' ? 2.5 : 1.1; if (Math.abs(p.x - player.x) < 1500) AUDIO.playAttack('arrow_hit');
+      if (floor) p.y = g.y + 2; p.stuck = true; p.ang = Math.atan2(p.vy, p.vx); p.life = p.kind === 'arrow' ? 5 : p.kind === 'gsword' ? 2.5 : 1.1; if (Math.abs(p.x - player.x) < 1500 && !(mine && p.kind === 'gsword')) { if (p.kind === 'gsword') AUDIO.playGs('ground_stab'); else AUDIO.playAttack('arrow_hit'); }
       if (p.kind === 'gsword') { if (mine) swordQuake(p.x, p.y); } else spawnDust(p.x, p.y, Math.sign(p.vx), 3, 0.6); return false;
     }
   }

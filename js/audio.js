@@ -53,6 +53,14 @@ const AUDIO = (() => {
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
   const loadWyrm = () => phoneFx() ? WYRM_SFX.forEach(k => decodeFx('wyrm_' + k)) : WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
+  // The greatswords' own sounds, fetched as soon as somebody holds one (gsSounds() in js/greatsword-arts.js). Cut and balanced like the dragon's.
+  // Three of his are lent to them. Online a sound goes by its number in this list: add new ones at the end.
+  const GS_SFX = ['swing', 'thrust', 'body_slam', 'drag', 'ground_stab', 'wrench_out', 'holy_ward', 'sword_appear', 'war_shout', 'tornado_hold', 'tornado_launch', 'charge_rush', 'hand_rise', 'hand_squeeze', 'meteor_fall', 'ice_throw', 'ice_freeze', 'rex_morph', 'rex_claw', 'rex_tail', 'hit', 'boom', 'erupt', 'slam', 'rumble', 'wave'];
+  const GS_LENT = { slam: 'wyrm_ground_slam', rumble: 'wyrm_rumble', wave: 'wyrm_shockwave' };
+  GS_SFX.forEach(k => { SFX_FILES['gs_' + k] = `sfx_${GS_LENT[k] || 'gs_' + k}.mp3`; });
+  const loadGs = () => { if (mobileGfx && !fxCtx) return; GS_SFX.forEach(k => { if (mobileGfx) decodeFx('gs_' + k); else getTemplate('gs_' + k); }); };
+  const playGs = (name, rate = 1, volume = 1) => playMp3('gs_' + (typeof name === 'number' ? GS_SFX[name] : name), volume, rate);
+  const gsNumber = name => GS_SFX.indexOf(name);
   const wyrmVoices = new Set(); // still sounding, so an attack that is broken off can be silenced
   function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
   function hushWyrm(names = null) { wyrmVoices.forEach(v => { if (!names || names.includes(v.name)) { try { v.n.pause(); } catch (_) {} wyrmVoices.delete(v); } }); }
@@ -358,6 +366,7 @@ const AUDIO = (() => {
       'wave', 'quake', 'stalagmite', 'lava', 'laser', 'spear'
     ]);
     if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
+    else if (hitKind === 'gs' || hitKind === 'bash') playGs(hitKind === 'gs' ? 'hit' : 'body_slam', 0.96 + Math.random() * 0.08); // a greatsword's blow, and his shoulder
     else if (heavyKinds.has(hitKind)) {
       playMp3('hit_heavy', 0.98, 1.0);
     } else {
@@ -367,5 +376,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { setFire: v => { nearFire = v; }, loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
+  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();
