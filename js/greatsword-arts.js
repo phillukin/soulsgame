@@ -1,20 +1,20 @@
 'use strict';
 
-// GREATSWORD ARTS: the Q move of each of the 15 greatswords (user's list), and the allosaurus the second one turns you into.
+// GREATSWORD ARTS: the Q move of each of the 15 greatswords (user's list), and the dragon the second one turns you into.
 //
 // HOW IT WORKS
 //   ART_LIST: one line per greatsword, by its number in the sheet: what it costs (share of the whole stamina bar) and the move it starts.
 //   The body does an ordinary move (ANIMS + MOVES with `art: true`), stepped by artStep(). What it leaves in the world (blasts, cracks, lava...) is an
 //   entry in `arts`, made with castArt() and described in ART_KINDS: step() moves it and hurts, for its owner only; draw() is all others ever see of it.
-//   What is ON a fighter for a while sits in his `buffs` (ward, green, roar, rex: seconds left) and goes along in the state packets.
+//   What is ON a fighter for a while sits in his `buffs` (ward, green, roar, drake: seconds left) and goes along in the state packets.
 //   What is done to a victim: e.ice and e.grip (seconds held, heldStep()), fates 'freeze' and 'squeeze'; bleeding and lava are blows with `dot`: they hurt, never stagger.
 // LIMITS (user's rules): stamina only, except the holy shield and the green blade, which rest as well. Giants (canToss() says no) take the damage but are
 //   never carried or squeezed; only bosses and champions cannot be frozen (canFreeze()). No other player is held for more than 1.5 s.
-// Art: effects/greatsword-arts.webp and effects/allosaurus.webp, cut with `python3 tools/cut-sprites.py arts`.
+// Art: effects/greatsword-arts.webp and effects/dragon-form.webp, cut with `python3 tools/cut-sprites.py arts`.
 
 const ART_LIST = {
   16: { name: 'Crimson Gale Thrusts', cost: 0.30, go: 'ga_thrust1' },
-  17: { name: 'Allosaurus Form (20s)', cost: 0.50, go: 'ga_morph' },
+  17: { name: 'Dragon Form (20s)', cost: 0.50, go: 'ga_morph' },
   18: { name: 'Holy Ward (5s)', cost: 0.35, go: 'ga_ward', rest: 10 },
   19: { name: 'Vaulting Double Slam', cost: 0.40, go: 'ga_slam' },
   20: { name: 'Emerald Edge (10s)', cost: 0.30, go: 'ga_green', rest: 15 },
@@ -34,10 +34,10 @@ const ART = {
   thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, bleed: { hit: 20, push: 900, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
   nado: { full: 3, drain: 0.09, dmg: [24, 66] }, charge: { long: 0.72, speed: 760, dmg: 14, burst: 30 }, portal: { range: 720 }, aura: { dmg: 26, r: 240, push: 820 },
   quake: { crack: 10, dmg: 46, up: 620, wait: 1.0, side: 4, gap: 150 }, hand: { grab: 12, dmg: 48, hold: 1.5, range: 640 }, meteor: { dmg: 58, r: 165, range: 760, lava: 6, burn: 5 }, slam: [20, 54],
-  ice: { dmg: 14, long: 10, shatter: 26 }, rex: 20, held: 1.5 // held: the most a player may be frozen or gripped
+  ice: { dmg: 14, long: 10, shatter: 26 }, drake: 20, held: 1.5 // held: the most a player may be frozen or gripped
 };
 const onHim = (ch, b) => Boolean(ch && ch.buffs && ch.buffs[b] > 0);
-const rexOn = ch => onHim(ch, 'rex'), warded = ch => onHim(ch, 'ward');
+const drakeOn = ch => onHim(ch, 'drake') || Boolean(ch) && (ch.state === 'drk_back' || ch.state === 'drk_morph'), warded = ch => onHim(ch, 'ward');
 const softened = (d, rival = false) => { if (!rival && coopHard()) d = Math.round(d * HARD.blow); return onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d; }; // every wound of the player's goes through this
 
 // =========================================================================
@@ -119,7 +119,7 @@ const GS_CUES = {
   ga_thrust1: [['thrust', 0.09, 1.15]], ga_thrust2: [['thrust', 0.08, 1.22]], ga_thrust3: [['thrust', 0.18, 0.92]], ga_morph: [['rex_morph', 0.02]],
   ga_slam: [['swing', 0.15]], ga_flip: [['swing', 0.34, 0.88]], ga_crash: [['slam', 0], ['boom', 0]], ga_impale: [['thrust', 0.34, 0.88]], ga_loose: [['thrust', 0.16, 0.9]],
   ga_charge: [['charge_rush', 0]], ga_quake: [['swing', 0.38, 0.84]], ga_ice: [['thrust', 0.16, 1.1]],
-  rex_claw: [['rex_claw', 0.10]], rex_tail: [['rex_tail', 0.16]], rex_stomp: [['slam', 0, 0.9]]
+  drk_claw: [['rex_claw', 0.10]], drk_tail: [['rex_tail', 0.18]], drk_crash: [['slam', 0, 0.9]]
 };
 const gsHeard = new Map(); // body -> { st, t: how far into it he was heard, hum: the whirlwind round his blade }
 function gsSounds() { // once a frame, from updateGhostArts()
@@ -133,13 +133,13 @@ function gsSounds() { // once a frame, from updateGhostArts()
     if (hums && !q.hum) q.hum = AUDIO.playGs('tornado_hold') || null; else if (!hums && q.hum) { q.hum.pause(); q.hum = null; }
   }
 }
-const REX_MOVES = { rex_bite: 0.56, rex_claw: 0.50, rex_grab: 1.42, rex_tail: 0.78, rex_pounce: 9, rex_stomp: 0.55 };
-Object.entries(REX_MOVES).forEach(([k, dur]) => { ANIMS[k] = { dur, frames: [], pose: () => ({ ...IDLE_KF }) }; }); // his own bones move him: rexAngles()
+const DRAKE_MOVES = { drk_bite: 0.56, drk_claw: 0.50, drk_grab: 1.42, drk_fire: 9, drk_ember: 0.34, drk_tail: 0.80, drk_slam: 1.10, drk_dive: 9, drk_crash: 0.55, drk_morph: 1.02, drk_back: 0.48 };
+Object.entries(DRAKE_MOVES).forEach(([k, dur]) => { ANIMS[k] = { dur, frames: [], pose: () => ({ ...IDLE_KF }) }; }); // his own pictures move him: DRAKE_PLAY
 
 ['thrust1', 'thrust2', 'thrust3', 'morph', 'ward', 'green', 'slam', 'flip', 'crash', 'impale', 'shout', 'nado', 'loose', 'charge', 'burst', 'portal', 'aura', 'quake', 'hand', 'meteor', 'ice'].forEach(k => { MOVES['ga_' + k] = { art: true }; });
 Object.assign(MOVES, {
-  rex_bite: { art: true, cost: 16, snd: 'light1' }, rex_claw: { art: true, cost: 14 }, rex_grab: { art: true, cost: 32, snd: 'heavy' },
-  rex_tail: { art: true, cost: 20 }, rex_pounce: { art: true, cost: 28, snd: 'jump_heavy' }, rex_stomp: { art: true }
+  drk_bite: { art: true, cost: 16, snd: 'light1' }, drk_claw: { art: true, cost: 14 }, drk_grab: { art: true, cost: 32 }, drk_fire: { art: true }, drk_ember: { art: true },
+  drk_tail: { art: true, cost: 20 }, drk_slam: { art: true, cost: 34 }, drk_dive: { art: true, cost: 28, snd: 'jump_heavy' }, drk_crash: { art: true }, drk_morph: { art: true }, drk_back: { art: true }
 });
 Object.keys(MOVES).filter(k => /^ga_/.test(k)).forEach(k => SWING_STATES.add(k));
 TOSSED.push('frozen'); FATES.add('freeze'); FATES.add('squeeze');
@@ -326,22 +326,22 @@ function clearArts() { arts.length = 0; clearBlazes(); }
 function updateArts(dt) {
   if (artsPlace !== activeRegion || (gameMode !== 'story' && arts.some(a => a.on && a.on.id))) { artsPlace = activeRegion; clearArts(); }
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
-  const b = player.buffs, was = b.rex, wardWas = b.ward;
-  if (player.state === 'death' || player.hp <= 0) { b.ward = b.green = b.roar = b.rex = 0; player.ice = player.grip = 0; }
-  for (const k of ['ward', 'green', 'roar', 'rex']) if (b[k] > 0) b[k] = Math.max(0, b[k] - dt);
+  const b = player.buffs, was = b.drake, wardWas = b.ward;
+  if (player.state === 'death' || player.hp <= 0) { b.ward = b.green = b.roar = b.drake = 0; player.ice = player.grip = 0; }
+  for (const k of ['ward', 'green', 'roar', 'drake']) if (b[k] > 0) b[k] = Math.max(0, b[k] - dt);
   const rest = player.artRest || (player.artRest = {}); for (const id in rest) if (rest[id] > 0) rest[id] = Math.max(0, rest[id] - dt);
   if (wardWas > 0 && !(b.ward > 0)) rest[18] = ART_LIST[18].rest;
   if (b.green > 0) player.wasGreen = true; else if (player.wasGreen) { player.wasGreen = false; rest[20] = ART_LIST[20].rest; }
   if (b.green > 0 && player.gear.sword !== 20) b.green = 0;
-  if (b.rex > 0 && player.gear.sword !== 17) b.rex = 0;
-  if (was > 0 && !(b.rex > 0)) rexEnds();
+  if (b.drake > 0 && player.gear.sword !== 17) b.drake = 0;
+  if (was > 0 && !(b.drake > 0)) drakeEnds();
   if (b.ward > 0) holdWard(dt);
   if (b.green > 0 && player.state === 'gs_light1') { if (player.stateTime < 0.1) player.blasted = false; else if (!player.blasted && player.stateTime >= ANIMS.gs_light1.dur * ANIMS.gs_light1.contact) { player.blasted = true; castArt({ k: 'blast', x: player.x + player.facing * 150, y: player.y - 112 }); castSkillSound(1); } }
   for (let i = arts.length - 1; i >= 0; i--) { const a = arts[i]; if (a && a.mine && a.owner === player && runArt(a, dt)) { const at = arts.indexOf(a); if (at >= 0) arts.splice(at, 1); } }
 }
 // Once a frame, from updateSharedFx()
 function updateGhostArts(dt) {
-  gsSounds(); updateBlazes(dt); if ([19, 29].includes(player.gear.sword)) readyBlazes();
+  gsSounds(); drakeFlames(); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
   for (let i = arts.length - 1; i >= 0; i--) if (!arts[i].mine && runArt(arts[i], dt)) arts.splice(i, 1);
   if (gameMode !== 'story' && enemy.taunt && enemy.taunt.until > fxClock) enemy.aiTimer = Math.min(enemy.aiTimer, 0.2);
 }
@@ -388,10 +388,11 @@ function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stag
 // Bleeding, burning ground: it hurts, but nobody staggers
 function drip(e, c = '#c4141c') { for (let i = 0; i < (mobileGfx ? 5 : 10); i++) particles.push({ kind: c === '#c4141c' ? 'blood' : 'spark', isBlood: c === '#c4141c', x: e.x + (Math.random() - 0.5) * 24, y: e.y - 95 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, life: 0.5, maxLife: 0.6, size: 2 + Math.random() * 2.5, color: c, floor: floorUnder(e) }); }
 function dotMob(e, dmg, opts, by) {
+  if (opts.color === FIRE_RED) setAlight(e, null, by.facing);
   drip(e, opts.color); if (visiting()) { tellHost({ k: 'mob', id: e.id, d: dmg, h: false, ...blowPacket(opts) }); return; }
   e.hp = Math.max(0, e.hp - dmg); if (e.hp <= 0) mobFalls(e, by.facing, false, 0.5);
 }
-function dotPlayer(dmg, color, foe) { if (player.invuln > 0 || player.state === 'death') return; player.hp = Math.max(0, player.hp - softened(dmg, true)); drip(player, color); if (player.hp <= 0) killPlayer(false, foe.facing); }
+function dotPlayer(dmg, color, foe) { if (player.invuln > 0 || player.state === 'death') return; player.hp = Math.max(0, player.hp - softened(dmg, true)); drip(player, color); if (color === FIRE_RED) setAlight(player, null, foe.facing); if (player.hp <= 0) killPlayer(false, foe.facing); }
 // Shouted at: whoever is close enough goes for the shouter. The host's game decides it for enemies
 function tauntAround(by) { [...roomEnemies, ...regionBosses].forEach(e => { if (e.hp > 0 && !gateShields(e) && Math.abs(e.x - by.x) < ART.roar.range && Math.abs(e.y - by.y) < 260 && Boolean(e.deep) === inPassage(by)) { e.taunt = { by, until: fxClock + ART.roar.long }; if (e.kind !== 'dragon') e.awake = true; } }); }
 // From aimAt(): the one who shouted, while it lasts
@@ -402,13 +403,13 @@ function tauntedBy(e) {
 const spamsLight = e => Boolean(e.taunt) && !e.title;
 
 // ---- Who throws those on his blade or in his jaws, when, and how ----
-const HOLDERS = { gs_lift: ANIMS.gs_lift.dur * 0.655, ga_charge: 99, ga_burst: 0.17, rex_grab: 1.02 };
+const HOLDERS = { gs_lift: ANIMS.gs_lift.dur * 0.655, ga_charge: 99, ga_burst: 0.17, drk_grab: 1.05 };
 const heldUntil = by => HOLDERS[by.state];
 function throwOff(e, by) { // false: he only drops
   const d = by.facing; if (by.hp <= 0) return false;
   if (by.state === 'gs_lift') toss(e, -d * 640, -300, { dmg: 26, by });
   else if (by.state === 'ga_burst' || by.state === 'ga_charge') toss(e, d * 700, -330, { dmg: ART.charge.burst, by });
-  else if (by.state === 'rex_grab') toss(e, d * 940, -360, { dmg: 34, bowl: 22, by });
+  else if (by.state === 'drk_grab') toss(e, d * 940, -360, { dmg: 34, bowl: 22, by });
   else return false; return true;
 }
 
@@ -418,10 +419,10 @@ function throwOff(e, by) { // false: he only drops
 const inFront = (range, back = 60) => preyList().filter(t => { const dx = (t.x - player.x) * player.facing; return dx > -back && dx < range && Math.abs(t.y - player.y) < 260; }).sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0] || null;
 function swordArt() { // Q with a greatsword in hand
   const id = player.gear.sword, A = ART_LIST[id]; if (!A || player.state === 'death') return;
-  if (rexOn(player)) { if (STANDING.includes(player.state) && player.buffs.rex < ART.rex - 0.8) player.buffs.rex = 0.001; return; } // back early
+  if (drakeOn(player)) { if (STANDING.includes(player.state) && player.buffs.drake < ART.drake - 0.8) player.buffs.drake = 0.001; return; } // back early
   if (!player.onGround || !STANDING.includes(player.state)) return;
   const wait = (player.artRest && player.artRest[id]) || 0; if (wait > 0 || (id === 18 && warded(player)) || (id === 20 && onHim(player, 'green'))) { showWorldToast(wait > 0 ? `${A.name.replace(/ \(.*/, '').toUpperCase()}: ${Math.ceil(wait)}s` : 'ALREADY ACTIVE', 900); return; }
-  if (id === 17 && !rexFits()) { showWorldToast('NOT ENOUGH ROOM HERE', 1200); return; }
+  if (id === 17 && !drakeFits()) { showWorldToast('NOT ENOUGH ROOM HERE', 1200); return; }
   const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost;
   beginMove2(A.go, true); player.artHits = [];
   if (id === 17) AUDIO.loadWyrm();
@@ -450,7 +451,7 @@ function artStep(dt, moveDir, m) {
   if (player.artDone && (player.artDone.st !== st || player.artDone.from > t)) player.artDone = null;
   const drive = (v, stop = 120) => { driven = true; player.vx = lerp(player.vx, f * v * lungeRoom(player, stop), 1 - Math.exp(-30 * dt)); };
   const go = next => { beginMove2(next, true); player.artHits = []; };
-  if (st.startsWith('rex_')) { rexStep(dt, st, t, once, drive); return; }
+  if (st.startsWith('drk_')) { drakeStep(dt, st, t, once, drive); return; }
 
   if (st.startsWith('ga_thrust')) {
     const n = Number(st.slice(-1)) - 1; if (t < 0.02 && moveDir && n) player.facing = moveDir;
@@ -458,7 +459,7 @@ function artStep(dt, moveDir, m) {
     if (u > 0.38 && u < 0.64) smite(player.x + f * 10, player.y - 158, player.x + f * [236, 244, 290][n], player.y - 58, hits, ART.thrust[n], n === 2, () => ({ color: '#ff3b3b', kbMult: n === 2 ? 2.4 : 0.35 }));
     if (n < 2 && u > 0.92) { go('ga_thrust' + (n + 2)); return; }
   } else if (st === 'ga_morph') {
-    if (once('roar', 0.02)) embers(player.x, player.y - 60, '#ff8a3c', 14, 90, 240); if (once('turn', a.dur * 0.62)) { rexBegins(); return; }
+    if (once('roar', 0.02)) embers(player.x, player.y - 60, '#ff8a3c', 14, 90, 240); if (once('turn', a.dur * 0.62)) { drakeBegins(); return; }
   } else if (st === 'ga_ward') {
     if (once('up', 0.16)) { player.buffs.ward = ART.ward; player.wardAt = fxClock; castGs('holy_ward'); castParticles(player.x, player.y - 90, '#ffe9a0', 28, 240); }
   } else if (st === 'ga_green') {
@@ -521,8 +522,8 @@ function artLands(y) {
     beginMove2('ga_crash', true); player.artHits = []; player.vx = f * 60; const x = player.x + f * 125, g = floorBy(x, y) || { y }; groundSmash(x, g.y, f, 260, true); castArt({ k: 'slam', x: x + f * 30, y: g.y, s: 1.1 }); kickCamera(0, 11, 0.014);
     smite(x - 165, g.y - 200, x + 165, g.y + 12, player.artHits, ART.slam[1], true, q => ({ color: '#ff9a3c', kbUp: canToss(q) ? 340 : 0, ...away(x, 420)(q) })); return true;
   }
-  if (player.state === 'rex_pounce') {
-    if (player.stateTime < 0.12) return false; beginMove2('rex_stomp', true); player.artHits = []; player.vx = f * 40; const x = player.x + f * 40; shake = Math.max(shake, 20); kickCamera(0, 11, 0.012); groundSmash(x, y, f, 330, true); spawnDust(x, y, 1, 12, 1.8); spawnDust(x, y, -1, 12, 1.8);
+  if (player.state === 'drk_dive') {
+    if (player.stateTime < 0.12) return false; beginMove2('drk_crash', true); player.artHits = []; player.vx = f * 40; const x = player.x + f * 40; shake = Math.max(shake, 20); kickCamera(0, 11, 0.012); groundSmash(x, y, f, 330, true); spawnDust(x, y, 1, 12, 1.8); spawnDust(x, y, -1, 12, 1.8);
     smite(x - 190, y - 160, x + 200, y + 12, player.artHits, 46, true, q => ({ kbUp: canToss(q) ? 360 : 0, ...away(x, 440)(q) })); return true;
   }
   return false;
@@ -530,7 +531,7 @@ function artLands(y) {
 // ---- A sword through somebody: where it goes in and comes out, in the world. It turns and falls with his body
 function woundOf(a) {
   const e = a.on, dir = (a.side || a.d) * (e.facing || 1); if (e.kind === 'dragon') return { at: [a.x, e.y - 210], in: [a.x - a.d * 10, e.y - 210], out: [a.x + a.d * 60, e.y - 200], dir: a.d, ang: 0, half: 30 };
-  const h = hurtboxes(e)[0], p = !e.kind && !rexOn(e) && e.rig && e.rig.out, half = h.r * (e.kind ? 1 : 0.80), roll = p ? (p.bodyRoll || 0) * e.facing : 0; let x = lerp(h.a[0], h.b[0], 0.55), y = lerp(h.a[1], h.b[1], 0.55);
+  const h = hurtboxes(e)[0], p = !e.kind && !drakeOn(e) && e.rig && e.rig.out, half = h.r * (e.kind ? 1 : 0.80), roll = p ? (p.bodyRoll || 0) * e.facing : 0; let x = lerp(h.a[0], h.b[0], 0.55), y = lerp(h.a[1], h.b[1], 0.55);
   if (roll) { const k = e.renderScale || 1, ox = e.x + e.facing * p.hipX * k, oy = e.y + (p.hipY - 12) * k, c = Math.cos(roll), q = Math.sin(roll), dx = x - ox, dy = y - oy; x = ox + dx * c - dy * q; y = oy + dx * q + dy * c; }
   const ang = 0.10 * dir + (p ? clamp(p.torsoLean, -1.6, 1.6) * e.facing * 0.8 + roll : e.tilt || 0), c = Math.cos(ang) * dir * half, q = Math.sin(ang) * dir * half; return { at: [x, y], in: [x - c, y - q], out: [x + c, y + q], dir, ang, half };
 }
@@ -591,103 +592,156 @@ function drawForged(ch, key, x, y, ang, len) {
 const swordLeft = ch => ch.state === 'ga_impale' && (ch === player || heroBodies().includes(ch) ? Boolean(ch.gone) : arts.some(a => a.k === 'stuck' && a.owner === ch && a.t < 0.72)) && ch.stateTime < FORGE.to;
 
 // =========================================================================
-// THE ALLOSAURUS
-// A puppet of loose parts. All of it is in art px (the sheet's), REX.k makes it world px. Angles in degrees, clockwise, facing right.
-// While buffs.rex runs the player keeps his ordinary states (idle, walk, run, crouch, jump, roll); only what is drawn, how wide he is and his attacks change.
+// THE DRAGON
+// The user's own frames (effects/dragon-form.webp), evened out in size and set on one ground line, with a few in-between frames made from them. Walking, running, crouching and rolling are his body
+// picture on jointed legs, so the feet stay where they are put. Everything here is in art px: 1 art px = DRAKE.k world px, the ground at y = 0, facing right.
+// While buffs.drake runs the player keeps his ordinary states (idle, walk, run, crouch, jump, roll); only what is drawn, how wide he is and his attacks change.
+// Buttons (user's choice): light = bite, then wing slash. Heavy = grab, shake and throw; HELD = fire breath. Crouch + light = tail, crouch + heavy = wing slam.
+//   In the air: hold jump to glide, attack to dive.
 // =========================================================================
-const REX = { k: 0.27, cut: 0.6, back: -45, half: 58, tall: 250, long: 300,
-  head: { r: [512, 297], p: [52, 118], jaw: [90, 230], jawUp: 20, s: 0.82, bite: [400, 230] }, jaw: { r: [428, 277], p: [41, 45], s: 0.82 }, neck: { r: [420, 457], p: [73, 303], e: [343, 128], s: 0.70 },
-  torso: { r: [522, 338], p: [94, 145], s: 1.25, neck: [453, 113], arm: [400, 214], hip: [109, 129], tail: [88, 140] },
-  tail1: { r: [502, 381], p: [428, 178], e: [48, 197], s: 0.80 }, tail2: { r: [510, 216], p: [455, 108], e: [38, 106], s: 0.80 }, tail3: { r: [508, 144], p: [476, 63], s: 0.80 },
-  arm: { r: [297, 439], p: [122, 79], s: 0.55 }, thigh: { r: [331, 481], p: [100, 105], e: [269, 301], s: 1.00 }, shin: { r: [274, 406], p: [190, 62], e: [69, 363], s: 0.85 },
-  footA: { r: [406, 375], p: [100, 37], s: 0.65, sole: 205 }, footB: { r: [397, 343], p: [91, 31], s: 0.65, sole: 194 } };
-const DEG = Math.PI / 180, rexSpan = (p, s) => ({ long: Math.hypot(p.e[0] - p.p[0], p.e[1] - p.p[1]) * p.s, ang: Math.atan2(p.e[1] - p.p[1], p.e[0] - p.p[0]) });
-const THIGH = rexSpan(REX.thigh), SHIN = rexSpan(REX.shin);
-function rexFits() { // headroom for him, and none of him in the rock
+const DRAKE = { k: 0.70, half: 58, hip: [-45, -170], thigh: 75, shin: 71, sole: 75, ball: 17, fire: { every: 0.2, dmg: 9, reach: 430, drain: 15, long: 3, tap: 0.20 } };
+// Where each picture lies on the sheet: x, y, w, h, then the point that sits on the ground (frames) or in the joint (parts), then the next joint. Read by tools/cut-sprites.py too: keep it valid JSON
+const DRAKE_ART = {"fire_0": [1765, 2762, 581, 479, 285, 465], "fire_1": [2483, 2266, 508, 489, 290, 477], "fire_2": [1207, 3727, 601, 470, 291, 457], "fire_3": [0, 3727, 601, 473, 289, 460], "fire_4": [3035, 3727, 601, 469, 289, 458], "fire_5": [0, 4202, 601, 469, 289, 458], "fire_6": [1810, 3727, 599, 470, 287, 459], "fire_6h": [563, 2266, 626, 493, 286, 458], "fire_7": [1217, 3247, 582, 476, 286, 465], "foot": [3450, 5581, 76, 94, 23.3, 13.3], "grab_0": [3189, 4673, 616, 444, 305, 432], "grab_1": [1801, 3247, 618, 476, 276, 469], "grab_2": [2411, 3727, 622, 470, 307, 459], "grab_3": [2878, 1748, 549, 499, 331, 488], "grab_4": [2928, 2762, 584, 478, 324, 467], "grab_5": [0, 2266, 561, 494, 331, 484], "grab_6": [1933, 1205, 618, 522, 310, 512], "grab_7": [0, 4673, 618, 462, 324, 452], "heavy_0": [603, 4202, 605, 467, 329, 457], "heavy_1": [1289, 1205, 642, 523, 361, 512], "heavy_2": [2768, 0, 639, 597, 358, 586], "heavy_2h": [3409, 0, 641, 590, 355, 591], "heavy_3": [0, 620, 645, 583, 354, 597], "heavy_4": [1868, 620, 613, 565, 309, 594], "heavy_5": [647, 620, 600, 577, 260, 562], "heavy_6": [0, 3247, 615, 478, 262, 463], "heavy_7": [1298, 5137, 619, 435, 299, 426], "hurt_0": [1782, 1748, 546, 509, 317, 498], "hurt_1": [1214, 1748, 566, 511, 326, 500], "hurt_2": [661, 2762, 559, 482, 292, 470], "hurt_3": [2615, 4673, 572, 449, 297, 438], "idle_0": [1939, 4673, 674, 457, 375, 445], "idle_0a": [2898, 4202, 669, 465, 373, 454], "idle_0b": [3003, 3247, 666, 474, 373, 463], "idle_0c": [0, 2762, 659, 483, 369, 472], "idle_1": [1191, 2266, 662, 492, 374, 481], "idle_1a": [602, 1205, 685, 537, 375, 526], "idle_1b": [3041, 620, 708, 548, 398, 494], "idle_1c": [557, 1748, 655, 513, 377, 502], "idle_2": [2553, 1205, 657, 521, 382, 510], "leap_1": [2023, 0, 743, 599, 442, 587], "leap_2": [0, 0, 719, 618, 394, 590], "leap_3": [620, 4673, 735, 461, 377, 466], "leap_3h": [1919, 5137, 735, 434, 378, 426], "leap_4": [0, 5581, 742, 410, 383, 387], "leap_5": [744, 5581, 742, 397, 366, 378], "leap_6": [0, 5137, 709, 442, 362, 421], "light_0": [2348, 2762, 578, 479, 295, 469], "light_0h": [1210, 4202, 558, 467, 291, 458], "light_1": [1770, 4202, 541, 466, 289, 456], "light_2": [1357, 4673, 580, 459, 266, 450], "light_2h": [1855, 2266, 626, 491, 266, 441], "light_3": [711, 5137, 585, 442, 267, 433], "light_4": [2483, 620, 556, 552, 275, 542], "light_5": [0, 1748, 555, 516, 261, 504], "light_6": [2656, 5137, 565, 420, 260, 409], "light_7": [2313, 4202, 583, 466, 291, 454], "morph_0": [3119, 5581, 257, 298, 177, 297], "morph_1": [2708, 5581, 409, 364, 239, 360], "morph_2": [3223, 5137, 582, 414, 326, 404], "morph_3": [2421, 3247, 580, 475, 306, 465], "morph_4": [0, 1205, 600, 541, 328, 531], "morph_5": [1249, 620, 617, 577, 336, 567], "morph_6": [721, 0, 648, 612, 353, 601], "morph_7": [1371, 0, 650, 611, 349, 601], "run": [2093, 5581, 613, 375, 232.0, 228.2, 13.6, 249.5], "shin": [3528, 5581, 98, 63, 84.3, 16.3, 17.0, 39.7], "tail": [3628, 5581, 169, 60, 155.0, 33.3], "tail_1": [2993, 2266, 551, 484, 323, 472], "tail_2": [3429, 1748, 552, 495, 318, 482], "tail_3": [2330, 1748, 546, 502, 325, 489], "tail_4": [1222, 2762, 541, 480, 314, 469], "tail_5": [3212, 1205, 599, 520, 344, 509], "tail_6": [617, 3247, 598, 477, 339, 466], "tail_7": [603, 3727, 602, 471, 330, 461], "thigh": [3378, 5581, 70, 105, 34.3, 19.0, 46.7, 93.0], "walk": [1488, 5581, 603, 376, 243.7, 249.0, 35.3, 357.0]};
+const DEG = Math.PI / 180;
+// What each move shows: [second, frame, turn in degrees, forward, down]. Turn and shift glide from one line to the next, so no frame ever stands quite still
+const DRAKE_PLAY = {
+  drk_bite: [[0, 'light_0', 0, 0, 0], [0.05, 'light_0h', -2, -8, 0], [0.10, 'light_1', -4, -16, 0], [0.225, 'light_2', 3, 20, 4], [0.27, 'light_2h', 5, 34, 6], [0.30, 'light_3', 4, 30, 5], [0.42, 'light_0', 0, 6, 0], [0.56, 'light_7', 0, 0, 0]],
+  drk_claw: [[0, 'light_4', -2, 0, 0], [0.12, 'light_5', -4, -10, 0], [0.18, 'light_6', 4, 26, 4], [0.33, 'light_6', 6, 34, 6], [0.38, 'light_7', 2, 14, 0], [0.50, 'light_7', 0, 0, 0]],
+  drk_grab: [[0, 'grab_0', 0, 0, 0], [0.10, 'grab_0', -3, -14, 4], [0.24, 'grab_0', -5, -30, 6], [0.35, 'grab_1', 3, 34, 6], [0.44, 'grab_1', 3, 38, 6], [0.47, 'grab_2', 2, 26, 4], [0.58, 'grab_3', -3, 6, 0], [0.68, 'grab_4', 3, 16, 3], [0.79, 'grab_5', -4, 2, 0], [0.89, 'grab_4', 3, 14, 3], [0.98, 'grab_5', -5, -10, 0], [1.05, 'grab_6', 5, 34, 2], [1.22, 'grab_7', 2, 12, 0], [1.42, 'grab_7', 0, 0, 0]],
+  drk_fire: [[0, 'fire_0', -1, -4, 0], [0.16, 'fire_1', -4, -14, 0], [0.32, 'fire_1', -6, -20, 0], [0.36, 'fire_2', 3, 18, 3], [0.44, 'fire_3', 5, 14, 3]],
+  drk_ember: [[0, 'fire_6', 1, 8, 0], [0.14, 'fire_6h', 0, 4, 0], [0.22, 'fire_7', 0, 0, 0], [0.34, 'fire_7', 0, 0, 0]],
+  drk_tail: [[0, 'tail_1', -2, -6, 0], [0.14, 'tail_2', -4, -14, 2], [0.27, 'tail_3', 0, 4, 2], [0.32, 'tail_4', 2, 14, 3], [0.41, 'tail_5', 4, 26, 3], [0.60, 'tail_6', 0, 8, 0], [0.68, 'tail_7', 0, 0, 0], [0.80, 'tail_7', 0, 0, 0]],
+  drk_slam: [[0, 'heavy_0', 0, 0, 0], [0.13, 'heavy_1', -3, -8, 0], [0.24, 'heavy_2', -5, -14, 0], [0.38, 'heavy_2h', -5, -12, -14], [0.44, 'heavy_3', -6, -8, -34], [0.52, 'heavy_4', 5, 10, -12], [0.57, 'heavy_5', 2, 14, 8], [0.66, 'heavy_5', 1, 14, 2], [0.86, 'heavy_6', 0, 6, 0], [0.98, 'heavy_7', 0, 0, 0], [1.10, 'heavy_7', 0, 0, 0]],
+  drk_dive: [[0, 'leap_2', -10, 0, 0], [0.09, 'leap_5', 6, 0, 0], [0.16, 'leap_6', 7, 0, 0], [0.60, 'leap_6', 11, 0, 0]],
+  drk_crash: [[0, 'heavy_5', 4, 10, 10], [0.10, 'heavy_5', 1, 10, 0], [0.32, 'heavy_6', 0, 3, 0], [0.42, 'heavy_7', 0, 0, 0], [0.55, 'heavy_7', 0, 0, 0]],
+  drk_morph: [[0, 'morph_0', 0, 0, 0], [0.12, 'morph_1', -2, 0, 0], [0.24, 'morph_2', -3, 0, 0], [0.36, 'morph_3', -3, 0, 0], [0.48, 'morph_4', -4, 0, 0], [0.58, 'morph_5', -6, -8, 0], [0.70, 'morph_6', -2, 10, 0], [0.76, 'morph_7', 0, 14, 0], [1.02, 'morph_7', 0, 0, 0]],
+  drk_back: [[0, 'morph_4', 0, 0, 0], [0.08, 'morph_3', 0, 0, 0], [0.17, 'morph_2', 2, 0, 0], [0.27, 'morph_1', 3, 0, 0], [0.37, 'morph_0', 2, 0, 0], [0.48, 'morph_0', 0, 0, 0]],
+  hurt: [[0, 'hurt_0', -4, -14, 0], [0.12, 'hurt_1', -6, -26, 0], [0.26, 'hurt_2', -3, -14, 0], [0.42, 'hurt_3', 0, 0, 0], [0.6, 'hurt_3', 0, 0, 0]]
+};
+const DRAKE_IDLE = ['idle_0', 'idle_0a', 'idle_0b', 'idle_0c', 'idle_1', 'idle_1a', 'idle_1b', 'idle_1c', 'idle_2'], DRAKE_GLIDE = ['leap_3', 'leap_3h', 'leap_4'], DRAKE_BLAZE = ['fire_3', 'fire_4', 'fire_5', 'fire_4'];
+// The middle of his jaws, frame by frame, where it matters: what he carries hangs there and the fire comes out there
+const DRAKE_JAWS = { grab_0: [250, -195], grab_1: [292, -205], grab_2: [270, -195], grab_3: [195, -435], grab_4: [215, -210], grab_5: [195, -425], grab_6: [270, -345], grab_7: [285, -325], light_2: [290, -295], light_2h: [300, -285], light_3: [315, -280], fire_0: [270, -355], fire_1: [190, -440], fire_2: [285, -290], fire_3: [290, -290], fire_4: [290, -290], fire_5: [290, -290] };
+
+function drakeFits() { // headroom for him, and none of him in the rock
   for (const x of [-190, -90, 0, 90, 190]) for (const y of [90, 170, 240]) if (inRock(player.x + x, player.y - y)) return false;
   if (gameMode === 'story' && inPassage() && [-120, 0, 120].some(x => player.y - passageRoof(player.x + x) < 280)) return false;
   return !(gameMode === 'story' && activeRegion.tunnel && !introEscaped);
 }
-function rexBurst() { spawnDust(player.x, player.y, 1, 16, 2); spawnDust(player.x, player.y, -1, 16, 2); embers(player.x, player.y - 90, '#ff8a3c', 40, 170, 420); castParticles(player.x, player.y - 100, '#ff7a2a', 34, 340); shake = Math.max(shake, 16); }
-function rexBegins() { player.buffs.rex = ART.rex; player.rex = null; rexBurst(); AUDIO.playWyrm('roar', 1.1, 1); castSkillSound(6); kickCamera(0, 7, 0.012); neutral(); player.invuln = Math.max(player.invuln, 0.4); }
-function rexEnds() { player.buffs.rex = 0; if (player.state === 'death') return; rexBurst(); castGs('rex_morph'); if (/^rex_/.test(player.state)) neutral(); player.invuln = Math.max(player.invuln, 0.4); }
-function rexButton(which) {
-  const now = player.state; if (now === 'rex_bite') { if (which === 'light' && player.stateTime > 0.14) player.queued = 'light'; return; }
-  let st = ''; if (!player.onGround) { if (now === 'jump' && !player.airCut) st = 'rex_pounce'; } else if (STANDING.includes(now)) st = now === 'crouch' || isCrouchingInput() ? 'rex_tail' : which === 'light' ? 'rex_bite' : 'rex_grab';
-  if (!st || !beginMove2(st)) return; player.artHits = []; if (st === 'rex_pounce') { player.airCut = true; player.vy = Math.min(player.vy, -260); player.vx = player.facing * 420; AUDIO.playWyrm('claw_raise', 1.2, 0.7); }
+function drakeBurst() { spawnDust(player.x, player.y, 1, 16, 2); spawnDust(player.x, player.y, -1, 16, 2); embers(player.x, player.y - 90, '#ff8a3c', 40, 170, 420); castParticles(player.x, player.y - 100, '#ff7a2a', 34, 340); shake = Math.max(shake, 16); }
+function drakeBegins() { player.buffs.drake = ART.drake; drakeBurst(); castSkillSound(6); kickCamera(0, 7, 0.012); beginMove2('drk_morph', true); player.artHits = []; player.invuln = Math.max(player.invuln, 1.1); }
+function drakeEnds() { player.buffs.drake = 0; AUDIO.hushWyrm(['fire_breath', 'fire_charge']); if (player.state === 'death') return; drakeBurst(); castGs('rex_morph'); player.invuln = Math.max(player.invuln, 0.5); if (player.toss || player.skewer || heldNow(player)) return; if (player.onGround) beginMove2('drk_back', true); else neutral(); }
+function drakeButton(which) {
+  const now = player.state; if (now === 'drk_bite') { if (which === 'light' && player.stateTime > 0.14) player.queued = 'light'; return; }
+  const low = now === 'crouch' || isCrouchingInput(); let st = '';
+  if (!player.onGround) { if (now === 'jump' && !player.airCut) st = 'drk_dive'; } else if (STANDING.includes(now)) st = low ? (which === 'light' ? 'drk_tail' : 'drk_slam') : which === 'light' ? 'drk_bite' : 'drk_grab';
+  if (!st || !beginMove2(st)) return; player.artHits = []; if (st === 'drk_dive') { player.airCut = true; player.vy = Math.min(player.vy, -260); player.vx = player.facing * 420; AUDIO.playWyrm('claw_raise', 1.2, 0.7); }
 }
-function rexStep(dt, st, t, once, drive) {
-  const f = player.facing, hits = player.artHits; let driven = false; const run = (v, stop) => { driven = true; drive(v, stop); };
-  if (st === 'rex_bite') {
-    if (t > 0.16 && t < 0.32) run(380, 130); if (once('snap', 0.25)) AUDIO.playWyrm('bite_snap', 1.25, 0.7); if (t > 0.24 && t < 0.36) smite(player.x + f * 40, player.y - 250, player.x + f * 262, player.y - 30, hits, 34, true, () => ({ kbMult: 0.7 }));
-    if (player.queued && t > 0.38 && !player.exhausted && player.stamina >= MOVES.rex_claw.cost) { beginMove2('rex_claw'); player.artHits = []; return; }
-  } else if (st === 'rex_claw') { if (t > 0.10 && t < 0.28) run(300, 90); if (t > 0.18 && t < 0.32) smite(player.x + f * 10, player.y - 190, player.x + f * 185, player.y - 10, hits, 28, true, () => ({ kbMult: 1.4 })); }
-  else if (st === 'rex_grab') {
-    if (t > 0.30 && t < 0.48) run(560, 130); if (once('up', 0.03)) AUDIO.playWyrm('bite_windup', 1.3, 0.6); if (once('snap', 0.38)) AUDIO.playWyrm('bite_snap', 1.05, 0.9);
-    if (t > 0.38 && t < 0.52) { let full = hits.some(q => q.skewer); smite(player.x + f * 40, player.y - 250, player.x + f * 275, player.y - 20, hits, 26, true, q => { if (full || !canToss(q) || dodging(q)) return { kbMult: 1.6 }; full = true; return { kbMult: 0, fate: 'skewer' }; }); }
-    const held = hits.some(q => q.skewer && q.skewer.by === player); if (held) { if (once('shake1', 0.62) || once('shake2', 0.80)) { AUDIO.playHit('light1'); shake = Math.max(shake, 7); } if (once('fling', 1.0)) { AUDIO.playAttack('sprint_heavy'); shake = Math.max(shake, 10); } }
-    else if (t > 0.72 && t < 1.0) player.stateTime = 1.12; // nobody in his jaws: no need to shake them
-  } else if (st === 'rex_tail') { if (t > 0.26 && t < 0.54) { const d = t < 0.34 ? -1 : 1; smite(player.x - f * 40 * d, player.y - 110, player.x + f * 300 * d, player.y + 8, hits, 26, true, q => ({ kbMult: 1, fate: 'trip', vx: undefined })); if (Math.random() < 0.6) spawnDust(player.x + f * d * 220, player.y, f * d, 1, 1.2); } }
-  else if (st === 'rex_pounce') { driven = true; player.vx = lerp(player.vx, f * 420 * Math.max(0.12, lungeRoom(player, 60)), dt * 6); if (player.vy > 0) player.vy += 1500 * dt; if (t > 0.12 && player.onGround) artLands(player.y); return; }
+// Holding jump: the wings carry him. Asked by updatePlayer(), which falls and steers accordingly
+const drakeGlides = () => Boolean(keys.Space) && drakeOn(player) && player.state === 'jump' && !player.onGround && player.vy > 0 && !isModalBlockingInput();
+
+const FIRE_RED = '#ff7a2c'; // a blow with `dot` in this color also sets alight: dotMob(), dotPlayer(). Every third one is a gust: it staggers and pushes, so nobody can stand under his chin
+// How far the flames get before rock or a house wall stops them
+function fireRoom(ch, m) { const f = ch.facing; for (let d = 0; d <= DRAKE.fire.reach; d += 20) if (wall({ x: m.x + f * d, y: Math.min(ch.y - 24, m.y + d * 0.55) }) || wallBetween({ x: ch.x, y: m.y }, { x: m.x + f * d, y: m.y })) return Math.max(0, d - 20); return DRAKE.fire.reach; }
+const breathing = ch => ch.state === 'drk_fire' && ch.stateTime > 0.40;
+function drakeFlames() { // once a frame, for everybody in sight: from the state alone, so nothing has to be sent. The user wants fire that lives, never a picture of it
+  for (const ch of artBodies()) {
+    if (!breathing(ch) || !artInSight(ch.x) || (isModalBlockingInput() && !bodyKeepsMoving())) continue; const f = ch.facing, m = drakeMouth(ch), room = fireRoom(ch, m); if (room < 30) continue;
+    const B = setBlaze(ch.x + f * 410, ch.y + 6); B.hot = Math.max(B.hot, 0.55); stoke(B, m.x - f * 2, m.y, 13, 1);
+    for (let i = 0; i < (mobileGfx ? 3 : 5); i++) { const v = 880 + Math.random() * 420, a = 0.56 + (Math.random() - 0.5) * 0.36, life = Math.min(0.62, room / 620) * (0.65 + 0.35 * Math.random()); jet(B, m.x + f * (Math.random() * 18 - 4), m.y + (Math.random() - 0.5) * 12, f * v * Math.cos(a), v * Math.sin(a) - 40, 13 + Math.random() * 13, life); }
+    if (Math.random() < 0.6) embers(m.x + f * Math.random() * room, Math.min(ch.y - 10, m.y + 60 + Math.random() * 100), '#ffae42', 2, 60, 160);
+  }
+}
+function drakeStep(dt, st, t, once, drive) {
+  const f = player.facing, hits = player.artHits; let driven = false; const run = (v, stop) => { driven = true; drive(v, stop); }, F = DRAKE.fire;
+  if (st === 'drk_bite') {
+    if (t > 0.16 && t < 0.32) run(380, 130); if (once('snap', 0.25)) AUDIO.playWyrm('bite_snap', 1.25, 0.7); if (t > 0.225 && t < 0.36) smite(player.x + f * 40, player.y - 265, player.x + f * 262, player.y - 30, hits, 34, true, () => ({ kbMult: 0.7 }));
+    if (player.queued && t > 0.38 && !player.exhausted && player.stamina >= MOVES.drk_claw.cost) { beginMove2('drk_claw'); player.artHits = []; return; }
+  } else if (st === 'drk_claw') { if (t > 0.10 && t < 0.28) run(300, 90); if (t > 0.17 && t < 0.32) smite(player.x + f * 10, player.y - 215, player.x + f * 222, player.y - 4, hits, 30, true, () => ({ kbMult: 1.4 })); }
+  else if (st === 'drk_grab') {
+    if (keys.KeyK && t >= F.tap && t < 0.27) { const c = player.artHits; beginMove2('drk_fire', true); player.artHits = c; AUDIO.playWyrm('fire_charge', 1.5, 0.7); return; } // still held: fire instead
+    if (t > 0.28 && t < 0.46) run(560, 130); if (once('up', 0.21)) AUDIO.playWyrm('bite_windup', 1.4, 0.6); if (once('snap', 0.38)) AUDIO.playWyrm('bite_snap', 1.05, 0.9);
+    if (t > 0.34 && t < 0.50) { let full = hits.some(q => q.skewer); smite(player.x + f * 40, player.y - 250, player.x + f * 280, player.y - 20, hits, 26, true, q => { if (full || !canToss(q) || dodging(q)) return { kbMult: 1.6 }; full = true; return { kbMult: 0, fate: 'skewer' }; }); }
+    const held = hits.some(q => q.skewer && q.skewer.by === player); if (held) { if (once('shake1', 0.66) || once('shake2', 0.87)) { AUDIO.playHit('light1'); shake = Math.max(shake, 8); } if (once('fling', 1.03)) { AUDIO.playAttack('sprint_heavy'); shake = Math.max(shake, 10); } }
+    else if (t > 0.56 && t < 1.0) player.stateTime = 1.22; // nobody in his jaws: no need to shake them
+  } else if (st === 'drk_fire') {
+    if (once('blow', 0.38)) { AUDIO.playWyrm('fire_breath', 1.12, 0.8); player.fireAt = 0.42; player.gusts = 0; shake = Math.max(shake, 6); }
+    if (t > 0.38) {
+      player.stamina = Math.max(0, player.stamina - F.drain * dt); shake = Math.max(shake, 2.5);
+      if (t >= player.fireAt) { player.fireAt = t + F.every; const m = drakeMouth(player), room = fireRoom(player, m); if (room > 30) { const gust = (player.gusts = (player.gusts || 0) + 1) % 3 === 1; smite(player.x + f * 60, player.y - 215, m.x + f * room * 0.8, player.y + 4, [], F.dmg, false, () => (gust ? { color: FIRE_RED, vx: f * 460, kbMult: 1.5 } : { dot: true, color: FIRE_RED })); } }
+      if ((t > 0.80 && !keys.KeyK) || t > 0.36 + F.long || player.stamina <= 0.01) { AUDIO.hushWyrm(['fire_breath', 'fire_charge']); beginMove2('drk_ember', true); return; }
+    }
+  } else if (st === 'drk_tail') { if (t > 0.27 && t < 0.56) { const front = t > 0.32; smite(player.x - f * (front ? 60 : 250), player.y - 110, player.x + f * (front ? 235 : 40), player.y + 8, hits, 26, true, q => ({ kbMult: 1, fate: 'trip', vx: undefined })); if (Math.random() < 0.6) spawnDust(player.x + f * 190, player.y, f, 1, 1.2); } }
+  else if (st === 'drk_slam') {
+    if (once('up', 0.10)) AUDIO.playWyrm('claw_raise', 1.15, 0.8); if (t > 0.44 && t < 0.57) run(360, 150);
+    if (once('down', 0.57)) { const x = player.x + f * 130, g = floorBy(x, player.y) || { y: player.y }; AUDIO.playGs('slam', 0.9); shake = Math.max(shake, 20); kickCamera(0, 11, 0.012); groundSmash(x, g.y, f, 300, true); spawnDust(x, g.y, 1, 12, 1.8); spawnDust(x, g.y, -1, 12, 1.8); smite(player.x - f * 40, player.y - 230, player.x + f * 300, player.y + 12, hits, 54, true, q => ({ kbUp: canToss(q) ? 380 : 0, ...away(x - f * 120, 420)(q) })); }
+  } else if (st === 'drk_dive') { driven = true; player.vx = lerp(player.vx, f * 420 * Math.max(0.12, lungeRoom(player, 60)), dt * 6); if (player.vy > 0) player.vy += 1500 * dt; if (t > 0.12 && player.onGround) artLands(player.y); return; }
+  else if (st === 'drk_morph') {
+    if (once('roar', 0.62)) { AUDIO.playWyrm('roar', 1.1, 1); shake = Math.max(shake, 14); kickCamera(0, -8, 0.014); spawnDust(player.x, player.y, 1, 10, 1.6); spawnDust(player.x, player.y, -1, 10, 1.6); }
+    if (t < 0.6 && Math.random() < 0.5) embers(player.x, player.y - 110, '#ff8a3c', 3, 150, 260);
+  }
   if (!driven && player.onGround) player.vx *= Math.pow(0.001, dt);
   if (t >= ANIMS[st].dur) neutral();
 }
-const rexKeys = (t, list) => { let i = 0; while (i < list.length - 1 && t > list[i + 1][0]) i++; const a = list[i], b = list[Math.min(i + 1, list.length - 1)], u = a === b ? 1 : smoothstep((t - a[0]) / (b[0] - a[0])), o = {}; for (const k of new Set([...Object.keys(a[1]), ...Object.keys(b[1])])) o[k] = lerp(a[1][k] || 0, b[1][k] || 0, u); return o; };
-const REX_POSES = {
-  rex_bite: [[0, {}], [0.17, { neck: -26, head: -8, jaw: 34, body: -4, dx: -70 }], [0.27, { neck: 34, head: 14, jaw: 30, body: 8, dx: 190, dy: 50 }], [0.33, { neck: 30, head: 10, jaw: -2, body: 8, dx: 210, dy: 50 }], [0.56, {}]],
-  rex_claw: [[0, {}], [0.13, { arm: -95, body: -8, neck: -12, dx: -30 }], [0.25, { arm: 48, body: 12, neck: 10, jaw: 16, dx: 130, dy: 40 }], [0.50, {}]],
-  rex_grab: [[0, {}], [0.28, { neck: -34, head: -6, jaw: 42, body: -7, dx: -120, dy: 30, tail: -8 }], [0.40, { neck: 44, head: 12, jaw: 38, body: 11, dx: 240, dy: 70 }], [0.47, { neck: 40, head: 10, jaw: 14, body: 10, dx: 240, dy: 60 }], [0.60, { neck: -18, head: -22, jaw: 14, body: -4, dx: 60, tail: 10 }], [0.70, { neck: 20, head: 14, jaw: 14, body: 4, dx: 90, tail: -12 }], [0.80, { neck: -24, head: -24, jaw: 14, body: -5, dx: 50, tail: 12 }], [0.89, { neck: 6, head: 6, jaw: 14, dx: 20 }], [1.02, { neck: -46, head: -26, jaw: 32, body: -10, dx: 120, tail: 12 }], [1.42, {}]],
-  rex_tail: [[0, {}], [0.22, { body: 5, dy: 80, neck: 14, tail: -8 }], [0.40, { body: 4, dy: 110, neck: 16, tail: 13 }], [0.56, { body: 5, dy: 100, neck: 14, tail: 12 }], [0.78, {}]],
-  rex_pounce: [[0, { body: -16, neck: -16, jaw: 34, arm: -60, tail: 10 }], [0.34, { body: -6, neck: 4, jaw: 40, arm: -80, tail: 14 }], [0.7, { body: 14, neck: 18, jaw: 40, arm: -30, tail: 14 }]],
-  rex_stomp: [[0, { dy: 170, body: 10, neck: 20, jaw: 34, tail: -14 }], [0.10, { dy: 190, body: 10, neck: 22, jaw: 30, tail: -12 }], [0.55, {}]]
-};
-// Where every bone wants to be, and the springs that get it there. Works from the state alone, so another player's looks the same
-function rexAngles(ch) {
-  const now = performance.now(), R = ch.rexRig && now - ch.rexRig.at < 400 ? ch.rexRig : (ch.rexRig = { at: now, x: ch.x, phase: 0, born: now, v: {}, facing: ch.facing }), dt = clamp((now - R.at) / 1000, 0, 0.05); R.at = now;
-  const st = ch.state, t = ch.stateTime, went = Math.abs(ch.x - R.x) > 200 ? 0 : (ch.x - R.x) * ch.facing; R.x = ch.x; const clock = now / 1000, go = st === 'run' || st === 'roll' ? 1 : st === 'walk' ? 0.5 : 0;
-  if (go) { const was = R.phase; R.phase += Math.abs(went) / (go === 1 ? 300 : 200); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && ch.onGround !== false && near(ch.x)) { spawnDust(ch.x, ch.y, -ch.facing, go === 1 ? 4 : 2, 1.2); if (ch === player) shake = Math.max(shake, go === 1 ? 4 : 2); } }
-  const w = { body: 0, neck: Math.sin(clock * 1.7) * 2, head: Math.sin(clock * 1.7 + 1) * 1.5, jaw: 0, arm: Math.sin(clock * 1.7) * 3, tail: 0, dx: 0, dy: Math.sin(clock * 1.7) * 5, go };
-  if (go) { const b = Math.sin(R.phase * Math.PI * 4); w.dy = b * (go === 1 ? 26 : 12) + (go === 1 ? 40 : 10); w.neck = go === 1 ? 12 + b * 4 : b * 3; w.head = go === 1 ? -10 : 0; w.body = go === 1 ? 4 : 1; w.jaw = go === 1 ? 10 : 0; w.arm = go === 1 ? -22 : 0; }
-  if (st === 'roll') { w.body = 10; w.neck = 26; w.head = -12; w.dy = 90; }
-  if (st === 'crouch') { w.dy = 130; w.neck = 16; w.head = 2; w.body = 3; } if (st === 'jump') { w.body = clamp((ch.vy || 0) / 60, -12, 10); w.tail = 9; w.arm = -30; }
-  if (/^hurt|parried|frozen/.test(st)) { w.body = -9; w.neck = -22; w.head = -14; w.jaw = 28; w.dx = -60; }
-  if (REX_POSES[st]) { const p = rexKeys(t, REX_POSES[st]); for (const k in p) w[k] = (k === 'dy' || k === 'dx' ? 0 : w[k] * 0.3) + p[k]; w.go = 0; }
-  const k = 1 - Math.exp(-(REX_POSES[st] ? 34 : 13) * dt); for (const q in w) R.v[q] = R.v[q] === undefined ? w[q] : lerp(R.v[q], w[q], k);
-  R.air = lerp(R.air || 0, ch.onGround === false ? 1 : 0, 1 - Math.exp(-16 * dt)); R.grow = easeOutCubic(clamp((now - R.born) / 260, 0, 1));
-  const tailSway = (i) => Math.sin(clock * (go ? 7 : 2.1) - i * 0.9) * (go ? 4 : 2.6); R.tail = [1, 2, 3].map(i => R.v.tail * (0.6 + i * 0.25) + tailSway(i)); return R;
+
+// ---- What is seen of him. Works from the state alone, so another player's looks the same
+function drakeRig(ch) {
+  const now = performance.now(), fresh = !(ch.drakeRig && now - ch.drakeRig.at < 400), R = fresh ? (ch.drakeRig = { at: now, x: ch.x, y: ch.y, phase: 0, vy: 0, fall: 0, low: 0, sway: 0, tailV: 0, show: '', was: '', since: now, up: 0 }) : ch.drakeRig;
+  const dt = clamp((now - R.at) / 1000, 0, 0.05); if (R.at === now && !fresh) return R; R.at = now; const st = ch.state, go = ch.onGround === false ? 0 : st === 'run' || st === 'roll' ? 1 : st === 'walk' ? 0.5 : 0;
+  const went = Math.abs(ch.x - R.x) > 200 ? 0 : (ch.x - R.x) * ch.facing; R.x = ch.x; if (dt > 0) { const v = clamp((ch.y - R.y) / dt, -1500, 1500); R.vy = lerp(R.vy, v, 1 - Math.exp(-22 * dt)); } R.y = ch.y;
+  if (go) { const was = R.phase; R.phase += Math.abs(went) / (go === 1 ? 327 : 194); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && near(ch.x)) { spawnDust(ch.x, ch.y, -ch.facing, go === 1 ? 4 : 2, 1.2); if (ch === player) shake = Math.max(shake, go === 1 ? 4 : 2); } }
+  else if (dt > 0) R.phase = 0.12;
+  R.go = go; R.low = lerp(R.low, st === 'crouch' ? 1 : st === 'roll' ? 0.75 : 0, 1 - Math.exp(-15 * dt)); R.fall = ch.onGround === false && R.vy > 15 && R.vy < 190 ? R.fall + dt : 0; R.up = ch.onGround === false ? R.up + dt : 0;
+  const want = Math.sin(now / 1000 * (go ? 6.2 : 1.9)) * (go === 1 ? 7 : 4) - clamp(R.vy / 60, -8, 8), steps = 2; for (let i = 0; i < steps; i++) { R.tailV += ((want - R.sway) * 90 - R.tailV * 11) * dt / steps; R.sway += R.tailV * dt / steps; } // the end of the tail trails behind
+  return R;
 }
-const rexTurn = ch => (ch.state === 'rex_tail' ? Math.cos(clamp((ch.stateTime - 0.24) / 0.34, 0, 1) * Math.PI * 2) : 1); // round once, seen from the side
-// Every part's place: [name, x, y, turn, dark]
-function solveRex(ch) {
-  const R = rexAngles(ch), v = R.v, L = [], put = (n, x, y, deg, dark = 1) => { L.push([n, x, y, deg * DEG, dark]); }, at = (n, q, x, y, deg) => { const P = REX[n], c = Math.cos(deg * DEG), s = Math.sin(deg * DEG), dx = (q[0] - P.p[0]) * P.s, dy = (q[1] - P.p[1]) * P.s; return [x + dx * c - dy * s, y + dx * s + dy * c]; };
-  const hx = REX.back / REX.k + v.dx * 0.55, hy = -662 + v.dy, body = v.body, T = REX.torso, tx = hx - (T.hip[0] - T.p[0]) * T.s, ty = hy - (T.hip[1] - T.p[1]) * T.s, on = q => at('torso', q, tx, ty, body), hip = on(T.hip), sh = on(T.arm);
-  // Legs: the feet go by the ground covered, the knee follows
-  const leg = (far) => {
-    const F = far ? 'footB' : 'footA', p = (R.phase + (far ? 0.5 : 0)) % 1, stride = v.go > 0.75 ? 275 : 185, k = clamp(v.go * 2, 0, 1); let x = far ? 70 : -30, y = 0, tilt = 0;
-    if (k > 0.02) { const st = p < 0.5 ? 1 - p * 4 : -1 + (p - 0.5) * 4, up = p < 0.5 ? 0 : Math.sin((p - 0.5) * 2 * Math.PI); x = lerp(x, REX.back / REX.k * 0 + st * stride, k); y = -up * (v.go > 0.75 ? 150 : 90) * k; tilt = up * 26 * k * (p < 0.75 ? 1 : -0.6); }
-    if (R.air > 0.02) { x = lerp(x, far ? 130 : 20, R.air); y = lerp(y, far ? -120 : -60, R.air); tilt = lerp(tilt, 28, R.air); }
-    const ox = hip[0] + (far ? 26 : 0), oy = hip[1], ax = REX.back / REX.k + x - 60, ay = y - REX[F].sole, d = clamp(Math.hypot(ax - ox, ay - oy), 90, THIGH.long + SHIN.long - 2), base = Math.atan2(ay - oy, ax - ox), bend = Math.acos(clamp((THIGH.long ** 2 + d * d - SHIN.long ** 2) / (2 * THIGH.long * d), -1, 1)), ka = base - bend;
-    const kx = ox + Math.cos(ka) * THIGH.long, ky = oy + Math.sin(ka) * THIGH.long, ex = ox + Math.cos(base) * d, ey = oy + Math.sin(base) * d; return { F, ox, oy, th: (ka - THIGH.ang) / DEG, kx, ky, sh: (Math.atan2(ey - ky, ex - kx) - SHIN.ang) / DEG, ex, ey, tilt };
+// { list: the frames to draw [[name, alpha]], turn, dx, dy } or { legs: body picture }
+function drakeShow(ch, R) {
+  const st = ch.state, t = ch.stateTime || 0, clock = performance.now() / 1000, hurt = /^hurt|parried|frozen|skewered|tumble|flat/.test(st), play = DRAKE_PLAY[hurt ? 'hurt' : st];
+  if (play && !(st === 'drk_fire' && t > 0.5)) {
+    let i = 0; while (i < play.length - 1 && t >= play[i + 1][0]) i++; const a = play[i], b = play[Math.min(i + 1, play.length - 1)], u = a === b ? 1 : smoothstep((t - a[0]) / (b[0] - a[0]));
+    return { list: [[a[1], 1]], turn: lerp(a[2], b[2], u), dx: lerp(a[3], b[3], u), dy: lerp(a[4], b[4], u) };
+  }
+  if (st === 'drk_fire') { const q = t * 13; return { list: [[DRAKE_BLAZE[Math.floor(q) % 4], 1]], turn: 5 + Math.sin(t * 5) * 1.6 + Math.sin(t * 41) * 0.4, dx: 12 + Math.sin(t * 37) * 2, dy: 3 }; }
+  if (ch.onGround === false) {
+    const v = R.vy; if (R.fall > 0.10) { const q = 1 - Math.cos(clock * 2.6), i = Math.min(1, Math.floor(q)), k = smoothstep((q - i - 0.2) / 0.6); return { list: [[DRAKE_GLIDE[i], 1], [DRAKE_GLIDE[i + 1], k]], turn: Math.sin(clock * 2.6) * 2 - 1, dx: 0, dy: Math.sin(clock * 2.6 + 1) * 8 }; }
+    const name = v < -400 ? 'leap_1' : v < -60 ? 'leap_2' : v < 330 ? 'leap_4' : 'leap_5'; return { list: [[name, 1]], turn: clamp(v / 90, -7, 9), dx: 0, dy: 0 };
+  }
+  if (R.go || R.low > 0.03) return { legs: R.go === 1 ? 'run' : 'walk' };
+  const q = (1 - Math.cos(clock * 1.75)) * 4, i = Math.min(7, Math.floor(q)), k = smoothstep((q - i - 0.2) / 0.6); return { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], k]], turn: 0, dx: 0, dy: 0 };
+}
+const drakePic = (n, x, y, deg, alpha = 1, far = 0) => { let img = spriteParts['drk_' + n]; const P = DRAKE_ART[n]; if (!img || !P || alpha < 0.02) return; if (far) img = drakeDark(n, img); const g = ctx.globalAlpha; ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * DEG); ctx.globalAlpha = g * alpha; ctx.drawImage(img, -P[4], -P[5], P[2], P[3]); ctx.restore(); };
+const drakeDarks = new Map(); // the far leg
+function drakeDark(n, img) { const h = drakeDarks.get(n); if (h && h.img === img) return h.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(24,23,28,0.58)'; x.fillRect(0, 0, c.width, c.height); drakeDarks.set(n, { img, c }); return c; }
+function drakeWalks(R, body) {
+  const run = body === 'run', ph = R.phase, go = R.go ? 1 : 0, bob = go ? Math.cos(ph * Math.PI * 4) * (run ? 9 : 5) : 0, low = R.low, hx = DRAKE.hip[0], hy = DRAKE.hip[1] + bob + low * 46 + (run ? 6 : 0), lean = (go ? Math.sin(ph * Math.PI * 4 + 0.6) * (run ? 1.6 : 0.9) : 0) + low * 5;
+  const B = DRAKE_ART[body], c = Math.cos(lean * DEG), s = Math.sin(lean * DEG), tx = hx + (B[6] - B[4]) * c - (B[7] - B[5]) * s, ty = hy + (B[6] - B[4]) * s + (B[7] - B[5]) * c, S = run ? 98 : 72, duty = run ? 0.42 : 0.52, T = DRAKE_ART.thigh, N = DRAKE_ART.shin;
+  const ta = Math.atan2(T[7] - T[5], T[6] - T[4]), na = Math.atan2(N[7] - N[5], N[6] - N[4]);
+  const leg = far => {
+    const p = (ph + (far ? 0.5 : 0)) % 1, ox = hx + (far ? 34 : 0), oy = hy + (far ? 2 : 0), rest = (far ? 28 : -83) - hx; let x, up = 0, tilt = 0; // x: the ball of the foot, from the hip
+    if (!go) x = rest; else if (p < duty) { const u = p / duty; x = lerp(S, -S, u); tilt = 38 * smoothstep((u - 0.62) / 0.38); } else { const u = (p - duty) / (1 - duty); x = lerp(-S, S, smoothstep(u)); up = Math.sin(u * Math.PI) * (run ? 50 : 26); tilt = lerp(38, -10, smoothstep(u * 1.3)) + Math.sin(u * Math.PI) * 14; if (u > 0.85) tilt = lerp(-10, 0, (u - 0.85) / 0.15); }
+    const bx = hx + x + (far && go ? 14 : 0), by = -up - (far ? 9 : 0) + 4, C = Math.cos(tilt * DEG), Q = Math.sin(tilt * DEG), ax = bx - DRAKE.ball * C + DRAKE.sole * Q, ay = by - DRAKE.ball * Q - DRAKE.sole * C, A = DRAKE.thigh, L = DRAKE.shin;
+    const d = clamp(Math.hypot(ax - ox, ay - oy), 42, A + L - 1.5), base = Math.atan2(ay - oy, ax - ox), ka = base - Math.acos(clamp((A * A + d * d - L * L) / (2 * A * d), -1, 1)), kx = ox + Math.cos(ka) * A, ky = oy + Math.sin(ka) * A, ex = ox + Math.cos(base) * d, ey = oy + Math.sin(base) * d;
+    drakePic('foot', ex, ey, tilt, 1, far); drakePic('shin', kx, ky, (Math.atan2(ey - ky, ex - kx) - na) / DEG, 1, far); drakePic('thigh', ox, oy, (ka - ta) / DEG, 1, far);
   };
-  const farLeg = leg(true), l = leg(false);
-  put(farLeg.F, farLeg.ex, farLeg.ey, farLeg.tilt, 0.5); put('shin', farLeg.kx, farLeg.ky, farLeg.sh, 0.5); put('thigh', farLeg.ox, farLeg.oy, farLeg.th, 0.5); put('arm', sh[0] + 26, sh[1] - 4, body + v.arm * 0.7 - 10, 0.5);
-  const a0 = on(T.tail), g1 = body * 0.4 - R.tail[0], a1 = at('tail1', REX.tail1.e, a0[0], a0[1], g1), g2 = g1 - R.tail[1] * 0.8, a2 = at('tail2', REX.tail2.e, a1[0], a1[1], g2), g3 = g2 - R.tail[2] * 0.8; put('tail3', a2[0], a2[1], g3); put('tail2', a1[0], a1[1], g2); put('tail1', a0[0], a0[1], g1);
-  const n0 = on(T.neck), ng = body + v.neck, h0 = at('neck', REX.neck.e, n0[0], n0[1], ng), hg = ng * 0.55 + v.head, j0 = at('head', [REX.head.jaw[0], REX.head.jaw[1] - REX.head.jawUp * clamp(v.jaw / 30, 0, 1)], h0[0], h0[1], hg); // back by the neck and low, the front teeth in line (the user noticed); slides up as it opens, so no gap shows at the hinge
-  put('neck', n0[0], n0[1], ng); put('torso', tx, ty, body); put('jaw', j0[0], j0[1], hg - 22 + v.jaw); put('head', h0[0], h0[1], hg);
-  put(l.F, l.ex, l.ey, l.tilt); put('shin', l.kx, l.ky, l.sh); put('thigh', l.ox, l.oy, l.th); put('arm', sh[0], sh[1], body + v.arm);
-  const m = at('head', REX.head.bite, h0[0], h0[1], hg); R.mouth = [m[0] * REX.k, m[1] * REX.k]; return { L, R };
+  leg(1); drakePic('tail', tx, ty, lean + R.sway + (run ? 13 : 0)); drakePic(body, hx, hy, lean); leg(0);
+  R.jaws = [run ? 325 : 285, hy + (run ? -120 : -155) + low * 14];
 }
-const rexDarks = new Map(); // the far leg and arm
-function rexDark(n, img, k) { const h = rexDarks.get(n); if (h && h.img === img) return h.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(4,5,9,${1 - k})`; x.fillRect(0, 0, c.width, c.height); rexDarks.set(n, { img, c }); return c; }
-function drawRex(ch) { // from drawFigure(), with ctx in the world
-  const { L, R } = solveRex(ch); ctx.save(); ctx.translate(ch.x + hitShake(ch), ch.y); const turn = rexTurn(ch); ctx.scale(ch.facing * REX.k * R.grow * (Math.abs(turn) < 0.12 ? 0.12 * Math.sign(turn || 1) : turn), REX.k * R.grow); if (onHim(ch, 'invisible')) ctx.globalAlpha = 0.2;
-  for (const [n, x, y, ang, dark] of L) { let img = spriteParts['rex_' + n]; if (!img) continue; if (dark < 1) img = rexDark(n, img, dark); const P = REX[n]; ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(P.s, P.s); ctx.drawImage(img, -P.p[0], -P.p[1], P.r[0], P.r[1]); ctx.restore(); }
-  if (ch.chillTimer > 0) { ctx.fillStyle = 'rgba(110,210,255,0.18)'; ctx.beginPath(); ctx.ellipse(60, -560, 420, 260, 0, 0, 7); ctx.fill(); }
+function drawDrake(ch) { // from drawFigure(), with ctx in the world
+  const R = drakeRig(ch), W = drakeShow(ch, R), k = DRAKE.k * (ch.renderScale || 1); ctx.save(); ctx.translate(ch.x + hitShake(ch), ch.y); ctx.scale(ch.facing * k, k); if (onHim(ch, 'invisible')) ctx.globalAlpha = 0.2;
+  if (W.legs) { drakeWalks(R, W.legs); R.show = ''; }
+  else {
+    const name = W.list[0][0], now = performance.now(), slow = /^(jump|idle)$/.test(ch.state) || !DRAKE_PLAY[ch.state]; if (R.show !== name) { R.was = slow || !R.show ? '' : R.show; R.show = name; R.since = now; }
+    ctx.translate(W.dx, W.dy); ctx.translate(-60, 0); ctx.rotate(W.turn * DEG); ctx.translate(60, 0);
+    for (const [n, a] of W.list) drakePic(n, 0, 0, 0, a);
+    const fade = R.was ? 1 - (now - R.since) / 48 : 0; if (fade > 0) drakePic(R.was, 0, 0, 0, fade * 0.42); // the last frame lingers for a blink: the eye reads it as speed
+    const q = DRAKE_JAWS[name] || [270, -340], c = Math.cos(W.turn * DEG), s = Math.sin(W.turn * DEG), jx = q[0] + 60; R.jaws = [W.dx - 60 + jx * c - q[1] * s, W.dy + jx * s + q[1] * c];
+  }
+  if (ch.chillTimer > 0) { ctx.fillStyle = 'rgba(110,210,255,0.18)'; ctx.beginPath(); ctx.ellipse(20, -230, 170, 110, 0, 0, 7); ctx.fill(); }
   ctx.restore();
 }
-function rexMouth(ch) { const m = ch.rexRig && ch.rexRig.mouth || [230, -170]; return { x: ch.x + ch.facing * m[0], y: ch.y + m[1] }; }
-function rexBoxes(ch) { const W = (x, y) => [ch.x + ch.facing * x, ch.y + y], m = ch.rexRig && ch.rexRig.mouth || [230, -170]; return [{ a: W(-70, -182), b: W(70, -178), r: 42 }, { a: W(-45, -140), b: W(-40, -26), r: 26 }, { a: W(100, -190), b: W(m[0] - 40, m[1] - 14), r: 24 }]; }
-const BOX_REX = { l: 410, r: 410, t: 330, b: 80 };
+function drakeMouth(ch) { const m = ch.drakeRig && ch.drakeRig.jaws || [280, -320]; return { x: ch.x + ch.facing * m[0] * DRAKE.k, y: ch.y + m[1] * DRAKE.k }; }
+function drakeBoxes(ch) { const W = (x, y) => [ch.x + ch.facing * x, ch.y + y], m = drakeMouth(ch), hx = (m.x - ch.x) * ch.facing; return [{ a: W(-70, -150), b: W(70, -165), r: 44 }, { a: W(-45, -120), b: W(-30, -26), r: 26 }, { a: W(85, -190), b: W(hx - 34, m.y - ch.y - 8), r: 24 }]; }
+const BOX_DRAKE = { l: 400, r: 400, t: 450, b: 80 };
 
 // =========================================================================
 // DRAWING
@@ -714,4 +768,4 @@ function drawArts() {
     if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
   });
 }
-const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['rex', 'ALLOSAURUS']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : []);
+const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : []);

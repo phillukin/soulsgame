@@ -512,7 +512,7 @@ Object.keys(MOVES).forEach(k => SWING_STATES.add(k)); SWING_STATES.add('tumble')
 const TOSSED = ['skewered', 'tumble', 'flat'];
 const chargeOf = (ch, m = MOVES[ch.state]) => (m && m.hold && m.hold[0] ? clamp((ch.stateTime - m.hold[1]) / (m.hold[2] - m.hold[1]), 0, 1) : 0);
 const weaponBusy = () => Boolean(MOVES[player.state]) || TOSSED.includes(player.state);
-const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', 'ga_flip', 'rex_pounce', ...TOSSED].includes(player.state);
+const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', 'ga_flip', 'drk_dive', ...TOSSED].includes(player.state);
 
 // A move may cost more than the whole bar (user's rule): it can still be used, and takes all there is. So none ever asks for more than this share of it
 const MOST_ASKED = 0.75, staminaFor = cost => Math.min(cost, player.maxStamina * MOST_ASKED);
@@ -525,7 +525,7 @@ function beginMove2(st, free = false) {
 const STANDING = ['idle', 'walk', 'run', 'crouch', 'block'];
 // The attack buttons, for everything that is not a sword
 function weaponButton(which) {
-  if (player.state === 'death') return; if (rexOn(player)) { rexButton(which); return; }
+  if (player.state === 'death') return; if (drakeOn(player)) { drakeButton(which); return; }
   const kind = holds(player), light = which === 'light', now = MOVES[player.state];
   if (now) { if (now.then && now.then[which] && player.stateTime > 0.14) player.queued = which; return; }
   if (!player.onGround) {
@@ -655,7 +655,7 @@ function preyList() {
   if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || Boolean(e.deep) === inPassage()));
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
-const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !rexOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
+const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !drakeOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
 function around(x, y, r, f) { preyList().filter(t => Math.abs(t.x - x) < r + (t.girth || 0) && Math.abs(t.y - y) < 110 && (t.onGround !== false)).forEach(f); }
 function boxTouch(tgt, x0, y0, x1, y1) { // the point of contact, or null
   for (const h of hurtboxes(tgt)) for (let i = 0; i <= 6; i++) {
@@ -692,7 +692,7 @@ const drag = t => -player.facing * clamp((Math.abs(t.x - player.x) - 92) * 6.2, 
 // The game that owns a body decides this: the host for enemies, every player for himself. Others only see the states go by.
 // =========================================================================
 const isBossBody = e => e === dungeonBoss || regionBosses.includes(e);
-const canToss = e => rexOn(e) ? false : (e === player || e === enemy || e === pvp.remote || e.pid || heroBodies().includes(e)) ? true : !isBossBody(e) && !e.title && (e.kind ? Boolean(CREATURES[e.kind].flies) && e.size <= 1.05 : (e.renderScale || 1) <= 1.05); // the same size as you, or smaller
+const canToss = e => drakeOn(e) ? false : (e === player || e === enemy || e === pvp.remote || e.pid || heroBodies().includes(e)) ? true : !isBossBody(e) && !e.title && (e.kind ? Boolean(CREATURES[e.kind].flies) && e.size <= 1.05 : (e.renderScale || 1) <= 1.05); // the same size as you, or smaller
 function toss(e, vx, vy, o = {}) {
   e.skewer = null; startAction(e, e.kind ? 'hurt_heavy' : 'tumble'); if (e.kind) e.stagger = 9;
   Object.assign(e, { vx, vy, onGround: false, toss: { dmg: 0, bowl: 0, dir: Math.sign(vx) || 1, got: [e], by: null, ...o } });
@@ -718,7 +718,7 @@ function suffer(e, fate, by) {
 }
 const floorUnder = e => (e.kind || (gameMode === 'story' && typeof e.baseY === 'number') ? mobFloor(e) : gameMode === 'story' ? getFloorYAt(e.x, e.y) : groundY);
 // Where on the blade he hangs, in the world
-function skewerSpot(by) { if (rexOn(by)) return rexMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; return g ? { x: lerp(g.bx, g.tx, 0.42), y: lerp(g.by, g.ty, 0.42) } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
+function skewerSpot(by) { if (drakeOn(by)) return drakeMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; return g ? { x: lerp(g.bx, g.tx, 0.42), y: lerp(g.by, g.ty, 0.42) } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
 function holdOnBlade(e, dt) { // true while he hangs there
   const s = e.skewer; if (!s) return false; s.t += dt; const by = s.by, till = heldUntil(by), done = till ? by.stateTime > till : s.t > 0.3 || by.hp <= 0;
   if (done || s.t > 1.4) return false;
@@ -858,7 +858,7 @@ function drawBowString(b, ch) {
 // =========================================================================
 let swapAt = -9;
 function swapWeapon() {
-  const g = player.gear; if (player.state === 'death' || weaponBusy() || rexOn(player) || ANIMS[player.state] || player.state === 'roll' || fxClock - swapAt < 0.25) return;
+  const g = player.gear; if (player.state === 'death' || weaponBusy() || drakeOn(player) || ANIMS[player.state] || player.state === 'roll' || fxClock - swapAt < 0.25) return;
   if (!Number.isInteger(g.alt)) { showWorldToast(cap('KeyI') + ' CHOOSE A SECOND WEAPON IN YOUR BAG', 1800); return; }
   swapAt = fxClock; [g.sword, g.alt] = [g.alt, g.sword]; changedWeapon(); AUDIO.playAttack('swap');
   const im = rigOf(player).imp; im.armV -= 7; im.leanV += 2; if (gameMode === 'story' && couch.cur === 0) syncSwapButton();

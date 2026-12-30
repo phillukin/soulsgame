@@ -44,12 +44,12 @@ function playPad(p, s, hit, ax, ay) {
   padHold(s, 'KeyA', ax < -side); padHold(s, 'KeyD', ax > side); padHold(s, 'KeyW', steep && ay < 0); padHold(s, 'KeyS', steep && ay > 0);
   if (hit(PAD.L3)) s.sprint = !s.sprint; if (!(s.held.KeyA || s.held.KeyD) || player.exhausted) s.sprint = false; // one click, and you run until you let go of the stick
   padHold(s, 'ShiftLeft', s.sprint); padHold(s, 'KeyF', Boolean(s.down[PAD.LB]));
-  padHold(s, 'KeyJ', Boolean(s.down[PAD.RB])); padHold(s, 'KeyK', Boolean(s.down[PAD.RT])); // held: some weapons charge (js/weapons.js)
+  padHold(s, 'KeyJ', Boolean(s.down[PAD.RB])); padHold(s, 'KeyK', Boolean(s.down[PAD.RT])); if (!s.down[PAD.A]) padHold(s, 'Space', false); // held: some weapons charge (js/weapons.js)
   if (hit(PAD.SELECT)) { openBag(couch.cur); return; }
   if (hit(PAD.START)) { setLead(couch.cur); setOptionsOpen(true); return; }
   if (hit(PAD.Y)) { if (lookAround()) { pressKey('KeyG'); return; } pressKey('KeyQ'); s.held.KeyQ = true; } // use what is in reach, else the weapon's skill, which some hold
   if (!s.down[PAD.Y]) padHold(s, 'KeyQ', false);
-  for (const b in PAD_TAPS) if (hit(Number(b)) && gameFlowMode === 'gameplay') { const code = PAD_TAPS[b] === 'KeyX' && !canOpenPartyMenu() ? 'KeyC' : PAD_TAPS[b]; pressKey(code); if (code !== 'KeyJ' && code !== 'KeyK') keys[code] = false; } // R3 swaps weapons, except where it opens the multiplayer menu
+  for (const b in PAD_TAPS) if (hit(Number(b)) && gameFlowMode === 'gameplay') { const code = PAD_TAPS[b] === 'KeyX' && !canOpenPartyMenu() ? 'KeyC' : PAD_TAPS[b]; pressKey(code); if (code === 'Space') s.held.Space = true; else if (code !== 'KeyJ' && code !== 'KeyK') keys[code] = false; } // R3 swaps weapons, except where it opens the multiplayer menu
 }
 function pollPads(now) {
   const pads = readPads(), seen = new Set();

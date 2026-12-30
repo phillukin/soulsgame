@@ -852,7 +852,7 @@ const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
   if (ch.kind === 'dragon') return wyrmBoxes(ch);
-  if (ch.kind) return creatureBoxes(ch); if (rexOn(ch)) return rexBoxes(ch);
+  if (ch.kind) return creatureBoxes(ch); if (drakeOn(ch)) return drakeBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
   return [
@@ -1207,7 +1207,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.kind) { drawCreature(ch); return; }
-  wantGear(ch.gear); if (rexOn(ch)) { drawRex(ch); return; } // fetches art the first time a piece is worn
+  wantGear(ch.gear); if (drakeOn(ch)) { drawDrake(ch); return; } // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
   const legsSet = ch.gear.legs || 1;

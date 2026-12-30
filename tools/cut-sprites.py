@@ -4,7 +4,7 @@
     python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
-    python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/allosaurus.webp)
+    python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
     python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
@@ -114,20 +114,18 @@ def cut_guard():
     open(f'{ROOT}/effects/parts/guard.webp', 'wb').write(data)
     return {'effects/parts/guard': {'file': 'effects/parts/guard.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in sorted(at)]}}
 
-# The greatswords' Q moves (js/greatsword-arts.js): 20 effects in 5 x 4 cells, and the allosaurus in loose parts, shrunk to REX_CUT
-REX_CUT = .6
-REX = {'head': [0, 0, 512, 297], 'jaw': [520, 0, 428, 277], 'neck': [956, 0, 420, 457], 'torso': [0, 465, 522, 338], 'tail1': [530, 465, 502, 381], 'tail2': [1040, 465, 510, 216], 'tail3': [0, 854, 508, 144],
-       'arm': [516, 854, 297, 439], 'thigh': [821, 854, 331, 481], 'shin': [1160, 854, 274, 406], 'footA': [0, 1343, 406, 375], 'footB': [414, 1343, 397, 343]}
+# The greatswords' Q moves (js/greatsword-arts.js): 20 effects in 5 x 4 cells, and the dragon form, by the boxes in DRAKE_ART there
+DRAKE_CUT = .88 # 77 big pictures: this much smaller, for the phones' memory
 def cut_arts():
-    """effects/greatsword-arts.webp -> effects/parts/arts.webp as art_1 to art_20 (whole cells), effects/allosaurus.webp -> effects/parts/rex.webp as rex_<part>"""
+    """effects/greatsword-arts.webp -> effects/parts/arts.webp as art_1 to art_20 (whole cells), effects/dragon-form.webp -> effects/parts/drake.webp as drk_<frame>"""
     built = {}
-    def save(name, pics):
-        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}' # slightly lossy: these came from JPEGs
+    def save(name, pics, quality=90):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}' # slightly lossy: these came from JPEGs
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
     im = Image.open(f'{ROOT}/effects/greatsword-arts.webp').convert('RGBA'); c = im.width // 5
     save('arts', {f'art_{i + 1}': im.crop((i % 5 * c, i // 5 * c, i % 5 * c + c, i // 5 * c + c)) for i in range(20)})
-    im = Image.open(f'{ROOT}/effects/allosaurus.webp').convert('RGBA')
-    save('rex', {f'rex_{n}': im.crop((x, y, x + w, y + h)).convert('RGBa').resize((round(w * REX_CUT), round(h * REX_CUT)), Image.LANCZOS).convert('RGBA') for n, (x, y, w, h) in REX.items()})
+    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA'); boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
+    save('drake', {f'drk_{n}': im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA') for n, b in boxes.items()}, 84)
     return built
 
 # The hub's art. New sheets come on flat blue: cut that out first with tools/key-blue.py.

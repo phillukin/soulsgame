@@ -298,7 +298,7 @@ const INSPECT_LIST = [
   ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'], ['parried', 'Parried (Stunned)'],
   ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
   ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('rex_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('drk_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
   ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
 ];
 const animButtonsEl = document.getElementById('animButtons');
@@ -855,8 +855,8 @@ bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
 bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });
 bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') useHere(); });
-bindTapButton('mBtnJump',  () => {
-  if (isModalBlockingInput() || player.state === 'death') return;
+bindHoldButton('mBtnJump',  () => {
+  if (isModalBlockingInput() || player.state === 'death') return; keys.Space = true; // held: the dragon glides
   if (player.onGround && isCrouchingInput() && gameMode === 'story') {
     player.dropThroughTimer = 0.24; player.onGround = false; player.y += 8; player.vy = 80; player.state = 'jump'; return;
   }
@@ -866,7 +866,7 @@ bindTapButton('mBtnJump',  () => {
     player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
     castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
   }
-});
+}, () => { keys.Space = false; });
 
 let autoFsAttempted = false;
 const tryAutoFullscreenOnce = () => {

@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.98-TOGETHER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.99-DRAGONFORM`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -112,15 +112,18 @@
 ## Greatsword Q Moves (`js/greatsword-arts.js`)
 - One unique move per greatsword (the user's list, in `ART_LIST`, by weapon number 16-30 in sheet order). Numbers to tune are in `ART`. The header explains the design.
 - User's rules: stamina only, no cooldowns, except the holy ward (10 s) and the green blade (15 s), counted from when the effect ends. The ice works on everything but bosses (`canFreeze()`); giants take the damage of the skeleton hand, charge and bite but are not squeezed or carried.
-- What is left in the world is an entry in `ART_KINDS`: only its owner's game does damage, everybody else just draws it (`tellFx('art', ...)`). What is on a fighter is in `buffs` (`ward`, `green`, `roar`, `rex`), sent in the state packets.
+- What is left in the world is an entry in `ART_KINDS`: only its owner's game does damage, everybody else just draws it (`tellFx('art', ...)`). What is on a fighter is in `buffs` (`ward`, `green`, `roar`, `drake`), sent in the state packets.
 - `dot: true` on a blow (bleeding, lava) hurts without staggering and leaves ice whole. Every wound of the player's goes through `softened()` (the war shout): new enemy attacks must too.
-- While `rexOn(player)` he keeps his ordinary states; drawing, width, hurtboxes and attacks change. No blocking, healing, ladders or weapon swap. The bones are in `REX`, the poses in `REX_POSES`.
+- Dragon Form (weapon 17; it replaced the allosaurus, which did not fit the theme): while `drakeOn(player)` he keeps his ordinary states; drawing, width, hurtboxes and attacks change. No blocking, healing, ladders or weapon swap.
+- Its buttons (user's choice): light = bite, then wing slash; heavy = grab, shake and throw; heavy HELD = fire breath; crouch + light = tail; crouch + heavy = wing slam; jump held in the air = glide (`drakeGlides()`), attack in the air = dive. Same body size as the allosaurus was (user's choice), so it fits the same caves.
+- Attacks are the user's frames (`DRAKE_PLAY`: when each frame shows, and how it leans and shifts). Walk, run, crouch and roll are a body picture on jointed legs (`drakeWalks()`), because the run sheet had cut-off tails and half its frames were repeats. Boxes and ground points are in `DRAKE_ART`, which `tools/cut-sprites.py` reads: keep that line valid JSON.
+- Its fire is live (user's choice over his own drawn fire sheet): `drakeFlames()`. A `dot` blow colored `FIRE_RED` also sets alight.
 - A sword left in somebody goes THROUGH him (user's rule): `stuckBlade()` draws it behind his body, only the handle in front, in up to the guard, with blood where it enters and leaves (`woundWash()`: dark stains at the edges of the body, never round holes).
 - The impaling throws him far back (`ART.bleed.push`), and the player gives ground from whoever does not fly: the new sword must never overlap the old one (user's rule). It is made of light by `drawForging()` / `drawForged()`, on every screen by itself, without packets.
-- Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it. Still to come from the user: impale, wind thrust, green enchant, bleeding, lava, allosaurus roar and step (older sounds stand in, or none).
+- Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it. Still to come from the user: impale, wind thrust, green enchant, bleeding, lava, dragon form roar and step (older sounds stand in, or none).
 - Fire is never a picture (the user noticed a painted blast does not move): blasts, meteor and lava burn live through `setBlaze()` / `stoke()` / `jet()` in `js/blade-aura.js`. Use them for any new fire.
 - Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
-- Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/allosaurus.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `rex` load with the weapon (`artPacksOf()`).
+- Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/dragon-form.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `drake` load with the weapon (`artPacksOf()`).
 
 ## Weapon Buffs
 - `js/blade-aura.js` draws the fire and red lightning buffs. The user rejected the old ones (flat sprites laid over the blade): the steel must stay visible, flames rise in the world and trail the swing, lightning is struck anew all the time. A new weapon buff belongs there, not in a sprite glued to the sword.

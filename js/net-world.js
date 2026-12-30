@@ -145,7 +145,7 @@ function applyFigure(a, s) {
   if (first || Math.abs(a.tx - a.x) > 420 || Math.abs(a.ty - a.y) > 420) { a.x = a.tx; a.y = a.ty; }
   a.onGround = Boolean(s.g); a.facing = s.f < 0 ? -1 : 1; a.maxHp = fin(s.mh, 1, 5000, 100); a.hp = fin(s.hp, 0, a.maxHp, 100); a.gaitPhase = fin(s.gp, 0, 1);
   if (a.hp > 0 && was <= 0) a.exploded = false;
-  if (Array.isArray(s.fx)) { const v = i => fin(s.fx[i], 0, 99); a.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), rex: v(8) }; a.vineTimer = v(3); a.chillTimer = v(4); a.ice = v(9); }
+  if (Array.isArray(s.fx)) { const v = i => fin(s.fx[i], 0, 99); a.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; a.vineTimer = v(3); a.chillTimer = v(4); a.ice = v(9); }
   if (typeof s.st === 'string' && (ANIMS[s.st] || ['idle', 'walk', 'run', 'crouch', 'block', 'jump', 'roll'].includes(s.st))) {
     const tm = fin(s.tm, 0, 1e6), began = s.st !== a.state || tm < a.stateTime - 0.2;
     if (began && !first && a.here && Math.abs(a.x - player.x) < 1500) remoteActed(s.st, a.vy, a);
