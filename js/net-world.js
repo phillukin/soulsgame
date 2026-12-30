@@ -13,11 +13,11 @@
 //
 // FINDING EACH OTHER, without a server of our own: PeerJS gives everyone a name on its public matchmaker.
 //   CO-OP IS HOST OR JOIN (user's rule): whoever picks Host stays, and brings the one who picks Join into his world. Never the other way round.
-//   ONLY OVER A SHARED ALTAR (user's rule): both must have rested at it. For partners it is the one where the host opened his world (or
+//   ONLY OVER A SHARED ALTAR (user's rule): both must have rested at it, or press Host and Join while standing at it. For partners it is the one where the host opened his world (or
 //   last rested since); an invader arrives at one that he and the host have both used.
 //   A player who can be joined holds a SIGN, one of a few fixed names. Whoever is looking asks at the signs and gets the name of
 //   the player's private DOOR and a ticket for it. The game itself runs over the door only, which is also where a dropped link comes back.
-const WORLD_NET = { name: 'ASHENW1', signs: 10, haunts: 18, send: 45, beat: 1000, stale: 7000, staleHidden: 60000, hold: 20000, dial: 10000, ticket: 25000 };
+const WORLD_NET = { name: 'ASHENW1', signs: 10, haunts: 18, send: 45, beat: 1000, stale: 7000, staleHidden: 60000, hold: 20000, dial: 10000, slow: 8000, ticket: 25000 };
 const party = {
   role: null,          // null: alone. 'host', 'friend' or 'foe' while others are here
   pid: 'h',            // my name in this session; the host is always 'h'
@@ -65,6 +65,14 @@ function altarForSearch() {
   const here = altarAt(activeRegion, player.x, player.y); if (here) return litAltars.has(here.id) ? here.id : '';
   const last = altarAt(findRegion(checkpointRoom), checkpointX, checkpointY); return last && litAltars.has(last.id) ? last.id : [...litAltars].pop() || '';
 }
+
+// Host, Join or Invade pressed at an altar is using it, like resting there: two players at the same one can always meet (user's rule). The checkpoint stays where it was
+function touchAltar() {
+  const here = !visiting() && altarAt(activeRegion, player.x, player.y); if (!here || litAltars.has(here.id)) return;
+  litAltars.add(here.id); saveCurrentProgress();
+}
+// May a partner with these altars come? By the altar this world was opened at, or the one the host stands at right now
+const meetsAt = lit => lit.includes(party.meet) || lit.includes(altarAt(activeRegion, player.x, player.y)?.id);
 
 // ---- Enemies and whom they are after ------------------------------------------------------------------------------
 // Invaders are never chosen: the creatures of the cave leave them alone (user's rule)
@@ -369,7 +377,8 @@ function beginVisit(m, conn, caller) {
 const clearMyShots = () => { projectiles.length = allies.length = quakeWaves.length = 0; activeBoomerang = activeLaser = null; };
 // Back to your own world, where you left it
 function goHome(text = '') {
-  if (!visiting()) return; const h = party.home, up = party.up, caller = party.caller; if (player.state === 'death') { h.hp = player.maxHp; h.flasks = 5; } // you died: whole again, like any death post(up, { t: 'bye' });
+  if (!visiting()) return; const h = party.home, up = party.up, caller = party.caller; if (player.state === 'death') { h.hp = player.maxHp; h.flasks = 5; } // you died: whole again, like any death
+  post(up, { t: 'bye' });
   setTimeout(() => { try { up && up.close(); } catch (_) {} endPeer(caller); }, 200);
   cancelNarrative(); player.puppet = false; saveVisit();
   Object.assign(party, { role: null, pid: 'h', up: null, caller: null, home: null, down: 0, over: false, paused: false, short: null }); party.visitGen++; party.others.clear(); quarry = player;
@@ -409,7 +418,7 @@ function openDoor() { // the private line, kept for as long as anybody may come
   const id = `${WORLD_NET.name}_D_${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
   return (party.opening = raisePeer(id, () => true).then(p => {
     party.opening = null; if (p.error || p.taken) return null; party.door = p; party.doorId = id;
-    p.on('connection', conn => { const t = setTimeout(() => { try { conn.close(); } catch (_) {} }, WORLD_NET.dial); conn.on('data', m => { if (conn.known || !m || m.t !== 'join') return; clearTimeout(t); conn.known = true; atDoor(conn, m); }); });
+    p.on('connection', conn => { const t = setTimeout(() => { try { conn.close(); } catch (_) {} }, WORLD_NET.dial + WORLD_NET.slow); conn.on('data', m => { if (conn.known || !m || m.t !== 'join') return; clearTimeout(t); conn.known = true; atDoor(conn, m); }); });
     return p;
   }));
 }
@@ -420,7 +429,7 @@ function atDoor(conn, m) {
   if (!tk || Date.now() > tk.until || m.b !== BUILD_VERSION) { refuse('gone'); return; }
   if (!roomFor(tk.role)) { refuse('busy'); return; } if (!canReceive()) { refuse('later'); return; }
   const pid = 'g' + party.nextPid++, key = Math.random().toString(36).slice(2), l = { pid, role: tk.role, key, conn, rx: Date.now(), lost: 0, leaving: false, hidden: false, fig: newFigure(pid, tk.role) };
-  if (tk.role === 'friend' && !tk.lit.includes(party.meet)) { refuse('altar'); return; }
+  if (tk.role === 'friend' && !meetsAt(tk.lit)) { refuse('altar'); return; }
   const at = tk.role === 'foe' ? invaderShrine(tk.lit) : player; if (!at) { refuse('later'); return; }
   party.links.set(pid, l); party.others.set(pid, l.fig); if (!party.role) { party.role = 'host'; party.pid = 'h'; clearGhosts(); }
   hearFromGuest(l, conn);
@@ -479,25 +488,33 @@ function raisePeer(id, alive) {
 function ringUp(peer, id, first, keep) {
   return new Promise(done => {
     if (!peer || peer.destroyed || peer.disconnected) { done(null); return; }
-    let conn, settled = false; const end = v => { if (settled) return; settled = true; clearTimeout(tm); delete peer.dials[id]; if (!keep || !v || v.no) setTimeout(() => { try { conn && conn.close(); } catch (_) {} }, 50); done(v); }, tm = setTimeout(() => end(null), WORLD_NET.dial);
+    let conn, settled = false; const end = v => { if (settled) return; settled = true; clearTimeout(tm); delete peer.dials[id]; if (!keep || !v || v.no) setTimeout(() => { try { conn && conn.close(); } catch (_) {} }, 50); done(v); }, lost = () => end(pc && pc.remoteDescription ? { no: 'blocked' } : null); // he answered through the matchmaker, but no line came about: a router or mobile network is in the way
+    let pc = null, tm = setTimeout(() => { if (pc && pc.remoteDescription) tm = setTimeout(lost, WORLD_NET.slow); else end(null); }, WORLD_NET.dial); // somebody is there: give a slow network a little longer
     peer.dials[id] = () => end(null);
-    try { conn = peer.connect(id, { reliable: true, serialization: 'json' }); } catch (_) { end(null); return; } if (!conn) { end(null); return; }
-    conn.on('open', () => post(conn, first)); conn.on('data', m => { if (!settled && m && typeof m === 'object') end(m.no ? { no: m.no, b: m.b, altar: m.altar } : { m, conn }); }); conn.on('close', () => end(null)); conn.on('error', () => end(null));
+    try { conn = peer.connect(id, { reliable: true, serialization: 'json' }); } catch (_) { end(null); return; } if (!conn) { end(null); return; } pc = conn.peerConnection;
+    conn.on('open', () => post(conn, first)); conn.on('data', m => { if (!settled && m && typeof m === 'object') end(m.no ? { no: m.no, b: m.b, altar: m.altar } : { m, conn }); }); conn.on('close', lost); conn.on('error', lost);
   });
 }
 const knock = (peer, id, o) => ringUp(peer, id, { t: 'join', b: BUILD_VERSION, ...o }, true);
 async function askSigns(peer, ids, role, code) { // several at once; the first in line that says yes
-  let old = false, busy = false, altar = null; const me = { lit: myAltars() };
+  let old = false, busy = false, blocked = false, altar = null; const me = { lit: myAltars() };
   for (let i = 0; i < ids.length; i += 6) {
-    const got = await Promise.all(ids.slice(i, i + 6).map(id => ringUp(peer, id, { t: 'ask', role, code, b: BUILD_VERSION, ...me }, false))); got.forEach(r => { if (r && r.no) { if (r.no === 'version') old = true; else if (r.no === 'altar') altar = altar || String(r.altar || '?'); else busy = true; } });
-    const yes = got.filter(r => r && r.m && r.m.at && r.m.at !== party.doorId); if (yes.length) return { yes: role === 'foe' ? yes[Math.floor(Math.random() * yes.length)].m : yes[0].m };
+    const isYes = r => r && r.m && r.m.at && r.m.at !== party.doorId;
+    const calls = ids.slice(i, i + 6).map(id => ringUp(peer, id, { t: 'ask', role, code, b: BUILD_VERSION, ...me }, false)), all = Promise.all(calls);
+    // A partner goes to the first host who says yes, without waiting for the empty names to time out
+    const got = role === 'foe' ? await all : await Promise.race([all, new Promise(go => calls.forEach(c => c.then(r => { if (isYes(r)) go([r]); })))]);
+    got.forEach(r => { if (r && r.no) { if (r.no === 'version') old = true; else if (r.no === 'blocked') blocked = true; else if (r.no === 'altar') altar = altar || String(r.altar || '?'); else busy = true; } });
+    const yes = got.filter(isYes); if (yes.length) return { yes: role === 'foe' ? yes[Math.floor(Math.random() * yes.length)].m : yes[0].m };
   }
-  return { old, busy, altar };
+  return { old, busy, blocked, altar };
 }
+const BLOCKED = 'your two networks do not let you connect. Try the same Wi-Fi, or switch one of you between Wi-Fi and mobile data. Still trying.';
 function holdSign(p, role) { // answers whoever asks
-  p.on('connection', conn => { setTimeout(() => { try { conn.close(); } catch (_) {} }, WORLD_NET.dial); conn.on('data', m => {
-    if (!m || m.t !== 'ask' || m.role !== role) return; let out; const lit = cleanAltars(m.lit);
-    if (m.b !== BUILD_VERSION) out = { no: 'version', b: BUILD_VERSION }; else if (!roomFor(role) || p.closing) out = { no: 'busy' }; else if (role === 'friend' ? !lit.includes(party.meet) : !activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id) && lit.includes(b.id))) {
+  p.on('connection', conn => { setTimeout(() => {
+    if (!conn.open && !conn.asked && role === 'friend' && party.sign?.peer === p) { party.note = `Someone tried to join, but ${BLOCKED}`; syncPartyUi(); }
+    try { conn.close(); } catch (_) {} }, WORLD_NET.dial + WORLD_NET.slow); conn.on('data', m => {
+    conn.asked = true; if (!m || m.t !== 'ask' || m.role !== role) return; let out; const lit = cleanAltars(m.lit);
+    if (m.b !== BUILD_VERSION) out = { no: 'version', b: BUILD_VERSION }; else if (!roomFor(role) || p.closing) out = { no: 'busy' }; else if (role === 'friend' ? !meetsAt(lit) : !activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id) && lit.includes(b.id))) {
       out = { no: 'altar', altar: role === 'friend' ? party.meet : '' };
       if (role === 'friend') { party.note = `Someone wants to join, but has never rested at this altar (${altarName(party.meet)}). Go and host from one you have both used.`; syncPartyUi(); }
     } else if (!canReceive() || !party.door || party.door.disconnected) out = { no: 'later' };
@@ -515,9 +532,11 @@ function stopSeeking(keepCaller = false) {
 const coopSigns = code => (code ? [0, 1].map(i => signName('friend', code, i)) : Array.from({ length: WORLD_NET.signs }, (_, i) => signName('friend', '', i)));
 const NO_SERVER = 'Cannot reach the matchmaking server, trying again...';
 async function hostCoop(raw) {
-  const code = cleanCode(raw).slice(0, 8), meet = altarForSearch(); stopSeeking(); if (!meet) { party.note = REST_FIRST; syncPartyUi(); return; } party.meet = meet; const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'host', code, note: 'Opening your world...' }); syncPartyUi();
+  const code = cleanCode(raw).slice(0, 8), meet = (touchAltar(), altarForSearch()); stopSeeking(); if (!meet) { party.note = REST_FIRST; syncPartyUi(); return; } party.meet = meet; const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'host', code, note: 'Opening your world...' }); syncPartyUi();
   while (alive()) {
     if (party.sign && party.sign.peer.destroyed) party.sign = null;
+    if (party.sign && (!party.door || party.door.destroyed)) await openDoor(); // without the door behind it the sign can let nobody in
+    if (!alive()) return;
     if (!party.sign) {
       const door = await openDoor(); if (!alive()) return;
       if (door) for (const name of coopSigns(code)) { const p = await raisePeer(name, alive); if (!alive()) { endPeer(p); return; } if (p.taken || p.error) continue; party.sign = { peer: p, name }; holdSign(p, 'friend'); break; }
@@ -527,19 +546,19 @@ async function hostCoop(raw) {
   }
 }
 async function joinCoop(raw) {
-  const code = cleanCode(raw).slice(0, 8); stopSeeking(); if (!myAltars().length) { party.note = REST_FIRST; syncPartyUi(); return; } const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'join', code, note: 'Looking for a host...' }); syncPartyUi();
+  const code = cleanCode(raw).slice(0, 8); stopSeeking(); touchAltar(); if (!myAltars().length) { party.note = REST_FIRST; syncPartyUi(); return; } const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'join', code, note: 'Looking for a host...' }); syncPartyUi();
   while (alive()) {
     if (!party.scout || party.scout.destroyed || party.scout.disconnected) { endPeer(party.scout); const p = await raisePeer(null, alive); if (!alive()) { endPeer(p); return; } party.scout = p.error ? null : p; if (p.error) { party.note = NO_SERVER; syncPartyUi(); await wait(3000); continue; } }
     if (canTravel()) {
-      const r = await askSigns(party.scout, coopSigns(code), 'friend', code); if (!alive()) return;
-      if (r.yes && canTravel()) { if (await travel(party.scout, r.yes, gen) || !alive()) return; }
-      party.note = r.old ? 'A host is here with a different game version. Both of you: reload the page.' : r.altar ? `A host is waiting at the altar of ${altarName(r.altar) || 'a place you have not found'}. Rest there once to join them. Still looking.` : r.busy ? 'Found a host who is busy right now. Trying again.' : code ? `No host with the code ${code} yet. Still looking.` : 'No host found yet. Still looking, you can keep playing.'; syncPartyUi();
+      touchAltar(); const r = await askSigns(party.scout, coopSigns(code), 'friend', code); if (!alive()) return;
+      if (r.yes && canTravel()) { if (await travel(party.scout, r.yes, gen) || !alive()) return; r.busy = true; }
+      party.note = r.old ? 'A host is here with a different game version. Both of you: reload the page.' : r.altar ? `A host is waiting at the altar of ${altarName(r.altar) || 'a place you have not found'}. Rest there once to join them. Still looking.` : r.blocked ? `Found a host, but ${BLOCKED}` : r.busy ? 'Found a host who is busy right now. Trying again.' : code ? `No host with the code ${code} yet. The host must enter the same code. Still looking.` : 'No host found yet. If your friend used a code, enter the same one. Still looking.'; syncPartyUi();
     }
     await wait(3000);
   }
 }
 async function seekWorld() {
-  stopSeeking(); if (!activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id))) { party.note = REST_FIRST; syncPartyUi(); return; } const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'foe', code: '', note: 'Looking for a world to invade...' }); syncPartyUi();
+  stopSeeking(); touchAltar(); if (!activeRegion.bonfires.some(b => b.x > CAVE_LEN && litAltars.has(b.id))) { party.note = REST_FIRST; syncPartyUi(); return; } const gen = party.seekGen, alive = () => gen === party.seekGen; Object.assign(party, { seeking: 'foe', code: '', note: 'Looking for a world to invade...' }); syncPartyUi();
   const ids = Array.from({ length: WORLD_NET.haunts }, (_, i) => signName('foe', '', i)).filter(id => id !== party.haunt?.name);
   while (alive()) {
     if (!party.scout || party.scout.destroyed || party.scout.disconnected) { endPeer(party.scout); const p = await raisePeer(null, alive); if (!alive()) { endPeer(p); return; } party.scout = p.error ? null : p; if (p.error) { party.note = 'Cannot reach the matchmaking server, trying again...'; syncPartyUi(); await wait(3000); continue; } }

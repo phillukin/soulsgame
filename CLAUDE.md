@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.89-ROCKS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.90-SHRINES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -115,7 +115,7 @@
 ## Multiplayer in the Story World
 - `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
 - The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
-- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Every new `bonfires` entry needs its own unique `id`.
+- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Pressing Host, Join or Invade at an altar counts as using it (`touchAltar()`), so two players at the same one always share it (user's rule). Every new `bonfires` entry needs its own unique `id`.
 - Invaders burn red (user's rule): `foeGlow()`, on their own screen too.
 - Co-op is Host or Join (user's rule): `hostCoop()` stays and brings the other into his world, `joinCoop()` only ever travels. Never let the game swap the two.
 - Invasions are on by default, and ticked again for every new character (user's rule).
@@ -125,6 +125,7 @@
 - A new enemy attack must also work through `puppetEnemy()` (guests): put its hit in `moveHits()`/a function of its own, and anything random or thrown must be sent with `tellAll()`. A new boss attack that uses chance, the same.
 - A felled boss goes through `bossFell(id)`, never straight into `defeatedBosses`. As a guest that set is the host's, and `saveVisit()` saves only what is the guest's own.
 - Menus do not pause the world while others are in it. Films start together (`tellAll({ k: 'gate' | 'wyrm' })`) and invaders are sent home before a boss.
+- A host who answers but cannot be reached is `blocked`: the menu says the networks are in the way, never "no host". Only a TURN relay in `PEER_CONFIG` gets round that.
 - Players on different builds cannot join each other: the menu tells them to reload.
 - Test with 2 to 4 browser windows and 150 ms of lag, and once alone.
 
