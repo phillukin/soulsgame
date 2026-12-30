@@ -211,15 +211,21 @@ Object.assign(ART_KINDS, {
   }, step(a) { if (smite(a.x - 30, a.y - 30, a.x + 30, a.y + 30, a.got, MACE.mirror.dmg, true, () => ({ color: a.s > 1.5 ? '#d4a373' : '#a6e22e', vx: Math.sign(a.vx) * 300, fate: a.s > 1.5 ? '' : 'slime' }), () => a.got.length > 0)) { if (a.s < 1.5) castArt({ k: 'acidhit', x: a.x, y: a.y }); else stonesFly(a.x, a.y, 14, 360); return true; } return inRock(a.x, a.y); },
   draw(a) { if (a.s > 1.5) mart(9, a.x, a.y, 130, { rot: a.t * 9 }); else mart(1, a.x, a.y, 120, { rot: Math.atan2(a.vy, a.vx) }); } },
   // ---- 12: stands there like rock until its time is up, or somebody knocks it over ----
-  column: { long: MACE.pillar.long + 0.5, begin(a) { spawnDust(a.x, a.y, 1, 12, 2); spawnDust(a.x, a.y, -1, 12, 2); stonesFly(a.x, a.y, 22, 520); if (near(a.x)) { AUDIO.playGs('erupt'); AUDIO.playGs('rumble', 1.1); shake = Math.max(shake, 18); kickCamera(0, 9, 0.012); } }, tick(a) { if (a.t >= MACE.pillar.long && !a.fell && !a.tipped) { a.fell = true; a.gone = true; stonesFly(a.x, a.y - 120, 40, 420); spawnDust(a.x, a.y, 1, 12, 2.2); spawnDust(a.x, a.y, -1, 12, 2.2); if (near(a.x)) AUDIO.playGs('rumble', 1.2); } }, step(a) {
+  column: { long: MACE.pillar.long + 0.5, /* hurt: 1 when struck, dies away: it shudders */ begin(a) { spawnDust(a.x, a.y, 1, 12, 2); spawnDust(a.x, a.y, -1, 12, 2); stonesFly(a.x, a.y, 22, 520); if (near(a.x)) { AUDIO.playGs('erupt'); AUDIO.playGs('rumble', 1.1); shake = Math.max(shake, 18); kickCamera(0, 9, 0.012); } }, tick(a, dt) { if (a.hurt > 0) a.hurt = Math.max(0, a.hurt - dt * 4); if (a.t >= MACE.pillar.long && !a.fell && !a.tipped) { a.fell = true; a.gone = true; stonesFly(a.x, a.y - 120, 40, 420); spawnDust(a.x, a.y, 1, 12, 2.2); spawnDust(a.x, a.y, -1, 12, 2.2); if (near(a.x)) AUDIO.playGs('rumble', 1.2); } }, step(a) {
     if (a.t < 0.34) smite(a.x - 74, a.y - MACE.pillar.h * columnUp(a), a.x + 74, a.y + 10, a.got, MACE.pillar.dmg, true, t => ({ color: '#d4a373', kbUp: canToss(t) ? 620 : 0, ...away(a.x, 320)(t) }));
-  }, draw(a) { if (a.tipped || a.fell) return; const w = 340, up = columnUp(a), jig = a.t < 0.34 ? Math.sin(a.t * 90) * 3 : 0; ctx.save(); ctx.beginPath(); ctx.rect(a.x - w, a.y - w * 1.2, w * 2, w * 1.2 + 10); ctx.clip(); mart(14, a.x + jig, a.y - w * 0.445 + (1 - up) * w * 0.92, w); ctx.restore(); } },
-  topple: { long: 2.6, begin(a) { const c = arts.find(q => standing(q) && Math.abs(q.x - a.x) < 12); if (c) { c.tipped = true; breakColumn(c); } if (near(a.x)) { AUDIO.playGs('hit', 0.8); AUDIO.playGs('rumble', 0.95); shake = Math.max(shake, 10); } stonesFly(a.x, a.y - 100, 14, 300); }, tick(a) {
+  }, floor(a) { /* behind the player, so he is seen striking it */ if (a.tipped || a.fell) return; const w = 340, up = columnUp(a), jig = a.t < 0.34 ? Math.sin(a.t * 90) * 3 : a.hurt > 0 ? Math.sin(a.t * 95) * 9 * a.hurt * (a.hurtS || 1) : 0; ctx.save(); ctx.beginPath(); ctx.rect(a.x - w, a.y - w * 1.2, w * 2, w * 1.2 + 10); ctx.clip(); mart(14, a.x + jig, a.y - w * 0.445 + (1 - up) * w * 0.92, w); ctx.restore(); } },
+  // A blow on it: slabs and stones burst out of the side that was struck. Made on every screen by columnBlows(), never sent. d: which way they fly, s: how hard
+  rockhit: { long: 0.55, begin(a) {
+    const n = Math.round((mobileGfx ? 9 : 18) * a.s); for (let i = 0; i < n; i++) particles.push({ kind: 'chip', x: a.x, y: a.y + (Math.random() - 0.5) * 50 * a.s, vx: a.d * (60 + Math.random() * 480) * a.s, vy: -60 - Math.random() * 400 * a.s, life: 0.6 + Math.random() * 0.7, maxLife: 1.3, size: 3 + Math.random() * 8 * a.s, color: ['#3b3128', '#6a5946', '#8d7a62', '#a8957a'][i % 4], floor: a.floor });
+    for (let i = 0; i < 5; i++) particles.push({ kind: 'dust', x: a.x, y: a.y + (Math.random() - 0.5) * 40, vx: a.d * (80 + Math.random() * 260) * a.s, vy: (Math.random() - 0.6) * 160, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: (14 + Math.random() * 16) * a.s, color: '#8d7a62', floor: 1e9 });
+    spawnSparks(a.x, a.y, a.d, -0.4, Math.round(7 * a.s), '#ffd9a0'); if (near(a.x)) { AUDIO.playGs('ground_stab', 1.15 - 0.2 * a.s); if (a.s > 1) AUDIO.playGs('boom', 1.1); shake = Math.max(shake, 7 * a.s); }
+  }, floor(a) { /* the slabs behind whoever struck it, the loose stones in front */ const u = a.t / 0.55, w = (120 + 90 * easeOutCubic(clamp(u * 2.4, 0, 1))) * a.s; ctx.save(); ctx.translate(a.x, a.y); for (const [r, k] of [[0.95, 1], [0.15, 0.8], [1.75, 0.8]]) { ctx.save(); ctx.rotate(a.d * r); mart(8, 0, -w * k * 0.34, w * k, { d: a.d, a: gone(u, 0.3, 1) }); ctx.restore(); } ctx.restore(); } },
+  topple: { long: 2.6, begin(a) { const c = arts.find(q => standing(q) && Math.abs(q.x - a.x) < 12); if (c) { c.tipped = true; breakColumn(c); } rockBurst(a.x - a.d * 14, a.y - 122, -a.d, 1.5, a.y); if (near(a.x)) { AUDIO.playGs('hit', 0.8); AUDIO.playGs('rumble', 0.95); shake = Math.max(shake, 10); } stonesFly(a.x, a.y - 100, 14, 300); }, tick(a) {
     if (a.t >= 0.62 && !a.down) { a.down = true; const x = a.x + a.d * 170, g = floorBy(x, a.y) || a; spawnDust(x, g.y, 1, 14, 2.4); spawnDust(x, g.y, -1, 14, 2.4); stonesFly(x, g.y, 40, 560); groundStrike(x, g.y, a.d, 1.8); if (near(a.x)) { AUDIO.playGs('boom', 0.85); AUDIO.playGs('slam', 0.9); shake = Math.max(shake, 26); kickCamera(0, 13, 0.016); } }
   }, step(a) { if (a.t >= 0.56 && !a.hit) { a.hit = true; smite(a.x + a.d * 10, a.y - 150, a.x + a.d * (MACE.pillar.h + 40), a.y + 14, a.got, MACE.pillar.fall, true, t => { if (!isBossBody(t) && !t.title) t.dazeRest = 0; return { color: '#d4a373', kbMult: 0.2, fate: 'daze' }; }); } },
-  draw(a) {
+  floor(a) {
     const w = 340, u = clamp(a.t / 0.62, 0, 1), r = a.d * (u * u * u) * Math.PI / 2; if (a.t < 0.70) { ctx.save(); ctx.beginPath(); ctx.rect(a.x - 700, a.y - 700, 1400, 710); ctx.clip(); ctx.translate(a.x + a.d * MACE.pillar.half * 0.8 * u, a.y); ctx.rotate(r); mart(14, -a.d * MACE.pillar.half * 0.8 * u, -w * 0.445, w); ctx.restore(); }
-  }, floor(a) { if (a.t < 0.62) return; const f = gone(a.t, 1.9, 2.6); for (const [d, k] of [[95, 0.8], [215, 1]]) { const x = a.x + a.d * d, g = floorBy(x, a.y) || a; mart(15, x, g.y - 210 * k * 0.29, 210 * k, { d: d > 100 ? 1 : -1, a: f }); } } },
+    if (a.t < 0.62) return; const f = gone(a.t, 1.9, 2.6); for (const [d, k] of [[95, 0.8], [215, 1]]) { const x = a.x + a.d * d, g = floorBy(x, a.y) || a; mart(15, x, g.y - 210 * k * 0.29, 210 * k, { d: d > 100 ? 1 : -1, a: f }); } } },
   // ---- 13: s is which of the three ----
   skull: { long: MACE.skull.life, begin(a) { a.n = Math.round(a.s); a.vx = a.d * (60 + a.n * 40); a.vy = -170 + a.n * 40; if (near(a.x)) AUDIO.playUnique(14); embers(a.x, a.y, '#ff9a3c', 10, 40, 120); }, tick(a, dt) {
     const wait = 0.45 + a.n * 0.22, foes = a.mine ? preyList() : hostileTo(a.owner), q = a.t > wait ? foes.filter(t => Math.hypot(t.x - a.x, (t.y - 90 - a.y) * 1.3) < 900).sort((p, r) => Math.abs(p.x - a.x) - Math.abs(r.x - a.x))[0] : null;
@@ -425,7 +431,7 @@ function maceWorld(dt) {
   if (!still) {
     if (gameMode === 'story') [...roomEnemies, ...regionBosses].forEach(e => ailStep(e, dt)); else ailStep(enemy, dt);
     [...partyHere(), ...(pvpOn() ? [pvp.remote] : [])].forEach(c => { const q = c.pet; if (!q) return; q.stateTime += dt; q.clock += dt; const k = 1 - Math.exp(-14 * dt); q.x = lerp(q.x, q.tx, k); q.y = lerp(q.y, q.ty, k); if (c.hp <= 0) c.pet = null; });
-    pushFromColumns(); maceSprays(dt);
+    pushFromColumns(); columnBlows(); maceSprays(dt);
   }
 }
 // Nobody walks through a pillar, neither side. Goes by which side of it he was on
@@ -439,6 +445,18 @@ function keepOut(e, half, tall) {
 function pushFromColumns() {
   if (!arts.length || visiting()) return; const list = gameMode === 'story' ? roomEnemies : pvpOn() ? [] : [enemy];
   list.forEach(e => { if (e.hp <= 0 || e.reel || e.rolled || (e.kind && CREATURES[e.kind].flies)) return; keepOut(e, bodyHalf(e) * 0.8, bodyTall(e)); });
+}
+// Steel on a pillar, whoever swings it: goes by the blade that is seen, so every screen shows it by itself. Once a swing
+function rockBurst(x, y, d, s, floor) { const a = { k: 'rockhit', x, y, d, s, floor, t: 0, owner: player, mine: false, got: [], id: '' }; arts.push(a); artBegins(a); }
+function columnBlows() {
+  const up = columnsUp(); if (!up.length) return;
+  for (const e of [...artBodies(), ...(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : pvpOn() ? [] : [enemy])]) {
+    if (!e || e.kind || !e.rig) continue; const on = e.hp > 0 && e.rig.active && SWING_STATES.has(e.state); if (!on || e.rockSwing !== e.state) e.rockSwing = ''; if (!on || e.rockSwing) continue;
+    const k = e.renderScale || 1, h = MACE.pillar.half * 0.8; let hit = null;
+    for (const c of up) { if (hit || Math.abs(c.x - e.x) > 460 * k || Math.abs(c.y - e.y) > 420) continue; const top = c.y - MACE.pillar.h * columnUp(c), side = e.x < c.x ? -1 : 1;
+      for (const g of e.rig.segs) { for (let i = 0; i <= 4 && !hit; i++) { const x = e.x + (lerp(g.bx, g.tx, i / 4) - e.x) * k, y = e.y + (lerp(g.by, g.ty, i / 4) - e.y) * k; if (Math.abs(x - c.x) < h && y > top && y < c.y) hit = { c, side, y: clamp(y, top + 20, c.y - 24) }; } if (hit) break; } }
+    if (!hit) continue; e.rockSwing = e.state; const s = /light|poke|kick|bonk|crouch_l/.test(e.state) ? 0.75 : 1.15; hit.c.hurt = 1; hit.c.hurtS = s; const g = e.rig.segs[e.rig.segs.length - 1], tx = e.x + (g.tx - e.x) * k, ty = e.y + (g.ty - e.y) * k; rockBurst(clamp(tx, hit.c.x - h, hit.c.x + h) + (Math.abs(tx - hit.c.x) > h ? 0 : hit.side * 12), clamp(lerp(hit.y, ty, 0.6), hit.c.y - MACE.pillar.h + 40, hit.c.y - 30), hit.side, s, hit.c.y); // where the head of the weapon is if (isHim(e)) { holdHit(s > 1 ? 0.10 : 0.06); kickCamera(-hit.side * 6 * s, 0, 0.006 * s); }
+  }
 }
 const holdAtColumns = () => { if (arts.length && player.state !== 'death' && !player.rolled) keepOut(player, 24, BODY.tall); }; // from updatePlayer(), after the walls
 // What streams out of a held mace: the fire burns live, the ice is puffs of it, the beam is drawn in drawMaceArts()

@@ -815,6 +815,7 @@ function stepMissile(p, dt, mine) {
     }
     const g = gameMode === 'story' ? groundUnder(p.x, y0 - 14) : { y: groundY }, floor = g && p.vy > 0 && p.y >= g.y - 2 && y0 <= g.y + 16;
     if (floor || inRock(p.x, p.y)) {
+      if (!floor && inColumn(p.x, p.y)) rockBurst(p.x, p.y, -Math.sign(p.vx) || 1, p.kind === 'arrow' ? 0.45 : 0.8, (columnsUp().find(c => Math.abs(c.x - p.x) < 90) || p).y); // chips fly off a pillar
       if (floor) p.y = g.y + 2; p.stuck = true; p.ang = Math.atan2(p.vy, p.vx); p.life = p.kind === 'arrow' ? 5 : p.kind === 'gsword' ? 2.5 : 1.1; if (Math.abs(p.x - player.x) < 1500 && !(mine && p.kind === 'gsword')) { if (p.kind === 'gsword') AUDIO.playGs('ground_stab'); else AUDIO.playAttack('arrow_hit'); }
       if (p.kind === 'gsword') { if (mine) swordQuake(p.x, p.y); } else spawnDust(p.x, p.y, Math.sign(p.vx), 3, 0.6); return false;
     }
