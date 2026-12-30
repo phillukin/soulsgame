@@ -121,6 +121,7 @@ function drawPassage() {
   if (!passagePaint) { const bake = preparePassage(P); if (!bake) return; passagePaint = { bake, strips: {} }; }
   const st = passagePaint.strips, cw = PASSAGE_W, th = PASSAGE_H, top = passageTop(P), end = Math.floor(P.mouth / cw) + (P.closed ? 1 : 0), rows = Math.ceil((P.height + 40 - top) / th), first = Math.floor((P.x0 - 1400) / cw);
   const bake = (i, j) => { const k = i + ',' + j; if (st[k] || i < first || i > end || j < 0 || j >= rows) return false; st[k] = passagePaint.bake(i, j); return true; };
+  if (mobileGfx && passageShow <= 0 && motionFrame % 6 && Math.abs(player.x - (P.x0 + P.mouth) / 2) < (P.mouth - P.x0) / 2 + 2500) return; // phones: a tile is a heavy frame, so never several in a row while nobody sees them
   if (passageShow <= 0 && P.closed) { // have the tiles behind a door ready before it is opened
     const d = (activeRegion.doors || []).find(q => Math.abs(q.x - player.x) < 1100 && passageAt(q.px) === P); if (!d) { if (player.x < P.x0 - 2500 || player.x > P.mouth + 2500) passagePaint = null; return; }
     const m = Math.floor(d.px / cw), r = Math.floor((d.py - top) / th); for (const j of [r, r - 1, r + 1]) for (const i of [m, m - 1, m + 1, m - 2, m + 2]) if (bake(i, j)) return;

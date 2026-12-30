@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.74-CAVES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.75-SMOOTH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -128,6 +128,7 @@
 - Reuse `bodyCv`, `castCv`, `rimCv`, and `darkCv` (resize on `resize()`, never per frame).
 - Springs and other physics must stay stable at 20 fps (`rawDt` is capped at 0.05); split long steps as `updateKick()` does.
 - Keep `renderLighting()` toggleable and watch mobile fill-rate/particle counts.
+- Phones hitch on anything started or built in mid-fight. Sound effects go through `playMp3()`, which on phones plays decoded buffers, never a fresh `<audio>`. Effects drawn many times a frame use `stamp()` pictures there, not gradients, and art a first hit needs is made ahead in `warmHitArt()`.
 
 ## Cave & Art Rules
 - Game art ships as lossless WebP at the same pixel size. Convert new PNG sheets (`head.png` -> `head.webp`) and commit only the WebP. `#dungeon-design-rules` still says `2-1.png` etc.; those are now `2-1.webp`.

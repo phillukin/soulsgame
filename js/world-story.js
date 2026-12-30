@@ -451,28 +451,45 @@ function updateImpacts(dt) {
   for (let i = impacts.length - 1; i >= 0; i--) if ((impacts[i].t += dt) > 0.6) impacts.splice(i, 1);
   for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.life -= dt; if (d.life <= 0) { debris.splice(i, 1); continue; } d.vy += 1500 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.va * dt; if (d.y > d.floor - d.w * 0.2 && d.vy > 0) { d.y = d.floor - d.w * 0.2; if (d.hops++ < 2) { d.vy *= -0.36; d.vx *= 0.55; d.va *= 0.5; } else { d.vy = 0; d.vx *= 0.8; d.va = 0; } } }
 }
+// Phones: a rock already brightened and small, instead of shrinking the big picture twice for every piece in every frame
+const ROCK_KINDS = ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop'];
+function litRock(k, lift) {
+  const id = 'lit' + lift + k; if (stampCv[id]) return stampCv[id]; const img = dressed(k, 'pile'); if (!img) return null;
+  const w = lift > 0.7 ? 192 : 80; return stamp(id, w, w * img.height / img.width, (x, a, b) => { x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, a, b); x.globalCompositeOperation = 'lighter'; x.globalAlpha = lift; x.drawImage(img, 0, 0, a, b); });
+}
+const splinterStamp = () => stamp('splinter', 64, 4, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(200,190,176,0)'); g.addColorStop(1, 'rgb(226,216,200)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+const flashStamp = () => { const W2 = viewW + 120, H2 = VIRTUAL_H + 120; return stamp('flash' + Math.round(viewW), W2 / 8, H2 / 8, x => { x.scale(0.125, 0.125); const g = x.createRadialGradient(W2 / 2, H2 / 2, VIRTUAL_H * 0.32, W2 / 2, H2 / 2, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, 'rgb(110,8,6)'); x.fillStyle = g; x.fillRect(0, 0, W2, H2); }); };
+// One thing a frame, for warmHitArt(); false once all is ready
+function warmRocks() {
+  if (!activeRegion.rockfalls.length && !activeRegion.tunnel) return false;
+  for (const lift of [0.6, 0.75]) for (const k of ROCK_KINDS) if (!stampCv['lit' + lift + k] && caveParts[k]) { litRock(k, lift); return true; }
+  if (!stampCv.splinter) { splinterStamp(); return true; } if (!stampCv['flash' + Math.round(viewW)]) { flashStamp(); return true; }
+  if (!fogArt.length) { fogSprite(0); return true; } return false;
+}
 function drawImpacts() {
-  debris.forEach(d => { const img = dressed(d.k, 'pile'); if (!img) return; ctx.save(); ctx.globalAlpha = clamp(d.life / 0.4, 0, 1); ctx.translate(d.x, d.y); ctx.rotate(d.a); const h = d.w * img.height / img.width; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.restore(); });
+  if (mobileGfx) debris.forEach(d => { const img = litRock(d.k, 0.6); if (!img) return; ctx.save(); ctx.globalAlpha = clamp(d.life / 0.4, 0, 1); ctx.translate(d.x, d.y); ctx.rotate(d.a); const h = d.w * img.height / img.width; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.restore(); });
+  else debris.forEach(d => { const img = dressed(d.k, 'pile'); if (!img) return; ctx.save(); ctx.globalAlpha = clamp(d.life / 0.4, 0, 1); ctx.translate(d.x, d.y); ctx.rotate(d.a); const h = d.w * img.height / img.width; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6; ctx.drawImage(img, -d.w / 2, -h / 2, d.w, h); ctx.restore(); });
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   impacts.forEach(m => {
     const f = clamp(1 - m.t / 0.10, 0, 1), q = m.t / 0.6, out = 1 - Math.pow(1 - q, 3); ctx.save(); ctx.translate(m.x, m.y);
     if (f > 0) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 105 * m.p); g.addColorStop(0, `rgba(255,240,214,${0.75 * f})`); g.addColorStop(0.35, `rgba(214,176,136,${0.32 * f})`); g.addColorStop(1, 'rgba(120,90,70,0)'); ctx.fillStyle = g; ctx.fillRect(-110 * m.p, -110 * m.p, 220 * m.p, 220 * m.p); }
     // stone splinters thrown out in an uneven spray, blurred along their path
-    for (let i = 0; i < 26; i++) { const n = Math.sin(i * 91.7 + m.a * 13) * 43758.5, rr = n - Math.floor(n), n2 = Math.sin(i * 37.3 + m.a * 5) * 24634.6, r2 = n2 - Math.floor(n2), w = i * 0.2417 + rr * 0.5, r0 = (10 + out * (60 + 170 * rr)) * m.p, len = (14 + 46 * r2) * m.p * (1 - q) * (1 - q), a = (0.25 + 0.55 * r2) * (1 - q); if (len < 2) continue; ctx.save(); ctx.translate(0, 60 * q * q); ctx.rotate(w); const g = ctx.createLinearGradient(r0, 0, r0 + len, 0); g.addColorStop(0, 'rgba(200,190,176,0)'); g.addColorStop(1, `rgba(226,216,200,${a})`); ctx.fillStyle = g; ctx.fillRect(r0, -(0.6 + rr * 1.3), len, 1.2 + rr * 2.6); ctx.restore(); }
+    for (let i = 0; i < 26; i++) { const n = Math.sin(i * 91.7 + m.a * 13) * 43758.5, rr = n - Math.floor(n), n2 = Math.sin(i * 37.3 + m.a * 5) * 24634.6, r2 = n2 - Math.floor(n2), w = i * 0.2417 + rr * 0.5, r0 = (10 + out * (60 + 170 * rr)) * m.p, len = (14 + 46 * r2) * m.p * (1 - q) * (1 - q), a = (0.25 + 0.55 * r2) * (1 - q); if (len < 2) continue; ctx.save(); ctx.translate(0, 60 * q * q); ctx.rotate(w); if (mobileGfx) { ctx.globalAlpha = a; ctx.drawImage(splinterStamp(), r0, -(0.6 + rr * 1.3), len, 1.2 + rr * 2.6); ctx.restore(); continue; } const g = ctx.createLinearGradient(r0, 0, r0 + len, 0); g.addColorStop(0, 'rgba(200,190,176,0)'); g.addColorStop(1, `rgba(226,216,200,${a})`); ctx.fillStyle = g; ctx.fillRect(r0, -(0.6 + rr * 1.3), len, 1.2 + rr * 2.6); ctx.restore(); }
     ctx.restore();
   });
   ctx.globalCompositeOperation = 'source-over'; // rolling dust from the broken rock
   impacts.forEach((m, n) => { const q = m.t / 0.6; for (let i = 0; i < 4; i++) { const w = (120 + 300 * (1 - Math.pow(1 - q, 2.4))) * m.p, d = i * 1.7 + m.a; ctx.globalAlpha = 0.9 * (1 - q) * Math.min(1, m.t / 0.04); ctx.drawImage(fogSprite(i + n), m.x + Math.cos(d) * w * 0.22 - w / 2, m.y + Math.sin(d) * w * 0.14 - w * 0.25, w, w * 0.5); } });
   ctx.globalAlpha = 1;
   ctx.restore();
-  if (hurtFlash > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H / 2, g = ctx.createRadialGradient(cx, cy, VIRTUAL_H * 0.32, cx, cy, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, `rgba(110,8,6,${0.36 * hurtFlash * hurtFlash})`); ctx.fillStyle = g; ctx.fillRect(cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); }
+  if (mobileGfx && hurtFlash > 0) { ctx.globalAlpha = 0.36 * hurtFlash * hurtFlash; ctx.drawImage(flashStamp(), cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); ctx.globalAlpha = 1; }
+  else if (hurtFlash > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H / 2, g = ctx.createRadialGradient(cx, cy, VIRTUAL_H * 0.32, cx, cy, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, `rgba(110,8,6,${0.36 * hurtFlash * hurtFlash})`); ctx.fillStyle = g; ctx.fillRect(cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); }
 }
 function drawRockfall() {
   fallers.forEach(r => {
     if (!r.open) {
     const near = r.wait > 0 ? 0.18 : 0.25 + 0.75 * clamp((r.y - 40) / Math.max(1, r.g - 40), 0, 1), g = groundUnder(r.x, r.g - 20);
     ctx.save(); ctx.translate(r.x, r.g - 2); if (g) ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.17); const w = r.r * (2.5 - near * 0.9), s = ctx.createRadialGradient(0, 0, 0, 0, 0, w); s.addColorStop(0, `rgba(0,0,0,${0.8 * near})`); s.addColorStop(0.6, `rgba(0,0,0,${0.45 * near})`); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore(); }
-    if (r.wait > 0) return; const img = dressed(r.k, 'pile'); if (!img) return; const w2 = r.r * 3; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); const h2 = w2 * img.height / img.width; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); ctx.restore(); // lifted so it reads against the dark
+    if (r.wait > 0) return; const img = mobileGfx ? litRock(r.k, 0.75) : dressed(r.k, 'pile'); if (!img) return; const w2 = r.r * 3; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); const h2 = w2 * img.height / img.width; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); if (!mobileGfx) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75; ctx.drawImage(img, -w2 / 2, -h2 / 2, w2, h2); } ctx.restore(); // lifted so it reads against the dark
     if (r.vy > 120) { const tr = ctx.createLinearGradient(0, r.y - 40 - r.vy * 0.13, 0, r.y); tr.addColorStop(0, 'rgba(150,165,178,0)'); tr.addColorStop(1, 'rgba(150,165,178,0.20)'); ctx.fillStyle = tr; ctx.beginPath(); ctx.moveTo(r.x - 4, r.y - 40 - r.vy * 0.13); ctx.lineTo(r.x + 4, r.y - 40 - r.vy * 0.13); ctx.lineTo(r.x + r.r * 0.9, r.y); ctx.lineTo(r.x - r.r * 0.9, r.y); ctx.fill(); }
   });
 }

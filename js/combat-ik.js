@@ -1025,7 +1025,7 @@ function groundStrike(x, y, dir, sc = 1) {
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
 }
 function sprayBlood(c, heavy, floor) {
-  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = heavy ? 64 : 34;
+  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1));
   for (let i = 0; i < n; i++) {
     const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9);
     particles.push({ kind: 'blood', isBlood: true, x: c.x, y: c.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: 0.7 + Math.random() * 0.6, maxLife: 0.9, size: 0.7 + Math.pow(Math.random(), 2.2) * (jet ? 3.6 : 2.8), color: cols[(Math.random() * 4) | 0], floor: floor + 1 + Math.random() * 9 });
@@ -1137,12 +1137,28 @@ function bladeClash(att, tgt, heavy) {
   if (!spriteParts.guard_3_3) hitBurst(x, y, -tgt.facing, 0, heavy, true); // the ward has its own flash
   holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
 }
+// Phones stamp ready-made pictures: building a gradient or a path for every puff and drop, every frame, is slow there
+const stampCv = {};
+function stamp(id, w, h, paint) { if (!stampCv[id]) { const c = makeCanvas(w, h); paint(c.getContext('2d'), w, h); stampCv[id] = c; } return stampCv[id]; }
+const puffStamp = kind => stamp(kind, 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32), rgb = kind === 'mist' ? '120,12,12' : '150,136,122'; g.addColorStop(0, `rgba(${rgb},${kind === 'mist' ? 0.30 : 0.26})`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const dropStamp = () => stamp('drop', 32, 16, x => { x.fillStyle = '#6e0808'; x.beginPath(); x.ellipse(16, 8, 16, 8, 0, 0, Math.PI * 2); x.fill(); });
+// Phones make what a first hit needs before it happens, one piece a frame. Called every frame by tick()
+let warmAt = 0;
+function warmHitArt() {
+  if (motionFrame < warmAt) return; warmAt = motionFrame + 1;
+  if (!stampCv.mist) { puffStamp('mist'); return; } if (!stampCv.dust) { puffStamp('dust'); return; } if (!stampCv.drop) { dropStamp(); return; }
+  if (gameMode === 'story' && warmRocks()) return;
+  for (const c of [player, ...(gameMode === 'story' ? roomEnemies : [enemy])]) { const k = c.gear && 'sword_' + c.gear.sword; if (k && spriteParts[k] && !(bloodyBlades[k] && bloodyBlades[k].src === spriteParts[k])) { getBloodOverlay(k); return; } }
+  warmAt = motionFrame + 60; // all there: look again in a second, for new gear and new enemies
+}
 function drawParticle(pt) {
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
   if (pt.kind === 'spark' || pt.kind === 'blood') {
     const sp = Math.hypot(pt.vx, pt.vy), l = pt.kind === 'spark' ? Math.min(26, sp * 0.035) : Math.min(13, sp * 0.017);
     if (pt.kind === 'blood') ctx.globalAlpha = Math.min(1, a * 1.6);
     ctx.strokeStyle = pt.color; ctx.lineWidth = pt.size; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - pt.vx / (sp || 1) * l, pt.y - pt.vy / (sp || 1) * l); ctx.stroke();
+  } else if (mobileGfx && (pt.kind === 'dust' || pt.kind === 'mist')) {
+    const rad = pt.size * (2.2 - a * 0.9); ctx.drawImage(puffStamp(pt.kind), pt.x - rad, pt.y - rad, rad * 2, rad * 2);
   } else if (pt.kind === 'dust' || pt.kind === 'mist') {
     const rad = pt.size * (2.2 - a * 0.9), g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rad), rgb = pt.kind === 'mist' ? '120,12,12' : '150,136,122';
     g.addColorStop(0, `rgba(${rgb},${pt.kind === 'mist' ? 0.30 : 0.26})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
@@ -1155,7 +1171,7 @@ function stepParticle(pt, dt) {
   const fl = typeof pt.floor === 'number' ? pt.floor : groundY;
   if (!soft && pt.y >= fl && (pt.isBlood || pt.kind === 'chip')) {
     pt.y = fl;
-    if (pt.kind === 'blood') { if (bloodDecals.length < 160) bloodDecals.push({ drop: true, x: pt.x, y: fl, w: pt.size * (2.5 + Math.random() * 4), h: pt.size * 1.3, life: 6, maxLife: 6, grow: 0.6 }); pt.life = 0; }
+    if (pt.kind === 'blood') { if (bloodDecals.length < (mobileGfx ? 90 : 160)) bloodDecals.push({ drop: true, x: pt.x, y: fl, w: pt.size * (2.5 + Math.random() * 4), h: pt.size * 1.3, life: 6, maxLife: 6, grow: 0.6 }); pt.life = 0; }
     else { pt.vx *= 0.4; pt.vy = pt.kind === 'chip' ? -Math.abs(pt.vy) * 0.3 : 0; }
   }
   pt.life -= dt;
@@ -1503,6 +1519,7 @@ function renderBloodDecals() {
   bloodDecals.forEach(d => {
     const fade = clamp(d.life / 1.5, 0, 1);
     const w = d.w * d.grow, h = d.h * d.grow;
+    if (mobileGfx && d.drop) { ctx.globalAlpha = 0.88 * fade; ctx.drawImage(dropStamp(), d.x - w * 0.5, d.y - h * 0.4, w, h * 0.8); ctx.globalAlpha = 1; return; }
     ctx.save();
     ctx.globalAlpha = 0.88 * fade;
     if (!d.drop && spriteParts[d.spriteKey]) {

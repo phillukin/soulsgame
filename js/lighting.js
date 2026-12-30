@@ -77,7 +77,8 @@ function lightsOn(ch) {
 }
 const bodyCv = document.createElement('canvas'), rimCv = document.createElement('canvas'), castCv = document.createElement('canvas');
 const BOX = { l: 290, r: 290, t: 310, b: 80 };
-function sized(c, w, h) { if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
+// Every blow and rock zooms the camera a touch, so these layers grow a little. Phones take some room to spare: a new size in mid-fight is a hitch there
+function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   if (ch.exploded) return;
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight

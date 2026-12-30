@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.74-CAVES';
+const BUILD_VERSION = 'v3.75-SMOOTH';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -687,7 +687,7 @@ function tick(now) {
   const simScale = frozen ? 0.015 : lerp(0.35, 1, hitRamp), fxDt = rawDt * timeScale * (frozen ? 0.65 : 1), simDt = rawDt * timeScale * simScale;
   pollPads(now); syncGameFlow(); couchFrame(rawDt); if (gameFlowMode === 'dialogue' || gameFlowMode === 'cutscene') updateNarrative(rawDt);
   AUDIO.setScene(musicScene());
-  motionFrame++; updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
+  motionFrame++; if (mobileGfx) warmHitArt(); updateKick(rawDt); updateHitFx(rawDt * timeScale, fxDt);
   [...heroBodies(), enemy, pvp.remote, dungeonBoss, ...party.others.values()].forEach(c => { if (c && c.bladeBlood > 0) c.bladeBlood = Math.max(0, c.bladeBlood - rawDt * 0.05); });
   {
     const dt = rawDt * timeScale * simScale; if (shake > 0) shake = Math.max(0, shake - rawDt * 35);

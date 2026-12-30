@@ -49,7 +49,7 @@ const AUDIO = (() => {
   const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
-  const loadWyrm = () => WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
+  const loadWyrm = () => phoneFx() ? WYRM_SFX.forEach(k => decodeFx('wyrm_' + k)) : WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
   const wyrmVoices = new Set(); // still sounding, so an attack that is broken off can be silenced
   function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
   function hushWyrm(names = null) { wyrmVoices.forEach(v => { if (!names || names.includes(v.name)) { try { v.n.pause(); } catch (_) {} wyrmVoices.delete(v); } }); }
@@ -65,8 +65,40 @@ const AUDIO = (() => {
     return sfxPool[key];
   }
 
+  // ---- Phones only: sound effects through Web Audio ----
+  // Starting an <audio> element holds up an iPhone's whole game for several frames, and every blow and falling rock starts one or more.
+  // So each file is decoded once, ahead of time. Until it is ready, and wherever this fails, playMp3() falls back to <audio>.
+  // Its own context: songContext() is suspended while the music is off.
+  let fxCtx = null, fxFixedLoud = false; const fxBuffers = {}, fxAsked = {}; let fxQueue = Promise.resolve();
+  function phoneFx() {
+    if (!mobileGfx) return null;
+    if (!fxCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+      try { fxCtx = new AC(); } catch (_) { return null; }
+      const probe = new Audio(); probe.volume = 0.5; fxFixedLoud = probe.volume === 1; // iPhones ignore `volume`: keep the balance they always had
+    }
+    if (fxCtx.state !== 'running') fxCtx.resume().catch(() => {});
+    return fxCtx;
+  }
+  function decodeFx(key) { // one after another, so loading them never makes a hitch of its own
+    if (fxAsked[key] || !SFX_FILES[key]) return; fxAsked[key] = true;
+    fxQueue = fxQueue.then(() => fetch(SFX_BASE + SFX_FILES[key])).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(raw => new Promise((yes, no) => { fxCtx.decodeAudioData(raw, yes, no); })).then(b => { fxBuffers[key] = b; })
+      .catch(() => { setTimeout(() => { fxAsked[key] = false; }, 5000); });
+  }
+  function playPhoneFx(key, volume, rate) {
+    const c = phoneFx(); if (!c) return null;
+    if (!fxBuffers[key]) { decodeFx(key); return null; }
+    if (c.state !== 'running') return null;
+    const src = c.createBufferSource(), gain = c.createGain(); src.buffer = fxBuffers[key]; src.playbackRate.value = rate;
+    gain.gain.value = fxFixedLoud ? 1 : Math.max(0, Math.min(1, volume)); src.connect(gain); gain.connect(c.destination); src.start();
+    src.pause = () => src.stop(); return src; // hushWyrm() treats it like an <audio>
+  }
+
   function playMp3(key, volume = 0.9, rate = 1.0) {
     if (!sfxOn) return;
+    const quick = playPhoneFx(key, volume, rate); if (quick) return quick;
     const tpl = getTemplate(key);
     if (!tpl) return;
     try {
@@ -201,7 +233,7 @@ const AUDIO = (() => {
   }
 
   function unlock() {
-    CORE_SFX.forEach(k => getTemplate(k));
+    if (phoneFx()) CORE_SFX.forEach(decodeFx); else CORE_SFX.forEach(k => getTemplate(k));
     if (musicOn) startBgm();
   }
 
