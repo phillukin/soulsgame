@@ -453,7 +453,7 @@ function carryWeapon(ch, st, t, p) {
 // =========================================================================
 // WHAT EACH MOVE DOES
 // =========================================================================
-// Shots and throws cost four times what they first did (user's rule), but never more than a full bar: 96 at most.
+// Shots and throws cost four times what they first did (user's rule), some more than the whole bar: see staminaFor().
 // cost: stamina    dmg: [quick, fully charged] or one number    heavy: staggers and counts as a heavy blow    kb, up: knockback, and up into the air
 // fate: what becomes of the body (suffer())    area: [x0, y0, x1, y1, from, to] a blow with the body or the bow, live between two moments (s), instead of the blade's path
 // drive: [from, to, speed] shares of the move in which he is carried forward    near: how close a lunge stops    then: what the light or heavy button leads to, and from when
@@ -478,7 +478,7 @@ const MOVES = {
   sp_slide: { cost: 20, dmg: 26, kb: 0.8, fate: 'trip', near: 112, snd: 'sprint_attack', run: true },
   sp_vault: { cost: 28, dmg: 32, heavy: true, kb: 4.2, area: [6, -160, 116, -50, 0.27, 0.66], air: true, snd: 'jump', run: true },
   bow_slide: { cost: 72, snd: 'roll', run: true },
-  bow_flip: { cost: 96, air: true, snd: 'jump', run: true },
+  bow_flip: { cost: 104, air: true, snd: 'jump', run: true },
   mc_charge: { cost: 16, hold: ['KeyJ', 0.26, 1.80, 'mc_smash'] },
   mc_smash: { dmg: [24, 44], heavy: true, kb: 0.7, fate: 'daze', drive: [0.02, 0.26, 200], then: { light: ['mc_kick', 0.52] }, snd: 'heavy' },
   mc_kick: { cost: 12, dmg: 14, heavy: true, kb: 3, area: [10, -135, 118, -40, 0.18, 0.32], drive: [0.10, 0.40, 170], near: 80, snd: 'roll' },
@@ -500,7 +500,7 @@ const MOVES = {
   bow_draw: { cost: 36, hold: ['KeyJ', DRAW_FULL, 2.20, 'bow_loose'], snd: 'bow_draw' },
   bow_updraw: { cost: 36, hold: ['KeyJ', DRAW_FULL, 2.20, 'bow_uploose'], snd: 'bow_draw' },
   bow_airdraw: { cost: 52, air: true, hold: ['', 0.24, 0.24, 'bow_airloose'], snd: 'bow_draw' },
-  bow_airdraw3: { cost: 76, air: true, hold: ['KeyK', 0.80, 1.60, 'bow_airloose3'], snd: 'bow_draw' },
+  bow_airdraw3: { cost: 104, air: true, hold: ['KeyK', 0.80, 1.60, 'bow_airloose3'], snd: 'bow_draw' },
   bow_loose: {}, bow_uploose: {}, bow_airloose: { air: true }, bow_airloose3: { air: true },
   bow_kick: { cost: 18, dmg: 14, heavy: true, kb: 3.6, area: [10, -135, 118, -40, 0.15, 0.27], near: 70, drive: [0.12, 0.34, 220], snd: 'roll' },
   bow_upper: { cost: 26, dmg: 28, heavy: true, kb: 3, up: 460, area: [14, -225, 124, -40, 0.28, 0.46], drive: [0.30, 0.52, 220], near: 80, snd: 'crouch_heavy' }
@@ -513,9 +513,11 @@ const chargeOf = (ch, m = MOVES[ch.state]) => (m && m.hold && m.hold[0] ? clamp(
 const weaponBusy = () => Boolean(MOVES[player.state]) || TOSSED.includes(player.state);
 const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', ...TOSSED].includes(player.state);
 
+// A move may cost more than the whole bar (user's rule): it can still be used, and takes all there is. So none ever asks for more than this share of it
+const MOST_ASKED = 0.75, staminaFor = cost => Math.min(cost, player.maxStamina * MOST_ASKED);
 function beginMove2(st, free = false) {
-  const m = MOVES[st]; if (!free && m.cost && !canSpendStamina(m.cost)) return false;
-  if (!free && m.cost) player.stamina -= m.cost;
+  const m = MOVES[st]; if (!free && m.cost && !canSpendStamina(staminaFor(m.cost))) return false;
+  if (!free && m.cost) player.stamina = Math.max(0, player.stamina - m.cost);
   player.charge = free ? player.charge || 0 : 0; player.queued = ''; player.shot = player.jumped = false; player.aimAt = 0.9; player.mark = null; player.sent = 0; player.fullAt = 0; player.specialTag = null;
   startAction(player, st); if (m.snd) AUDIO.playAttack(m.snd); return true;
 }
@@ -615,7 +617,7 @@ function weaponStep(dt, moveDir) {
   if (!driven && player.onGround) player.vx *= Math.pow(0.001, dt);
 
   const next = player.queued && m.then && m.then[player.queued];
-  if (next && u > next[1] && !player.exhausted && player.stamina >= MOVES[next[0]].cost) { if (moveDir) player.facing = moveDir; beginMove2(next[0]); return; }
+  if (next && u > next[1] && !player.exhausted && player.stamina >= staminaFor(MOVES[next[0]].cost)) { if (moveDir) player.facing = moveDir; beginMove2(next[0]); return; }
   if (st === 'sp_vault' && t > 0.72) { neutral(); return; }
   if (t >= a.dur && !m.hold && !['mc_bull', 'sp_dash'].includes(st)) neutral(); // a held move goes on until it is let go
 }
@@ -765,7 +767,7 @@ const MISSILES = ['arrow', 'spear', 'gsword'], isMissile = p => MISSILES.include
 function looseArrows(st, c) {
   const f = player.facing, up = st === 'bow_uploose', three = st === 'bow_airloose3', down = three || st === 'bow_airloose', aim = up ? -0.80 : three ? 0.95 : down ? 0.80 : -0.05;
   const p = aimed(aim, up ? CROUCH_KF : down ? JUMP_KF : IDLE_KF, 1), x = player.x + f * p.bgHandX, y = player.y + p.bgHandY, v = down ? 1350 : lerp(660, 1620, c), g = down ? 500 : lerp(950, up ? 780 : 420, c);
-  player.stamina = Math.max(0, player.stamina - Math.round(c * (three ? 20 : 44))); AUDIO.playAttack('bow_loose');
+  player.stamina = Math.max(0, player.stamina - Math.round(c * (three ? 24 : 44))); AUDIO.playAttack('bow_loose');
   (three ? [aim - 0.24, aim, aim + 0.24] : [aim]).forEach(a => castShot({ kind: 'arrow', w: player.gear.sword, x, y, vx: f * Math.cos(a) * v, vy: Math.sin(a) * v, gravity: g, life: 3, r: 6, dmg: three ? 15 : down ? 19 : Math.round(lerp(13, 36, c)), heavy: !down && c > 0.8, color: '#c92a2a' }));
   if (c > 0.8 || down) kickCamera(-f * 3, 0); if (!player.onGround) { player.vy = Math.min(player.vy, -130); player.vx -= f * 60; } // the shot pushes back
 }
