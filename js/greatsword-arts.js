@@ -452,7 +452,7 @@ const swordLeft = ch => ch.state === 'ga_impale' && (ch === player || heroBodies
 // While buffs.rex runs the player keeps his ordinary states (idle, walk, run, crouch, jump, roll); only what is drawn, how wide he is and his attacks change.
 // =========================================================================
 const REX = { k: 0.27, cut: 0.6, back: -45, half: 58, tall: 250, long: 300,
-  head: { r: [512, 297], p: [52, 118], jaw: [163, 208], s: 0.82, bite: [400, 230] }, jaw: { r: [428, 277], p: [41, 45], s: 0.82 }, neck: { r: [420, 457], p: [73, 303], e: [343, 128], s: 0.70 },
+  head: { r: [512, 297], p: [52, 118], jaw: [90, 230], jawUp: 20, s: 0.82, bite: [400, 230] }, jaw: { r: [428, 277], p: [41, 45], s: 0.82 }, neck: { r: [420, 457], p: [73, 303], e: [343, 128], s: 0.70 },
   torso: { r: [522, 338], p: [94, 145], s: 1.25, neck: [453, 113], arm: [400, 214], hip: [109, 129], tail: [88, 140] },
   tail1: { r: [502, 381], p: [428, 178], e: [48, 197], s: 0.80 }, tail2: { r: [510, 216], p: [455, 108], e: [38, 106], s: 0.80 }, tail3: { r: [508, 144], p: [476, 63], s: 0.80 },
   arm: { r: [297, 439], p: [122, 79], s: 0.55 }, thigh: { r: [331, 481], p: [100, 105], e: [269, 301], s: 1.00 }, shin: { r: [274, 406], p: [190, 62], e: [69, 363], s: 0.85 },
@@ -528,7 +528,8 @@ function solveRex(ch) {
   const farLeg = leg(true), l = leg(false);
   put(farLeg.F, farLeg.ex, farLeg.ey, farLeg.tilt, 0.5); put('shin', farLeg.kx, farLeg.ky, farLeg.sh, 0.5); put('thigh', farLeg.ox, farLeg.oy, farLeg.th, 0.5); put('arm', sh[0] + 26, sh[1] - 4, body + v.arm * 0.7 - 10, 0.5);
   const a0 = on(T.tail), g1 = body * 0.4 - R.tail[0], a1 = at('tail1', REX.tail1.e, a0[0], a0[1], g1), g2 = g1 - R.tail[1] * 0.8, a2 = at('tail2', REX.tail2.e, a1[0], a1[1], g2), g3 = g2 - R.tail[2] * 0.8; put('tail3', a2[0], a2[1], g3); put('tail2', a1[0], a1[1], g2); put('tail1', a0[0], a0[1], g1);
-  const n0 = on(T.neck), ng = body + v.neck, h0 = at('neck', REX.neck.e, n0[0], n0[1], ng), hg = ng * 0.55 + v.head, j0 = at('head', REX.head.jaw, h0[0], h0[1], hg); put('neck', n0[0], n0[1], ng); put('torso', tx, ty, body); put('jaw', j0[0], j0[1], hg - 22 + v.jaw); put('head', h0[0], h0[1], hg);
+  const n0 = on(T.neck), ng = body + v.neck, h0 = at('neck', REX.neck.e, n0[0], n0[1], ng), hg = ng * 0.55 + v.head, j0 = at('head', [REX.head.jaw[0], REX.head.jaw[1] - REX.head.jawUp * clamp(v.jaw / 30, 0, 1)], h0[0], h0[1], hg); // back by the neck and low, the front teeth in line (the user noticed); slides up as it opens, so no gap shows at the hinge
+  put('neck', n0[0], n0[1], ng); put('torso', tx, ty, body); put('jaw', j0[0], j0[1], hg - 22 + v.jaw); put('head', h0[0], h0[1], hg);
   put(l.F, l.ex, l.ey, l.tilt); put('shin', l.kx, l.ky, l.sh); put('thigh', l.ox, l.oy, l.th); put('arm', sh[0], sh[1], body + v.arm);
   const m = at('head', REX.head.bite, h0[0], h0[1], hg); R.mouth = [m[0] * REX.k, m[1] * REX.k]; return { L, R };
 }
