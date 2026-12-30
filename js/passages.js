@@ -9,12 +9,18 @@ function passageAt(x, r = activeRegion) { // the passage at x, or the nearest on
   const all = r.passages || (r.passage ? [r.passage] : []), away = p => Math.max(p.x0 - x, x - p.mouth, 0);
   return all.reduce((m, p) => !m || away(p) < away(m) ? p : m, null);
 }
+// Floors above one another: `isles` are slabs of rock inside a passage, each { line: its top, left to right, thick }. `walk` stays the lowest floor.
+const islesAt = (P, x, m = 0) => (P.isles || []).filter(s => x > s.line[0][0] - m && x < s.line[s.line.length - 1][0] + m);
+// The rock floor at x, the first one at or below y. Without y: the lowest
+const passageFloor = (P, x, y = Infinity) => islesAt(P, x).map(s => lineAt(s.line, x)).filter(q => q >= y - 40).reduce((m, q) => Math.min(m, q), lineAt(P.walk, x));
 const passageRoof = x => lineAt(passageAt(x).ceil, x);
 function inPassage(c = player) {
   const p = gameMode === 'story' && passageAt(c.x);
   return Boolean(p) && c.x > p.x0 - 60 && c.x < p.mouth && c.y > passageRoof(c.x) + 40;
 }
-const passageLights = () => (activeRegion.passages || (activeRegion.passage ? [activeRegion.passage] : [])).flatMap(P => P.lights.map(l => ({ ...l, deep: true, full: l.a, a: 0, g: l.f ? lineAt(P.walk, l.x) : 0 })));
+// Firelight on a floor stops where the floor does
+const glowEnds = (P, l) => { const y = passageFloor(P, l.x, l.y), s = islesAt(P, l.x).find(q => lineAt(q.line, l.x) === y); return s ? [s.line[0][0], s.line[s.line.length - 1][0]] : null; };
+const passageLights = () => (activeRegion.passages || (activeRegion.passage ? [activeRegion.passage] : [])).flatMap(P => P.lights.map(l => ({ ...l, deep: true, full: l.a, a: 0, g: l.f ? passageFloor(P, l.x, l.y) : 0, ends: l.f && glowEnds(P, l) })));
 
 function updatePassage(dt) {
   const p = activeRegion.passage; if (!p) { passageShow = 0; return; }
@@ -27,58 +33,83 @@ function holdInPassage() {
   player.x = Math.max(player.x, p.x0 + 70); if (p.closed) player.x = Math.min(player.x, p.mouth - 70);
   const top = passageRoof(player.x) + 176; // rock overhead is solid
   if (player.y < top && !player.onGround) { player.y = top; player.vy = Math.max(player.vy, 60); }
+  const low = lineAt(p.walk, player.x); if (p.closed && player.y > low + 45) Object.assign(player, { y: low, vy: 0, onGround: true, jumpsRemaining: 2 }); // never lost below the world
+  if (!player.onGround) islesAt(p, player.x, 14).forEach(s => { // so is the underside of a floor above you
+    const under = lineAt(s.line, player.x) + s.thick; if (player.y > under && player.y < under + 150) { player.y = under + 150; player.vy = Math.max(player.vy, 60); }
+  });
 }
 
-// ---- Painting: once per strip, the same way as the Buried Hollow ------------------------------------------
-const passageTop = P => P.top || 860, PASSAGE_W = 700, PASSAGE_SCALE = 0.75;
+// ---- Painting: in tiles, so a deep cave costs no more than a flat one; otherwise the same way as the Buried Hollow ------------------------------------------
+const passageTop = P => P.top || 860, PASSAGE_W = 700, PASSAGE_H = 700, PASSAGE_SCALE = 0.75;
 function preparePassage(P) {
   const wallImg = caveParts.fill_rock_earth; if (!wallImg || !caveParts.center_floor || !caveParts.stalactite_cluster || !caveParts.rock_cluster_low) return null;
-  const S = PASSAGE_SCALE, top = passageTop(P), bottom = P.height + 40, cw = PASSAGE_W; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const S = PASSAGE_SCALE, cw = PASSAGE_W, th = PASSAGE_H; let top = 0, bottom = 0; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const cool = tint => { const c = makeCanvas(wallImg.width, wallImg.height), x = c.getContext('2d'); x.drawImage(wallImg, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
   const back = cool('#6d7680'), rock = cool('#98a0a6');
   const tile = (x, img, size, X0, X1) => { for (let i = Math.floor(X0 / size); i * size < X1; i++) for (let j = Math.floor(top / size); j * size < bottom; j++) { x.save(); x.translate((i + (i & 1)) * size, (j + (j & 1)) * size); x.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1); x.drawImage(img, img.width * 0.02, img.height * 0.02, img.width * 0.96, img.height * 0.96, 0, 0, size + 0.6, size + 0.6); x.restore(); } };
   const roof = []; // the painted roof is broken rock, never a ruled line; the solid one stays as listed
-  P.ceil.forEach(([x, y], i) => { roof.push([x, y]); const n = P.ceil[i + 1]; if (n && n[0] - x > 60) for (let q = x + 24; q < n[0] - 14; q += 24 + rnd() * 26) roof.push([q, lerp(y, n[1], (q - x) / (n[0] - x)) - 16 + rnd() * 30]); });
+  const steep = (out, [x, y], n) => { const dy = n[1] - y, k = Math.floor(Math.abs(dy) / 70); if (k < 2 || Math.abs(dy) < Math.abs(n[0] - x) * 1.5) return false; for (let q = 1; q < k; q++) out.push([lerp(x, n[0], q / k) - 20 + rnd() * 40, y + dy * (q - 0.3 + rnd() * 0.6) / k]); return true; }; // a tall wall is no ruled line either
+  P.ceil.forEach(([x, y], i) => { roof.push([x, y]); const n = P.ceil[i + 1]; if (n && steep(roof, [x, y], n)) return; if (n && n[0] - x > 60) for (let q = x + 24; q < n[0] - 14; q += 24 + rnd() * 26) roof.push([q, lerp(y, n[1], (q - x) / (n[0] - x)) - 16 + rnd() * 30]); });
+  const slabs = (P.isles || []).map(({ line, thick }) => {
+    const [xa, ya] = line[0], [xb, yb] = line[line.length - 1], pts = [...line, [xb + 12, yb + thick * 0.22], [xb - 4, yb + thick * 0.55], [xb - 24, yb + thick * 0.86]];
+    for (let x = xb - 64; x > xa + 50; x -= 30 + rnd() * 34) pts.push([x, lineAt(line, x) + thick - 10 + rnd() * 34]);
+    pts.push([xa + 24, ya + thick * 0.86], [xa + 4, ya + thick * 0.55], [xa - 12, ya + thick * 0.22]); return pts;
+  });
+  const isles = x => { x.beginPath(); slabs.forEach(p => { p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); }); };
   const opening = x => { x.beginPath(); roof.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); [...P.walk].reverse().forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); };
   const hang = []; for (let x = P.x0 + 90; x < P.mouth - 190; x += 80 + rnd() * 105) hang.push({ x, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_cluster', 'stalactite_crystal'][(rnd() * 4) | 0], h: 0.6 + rnd() * 0.75, f: rnd() < 0.5 });
+  (P.isles || []).forEach(s => { const a = Math.max(P.x0 + 60, s.line[0][0]) + 90, b = Math.min(P.mouth - 60, s.line[s.line.length - 1][0]) - 90; for (let x = a; x < b; x += 110 + rnd() * 150) hang.push({ x, y: lineAt(s.line, x) + s.thick, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_crystal'][(rnd() * 3) | 0], h: 0.5 + rnd() * 0.6, f: rnd() < 0.5 }); });
+  const props = (P.columns || []).map(([x, w, y]) => { // [x, width, y]: rock behind you that carries the floor above y
+    const s = islesAt(P, x).filter(q => lineAt(q.line, x) < y - 60).sort((a, b) => lineAt(b.line, x) - lineAt(a.line, x))[0], y0 = s ? lineAt(s.line, x) + s.thick - 30 : lineAt(P.ceil, x) - 20, y1 = y + 20, L = [], R = [];
+    for (let i = 0; i <= 14; i++) { const u = i / 14, half = w / 2 * (0.62 + 0.75 * Math.pow(Math.abs(u - 0.5) * 2, 2.4)); L.push([x - half + (rnd() - 0.5) * 26, lerp(y0, y1, u)]); R.push([x + half + (rnd() - 0.5) * 26, lerp(y0, y1, u)]); }
+    return { x, w, y0, y1, pts: [...L, ...R.reverse()] };
+  });
+  const stone = new Map(); // floor pieces lie across several tiles
   const web = (x, [cx, cy, r, a0, a1]) => { // an old web across a corner: spokes and sagging threads
     const n = 6, at = (i, q) => { const w = lerp(a0, a1, i / n); return [cx + Math.cos(w) * r * q * (0.86 + 0.14 * Math.sin(i * 2.3)), cy + Math.sin(w) * r * q]; };
     x.lineCap = 'round'; for (let i = 0; i <= n; i++) { x.strokeStyle = 'rgba(196,210,218,0.30)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy); x.lineTo(...at(i, 1)); x.stroke(); }
     for (let k = 1; k <= 7; k++) for (let i = 0; i < n; i++) { const [ax, ay] = at(i, k / 7.6), [bx, by] = at(i + 1, k / 7.6); x.strokeStyle = `rgba(196,210,218,${0.12 + (i * 7 + k * 3) % 5 * 0.035})`; x.lineWidth = 1.1; x.beginPath(); x.moveTo(ax, ay); x.quadraticCurveTo(lerp((ax + bx) / 2, cx, 0.10), lerp((ay + by) / 2, cy, 0.10), bx, by); x.stroke(); }
   };
-  return i => {
+  return (i, j) => {
+    top = passageTop(P) + j * th; bottom = top + th;
+    const level = (y, h) => y > top - h && y - h < bottom + 60; // anything h tall, standing at y
     const X0 = i * cw, X1 = X0 + cw, near = (x, m) => x > X0 - m && x < X1 + m;
-    const mk = () => { const c = makeCanvas(cw * S + 1, (bottom - top) * S), x = c.getContext('2d'); x.scale(S, S); x.translate(-X0, -top); return [c, x]; };
+    const mk = () => { const c = makeCanvas(cw * S + 1, th * S + 1), x = c.getContext('2d'); x.scale(S, S); x.translate(-X0, -top); return [c, x]; };
     // what is seen through the opening: back wall, rocks, webs, fires
     const [bc, b] = mk(); b.save(); opening(b); b.clip(); tile(b, back, 430, X0, X1);
     b.fillStyle = 'rgba(4,7,12,0.45)'; b.fillRect(X0 - 4, top, cw + 10, bottom - top);
-    [150, 110, 78, 50, 28].forEach(w => { opening(b); b.strokeStyle = 'rgba(2,3,6,0.24)'; b.lineWidth = w; b.lineJoin = 'round'; b.stroke(); });
-    P.dressing.forEach(([k, x, h, f]) => { const img = dressed(k, 'bg'); if (!img) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, lineAt(P.walk, x), w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
+    b.strokeStyle = 'rgba(2,3,6,0.24)'; b.lineJoin = 'round'; [150, 110, 78, 50, 28].forEach(w => { b.lineWidth = w; opening(b); b.stroke(); isles(b); b.stroke(); });
+    props.forEach(q => {
+      if (!near(q.x, q.w + 80) || q.y1 < top || q.y0 > bottom) return; b.save(); b.beginPath(); q.pts.forEach(([a, c], i) => i ? b.lineTo(a, c) : b.moveTo(a, c)); b.closePath(); b.save(); b.shadowColor = 'rgba(2,3,6,0.9)'; b.shadowBlur = 34; b.fillStyle = '#05060a'; b.fill(); b.restore(); b.clip(); tile(b, rock, 300, X0, X1);
+      const g = b.createLinearGradient(q.x - q.w * 0.7, 0, q.x + q.w * 0.7, 0); [[0, 0.80], [0.3, 0.16], [0.5, 0.04], [0.72, 0.26], [1, 0.86]].forEach(([u, a]) => g.addColorStop(u, `rgba(4,6,10,${a})`)); b.fillStyle = g; b.fillRect(q.x - q.w * 1.2, q.y0 - 20, q.w * 2.4, q.y1 - q.y0 + 40); b.restore();
+    });
+    P.dressing.forEach(([k, x, h, f, y]) => { const img = dressed(k, 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
-    P.braziers.forEach(x => { const im = caveParts.brazier, h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, lineAt(P.walk, x) - h + 10, h * im.width / im.height, h); });
+    P.braziers.forEach(q => { const [x, y] = [q].flat(), im = caveParts.brazier, h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
     b.restore();
     // surrounding rock, swallowed by black further in
     const [tc, t] = mk(); tile(t, rock, 360, X0, X1);
-    const [mc, m] = mk(); m.lineJoin = 'round'; [300, 235, 175, 125, 84, 50].forEach(w => { opening(m); m.strokeStyle = 'rgba(255,255,255,0.20)'; m.lineWidth = w; m.stroke(); });
+    const [mc, m] = mk(); m.lineJoin = 'round'; m.strokeStyle = 'rgba(255,255,255,0.20)'; [300, 235, 175, 125, 84, 50].forEach(w => { m.lineWidth = w; opening(m); m.stroke(); if (slabs.length) { isles(m); m.stroke(); } });
     t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0);
     const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, cw + 4, bottom - top); f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S);
-    f.globalCompositeOperation = 'destination-out'; opening(f); f.fill(); f.globalCompositeOperation = 'source-over';
+    const [hc, o0] = mk(); opening(o0); o0.fill(); if (slabs.length) { o0.globalCompositeOperation = 'destination-out'; isles(o0); o0.fill(); } // everything open, less the floors in it
+    f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-out'; f.drawImage(hc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S); f.globalCompositeOperation = 'source-over';
     hang.forEach(o => {
-      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = passageRoof(o.x), room = lineAt(P.walk, o.x) - roof, h = clamp(room * 0.28, 62, 170) * o.h, w = h * src.width / src.height, id = 'hang_' + o.k;
+      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = o.y || lineAt(P.ceil, o.x), room = passageFloor(P, o.x, roof + 60) - roof; if (!level(roof + 200, 320)) return; const h = clamp(room * 0.28, 62, 170) * o.h, w = h * src.width / src.height, id = 'hang_' + o.k;
       if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(5,6,10,0.92)'); g.addColorStop(0.55, 'rgba(10,14,20,0.46)'); g.addColorStop(1, 'rgba(10,14,20,0.30)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
       f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
     });
     // walkable stone
     const pieces = [...activeRegion.platforms.filter(p => p.style === 'passage').map(p => [p.x, p.y, p.x + p.w, p.y]), ...activeRegion.slopes.filter(s => s.style === 'passage').map(s => [s.x1, s.y1, s.x2, s.y2])];
     pieces.forEach(([x1, y1, x2, y2]) => {
-      if (x1 > X1 + 60 || x2 < X0 - 60) return; const w = x2 - x1 + 40, y0 = Math.min(y1, y2) - 50, hh = Math.abs(y2 - y1) + 220, c = makeCanvas(w * S, hh * S), x = c.getContext('2d'), a = Math.atan2(y2 - y1, x2 - x1); x.scale(S, S); x.translate(-(x1 - 20), -y0);
+      if (x1 > X1 + 60 || x2 < X0 - 60 || !level(Math.max(y1, y2) + 170, Math.abs(y2 - y1) + 220)) return; const w = x2 - x1 + 40, y0 = Math.min(y1, y2) - 50, hh = Math.abs(y2 - y1) + 220, id = x1 + ',' + y1, had = stone.get(id); if (had) { f.drawImage(had, x1 - 20, y0, w, hh); return; } const c = makeCanvas(w * S, hh * S), x = c.getContext('2d'), a = Math.atan2(y2 - y1, x2 - x1); x.scale(S, S); x.translate(-(x1 - 20), -y0);
       layFloor(x, 'center_floor', x1 - 20, y1 - 20 * Math.tan(a), x2 + 20, y2 + 20 * Math.tan(a), 330, 18);
       x.globalCompositeOperation = 'destination-in'; const lg = x.createLinearGradient(x1 - Math.sin(a) * 20, y1 + Math.cos(a) * 20, x1 - Math.sin(a) * 125, y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(x1 - 30, y0, w + 20, hh);
-      fadeEdges(c, { l: 36 / w, r: 36 / w }); f.drawImage(c, x1 - 20, y0, w, hh);
+      fadeEdges(c, { l: 36 / w, r: 36 / w }); f.drawImage(c, x1 - 20, y0, w, hh); stone.set(id, c); if (stone.size > 10) stone.delete(stone.keys().next().value);
     });
     // one picture, melting into the ground above it and into the open air at the mouth
     const [oc, o] = mk(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(bc, 0, 0); o.drawImage(fc, 0, 0); o.setTransform(S, 0, 0, S, -X0 * S, -top * S); o.globalCompositeOperation = 'destination-out';
-    for (let x = X0 - 1; x < X1 + 2; x += 7) { const y = lineAt(P.cover, x), g = o.createLinearGradient(0, y - 40, 0, y + 45); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x, top, 7, y + 46 - top); }
+    for (let x = X0 - 1; x < X1 + 2; x += 7) { const y = lineAt(P.cover, x); if (y + 46 <= top) continue; const g = o.createLinearGradient(0, y - 40, 0, y + 45); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x, top, 7, y + 46 - top); }
     if (!P.closed && X1 > P.mouth - 200) { const g = o.createLinearGradient(P.mouth - 190, 0, P.mouth - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(P.mouth - 190, top, 1200, bottom - top); }
     return oc;
   };
@@ -88,24 +119,26 @@ function drawPassage() {
   const P = activeRegion.passage; if (!P || cameraX > P.mouth + 100 || cameraY + VIRTUAL_H < passageTop(P)) return;
   if (passageOf !== P) { passageOf = P; passagePaint = null; }
   if (!passagePaint) { const bake = preparePassage(P); if (!bake) return; passagePaint = { bake, strips: {} }; }
-  const st = passagePaint.strips, cw = PASSAGE_W, end = Math.floor(P.mouth / cw) + (P.closed ? 1 : 0);
-  if (passageShow <= 0 && P.closed) { // have the strips behind a door ready before it is opened
-    const d = (activeRegion.doors || []).find(q => Math.abs(q.x - player.x) < 1100 && passageAt(q.px) === P); if (!d) { if (player.x < P.x0 - 2500 || player.x > P.mouth + 2500) passagePaint.strips = {}; return; }
-    const m = Math.floor(d.px / cw); for (const i of [m, m - 1, m + 1, m - 2, m + 2]) if (!st[i] && i * cw > P.x0 - 1400 && i <= end + 1) { st[i] = passagePaint.bake(i); break; }
+  const st = passagePaint.strips, cw = PASSAGE_W, th = PASSAGE_H, top = passageTop(P), end = Math.floor(P.mouth / cw) + (P.closed ? 1 : 0), rows = Math.ceil((P.height + 40 - top) / th), first = Math.floor((P.x0 - 1400) / cw);
+  const bake = (i, j) => { const k = i + ',' + j; if (st[k] || i < first || i > end || j < 0 || j >= rows) return false; st[k] = passagePaint.bake(i, j); return true; };
+  if (passageShow <= 0 && P.closed) { // have the tiles behind a door ready before it is opened
+    const d = (activeRegion.doors || []).find(q => Math.abs(q.x - player.x) < 1100 && passageAt(q.px) === P); if (!d) { if (player.x < P.x0 - 2500 || player.x > P.mouth + 2500) passagePaint = null; return; }
+    const m = Math.floor(d.px / cw), r = Math.floor((d.py - top) / th); for (const j of [r, r - 1, r + 1]) for (const i of [m, m - 1, m + 1, m - 2, m + 2]) if (bake(i, j)) return;
     return;
   }
-  if (passageShow <= 0) { // have the first strips ready before anybody steps in, one a frame
-    if (Math.abs(player.x - P.mouth) < 900) for (let i = end; i > end - 4; i--) if (!st[i]) { st[i] = passagePaint.bake(i); break; }
-    if (Math.abs(player.x - P.mouth) > 2500) passagePaint.strips = {};
+  if (passageShow <= 0) { // have the first ones ready before anybody steps in, one a frame
+    if (Math.abs(player.x - P.mouth) < 900) for (let i = end; i > end - 4; i--) for (let j = 0; j < rows; j++) if (bake(i, j)) return;
+    if (Math.abs(player.x - P.mouth) > 2500) passagePaint = null;
     return;
   }
-  const i0 = Math.floor((cameraX - 60) / cw), i1 = Math.min(end, Math.floor((cameraX + viewW + 60) / cw));
+  const i0 = Math.floor((cameraX - 60) / cw), i1 = Math.min(end, Math.floor((cameraX + viewW + 60) / cw)), j0 = Math.max(0, Math.floor((cameraY - 60 - top) / th)), j1 = Math.min(rows - 1, Math.floor((cameraY + VIRTUAL_H + 60 - top) / th));
   ctx.save(); ctx.globalAlpha = passageShow;
-  for (let i = i0; i <= i1; i++) { if (!st[i]) st[i] = passagePaint.bake(i); ctx.drawImage(st[i], i * cw, passageTop(P), cw + 1 / PASSAGE_SCALE, P.height + 40 - passageTop(P)); }
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { bake(i, j); const c = st[i + ',' + j]; if (c) ctx.drawImage(c, i * cw, top + j * th, c.width / PASSAGE_SCALE, c.height / PASSAGE_SCALE); }
   drawDaylight(P); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
   ctx.restore();
-  for (const i of [i0 - 1, i1 + 1]) if (i <= end && i * cw > P.x0 - 2200 && !st[i]) { st[i] = passagePaint.bake(i); break; } // paint ahead
-  for (const k in st) if (k < i0 - 2 || k > i1 + 2) delete st[k];
+  ahead: for (const j of [j1 + 1, j0 - 1]) for (let i = i0; i <= i1; i++) if (bake(i, j)) break ahead; // paint ahead, one a frame each way: a fall is faster than a run
+  sides: for (const i of [i0 - 1, i1 + 1]) for (let j = j0; j <= j1; j++) if (bake(i, j)) break sides;
+  for (const k in st) { const [i, j] = k.split(',').map(Number); if (i < i0 - 2 || i > i1 + 2 || j < j0 - 1 || j > j1 + 1) delete st[k]; }
 }
 // While hidden, the inner end of the lip stays in shadow
 function drawPassageCover() {
@@ -114,8 +147,14 @@ function drawPassageCover() {
   const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#05060a'); g.addColorStop(0.5, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(x0, y, x1 - x0, h); ctx.restore();
 }
 function drawPassageFog(t) {
-  const P = activeRegion.passage; if (!P || passageShow <= 0) return; const span = P.mouth - P.x0 - 300;
-  for (let i = 0; i < 9; i++) { const w = 560 + (i % 3) * 130, x = P.x0 - 200 + (i * span / 9 + t * 15) % span; if (x + w < cameraX || x > cameraX + viewW) continue; ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * passageShow * smoothstep((x - P.x0 + 200) / 260) * smoothstep((P.mouth - 300 - x) / 260); ctx.drawImage(fogSprite(i), x, lineAt(P.walk, x + w / 2) - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); }
+  const P = activeRegion.passage; if (!P || passageShow <= 0) return;
+  [{ line: P.walk, n: 9 }, ...(P.isles || [])].forEach(({ line, n }) => {
+    const x0 = Math.max(P.x0, line[0][0]), x1 = Math.min(P.mouth, line[line.length - 1][0]), span = x1 - x0 - 300, puffs = n || Math.ceil(span / 420);
+    for (let i = 0; i < puffs; i++) {
+      const w = 560 + (i % 3) * 130, x = x0 - 200 + (i * span / puffs + t * 15) % span, y = lineAt(line, x + w / 2); if (x + w < cameraX || x > cameraX + viewW || y < cameraY - 100 || y > cameraY + VIRTUAL_H + 140) continue;
+      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
+    }
+  });
   ctx.globalAlpha = 1;
 }
 

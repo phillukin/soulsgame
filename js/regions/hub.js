@@ -49,10 +49,14 @@
   slopes.push({ x1: 16750, y1: 2880, x2: 17240, y2: 2730, style: 'passage', deep: true }, { x1: 15820, y1: 2990, x2: 16270, y2: 2880, style: 'passage', deep: true });
 
   // Caves you walk into through a mouth on the surface (press G). `walk` is the floor, written once like TRAIL; the ends close themselves
-  const cavern = ({ walk, roof, ...more }) => {
+  // `isles` are floors above that one: { line, thick }, thick = how much rock. Their ends must be flat. Run one 60 past the cave's end to root it in the wall.
+  // No floor hangs in the air: root it in a wall or put `columns` behind it, [x, width, y of the ground it stands on].
+  // Leave 230 or more between a floor and the rock above it. A shaft needs a shelf every 175 or less, or nobody gets out again.
+  const cavern = ({ walk, roof, isles = [], ...more }) => {
+    isles.forEach(({ line, thick }) => line.forEach(([x1, y1], i) => { const b = line[i + 1]; if (!b) return; if (b[1] === y1) platforms.push({ x: x1, y: y1, w: b[0] - x1, style: 'passage', solid: true, oneWay: false, fillH: thick, deep: true }); else slopes.push({ x1: x1 - 20, y1, x2: b[0] + 20, y2: b[1], style: 'passage', deep: true }); }));
     walk.forEach(([x1, y1], i) => { const b = walk[i + 1]; if (!b) return; if (b[1] === y1) platforms.push({ x: x1, y: y1, w: b[0] - x1, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true }); else slopes.push({ x1: x1 - 20, y1, x2: b[0] + 20, y2: b[1], style: 'passage', deep: true }); });
     const x0 = walk[0][0], mouth = walk[walk.length - 1][0], y0 = walk[0][1], y1 = walk[walk.length - 1][1];
-    return { x0, mouth, closed: true, top: 2340, height: Math.max(...walk.map(q => q[1])) + 350, cover: [[x0, 2440], [mouth, 2440]], webs: [], ...more, walk,
+    return { x0, mouth, closed: true, top: 2340, height: Math.max(...walk.map(q => q[1])) + 350, cover: [[x0, 2440], [mouth, 2440]], webs: [], ...more, walk, isles,
       ceil: [[x0, y0 + 50], [x0 + 24, y0 - 60], [x0 + 6, y0 - 150], ...roof, [mouth - 8, y1 - 150], [mouth - 24, y1 - 60], [mouth, y1 + 50]] };
   };
   const shelf = (x, y, w, style = 'grey_ledge') => platforms.push({ x, y, w, style, solid: false, oneWay: true, deep: true });
@@ -63,30 +67,78 @@
     { x: 6990, y: 2280, px: 6990, py: 2800 },                                         // the Weeping Grotto: one way in
     { x: 19030, y: 2290, px: 19030, py: 2790 }, { x: 20960, y: 2350, px: 20960, py: 2820 } // the Old Mine: through again
   ];
+  const fire = (x, y) => ({ x, y: y - 95, r: 370, c: '255,150,70', a: 0.85, f: 1 }), gem = (x, y, r = 300, a = 0.65) => ({ x, y: y - 100, r, c: '90,215,255', a });
+  const shelves = list => list.forEach(([x, y, w], i) => shelf(x, y, w, i % 2 ? 'crystal_ledge' : 'grey_ledge'));
+
+  // The Rootway, three floors deep. In on the left, down a shaft, along the middle floor and up again to the other door; or on down to the roots of it all
   const rootway = cavern({
-    walk: [[1250, 2780], [1800, 2780], [2060, 2890], [2560, 2890], [2800, 3000], [3260, 3000], [3560, 2830], [4230, 2830]],
-    roof: [[1400, 2560], [1700, 2530], [2000, 2590], [2250, 2620], [2480, 2560], [2750, 2520], [3050, 2510], [3300, 2560], [3500, 2580], [3700, 2540], [4060, 2550]],
-    dressing: [['rock_cluster_low', 1640, 150, 0], ['f_stump', 1900, 90, 0], ['rock_stalagmite_group', 2180, 230, 0], ['f_mushrooms', 2350, 60, 0], ['rock_cluster_vine', 2500, 200, 1], ['crystal_cluster', 2720, 130, 0], ['ruined_pillar', 2930, 250, 0], ['rock_cluster_vine', 3180, 240, 0], ['crystal_cluster', 3420, 120, 1], ['f_mushrooms', 3650, 60, 1], ['rock_spire_cluster', 3830, 180, 0]],
-    webs: [[2250, 2622, 190, 0.3, 1.8]], braziers: [2060, 3060, 3740],
-    lights: [day(1420, 2780), day(4080, 2830), { x: 2060, y: 2790, r: 340, c: '255,150,70', a: 0.85, f: 1 }, { x: 2720, y: 2900, r: 300, c: '90,215,255', a: 0.65 }, { x: 3060, y: 2900, r: 380, c: '255,150,70', a: 0.85, f: 1 }, { x: 3420, y: 2850, r: 260, c: '90,215,255', a: 0.55 }, { x: 3740, y: 2740, r: 320, c: '255,150,70', a: 0.8, f: 1 }]
+    walk: [[900, 3860], [1350, 3860], [1600, 3950], [2300, 3950], [2560, 4080], [3100, 4080], [3400, 3960], [3900, 3960], [4150, 3880], [4600, 3880]],
+    roof: [[960, 2590], [1150, 2530], [1500, 2520], [1900, 2500], [2150, 2530], [2330, 2700], [2480, 2960], [2700, 3010], [3000, 2990], [3150, 2900], [3270, 2660], [3440, 2550], [3800, 2520], [4200, 2530], [4440, 2560], [4540, 2600]],
+    isles: [
+      { line: [[840, 2780], [1700, 2780], [1900, 2860], [2020, 2860]], thick: 160 }, { line: [[3520, 2830], [4660, 2830]], thick: 170 },
+      { line: [[1400, 3300], [2100, 3300], [2350, 3400], [2900, 3400], [3080, 3330], [3220, 3330]], thick: 180 }, { line: [[3900, 3420], [4660, 3420]], thick: 160 }
+    ],
+    columns: [[2130, 300, 3950], [3130, 260, 4070]],
+    dressing: [
+      ['rock_cluster_low', 1040, 150, 0, 2780], ['f_stump', 1690, 90, 0, 2780], ['rock_cluster_vine', 1880, 170, 1, 2860], ['f_mushrooms', 3650, 60, 1, 2830], ['rock_spire_cluster', 3830, 180, 0, 2830], ['rock_cluster_vine', 4440, 200, 1, 2830],
+      ['rock_cluster_low', 1520, 150, 0, 3300], ['f_mushrooms', 1800, 60, 0, 3300], ['rock_stalagmite_group', 2040, 210, 0, 3300], ['crystal_cluster', 2480, 150, 0, 3400], ['ruined_pillar', 2720, 260, 0, 3400], ['rock_cluster_vine', 3100, 170, 0, 3330],
+      ['crystal_cluster', 4040, 140, 0, 3420], ['f_bedroll', 4220, 74, 0, 3420], ['rock_cluster_crystal', 4500, 200, 1, 3420],
+      ['rock_cluster_low', 1040, 200, 0], ['f_mushrooms', 1280, 70, 0], ['rock_stalagmite_group', 1760, 280, 0], ['rock_cluster_vine', 2080, 260, 1], ['crystal_cluster', 2300, 170, 0], ['gothic_arch', 2810, 400, 0], ['f_mushrooms', 3090, 70, 1], ['crystal_cluster', 3260, 190, 1], ['rock_spire_cluster', 3620, 250, 0], ['rock_cluster_vine', 3980, 230, 0], ['crystal_cluster', 4330, 180, 0], ['rock_cluster_crystal', 4500, 220, 1]
+    ],
+    webs: [[2230, 2560, 190, 0.6, 2.0], [1010, 2960, 220, 0.1, 1.5], [3890, 3010, 200, 0.4, 1.9], [4530, 3600, 210, 1.7, 3.1]],
+    braziers: [[1960, 2860], [3760, 2830], [1650, 3300], [2610, 3400], 1440, 2620, 3000, 3740],
+    lights: [day(1420, 2780), day(4080, 2830), fire(1960, 2860), fire(3760, 2830), fire(1650, 3300), gem(2480, 3400), fire(2610, 3400), gem(4040, 3420), gem(4470, 3420, 260, 0.5), fire(1440, 3890), gem(2300, 3950, 330), fire(2620, 4080), fire(3000, 4080), gem(3260, 4010, 330), fire(3740, 3960), gem(4330, 3880, 340, 0.75), gem(1180, 3660, 380, 0.5), gem(3560, 3660, 400, 0.5), gem(2180, 3120, 320, 0.4)]
   });
-  shelf(2620, 2830, 190); shelf(2900, 2690, 210, 'crystal_ledge');
-  const grotto = cavern({ // down to a deep hall, then up its ledges to what somebody hid under the roof
-    walk: [[5000, 3060], [6050, 3060], [6300, 2950], [6500, 2950], [6750, 2800], [7150, 2800]],
-    roof: [[5040, 2700], [5160, 2540], [5400, 2490], [5700, 2480], [5950, 2500], [6200, 2580], [6420, 2640], [6620, 2600], [6800, 2560], [7000, 2550]],
-    dressing: [['rock_cluster_low', 6800, 130, 1], ['rock_spire_cluster', 6420, 200, 0], ['crystal_cluster', 6220, 150, 0], ['rock_stalagmite_group', 5960, 300, 1], ['crystal_cluster', 5760, 210, 0], ['gothic_arch', 5480, 420, 0], ['crystal_cluster', 5230, 190, 1], ['rock_cluster_crystal', 5110, 260, 0]],
-    webs: [[5420, 2492, 230, 0.4, 2.2], [6190, 2580, 200, 1.7, 3.1], [5170, 2542, 210, 0.1, 1.5]], braziers: [6640],
-    lights: [day(6990, 2800), { x: 6640, y: 2780, r: 340, c: '255,150,70', a: 0.85, f: 1 }, { x: 6220, y: 2890, r: 320, c: '90,215,255', a: 0.75 }, { x: 5760, y: 2950, r: 400, c: '90,215,255', a: 0.9 }, { x: 5230, y: 2950, r: 380, c: '90,215,255', a: 0.85 }, { x: 5700, y: 2660, r: 300, c: '90,215,255', a: 0.55 }, { x: 5300, y: 2640, r: 260, c: '255,205,120', a: 0.6 }]
+  shelves([[2170, 3150, 180], [2050, 3005, 170], [3240, 3170, 170], [3340, 3000, 160]]);                                // from the middle floor up to either door
+  shelves([[1200, 3450, 180], [1000, 3590, 180], [1200, 3725, 180]]);                                                 // its left end down to the bottom
+  shelves([[3650, 3815, 190], [3440, 3680, 180], [3690, 3545, 180], [3440, 3405, 180]]);                              // the right shaft
+  // The Weeping Grotto: one way in, and it winds down under itself to a great hall. Two shafts on the way, so there is always a second way back
+  const grotto = cavern({
+    walk: [[4720, 4060], [5250, 4060], [5560, 4220], [6100, 4220], [6420, 4400], [7500, 4400], [7760, 4300], [8300, 4300], [8560, 4420], [9200, 4420]],
+    roof: [[4780, 3150], [4960, 2980], [5160, 2760], [5400, 2620], [5700, 2550], [6100, 2520], [6500, 2540], [7000, 2530], [7500, 2540], [8000, 2580], [8400, 2620], [8800, 2600], [9050, 2640], [9140, 2720]],
+    isles: [
+      { line: [[6380, 2800], [7300, 2800], [7560, 2910], [8000, 2910], [8200, 2990], [8480, 2990]], thick: 170 },
+      { line: [[5420, 3400], [6200, 3400], [6500, 3520], [7300, 3520], [7600, 3440], [8300, 3440], [8500, 3540], [9260, 3540]], thick: 190 }
+    ],
+    columns: [[7420, 280, 3490], [6340, 340, 4360]],
+    dressing: [
+      ['rock_cluster_low', 6620, 140, 1, 2800], ['crystal_cluster', 7260, 120, 0, 2800], ['rock_spire_cluster', 7760, 210, 0, 2910], ['crystal_cluster', 7960, 150, 1, 2910], ['rock_cluster_crystal', 8330, 170, 0, 2990],
+      ['rock_cluster_low', 5560, 200, 0, 3400], ['ruined_pillar', 5800, 300, 0, 3400], ['crystal_cluster', 6100, 190, 1, 3400], ['rock_stalagmite_group', 6600, 270, 0, 3520], ['gothic_arch', 6920, 390, 0, 3520], ['crystal_cluster', 7200, 190, 0, 3520], ['rock_spire_cluster', 7740, 210, 1, 3440], ['rock_cluster_vine', 8080, 190, 0, 3440], ['crystal_cluster', 8640, 200, 0, 3540], ['rock_cluster_crystal', 9010, 280, 1, 3540],
+      ['rock_cluster_low', 4860, 220, 0], ['crystal_cluster', 5140, 180, 0], ['rock_stalagmite_group', 5700, 320, 1], ['crystal_cluster', 5980, 230, 0], ['rock_cluster_crystal', 6480, 280, 0], ['gothic_arch', 6780, 440, 0], ['crystal_cluster', 7040, 260, 1], ['gothic_arch', 7280, 440, 1], ['rock_spire_cluster', 7880, 320, 0], ['crystal_cluster', 8180, 230, 0], ['rock_stalagmite_group', 8680, 330, 1], ['crystal_cluster', 8880, 210, 0], ['rock_cluster_crystal', 9060, 300, 1]
+    ],
+    webs: [[5250, 2720, 230, 0.6, 2.2], [9130, 2760, 220, 1.7, 3.0], [9130, 3750, 230, 1.6, 3.1], [5440, 3610, 210, 0.1, 1.5], [6400, 2990, 190, 0.1, 1.5]],
+    braziers: [[7250, 2800], [7900, 2910], [5680, 3400], [7060, 3520], [8840, 3540], 5200, 6620, 7400, 8260],
+    lights: [day(6990, 2800), fire(7250, 2800), fire(7900, 2910), gem(8330, 2990, 280, 0.6), { x: 5410, y: 2860, r: 260, c: '255,205,120', a: 0.6 }, fire(5680, 3400), gem(6100, 3400, 340, 0.75), fire(7060, 3520), gem(7240, 3520, 330, 0.7), gem(7740, 3440, 280, 0.5), fire(8840, 3540), gem(8640, 3540, 320, 0.7),
+      gem(5140, 4060, 320, 0.7), fire(5200, 4060), gem(5980, 4220, 400, 0.85), gem(6480, 4400, 380, 0.8), fire(6620, 4400), gem(7040, 4400, 460, 0.95), fire(7400, 4400), gem(8180, 4300, 400, 0.85), fire(8260, 4300), gem(8960, 4420, 420, 0.9), gem(5080, 3840, 420, 0.5), gem(8760, 3320, 360, 0.45), gem(6090, 3160, 340, 0.45)]
   });
-  shelf(5900, 2905, 190); shelf(5620, 2790, 190, 'crystal_ledge'); shelf(5830, 2675, 170); shelf(5250, 2690, 230, 'crystal_ledge');
+  shelves([[6170, 3255, 170], [5970, 3110, 170], [6180, 2960, 170], [5620, 3010, 190], [5300, 2940, 230]]);           // left of the door: down to the second floor, and off to a hidden ledge
+  shelves([[8540, 3130, 180], [8760, 3265, 180], [8560, 3400, 180]]);                                                 // the right shaft
+  shelves([[5200, 3540, 180], [4960, 3675, 180], [5190, 3805, 180], [4950, 3935, 180]]);                              // the left shaft, down to the hall
+  shelves([[6600, 4250, 190], [6850, 4110, 180], [7110, 3980, 220]]);                                                 // up among the crystals of the hall
+  // The Old Mine: one great shaft between the two doors. Cross it on the ledges, or go down it, floor by floor
   const mine = cavern({
-    walk: [[18880, 2790], [19250, 2790], [19500, 2900], [19900, 2900], [20120, 3000], [20440, 3000], [20770, 2820], [21110, 2820]],
-    roof: [[19020, 2560], [19250, 2540], [19500, 2590], [19750, 2560], [20000, 2530], [20300, 2520], [20520, 2560], [20720, 2590], [20950, 2560]],
-    dressing: [['f_crates', 19210, 140, 0], ['wood_scaffold', 19440, 220, 0], ['mining_crane', 19700, 250, 0], ['f_crates', 19880, 130, 1], ['crystal_cluster', 20060, 150, 0], ['wood_scaffold', 20260, 250, 1], ['rock_cluster_crystal', 20460, 210, 0], ['f_crates', 20700, 120, 0]],
-    braziers: [19580, 20340, 20800],
-    lights: [day(19030, 2790), day(20960, 2820), { x: 19580, y: 2800, r: 360, c: '255,150,70', a: 0.85, f: 1 }, { x: 20060, y: 2890, r: 300, c: '90,215,255', a: 0.65 }, { x: 20340, y: 2900, r: 380, c: '255,150,70', a: 0.85, f: 1 }, { x: 20800, y: 2720, r: 300, c: '255,150,70', a: 0.7, f: 1 }]
+    walk: [[18880, 3960], [19300, 3960], [19560, 4060], [20300, 4060], [20600, 4200], [21300, 4200], [21600, 4330], [22200, 4330], [22450, 4250], [22960, 4250]],
+    roof: [[18940, 2600], [19050, 2560], [19300, 2530], [19700, 2500], [20100, 2490], [20500, 2510], [21000, 2550], [21500, 2560], [21860, 2610], [21990, 2940], [22200, 3030], [22500, 3010], [22800, 3030], [22900, 3090]],
+    isles: [
+      { line: [[18820, 2790], [19560, 2790]], thick: 160 }, { line: [[20620, 2820], [21560, 2820]], thick: 160 },
+      { line: [[18820, 3260], [19200, 3260], [19420, 3340], [19780, 3340]], thick: 170 }, { line: [[20480, 3320], [20980, 3320], [21250, 3430], [21900, 3430], [22100, 3520], [22420, 3520]], thick: 180 }
+    ],
+    columns: [[21040, 280, 3340], [21480, 330, 4280], [20560, 240, 4180]],
+    dressing: [
+      ['f_crates', 19260, 140, 0, 2790], ['mining_crane', 19460, 230, 0, 2790], ['mining_crane', 20730, 230, 1, 2820], ['f_crates', 21240, 130, 1, 2820], ['wood_scaffold', 21430, 210, 0, 2820],
+      ['f_crates', 19090, 120, 0, 3260], ['wood_scaffold', 19520, 230, 0, 3340], ['f_crates', 19700, 130, 1, 3340], ['wood_scaffold', 20660, 230, 1, 3320], ['f_crates', 20900, 140, 0, 3320], ['crystal_cluster', 21330, 170, 0, 3430], ['mining_crane', 21600, 270, 0, 3430], ['f_crates', 21820, 140, 0, 3430], ['wood_scaffold', 22260, 250, 0, 3520],
+      ['rock_cluster_crystal', 19000, 240, 0], ['f_crates', 19230, 150, 0], ['wood_scaffold', 19680, 260, 0], ['crystal_cluster', 19980, 200, 1], ['mining_crane', 20230, 300, 1], ['wood_scaffold', 20800, 280, 0], ['f_crates', 21040, 170, 0], ['crystal_cluster', 21250, 220, 0], ['rock_spire_cluster', 21700, 280, 0], ['f_crates', 21960, 180, 1], ['mining_crane', 22150, 300, 0], ['crystal_cluster', 22600, 220, 0], ['rock_cluster_crystal', 22850, 270, 1]
+    ],
+    webs: [[18990, 2970, 200, 0.1, 1.5], [22880, 3110, 230, 1.7, 3.0], [21880, 2660, 190, 1.8, 3.0]],
+    braziers: [[19380, 2790], [20860, 2820], [19140, 3260], [20780, 3320], [21740, 3430], [22340, 3520], 19620, 20700, 21160, 22080, 22740],
+    lights: [day(19030, 2790), day(20960, 2820), fire(19380, 2790), fire(20860, 2820), fire(19140, 3260), fire(20780, 3320), gem(21330, 3430, 300, 0.65), fire(21740, 3430), fire(22340, 3520),
+      gem(19000, 3960, 320, 0.7), fire(19620, 4060), gem(19980, 4060, 360, 0.8), fire(20700, 4200), fire(21160, 4200), gem(21270, 4200, 320, 0.6), fire(22080, 4330), gem(22600, 4250, 380, 0.8), fire(22740, 4250), gem(20080, 3560, 400, 0.55), gem(20060, 3130, 400, 0.5), gem(20060, 2790, 340, 0.4), gem(22620, 3920, 420, 0.55), gem(21720, 3150, 320, 0.4)]
   });
-  shelf(19980, 2840, 180); shelf(20210, 2720, 220);
+  shelves([[19670, 2760, 170], [19960, 2700, 180], [20230, 2750, 170]]);                                              // across, from door to door
+  shelves([[19630, 3190, 160], [19860, 3080, 180], [19620, 2940, 170], [20190, 3090, 170], [20310, 3210, 160], [20400, 2970, 180]]); // the great shaft, upper half: up either side
+  shelves([[19870, 3880, 180], [20120, 3745, 180], [19870, 3610, 180], [20130, 3475, 200]]);                          // lower half
+  shelves([[21620, 3275, 170], [21790, 3120, 160], [21610, 2970, 170]]);                                              // behind the right door
+  shelves([[22730, 4095, 180], [22490, 3955, 180], [22720, 3805, 180], [22490, 3660, 180]]);                          // the far shaft
 
   // Bandits wear armor sets 1 to 3 (user's rule)
   const bandit = (id, x, y, minX, maxX, set, head, sword, more = {}) => ({ id, x, y, minX, maxX, hp: 60 + set * 20, chest: set, arms: set, legs: set, head, sword, speed: 135 + set * 5, ...more });
@@ -106,7 +158,7 @@
     openTop: true,
     quiet: true,  // no song yet: wind, and the crackle of the fire (musicScene() in js/main.js)
     zones: [
-      { name: 'The Rootway', x0: 1250, x1: 4230, y0: 2400, y1: 3500, deep: true }, { name: 'The Weeping Grotto', x0: 5000, x1: 7150, y0: 2400, y1: 3500, deep: true }, { name: 'The Old Mine', x0: 18880, x1: 21110, y0: 2400, y1: 3500, deep: true },
+      { name: 'The Rootway', x0: 900, x1: 4600, y0: 2400, y1: 5000, deep: true }, { name: 'The Weeping Grotto', x0: 4720, x1: 9200, y0: 2400, y1: 5000, deep: true }, { name: 'The Old Mine', x0: 18880, x1: 22960, y0: 2400, y1: 5000, deep: true },
       { name: 'A Hidden Hollow', x0: 14180, x1: 17620, y0: 2400, y1: 3400, deep: true },
       { name: 'The Old Road', x0: 0, x1: 3700, y0: -400, y1: 2900 },
       { name: 'The Leaning Oaks', x0: 3700, x1: 7400, y0: -400, y1: 2900 },
@@ -140,11 +192,16 @@
       { id: 'loot_hub_chest_3', x: 19930, y: 1560, slot: 'chest', itemId: 3, label: 'Wanderer Wraps Chest (#3)', chest: true },
       { id: 'loot_hub_legs_3', x: 21560, y: 1560, slot: 'legs', itemId: 3, label: 'Wanderer Wraps Legs (#3)' },
       { id: 'loot_hub_sword_4', x: 20880, y: 1040, slot: 'sword', itemId: 4, label: 'Assassin Falchion (Sword #4)', chest: true },
-      { id: 'loot_hub_helmet_3', x: 3000, y: 2690, slot: 'helmet', itemId: 3, label: 'Wanderer Wraps Helmet (#3)', chest: true },
-      { id: 'loot_hub_shield_10', x: 5365, y: 2690, slot: 'shield', itemId: 's10', label: 'Leaf Kite Shield (S10)', chest: true },
-      { id: 'loot_hub_arms_3', x: 20320, y: 2720, slot: 'arms', itemId: 3, label: 'Wanderer Wraps Arms (#3)', chest: true },
-      { id: 'loot_hub_sword_1', x: 20400, y: 3000, slot: 'sword', itemId: 1, label: 'Knight Longsword (Sword #1)' },
-      { id: 'loot_hub_chest_4', x: 14440, y: 2990, slot: 'chest', itemId: 4, label: 'Brigand Studded Chest (#4)', chest: true, after: 'bandit_king' }
+      { id: 'loot_hub_helmet_3', x: 4400, y: 3420, slot: 'helmet', itemId: 3, label: 'Wanderer Wraps Helmet (#3)', chest: true },
+      { id: 'loot_hub_shield_10', x: 5410, y: 2940, slot: 'shield', itemId: 's10', label: 'Leaf Kite Shield (S10)', chest: true },
+      { id: 'loot_hub_arms_3', x: 18990, y: 3260, slot: 'arms', itemId: 3, label: 'Wanderer Wraps Arms (#3)', chest: true },
+      { id: 'loot_hub_sword_1', x: 18990, y: 3960, slot: 'sword', itemId: 1, label: 'Knight Longsword (Sword #1)' },
+      { id: 'loot_hub_chest_4', x: 14440, y: 2990, slot: 'chest', itemId: 4, label: 'Brigand Studded Chest (#4)', chest: true, after: 'bandit_king' },
+      // At the bottom of the deep caves
+      { id: 'loot_hub_shield_4', x: 2830, y: 4080, slot: 'shield', itemId: 's4', label: 'Buckler (S4)', chest: true },
+      { id: 'loot_hub_shield_13', x: 7220, y: 3980, slot: 'shield', itemId: 's13', label: 'Hexagonal Shield (S13)' },
+      { id: 'loot_hub_sword_3', x: 9060, y: 4420, slot: 'sword', itemId: 3, label: 'High-Elf Blade (Sword #3)', chest: true },
+      { id: 'loot_hub_shield_9', x: 22860, y: 4250, slot: 'shield', itemId: 's9', label: 'Large Round Shield (S9)', chest: true }
     ],
     enemies: [
       bandit('bandit_road1', 2050, 2300, 1700, 2500, 1, 'merc_crop', 1),
@@ -165,18 +222,30 @@
       bandit('bandit_ruin', 21380, 1560, 20800, 21700, 3, 'merc_crop', 4, { helmet: 3 }),
       bandit('bandit_boughs3', 21350, 2350, 20900, 21700, 2, 'bald_scar', 2),
       // The Rootway
-      { id: 'bat_root1', kind: 'bat', x: 2300, y: 2890, minX: 2000, maxX: 2700, alt: 130, hp: 40, deep: true },
-      bandit('bandit_root', 2450, 2890, 2100, 2540, 1, 'merc_crop', 4, { deep: true }),
-      { id: 'spider_root', kind: 'spider', x: 3120, y: 3000, minX: 2850, maxX: 3240, hp: 170, deep: true },
+      { id: 'bat_root1', kind: 'bat', x: 1800, y: 3300, minX: 1480, maxX: 2300, alt: 130, hp: 40, deep: true },
+      bandit('bandit_root', 2650, 3400, 2370, 2880, 1, 'merc_crop', 4, { deep: true }),
+      bandit('bandit_root2', 4250, 3420, 3960, 4500, 2, 'woman_braid', 1, { deep: true }),
+      { id: 'spider_root', kind: 'spider', x: 2950, y: 4080, minX: 2600, maxX: 3080, hp: 170, deep: true },
+      { id: 'spider_root2', kind: 'spider', x: 1900, y: 3950, minX: 1640, maxX: 2280, hp: 170, deep: true },
+      { id: 'bat_root2', kind: 'bat', x: 3600, y: 3960, minX: 3420, maxX: 4300, alt: 140, hp: 40, deep: true },
       // The Weeping Grotto
-      { id: 'bat_grotto1', kind: 'bat', x: 6350, y: 2950, minX: 6080, maxX: 6700, alt: 130, hp: 40, deep: true },
-      { id: 'spider_grotto1', kind: 'spider', x: 5900, y: 3060, minX: 5450, maxX: 6030, hp: 200, deep: true },
-      { id: 'spider_grotto2', kind: 'spider', x: 5350, y: 3060, minX: 5120, maxX: 5700, hp: 200, deep: true },
+      { id: 'bat_grotto1', kind: 'bat', x: 7800, y: 2910, minX: 7560, maxX: 8180, alt: 130, hp: 40, deep: true },
+      { id: 'spider_grotto1', kind: 'spider', x: 8000, y: 3440, minX: 7620, maxX: 8280, hp: 200, deep: true },
+      { id: 'spider_grotto2', kind: 'spider', x: 7000, y: 3520, minX: 6540, maxX: 7280, hp: 200, deep: true },
+      { id: 'bat_grotto2', kind: 'bat', x: 5800, y: 3400, minX: 5500, maxX: 6180, alt: 140, hp: 40, deep: true },
+      { id: 'bat_grotto3', kind: 'bat', x: 5800, y: 4220, minX: 5580, maxX: 6300, alt: 150, hp: 40, deep: true },
+      { id: 'bat_grotto4', kind: 'bat', x: 6900, y: 4400, minX: 6440, maxX: 7480, alt: 170, hp: 40, deep: true },
+      { id: 'spider_grotto3', kind: 'spider', x: 7250, y: 4400, minX: 6900, maxX: 7480, hp: 200, deep: true },
+      { id: 'spider_grotto4', kind: 'spider', x: 8800, y: 4420, minX: 8600, maxX: 9120, hp: 300, size: 1.3, power: 1.2, deep: true }, // the one that sits on the treasure
       // The Old Mine
-      bandit('bandit_mine1', 19640, 2900, 19520, 19880, 2, 'eyepatch', 2, { deep: true }),
-      { id: 'bat_mine1', kind: 'bat', x: 19950, y: 2950, minX: 19700, maxX: 20450, alt: 140, hp: 40, deep: true },
-      bandit('bandit_mine2', 20250, 3000, 20140, 20410, 3, 'bald_scar', 1, { deep: true, helmet: 3 }),
-      bandit('bandit_mine3', 20380, 3000, 20140, 20410, 1, 'woman_short', 4, { deep: true }),
+      bandit('bandit_mine1', 19640, 3340, 19440, 19760, 2, 'eyepatch', 2, { deep: true }),
+      { id: 'bat_mine1', kind: 'bat', x: 19950, y: 4060, minX: 19640, maxX: 20280, alt: 160, hp: 40, deep: true },
+      bandit('bandit_mine2', 21600, 3430, 21280, 21880, 3, 'bald_scar', 1, { deep: true, helmet: 3 }),
+      bandit('bandit_mine3', 20780, 3320, 20520, 20960, 1, 'woman_short', 4, { deep: true }),
+      bandit('bandit_mine4', 20950, 4200, 20640, 21280, 2, 'merc_dark', 2, { deep: true }),
+      bandit('bandit_mine5', 21900, 4330, 21620, 22180, 3, 'beard_rugged', 1, { deep: true, helmet: 2 }),
+      { id: 'spider_mine', kind: 'spider', x: 19150, y: 3960, minX: 18970, maxX: 19290, hp: 200, deep: true },
+      { id: 'bat_mine2', kind: 'bat', x: 22700, y: 4250, minX: 22460, maxX: 22900, alt: 140, hp: 40, deep: true },
       // The secret cave: two on watch, and the one they take their orders from
       bandit('bandit_watch1', 16500, 2880, 16270, 16760, 2, 'merc_dark', 1, { deep: true }),
       bandit('bandit_watch2', 15640, 2990, 15450, 15980, 3, 'woman_braid', 4, { deep: true, helmet: 2 }),

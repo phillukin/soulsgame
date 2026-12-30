@@ -207,7 +207,7 @@ function updateAcid(dt) {
     let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
     if (spent) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
-    else if (a.life <= 0 || a.y > activeRegion.height + 80) acidShots.splice(i, 1);
+    else if (a.life <= 0 || a.y > Math.max(activeRegion.height, activeRegion.passage ? activeRegion.passage.height : 0) + 80) acidShots.splice(i, 1);
   }
   for (let i = acidSplashes.length - 1; i >= 0; i--) if ((acidSplashes[i].t += dt) > 0.55) acidSplashes.splice(i, 1);
 }

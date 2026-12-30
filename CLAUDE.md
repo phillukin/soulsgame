@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.73-CAVES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.74-CAVES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -53,6 +53,8 @@
 - Sheets of warm art go through `warm_up()`, which takes out the violet the blue background leaves behind.
 - A cave's way out (`paintDaylight()` in `js/passages.js`) stands on the BACK edge of the floor and is framed by the user's rock art, never a cut-out shape with a hard edge (the user noticed).
 - Caves you walk into: `cavern({ walk, roof, ... })` in `hub.js` plus one entry in `DOORS` per mouth, and a `cave_mouth` in `decor`. Two doors to one cavern is a way through. Slopes no steeper than about 0.6, or you get stuck at the top.
+- The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
+- Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
 - The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
 
 ## Hidden Passages

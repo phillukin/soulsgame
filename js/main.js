@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.73-CAVES';
+const BUILD_VERSION = 'v3.74-CAVES';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -560,9 +560,9 @@ function updatePlayer(dt) {
         player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
       }
     };
-    // Slope snapping when walking on a slope
+    // Slope snapping when walking on a slope. Slopes are solid rock: only ledges can be dropped through
     const slopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
-    if (slopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && Math.abs(player.y - slopeY) < 28) {
+    if (slopeY !== null && player.vy >= 0 && Math.abs(player.y - slopeY) < 28) {
       if (!player.onGround) finishLanding(slopeY);
       player.y = slopeY;
       player.vy = 0;
@@ -587,15 +587,15 @@ function updatePlayer(dt) {
       const prevY = player.y;
       player.onGround = false; player.vy += 1450 * dt; player.y += player.vy * dt;
       // Slope landing
-      const nextSlopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
-      if (nextSlopeY !== null && player.vy >= 0 && player.dropThroughTimer <= 0 && prevY <= nextSlopeY + 14 && player.y >= nextSlopeY) {
+      const nextSlopeY = curRoom ? getSlopeYAt(curRoom, player.x, inPassage(), prevY) : null;
+      if (nextSlopeY !== null && player.vy >= 0 && prevY <= nextSlopeY + 14 && player.y >= nextSlopeY) {
         finishLanding(nextSlopeY);
       }
       // Platform landing (solid cliffs ALWAYS catch you; oneWay platforms respect dropThroughTimer)
       if (!player.onGround && curRoom && player.vy >= 0) {
         for (const pl of (curRoom.platforms || [])) {
           if (pl.oneWay && player.dropThroughTimer > 0) continue;
-          if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && prevY <= pl.y + 18 && player.y >= pl.y) {
+          if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && prevY <= pl.y + (pl.solid && pl.deep ? 26 : 18) && player.y >= pl.y) {
             finishLanding(pl.y);
             break;
           }

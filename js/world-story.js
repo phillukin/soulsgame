@@ -11,7 +11,7 @@ function getFloorYAt(x, refY) {
   if (gameMode !== 'story') return groundY;
   const room = activeRegion;
   let bestY = null;
-  const sY = getSlopeYAt(room, x);
+  const sY = getSlopeYAt(room, x, inPassage(), fallback);
   if (sY !== null && sY >= fallback - 24) bestY = sY;
   (room.platforms || []).forEach(pl => {
     if (x >= pl.x - 18 && x <= pl.x + pl.w + 18 && pl.y >= fallback - 24) {
@@ -544,17 +544,19 @@ function isOverFloorGap(room, x) {
 }
 
 // Two levels can share an x: `deep` picks the slopes of the passage underneath
-function getSlopeYAt(room, x, deep = inPassage()) {
-  if (!room || !room.slopes) return null;
+// and with floors above one another in there, `y` picks the first slope at or just above your feet
+function getSlopeYAt(room, x, deep = inPassage(), y = player.y) {
+  if (!room || !room.slopes) return null; let best = null;
   for (const s of room.slopes) {
     if (Boolean(s.deep) !== deep) continue;
     const minX = Math.min(s.x1, s.x2), maxX = Math.max(s.x1, s.x2);
     if (x >= minX && x <= maxX) {
       const t = (x - s.x1) / Math.max(1, s.x2 - s.x1);
-      return lerp(s.y1, s.y2, clamp(t, 0, 1));
+      const q = lerp(s.y1, s.y2, clamp(t, 0, 1)); if (!deep) return q;
+      if (best === null || (q >= y - 30 ? best < y - 30 || q < best : q > best)) best = q;
     }
   }
-  return null;
+  return best;
 }
 
 function buildEnemyInstance(spec, floorY) {
@@ -1381,7 +1383,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 // Where a fighter's shadow falls
 function storyFloorBelowPlayer(c = player) {
   let bestY = null;
-  const sY = getSlopeYAt(activeRegion, c.x, inPassage(c));
+  const sY = getSlopeYAt(activeRegion, c.x, inPassage(c), c.y);
   if (sY !== null && sY >= c.y - 10) bestY = sY;
   (activeRegion.platforms || []).forEach(pl => {
     if (c.x >= pl.x - 16 && c.x <= pl.x + pl.w + 16 && pl.y >= c.y - 10) {
