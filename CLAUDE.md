@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.97-LIVEFIRE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.98-TOGETHER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -70,7 +70,7 @@
 - A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
 - PvP: `holdAtRival()`. Each client moves only its own fighter, softly, with no packets of its own; never move `pvp.remote`. Rolls, the dead, an invisible opponent and a dropped link are exempt. Test changes with two clients and 40 to 300 ms of lag.
 
-- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`WALLS` in `js/regions/hub.js`), kept by `holdAtWalls()`; blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
+- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`WALLS` in `js/regions/hub.js`), kept by `holdAtWalls()`; nothing of a body or weapon shows on the wall's other side (`renderCharacter()`); a solid wall must not have an open doorway painted in it (`close_doorway()` in `tools/cut-sprites.py`); blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
 
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
@@ -129,7 +129,11 @@
 
 ## Multiplayer in the Story World
 - `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
-- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead invader goes home, and the host's death sends invaders home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- Death in co-op (user's rule): nobody leaves. The fallen one watches his partner (`fallenStep()`: `player` follows him unseen, `party.watch`) until that one RESTS at a shrine. When both are down, both return at the last shrine (`bothRise()`). `party.rise` counts these returns in every world packet, so a dropped line loses none.
+- Both can rest, and it saves for both (`doRest()`, `markRest()`): the guest's own save gets the shrine and the spawn point (user's choice). A new shrine must work from both sides. Violet Grave has none, so whoever falls to the dragon stays down until both do.
+- Co-op is clearly harder than alone, online and local (user's choice): `HARD` in `js/net-world.js`. 1.6 x health, 1.25 x damage, bosses ready 1.4 x as fast and turning on the other player, one more enemy for every three (`extraEnemies()`, ids end in `_co`, the same in every game). Damage goes through `softened()`, boss pauses through `bossPace()`: new bosses must use both.
+- `btnDisconnect` stands next to Options while others are here (user's rule). The first press asks, the second goes.
 - Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Pressing Host, Join or Invade at an altar counts as using it (`touchAltar()`), so two players at the same one always share it (user's rule). Every new `bonfires` entry needs its own unique `id`.
 - Invaders burn red (user's rule): `foeGlow()`, on their own screen too.
 - Co-op is Host or Join (user's rule): `hostCoop()` stays and brings the other into his world, `joinCoop()` only ever travels. Never let the game swap the two.
@@ -147,7 +151,7 @@
 ## Local Co-op & Controllers
 - `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
 - Anything new that hurts, holds or moves `player` must go through `eachHero()`; an enemy's melee swing through `swingAtHeroes(e, f)`; a wave, rock or boss blow through `hitHeroesOnce(o, f)`. Alone these just run `f`.
-- User's rules: whoever dies waits until the other is dead too, then both respawn. Any death refills the flasks and brings back every monster, alone as well.
+- User's rules: whoever dies waits until the other rests at an altar, or is dead too: then both respawn. Any death refills the flasks and brings back every monster, alone as well.
 - Player 2 is a new character or one from any save except player 1's (user's rule), picked in `couchPickModal`. `couch.slot` is his slot. No guests, ever (user's rule): two players are always two save files. `p2` in old saves is a leftover; ignore it.
 - World, checkpoint and story belong to player 1. An altar rested at together is lit in both saves (user's rule; `couch.altars`), without moving player 2's own checkpoint. Gear, bag, loot and boss kills are each one's own and go into each one's save. Loot is personal, as online (user's rule): each picks up his own copy. Check `lootGone(id)` for `player`, `lootGoneForAll(id)` for drawing, never `collectedLootIds`. `ownedInventory` is lent like `player`: the save must use `bodyOf(i)` and `bagOf(i)`.
 - `js/input.js`: the first key or button pressed decides player 1's device (user's rule). A gamepad calls `pressKey(code)` like the keyboard does: put new actions there, and new menus in `PAD_MENUS`. Prompts use `cap('KeyG')`.

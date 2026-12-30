@@ -8,7 +8,7 @@
 //   Between such calls `player` is the LEAD: whoever last used something (altar, gate, bag), and always somebody alive if anybody is.
 //   eachHero(f) runs f once for every living player. Anything that can hurt, hold or move "the player" must go through it.
 //   Alone, both simply run f, so nothing changes.
-// DEATH (user's rule): the one who falls waits. When both are down, both come back at the last altar.
+// DEATH (user's rule): the one who falls waits until the other rests at an altar. When both are down, both come back at the last one.
 // CHARACTERS (user's rule): player 2 is a new character or one from any save except player 1's. `couch.slot` is his save slot.
 //   The world, checkpoint and story are player 1's. Gear, bag, loot and boss kills are each one's own, as online: each picks up his own copy.
 //   An altar rested at together is lit for both (user's rule), but player 2 still wakes up in his own world where he left it.

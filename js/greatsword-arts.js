@@ -38,7 +38,7 @@ const ART = {
 };
 const onHim = (ch, b) => Boolean(ch && ch.buffs && ch.buffs[b] > 0);
 const rexOn = ch => onHim(ch, 'rex'), warded = ch => onHim(ch, 'ward');
-const softened = d => (onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d); // every wound of the player's goes through this
+const softened = (d, rival = false) => { if (!rival && coopHard()) d = Math.round(d * HARD.blow); return onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d; }; // every wound of the player's goes through this
 
 // =========================================================================
 // ANIMATIONS
@@ -391,7 +391,7 @@ function dotMob(e, dmg, opts, by) {
   drip(e, opts.color); if (visiting()) { tellHost({ k: 'mob', id: e.id, d: dmg, h: false, ...blowPacket(opts) }); return; }
   e.hp = Math.max(0, e.hp - dmg); if (e.hp <= 0) mobFalls(e, by.facing, false, 0.5);
 }
-function dotPlayer(dmg, color, foe) { if (player.invuln > 0 || player.state === 'death') return; player.hp = Math.max(0, player.hp - softened(dmg)); drip(player, color); if (player.hp <= 0) killPlayer(false, foe.facing); }
+function dotPlayer(dmg, color, foe) { if (player.invuln > 0 || player.state === 'death') return; player.hp = Math.max(0, player.hp - softened(dmg, true)); drip(player, color); if (player.hp <= 0) killPlayer(false, foe.facing); }
 // Shouted at: whoever is close enough goes for the shouter. The host's game decides it for enemies
 function tauntAround(by) { [...roomEnemies, ...regionBosses].forEach(e => { if (e.hp > 0 && !gateShields(e) && Math.abs(e.x - by.x) < ART.roar.range && Math.abs(e.y - by.y) < 260 && Boolean(e.deep) === inPassage(by)) { e.taunt = { by, until: fxClock + ART.roar.long }; if (e.kind !== 'dragon') e.awake = true; } }); }
 // From aimAt(): the one who shouted, while it lasts

@@ -364,7 +364,7 @@ function takeRivalBlow(ev, foe, reply) {
     AUDIO.playAttack('block');
     if (ev.shot) { wardHit(player); spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, 14); jolt(player, foe.facing, 0.7, player.y - 112); } else bladeClash(foe, player, Boolean(ev.heavy));
   } else {
-    player.hp = Math.max(0, player.hp - softened(dmg));
+    player.hp = Math.max(0, player.hp - softened(dmg, true));
     if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
     else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (Number.isFinite(ev.push) && ev.push) player.vx = clamp(ev.push, -900, 900); if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
       const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);

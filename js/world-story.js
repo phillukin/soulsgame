@@ -343,7 +343,7 @@ function updateCaveIn(dt) {
   const last = caveRunners().reduce((m, c) => Math.min(m, c.x), player.state === 'death' ? 1e9 : player.x), chased = last < 1e9 ? last : player.x; // the rocks keep pace with whoever is furthest back
   caveIn.t += dt; { const want = clamp(255 + (chased - caveIn.x - 300) * 0.4, 255, 440); caveIn.v += clamp(want - caveIn.v, -260 * dt, 120 * dt); } // never lets up, never unfair
   eachHero(() => { if (player.state !== 'death') { player.stamina = Math.max(player.stamina, 45); player.exhausted = false; player.sprintLocked = false; } }); // running for your life
-  const stop = CAVE_LEN - 170; if (player.state !== 'death') caveIn.x = Math.min(stop, caveIn.x + caveIn.v * dt);
+  const stop = CAVE_LEN - 170; if (player.state !== 'death' || caveRunners().length) caveIn.x = Math.min(stop, caveIn.x + caveIn.v * dt);
   const gap = player.x - caveIn.x; shake = Math.max(shake, caveIn.x >= stop ? 0 : clamp(15 - gap * 0.018, 4, 14));
   if (caveIn.x < stop) {
     if (Math.random() < dt * 26) caveDust(caveIn.x + 30, lerp(lineAt(CAVE.ceil, caveIn.x), 900, Math.random()), 2);
@@ -355,11 +355,11 @@ function updateCaveIn(dt) {
     if (r.wait > 0) { r.wait -= dt; if (Math.random() < dt * 40) particles.push({ kind: 'chip', x: r.x + (Math.random() - 0.5) * 30, y: r.y + 24, vx: 0, vy: 40, life: 0.5, maxLife: 0.5, size: 2 + Math.random() * 3, color: '#6a6660', floor: 1e9 }); continue; }
     r.vy += 1500 * dt; r.y += r.vy * dt; r.a += r.va * dt;
     eachHero(() => { if (!r.hit && player.invuln <= 0 && player.state !== 'death' && Math.abs(r.x - player.x) < r.r + 16 && r.y > player.y - 170 && r.y < player.y) { r.hit = true; rockHitsPlayer(r, 6, 'chase'); } });
-    if (player.state === 'death') return; if (r.hit) { caveIn.rocks.splice(i, 1); continue; }
+    if (player.state === 'death' && !party.watch) return; if (r.hit) { caveIn.rocks.splice(i, 1); continue; }
     const fl = caveFloor(r.x); if (r.y > Math.min(fl, 1300) - r.r * 0.5) { if (fl < 1200) { spawnDust(r.x, fl, 1, 6, 1.4); for (let j = 0; j < 7; j++) particles.push({ kind: 'chip', x: r.x, y: fl - 6, vx: (Math.random() - 0.5) * 420, vy: -100 - Math.random() * 240, life: 0.6, maxLife: 0.8, size: 3 + Math.random() * 4, color: '#4c4a49', floor: fl }); shake = Math.max(shake, 7); } caveIn.rocks.splice(i, 1); }
   }
-  eachHero(() => { if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); } }); if (player.state === 'death') return;
-  if (!visiting() && player.state !== 'death' && caveRunners().every(c => c.x > CAVE_LEN + 60)) { tellAll({ k: 'escaped' }); sealCaveIn(); } // out into the open, all of you
+  eachHero(() => { if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); } }); const out = caveRunners(); if (!out.length) return;
+  if (!visiting() && out.every(c => c.x > CAVE_LEN + 60)) { tellAll({ k: 'escaped' }); sealCaveIn(); } // out into the open, all of you
 }
 function drawCaveIn(now) {
   if (!caveIn.on && !caveIn.sealed) return; const X = caveIn.x;
@@ -797,22 +797,9 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
 function restAtBonfire() {
   if (altar.t < 1.3) return;
   if (rivalsHere().length) { showWorldToast('YOU CANNOT REST WHILE INVADED'); return; }
-  player.hp = player.maxHp;
-  player.stamina = player.maxStamina;
-  player.flasks = 5;
-  player.exhausted = false;
-  player.sprintLocked = false;
-  const two = mateUp(); if (two) Object.assign(two, { hp: two.maxHp, stamina: two.maxStamina, flasks: 5, exhausted: false, sprintLocked: false });
-  checkpointRoom = activeRegion.roomId;
-  checkpointX = player.x;
-  checkpointY = player.y;
-  const here = altarAt(activeRegion, player.x, player.y); if (here) { litAltars.add(here.id); if (couch.on && upright(bodyOf(1))) couch.altars.add(here.id); if (party.seeking === 'host') party.meet = here.id; }
-  const rfY = getRoomFloorY(activeRegion);
-  roomEnemies = livingEnemies(activeRegion, rfY);
-  roomEnemies._loaded = true; leftBehind.clear(); tellAll({ k: 'rest' });
-  AUDIO.playAttack('heal');
-  lightAltar();
-  saveCurrentProgress();
+  const at = altarAt(activeRegion, player.x, player.y);
+  if (party.role === 'friend') { if (at) tellHost({ k: 'rest', id: at.id }); return; } // his world: he does it, and it saves for both (js/net-world.js)
+  doRest(at, player.x, player.y);
 }
 
 // Into the bag and the save, without a word
@@ -836,7 +823,7 @@ function lookAround() { if (gameMode !== 'story' || player.state === 'death') re
 function useHere() { if (couch.on) { if (!lookAround()) return; setLead(couch.cur); } triggerInteract(); }
 function triggerInteract() {
   if (!activeInteractTarget || gameMode !== 'story') return;
-  if (activeInteractTarget.kind === 'bonfire') { if (visiting()) setPartyMenuOpen(true); else restAtBonfire(); }
+  if (activeInteractTarget.kind === 'bonfire') { if (invading()) setPartyMenuOpen(true); else restAtBonfire(); }
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
@@ -862,10 +849,11 @@ function updateExploration(banner = true) {
   // Interactables: Bonfires & Loot
   activeInteractTarget = null;
   const promptEl = document.getElementById('interactPrompt');
+  if (player.state === 'death') { if (promptEl) promptEl.classList.remove('show'); return; } // the dead touch nothing, wherever they are watching
   const nearBf = (world.bonfires || []).find(bf => !(caveIn.on && bf.x < CAVE_LEN) && Math.hypot(player.x - bf.x, player.y - bf.y) < 110);
   if (nearBf) {
     activeInteractTarget = { kind: 'bonfire' };
-    if (promptEl) { promptEl.textContent = (visiting() ? '' : cap('KeyG') + ' Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)   |   ') + cap('KeyX') + ' Multiplayer'; promptEl.classList.add('show'); }
+    if (promptEl) { promptEl.textContent = (invading() ? '' : cap('KeyG') + ' Rest at Bonfire (Save Checkpoint, Refresh Flasks & Respawn Enemies)   |   ') + cap('KeyX') + ' Multiplayer'; promptEl.classList.add('show'); }
   } else if (world.loot) {
     const nearLoot = world.loot.find(it => !lootGone(it.id) && !lootHeld(it) && Math.hypot(player.x - it.x, player.y - it.y) < 95);
     if (nearLoot) {
@@ -942,7 +930,7 @@ function champSlam(re) {
 // Skeletons and bandits
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
-  updateAcid(sdt); updateMobBurns(sdt);
+  syncHard(); updateAcid(sdt); updateMobBurns(sdt);
   const deep = inPassage();
   roomEnemies.forEach(re => {
     claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
@@ -973,7 +961,7 @@ function updateRoomEnemies(sdt) {
       if (a && re.stateTime >= a.dur && re.onGround) { re.state = 'idle'; re.stateTime = 0; re.hitApplied = false; }
     } else if (re.onGround && quarry.state !== 'death' && ddy < 160 && adx < 680) {
       re.facing = ddx >= 0 ? 1 : -1;
-      re.aiTimer -= sdt;
+      re.aiTimer -= sdt * (re.title ? bossPace() : 1);
       if (re.vineTimer > 0) {
         re.vx = 0; re.state = 'idle';
       } else {
@@ -1059,7 +1047,7 @@ function updateBoss(sdt) {
         if (a && dungeonBoss.stateTime >= a.dur && dungeonBoss.onGround) { dungeonBoss.state = 'idle'; dungeonBoss.stateTime = 0; dungeonBoss.hitApplied = false; }
       } else if (dungeonBoss.onGround && quarry.state !== 'death') {
         dungeonBoss.facing = bdx >= 0 ? 1 : -1;
-        dungeonBoss.aiTimer -= sdt;
+        dungeonBoss.aiTimer -= sdt * bossPace();
         if (badx > 180) {
           dungeonBoss.state = 'walk';
           dungeonBoss.vx = dungeonBoss.facing * 145;

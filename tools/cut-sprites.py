@@ -175,6 +175,34 @@ def level_house(im, box, corner, left, right):
         n, t = int(d), d - int(d); out[n:n + h, i] += a[:, i] * (1 - t); out[n + 1:n + 1 + h, i] += a[:, i] * t
     out[..., :3] = np.where(out[..., 3:] > 0, out[..., :3] * 255 / np.maximum(out[..., 3:], 1e-3), 0)
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+def close_doorway(im):
+    """The manor's inside wall has an open doorway painted in it, yet the wall is solid: planks like the wall's own fill it, held by two boards nailed across"""
+    import numpy as np
+    from PIL import ImageDraw
+    a = np.asarray(im).copy(); x0, x1 = 548, 588; X0, X1 = 606, 652 # the doorway, and the piece of wall beside it that is copied
+    top = lambda x: 280 + (x - 540) * .30; foot = lambda x: 403 + (x - 540) * .43; TOP = lambda x: 284 + (x - 597) * .02; FOOT = lambda x: 420 + (x - 597) * .43
+    src = np.asarray(im).astype(float)
+    for x in range(x0, x1):
+        X = X0 + (x - x0) / (x1 - x0) * (X1 - X0); i = int(X); t0, f0 = top(x), foot(x)
+        for y in range(int(t0), int(f0) + 1):
+            Y = TOP(X) + 6 + (y - t0) / (f0 - t0) * (FOOT(X) - TOP(X) - 10); c = src[int(Y), i, :3] * (.66 + .16 * (x - x0) / (x1 - x0)); a[y, x, :3] = np.clip(c, 0, 255); a[y, x, 3] = 255
+    out = Image.fromarray(a, 'RGBA'); K = 4; big = Image.new('RGBA', (120 * K, 160 * K)); d = ImageDraw.Draw(big); ox, oy = 520, 280
+    def board(p, q, w, tone):
+        import math
+        an = math.atan2(q[1] - p[1], q[0] - p[0]); nx, ny = -math.sin(an) * w / 2, math.cos(an) * w / 2; P = lambda x, y: ((x - ox) * K, (y - oy) * K)
+        d.polygon([P(p[0] - nx, p[1] - ny), P(q[0] - nx, q[1] - ny), P(q[0] + nx, q[1] + ny), P(p[0] + nx, p[1] + ny)], fill=tone + (255,), outline=(26, 18, 13, 255), width=6)
+        for s, k in ((-.22, .82), (.16, .86), (.3, 1.13)): d.line([P(p[0] + nx * s * 2 + 3, p[1] + ny * s * 2), P(q[0] + nx * s * 2 - 3, q[1] + ny * s * 2)], fill=tuple(min(255, int(c * k)) for c in tone) + (255,), width=3)
+        for e, f in ((p, 6), (q, -6)):
+            cx, cy = e[0] + math.cos(an) * f, e[1] + math.sin(an) * f; d.ellipse([*P(cx - 1.3, cy - 1.3), *P(cx + 1.3, cy + 1.3)], fill=(20, 16, 15, 255))
+    board((541, 318), (597, 334), 11, (104, 80, 58)); board((541, 377), (597, 366), 11, (96, 73, 53))
+    out.alpha_composite(big.resize((120, 160), Image.LANCZOS), (ox, oy)); return out
+def cut_ladder(hut):
+    """The ladder off the hermit's hut, to stand by itself: only its two rails and the rungs"""
+    from PIL import ImageDraw
+    x0, y0, x1, y1 = 588, 395, 678, 645; m = Image.new('L', (x1 - x0, y1 - y0)); d = ImageDraw.Draw(m); P = lambda pts: [(x - x0, y - y0) for x, y in pts]
+    d.polygon(P([(594, 396), (607, 396), (609, 643), (593, 643)]), fill=255); d.polygon(P([(644, 402), (657, 402), (660, 633), (645, 633)]), fill=255)
+    for l, r in ((480, 473), (524, 514), (565, 554), (607, 598)): d.polygon(P([(589, l - 8), (612, l - 9), (642, r - 8), (674, r - 8), (674, r + 8), (642, r + 9), (612, l + 9), (589, l + 9)]), fill=255)
+    c = hut.crop((x0, y0, x1, y1)); from PIL import ImageChops; c.putalpha(ImageChops.multiply(c.getchannel('A'), m)); return c
 def warm_up(im):
     """Take the last blue and violet out of a sheet whose art is all warm: thin edges, and the hazy parts that let the blue background through"""
     import numpy as np
@@ -232,7 +260,10 @@ def cut_forest():
         save(sheet, pics)
     im = warm_up(Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA')); pics = {}
     for n, (box, corner, left, right, fronts) in FOREST_HOUSES.items():
-        whole = level_house(im, box, corner, left, right); mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
+        whole = level_house(im, box, corner, left, right)
+        if n == 'manor': whole = close_doorway(whole)
+        if n == 'hut': pics['f_ladder'] = cut_ladder(whole)
+        mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
         for f in fronts: d.polygon(f, fill=255)
         near = whole.copy(); near.putalpha(ImageChops.multiply(whole.getchannel('A'), mask)); pics['f_' + n], pics[f'f_{n}_front'] = whole, near
     save('houses', pics); save('bridge', cut_bridges())

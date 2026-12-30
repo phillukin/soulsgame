@@ -148,12 +148,14 @@ function drawForestBack(now) {
   F.bridges.forEach(drawRopeBridge);
   F.boughs.forEach(b => { if (b.under) drawBough(b); });
   const clump = caveParts.f_clump; if (clump) F.boughs.forEach(b => { if (b.under && b.side > 0 && inSight(b.x, 260)) ctx.drawImage(clump, b.x - 175, b.y - 34, 350, 249); }); // hides where the two halves meet
+  (F.rungs || []).forEach(drawRungs);
   drawForestGround();
   F.decor.forEach(([k, x, h, f]) => drawStanding(k, x, h, f));
   undergrowth().forEach(g => { if (!g.near) drawStanding(g.k, g.x, g.h, g.flip, rooted(g.k)); });
   activeRegion.loot.forEach(it => { if (it.chest && !inPassage(it)) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
   ctx.restore();
 }
+function drawRungs([x, foot, h]) { const img = caveParts.f_ladder; if (img && inSight(x, 60)) ctx.drawImage(img, x - h * img.width / img.height / 2, foot - h, h * img.width / img.height, h); }
 function drawForestFront(now) {
   const F = activeRegion.forest; if (!F || passageShow >= 1) return; ctx.save(); ctx.globalAlpha = 1 - passageShow;
   F.houses.forEach(h => drawHouse(h, true));

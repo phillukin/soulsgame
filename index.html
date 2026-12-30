@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 76 Weapons + 15 Shields + P2P (v3.97-LIVEFIRE)</title>
-<link rel="stylesheet" href="css/styles.css?v=3.97">
-<link rel="stylesheet" href="css/menus.css?v=3.97">
+<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 76 Weapons + 15 Shields + P2P (v3.98-TOGETHER)</title>
+<link rel="stylesheet" href="css/styles.css?v=3.98">
+<link rel="stylesheet" href="css/menus.css?v=3.98">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,7 +40,7 @@
 <body>
 
 <canvas id="game"></canvas>
-<div class="version-tag" id="versionTag" aria-hidden="true">v3.97-LIVEFIRE</div>
+<div class="version-tag" id="versionTag" aria-hidden="true">v3.98-TOGETHER</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -217,6 +217,8 @@
 
 <button type="button" class="btn mobile-quick-fs" id="btnMobileFullscreen">Full</button>
 <button type="button" class="btn options-trigger" id="btnOptions">Options</button>
+<button type="button" class="btn disconnect-trigger hidden" id="btnDisconnect">Disconnect</button>
+<div class="watch-bar hidden" id="watchBar"><b>Watching your partner</b><span>You come back when they rest at a shrine</span></div>
 
 <div class="net-hud-floating" id="netHudFloating">
   <span class="conn-dot" id="pvpConnDot"></span>
@@ -240,7 +242,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v3.97-LIVEFIRE</span>
+        <span class="build-tag" id="buildTag">v3.98-TOGETHER</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -433,32 +435,32 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js?v=3.97"></script>
-<script src="js/assets.js?v=3.97"></script>
-<script src="js/combat-ik.js?v=3.97"></script>
-<script src="js/weapons.js?v=3.97"></script>
-<script src="js/vfx-special.js?v=3.97"></script>
-<script src="js/greatsword-arts.js?v=3.97"></script>
-<script src="js/lighting.js?v=3.97"></script>
-<script src="js/blade-aura.js?v=3.97"></script>
-<script src="js/creatures.js?v=3.97"></script>
-<script src="js/dragon.js?v=3.97"></script>
-<script src="js/npc-ai.js?v=3.97"></script>
-<script src="js/cutscene.js?v=3.97"></script>
-<script src="js/net-p2p.js?v=3.97"></script>
-<script src="js/input.js?v=3.97"></script>
-<script src="js/net-world.js?v=3.97"></script>
-<script src="js/couch.js?v=3.97"></script>
-<script src="js/regions.js?v=3.97"></script>
-<script src="js/regions/undead-caves.js?v=3.97"></script>
-<script src="js/regions/violet-grave.js?v=3.97"></script>
-<script src="js/regions/hub.js?v=3.97"></script>
-<script src="js/forest.js?v=3.97"></script>
-<script src="js/passages.js?v=3.97"></script>
-<script src="js/ledge-scene.js?v=3.97"></script>
-<script src="js/collision.js?v=3.97"></script>
-<script src="js/world-story.js?v=3.97"></script>
-<script src="js/ui-modals.js?v=3.97"></script>
-<script src="js/main.js?v=3.97"></script>
+<script src="js/audio.js?v=3.98"></script>
+<script src="js/assets.js?v=3.98"></script>
+<script src="js/combat-ik.js?v=3.98"></script>
+<script src="js/weapons.js?v=3.98"></script>
+<script src="js/vfx-special.js?v=3.98"></script>
+<script src="js/greatsword-arts.js?v=3.98"></script>
+<script src="js/lighting.js?v=3.98"></script>
+<script src="js/blade-aura.js?v=3.98"></script>
+<script src="js/creatures.js?v=3.98"></script>
+<script src="js/dragon.js?v=3.98"></script>
+<script src="js/npc-ai.js?v=3.98"></script>
+<script src="js/cutscene.js?v=3.98"></script>
+<script src="js/net-p2p.js?v=3.98"></script>
+<script src="js/input.js?v=3.98"></script>
+<script src="js/net-world.js?v=3.98"></script>
+<script src="js/couch.js?v=3.98"></script>
+<script src="js/regions.js?v=3.98"></script>
+<script src="js/regions/undead-caves.js?v=3.98"></script>
+<script src="js/regions/violet-grave.js?v=3.98"></script>
+<script src="js/regions/hub.js?v=3.98"></script>
+<script src="js/forest.js?v=3.98"></script>
+<script src="js/passages.js?v=3.98"></script>
+<script src="js/ledge-scene.js?v=3.98"></script>
+<script src="js/collision.js?v=3.98"></script>
+<script src="js/world-story.js?v=3.98"></script>
+<script src="js/ui-modals.js?v=3.98"></script>
+<script src="js/main.js?v=3.98"></script>
 </body>
 </html>

@@ -174,7 +174,7 @@
     ],
     floorGaps: [{ x1: 17600, x2: 18700 }],
     platforms, slopes, walls,
-    ladders: [{ x: 5095, yTop: 1600, yBottom: 1800 }], // painted on the hermit's hut
+    ladders: [{ x: 5095, yTop: 1600, yBottom: 1800 }, { x: 19540, yTop: 1560, yBottom: 1760 }], // the first is painted on the hermit's hut, the other is the way up into the manor's left room
     bonfires: [
       { id: 'bf_road', x: 3080, y: 2230, h: 150 },
       { id: 'bf_ember_camp', x: 11600, y: 2290, fire: true }, // the campfire
@@ -289,7 +289,7 @@
       ['f_dry_grass', 13800, 220], ['f_rubble', 14900, 240], ['f_thorn', 16050, 270], ['f_fern', 17100, 240], ['f_dry_grass', 19000, 220], ['f_thorn', 20500, 270], ['f_fern', 21900, 240]
     ].map(([k, x, h], i) => ({ k, x, h, flipX: i % 2 === 1 })),
     forest: {
-      boughs, houses,
+      boughs, houses, rungs: [[19540, 1772, 250]], // ladders standing by themselves: x, foot, height
       giants: [T1, T2, T3, T4],
       paved: [[13900, 14650], [16000, 17600], [18700, 18850]], // old flagstones instead of leaves
       bridges: [[5042, 6112, 1610], [19965, 20848, 1545], [17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]

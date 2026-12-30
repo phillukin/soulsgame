@@ -384,7 +384,7 @@ function slipStep(e, dt) {
   return true;
 }
 // Once-only creatures (a `title` in the region file): health bar, and a drop that is kept for good
-const titledFight = () => roomEnemies.find(e => e.title && e.hp > 0 && e.awake && e.deep === inPassage() && player.state !== 'death') || null;
+const titledFight = () => roomEnemies.find(e => e.title && e.hp > 0 && e.awake && e.deep === inPassage() && (player.state !== 'death' || party.watch)) || null;
 function claimFelled(e) {
   if (!e.title || e.hp > 0 || defeatedBosses.has(e.id) || invading()) return;
   bossFell(e.id); showWorldToast(e.def.felled || `${e.title} FELLED`, 2300);

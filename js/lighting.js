@@ -79,7 +79,14 @@ const bodyCv = document.createElement('canvas'), rimCv = document.createElement(
 const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350, t: 410, b: 90 }; let BOX = BOX_SWORD; // the long weapons reach further out
 // Every blow and rock zooms the camera a touch, so these layers grow a little. Phones take some room to spare: a new size in mid-fight is a hitch there
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
+// Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
+  const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
+  if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
+  const mid = (w.x1 + w.x2) / 2, right = ch.x > mid; ctx.save(); ctx.beginPath(); ctx.rect(right ? mid : mid - 2000, ch.y - 1200, 2000, 2400); ctx.clip();
+  try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
+}
+function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
   if (ch.exploded || veiled(ch)) return; BOX = rexOn(ch) ? BOX_REX : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
@@ -154,8 +161,8 @@ function altarSound() {
     [110, 164.8, 220].forEach(f => tone(f, 0.15, 3.0, 0.10, 'triangle')); // low choir underneath
   } catch (_) {}
 }
-function lightAltar() {
-  const b = activeRegion.bonfires.reduce((m, q) => Math.hypot(q.x - player.x, q.y - player.y) < Math.hypot(m.x - player.x, m.y - player.y) ? q : m);
+function lightAltar(at = null) {
+  const b = at || activeRegion.bonfires.reduce((m, q) => Math.hypot(q.x - player.x, q.y - player.y) < Math.hypot(m.x - player.x, m.y - player.y) ? q : m);
   Object.assign(altar, { t: 0, kneel: 1.25, x: b.x, y: b.y, k: (b.h || 186) / 186 }); if (Math.abs(b.x - player.x) > 6) player.facing = b.x > player.x ? 1 : -1; player.vx = 0;
   altarSound(); shake = Math.max(shake, 7); kick.z = Math.max(kick.z, 0.035);
   for (let i = 0; i < 26; i++) particles.push({ kind: 'spark', x: b.x + (Math.random() - 0.5) * 60, y: b.y - 60 * altar.k, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 420, life: 0.6 + Math.random() * 0.7, maxLife: 1.3, size: 2 + Math.random() * 2, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', floor: b.y });

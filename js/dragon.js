@@ -65,7 +65,7 @@ const isWyrm = e => Boolean(e) && e.kind === 'dragon';
 const theWyrm = () => regionBosses.find(isWyrm) || null;
 
 // While he is awake the camera leans towards him, so a phone shows both of you
-const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && player.state !== 'death' ? clamp((e.def.x - 420 - player.x) * 0.5, -60, 420) * (e.state === 'fall' ? 0.6 : 1) : 0; };
+const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && (player.state !== 'death' || party.watch) ? clamp((e.def.x - 420 - player.x) * 0.5, -60, 420) * (e.state === 'fall' ? 0.6 : 1) : 0; };
 
 // ---- Posing ----------------------------------------------------------------------------------------------------
 const WYRM_EASE = { in: q => q * q * q, out: q => 1 - Math.pow(1 - q, 3), io: q => smoothstep(q) };
@@ -158,7 +158,7 @@ function updateWyrm(e, dt) {
   poseWyrm(e, dt); const G = e.geo;
   if (e.state === 'idle') {
     if (puppet) { /* waits for the host */ } else if (quarry.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
-    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
+    else if ((e.rest -= dt * bossPace()) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
   } else if (e.state === 'claw') {
     if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
     if (t > 0.85 && t < 1.0) hitHeroesOnce(e, () => { const r = e.state === 'claw' && wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r === 'parry') stunWyrm(e); return r; });

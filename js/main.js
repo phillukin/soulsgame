@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.97-LIVEFIRE';
+const BUILD_VERSION = 'v3.98-TOGETHER';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -168,6 +168,7 @@ function killPlayer(explode = false, blastDir = 1) {
 function freshBody(c) { Object.assign(c, { hp: c.maxHp, stamina: c.maxStamina, flasks: 5, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0, skewer: null, toss: null }); deathOverlay.classList.remove('show'); }
 // Story mode: back at the last bonfire, or, from somebody else's world, back in your own. Dying fills the flasks and brings every monster back (user's rule).
 function respawnInStory() {
+  if (partyLive() && sharesFate()) return; // co-op: the other one brings you back, or you both return together (js/net-world.js)
   if (visiting()) { goHome(); return; }
   if (mateUp()) return; // local co-op: the fallen wait until both are down (user's rule)
   heroBodies().forEach(freshBody);

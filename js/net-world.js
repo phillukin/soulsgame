@@ -9,7 +9,11 @@
 //   Every game moves its own player and decides alone what hits him (enemy, rock or rival), so dodges and parries feel right with any lag.
 //   A guest's blow on an enemy is sent to the host, who takes it off that enemy's health.
 //   Loot is personal: nothing about it is ever sent. A felled boss counts for host and partner.
-// ROOM: 1 partner, and 1 invader, or 2 while a partner is there (user's rule). Dying: a guest goes home; when the host dies, everybody does (user's rule).
+// SHRINES AND DEATH IN CO-OP (user's rules): both can rest, and it saves for both, each in his own save (doRest(), markRest()).
+//   Whoever dies stays and watches the other (fallenStep()) until that one rests at a shrine. When both are down, both come back at the last shrine.
+//   The host's `party.rise` counts these returns and travels in every world packet, so a dropped line cannot lose one.
+// HARDER (user's rule): see "Harder together" below: more health, harder blows, bosses strike more often, extra enemies.
+// ROOM: 1 partner, and 1 invader, or 2 while a partner is there (user's rule). An invader who dies goes home, and so do invaders when the host dies.
 //
 // FINDING EACH OTHER, without a server of our own: PeerJS gives everyone a name on its public matchmaker.
 //   CO-OP IS HOST OR JOIN (user's rule): whoever picks Host stays, and brings the one who picks Join into his world. Never the other way round.
@@ -27,7 +31,7 @@ const party = {
   door: null, doorId: '', opening: null, tickets: new Map(), nextPid: 1,
   sign: null, haunt: null, haunting: false, // names held on the matchmaker: for partners, for invaders
   seeking: null, seekGen: 0, code: '', note: '', meet: '', // meet: the altar partners are met at
-  home: null, visitGen: 0, down: 0, heardAt: 0, paused: false, lastSend: 0, sendCount: 0, apart: 0, over: false, short: null, hidden: false, rx: 0
+  home: null, visitGen: 0, down: 0, heardAt: 0, paused: false, lastSend: 0, sendCount: 0, apart: 0, over: false, watch: false, fellT: 0, wipe: 0, rise: null, seen: null, hard: false, short: null, hidden: false, rx: 0
 };
 let quarry = null; // whom the enemy being moved right now is after. Alone it is always the player
 const nobody = { x: -1e6, y: 0, vx: 0, vy: 0, hp: 0, state: 'death', facing: 1, onGround: true };
@@ -79,10 +83,11 @@ const meetsAt = lit => lit.includes(party.meet) || lit.includes(altarAt(activeRe
 function aimAt(e) {
   const loud = tauntedBy(e); if (loud) return (quarry = loud); // js/greatsword-arts.js
   if (!hosting() && !couch.on) return (quarry = player);
-  let best = null, near = 1e12;
-  [player, ...partners()].forEach(c => {
+  let best = null, near = 1e12; const lord = isBossBody(e) || Boolean(e.title), folk = [player, ...partners()];
+  if (lord && folk.length > 1 && !(e.swapAt > fxClock)) { e.swapAt = fxClock + 5 + Math.random() * 4; e.prey = folk.find(c => c !== e.prey && c.hp > 0 && c.state !== 'death') || e.prey; } // turns on the other one now and then
+  folk.forEach(c => {
     if (c.hp <= 0 || c.state === 'death' || inPassage(c) !== Boolean(e.deep)) return;
-    const d = Math.abs(c.x - e.x) + Math.abs(c.y - e.y) * 1.5 - (e.prey === c ? 130 : 0); if (d < near) { near = d; best = c; } // sticks with one of you unless the other is clearly nearer
+    const d = Math.abs(c.x - e.x) + Math.abs(c.y - e.y) * 1.5 - (e.prey === c ? (lord ? 900 : 130) : 0); if (d < near) { near = d; best = c; } // sticks with one of you unless the other is clearly nearer
   });
   if (best) e.prey = best;
   return (quarry = best || (inPassage() === Boolean(e.deep) ? player : nobody));
@@ -123,7 +128,7 @@ function tellStun(e) { if (!visiting() || !e || !e.id || e.pid) return; e.mine =
 function myState() {
   const p = player, b = p.buffs, up = v => Math.max(0, r1(v || 0));
   return { r: activeRegion.roomId, x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), g: p.onGround ? 1 : 0, f: p.facing, hp: r1(p.hp), mh: p.maxHp, st: p.state, tm: r2(p.stateTime), gp: r2(p.gaitPhase),
-    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.rex, p.ice].map(up), gear: p.gear, away: scene || p.puppet ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
+    fx: [b.redLightning, b.fire, b.invisible, p.vineTimer, p.chillTimer, b.ward, b.green, b.roar, b.rex, p.ice].map(up), gear: p.gear, away: scene || p.puppet || party.watch ? 1 : 0 }; // 1: in a film, not to be seen. 2: his line is down (set by the host)
 }
 const cleanGear = g => {
   const n = (v, def) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : def), id = (v, def) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : def); g = g && typeof g === 'object' ? g : {};
@@ -155,7 +160,7 @@ const wyrmState = e => ({ id: e.id, hp: Math.round(e.hp), st: e.state, tm: r2(e.
 function worldPacket(all, near) {
   const wyrm = theWyrm(), mobs = [...roomEnemies, ...regionBosses.filter(b => !isWyrm(b) && !b.def.ambush)];
   const list = mobs.filter(e => { const act = e.state + (e.stateTime < (e.sentTime || 0) - 0.2 ? '!' : ''), fresh = act !== e.sentState; return all || ((party.sendCount & 1 || fresh) && near.some(x => Math.abs(x - e.x) < 2300)); });
-  return { t: 'w', r: activeRegion.roomId, p: scene ? 1 : 0, all: all ? 1 : 0, e: list.map(mobState), d: wyrm ? wyrmState(wyrm) : 0, c: caveIn.on ? [r1(caveIn.x), Math.round(caveIn.v)] : 0, o: [['h', 'host', myState()], ...[...party.links.values()].filter(l => !l.leaving && l.fig.raw).map(l => [l.pid, l.role, l.lost ? { ...l.fig.raw, away: 2 } : l.fig.raw])] };
+  return { t: 'w', co: coopHard() ? 1 : 0, up: party.rise || [0], r: activeRegion.roomId, p: scene ? 1 : 0, all: all ? 1 : 0, e: list.map(mobState), d: wyrm ? wyrmState(wyrm) : 0, c: caveIn.on ? [r1(caveIn.x), Math.round(caveIn.v)] : 0, o: [['h', 'host', myState()], ...[...party.links.values()].filter(l => !l.leaving && l.fig.raw).map(l => [l.pid, l.role, l.lost ? { ...l.fig.raw, away: 2 } : l.fig.raw])] };
 }
 function applyMob(e, s, snap = false) {
   const now = performance.now(), hp = fin(s[8], 0, 1e5), st = String(s[6]), tm = fin(s[7], 0, 1e6), fl = s[9] | 0, first = snap || e.nx === undefined;
@@ -234,6 +239,9 @@ function hearGuest(link, m) { // host
     const e = link.role === 'friend' && findFoe(m.id), o = m.o || {}; if (!e || e.hp <= 0 || scene || (isWyrm(e) && !e.awake)) return;
     a.facing = m.f < 0 ? -1 : 1; const c = o.c && Number.isFinite(o.c.x) ? { x: fin(o.c.x, -500, 60000), y: fin(o.c.y, -3000, 12000), dx: fin(o.c.dx, -1, 1), dy: fin(o.c.dy, -1, 1) } : null;
     quietly(() => hurtMob(e, fin(m.d, 0, 600), Boolean(m.h), { contact: c, kbMult: fin(o.kb, 0, 4, 1), kbUp: fin(o.up, 0, 900), special: Boolean(o.sp), vine: Boolean(o.vine), chill: Boolean(o.chill), dot: Boolean(o.dot), fate: FATES.has(o.fate) ? o.fate : '', vx: fin(o.push, -900, 900), hitKind: typeof o.kind === 'string' && o.kind ? o.kind : undefined, color: /^#[0-9a-f]{3,8}$/i.test(o.col) ? o.col : undefined }, a));
+  } else if (m.k === 'rest') { // my partner kneels at a shrine
+    const b = link.role === 'friend' && a.hp > 0 && !scene && !caveIn.on && activeRegion.bonfires.find(q => q.id === m.id && Math.hypot(q.x - a.tx, q.y - a.ty) < 260);
+    if (b && !rivalsHere().length && !regionBosses.some(q => q.gate && q.gate.phase === 'fight')) doRest(b, b.x, b.y, a);
   } else if (m.k === 'taunt') { if (link.role === 'friend' && !scene) tauntAround(a);
   } else if (m.k === 'stun') {
     const e = link.role === 'friend' && findFoe(m.id); if (!e || e.hp <= 0) return;
@@ -259,7 +267,11 @@ function hearHost(m) { // guest
     if (regionBosses.includes(e) && !invading()) { bossFell(e.id); showWorldToast(e.def.felled || `${e.name} FELLED`); saveCurrentProgress(); }
   } else if (m.k === 'rest') {
     roomEnemies = livingEnemies(activeRegion, getRoomFloorY(activeRegion)); roomEnemies._loaded = true;
-    if (party.role === 'friend' && player.state !== 'death') { player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; AUDIO.playAttack('heal'); showWorldToast('THE HOST RESTED'); }
+    if (party.role === 'friend') {
+      if (player.state !== 'death') { player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = player.sprintLocked = false; }
+      const b = activeRegion.bonfires.find(q => q.id === m.id); if (b) { markRest(b); if (Math.hypot(b.x - player.x, b.y - player.y) < 900) { lightAltar(b); if (m.by !== party.pid) altar.kneel = 0; } }
+      AUDIO.playAttack('heal'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
+    }
   } else if (m.k === 'cave') { if (activeRegion.tunnel && !introEscaped && !caveIn.on) startCaveIn(m.pid === party.pid ? player : { x: fin(m.x, 0, 60000), y: fin(m.y, 0, 5000) }); }
   else if (m.k === 'escaped') { if (activeRegion.tunnel && !introEscaped) sealCaveIn(); }
   else if (m.k === 'gate') followThroughGate(m);
@@ -267,11 +279,13 @@ function hearHost(m) { // guest
   else if (m.k === 'filmDone') setTimeout(() => { if (party.role === 'friend' && scene && scene.film) scene.film.skip(); }, 1500);
 }
 function hearWorld(m) {
-  party.paused = Boolean(m.p); const seen = new Set();
+  party.paused = Boolean(m.p); party.hard = Boolean(m.co); const seen = new Set(), old = party.others.get('h'), up = old && old.hp > 0;
   (Array.isArray(m.o) ? m.o : []).forEach(([pid, role, s]) => {
     if (pid === party.pid || seen.size > 4) return; seen.add(pid); let a = party.others.get(pid); if (!a) party.others.set(pid, a = newFigure(pid, role)); a.role = role; applyFigure(a, s);
   });
   party.others.forEach((a, pid) => { if (!seen.has(pid)) party.others.delete(pid); });
+  const host = party.others.get('h'); if (up && host && host.hp <= 0 && party.role === 'friend' && player.state !== 'death') showWorldToast('THE HOST HAS FALLEN. REST AT A SHRINE TO BRING THEM BACK', 4200);
+  if (m.up && !scene && !party.rising) hearRise(m.up);
   if (m.r !== activeRegion.roomId || scene) return;
   const byId = new Map(roomEnemies.concat(regionBosses).map(e => [e.id, e])); (Array.isArray(m.e) ? m.e : []).forEach(s => { const e = Array.isArray(s) && byId.get(s[0]); if (e && !isWyrm(e)) applyMob(e, s); });
   const w = theWyrm(); if (w && m.d) applyWyrm(w, m.d);
@@ -285,11 +299,81 @@ function partyThroughGate(b) {
   tellAll({ k: 'gate', id: b.id, short: getFlag('fell_to_grave') });
 }
 function followThroughGate(m) {
-  const b = regionBosses.find(q => q.id === m.id); if (party.role !== 'friend' || !b || !b.gate || player.state === 'death' || scene) return;
-  closePlayMenus(); const g = b.gate; requestPacks(bossPacks(b.def), true, true); if (b.def.gate.next) preloadRegion(b.def.gate.next);
+  const b = regionBosses.find(q => q.id === m.id); if (party.role !== 'friend' || !b || !b.gate || scene) return;
+  const g = b.gate; requestPacks(bossPacks(b.def), true, true); if (b.def.gate.next) preloadRegion(b.def.gate.next);
+  if (player.state === 'death') { Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); return; } // he only watches
+  closePlayMenus();
   player.x = g.x + g.dir * (GATE_STOP + 20); player.y = g.y; player.vx = player.vy = 0; player.onGround = true; player.state = 'idle'; player.stateTime = 0; player.facing = g.dir;
   Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); AUDIO.playAttack('block');
   if (b.def.ambush) { party.short = Boolean(m.short); startLedgeFall(b); party.short = null; }
+}
+
+// ---- Fallen in co-op: watching the other one, and coming back ------------------------------------------------------
+const sharesFate = () => party.role === 'friend' || (hosting() && countRole('friend') > 0);
+const watchedOne = () => (party.role === 'friend' ? party.others.get('h') : [...party.links.values()].filter(l => l.role === 'friend' && !l.leaving).map(l => l.fig)[0]) || null;
+const watchBar = document.getElementById('watchBar'), deathTitleEl = document.querySelector('#deathOverlay .death-title'), deathHintEl = document.getElementById('deathHint'), DEATH_TEXT = [deathTitleEl.textContent, deathHintEl.textContent];
+function syncFallen() {
+  const fell = gameMode === 'story' && partyLive() && sharesFate() && player.state === 'death', mate = fell && watchedOne(), both = fell && (!mate || mate.hp <= 0);
+  deathOverlay.classList.toggle('shared', fell); document.body.classList.toggle('watching', fell && party.watch); watchBar.classList.toggle('hidden', !(fell && party.watch));
+  const say = (el, t) => { if (el.textContent !== t) el.textContent = t; }; say(deathTitleEl, both ? 'YOU BOTH FELL' : DEATH_TEXT[0]); say(deathHintEl, both ? 'Returning to the last shrine' : fell ? 'Your partner fights on' : DEATH_TEXT[1]);
+  if (fell) deathOverlay.classList.toggle('show', !party.watch);
+}
+// His body stays where it fell for a moment. Then he goes along with the other one, unseen: camera, passages, sounds and enemies all go by where `player` is
+function fallenStep(dt) {
+  if (player.state !== 'death' || !sharesFate()) { if (party.watch) { party.watch = false; } party.fellT = party.wipe = 0; if (deathOverlay.classList.contains('shared')) syncFallen(); return; }
+  const mate = watchedOne(), up = Boolean(mate) && mate.hp > 0; party.fellT += dt;
+  if (up && party.fellT > 2.4) { party.watch = true; player.exploded = true; if (mate.here && mate.raw.away !== 1) { player.x = mate.x; player.y = mate.y; player.vx = player.vy = 0; player.facing = mate.facing; } }
+  else if (!up) party.watch = false;
+  syncFallen();
+  if (hosting()) { party.wipe = mate && mate.seenAt && !up ? party.wipe + dt : 0; if (party.wipe > 3.6) bothRise(); }
+}
+const countRise = (x, y, wipe) => { party.rise = [(party.rise ? party.rise[0] : 0) + 1, activeRegion.roomId, r1(x), r1(y), wipe ? 1 : 0]; };
+function bothRise() { // host: nobody is left standing
+  party.wipe = 0; party.watch = false; freshBody(player); enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY); player.invuln = 1.5; countRise(player.x, player.y, true); syncFallen();
+}
+function hearRise(m) { // guest
+  if (!Array.isArray(m)) return; const [n, room, x, y, wipe] = m, news = party.seen !== null && n !== party.seen; if (player.state !== 'death' || party.role !== 'friend') { party.seen = n; return; }
+  if (!news) { party.seen = n; return; } const r = findRegion(room); if (!r) return; const px = fin(x, 0, 60000), py = fin(y, -3000, 12000), gen = party.visitGen; party.rising = true;
+  whenArtReady(regionPacks(r), r.art.layers, () => {
+    party.rising = false; if (gen !== party.visitGen || party.role !== 'friend') return; party.seen = n; party.watch = false; freshBody(player);
+    if (wipe || room !== activeRegion.roomId) enterDungeonRoom(room, px, true, py); standBeside(px, py); player.invuln = 1.5; syncFallen();
+  });
+}
+// A rest at shrine `b`, by either of you: heals and saves for both, brings the monsters back, and whoever had fallen. The host's game does it
+function doRest(b, x, y, guest = null) {
+  const back = player.state === 'death'; if (back) { freshBody(player); party.watch = false; standBeside(x, y); player.invuln = 1.5; }
+  Object.assign(player, { hp: player.maxHp, stamina: player.maxStamina, flasks: 5, exhausted: false, sprintLocked: false });
+  if (couch.on) { const two = mateBody(), fell = !upright(two); if (fell) { freshBody(two); asMate(() => { standBeside(x, y); player.invuln = 1.5; }); cameraX = player.x - viewW * 0.5; showWorldToast(`PLAYER ${2 - couch.cur} IS BACK`, 2600); } Object.assign(two, { hp: two.maxHp, stamina: two.maxStamina, flasks: 5, exhausted: false, sprintLocked: false }); }
+  checkpointRoom = activeRegion.roomId; checkpointX = x; checkpointY = y;
+  if (b) { litAltars.add(b.id); if (couch.on) couch.altars.add(b.id); if (party.seeking === 'host') party.meet = b.id; }
+  roomEnemies = livingEnemies(activeRegion, getRoomFloorY(activeRegion)); roomEnemies._loaded = true; leftBehind.clear();
+  if (hosting()) { countRise(x, y, false); tellAll({ k: 'rest', id: b ? b.id : '', by: guest ? guest.pid : 'h' }); }
+  if (!guest || Math.hypot(player.x - x, player.y - y) < 900) { lightAltar(b); if (guest) altar.kneel = 0; }
+  AUDIO.playAttack('heal'); if (guest) showWorldToast(back ? 'YOUR PARTNER BROUGHT YOU BACK' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800); else if (hosting() && countRole('friend')) showWorldToast('SAVED FOR BOTH OF YOU', 2400);
+  syncFallen(); saveCurrentProgress();
+}
+// Guest: the shrine is lit in my own save, and I wake up there in my own world (user's choice)
+function markRest(b) {
+  const h = party.home; if (!h) return; litAltars.add(b.id); [checkpointRoom, checkpointX, checkpointY] = [activeRegion.roomId, b.x, b.y]; // its flame burns here for me too
+  const cave = Boolean(activeRegion.tunnel), beyond = cave && b.x > activeRegion.openFrom;
+  if (!(cave && !beyond && h.intro)) { Object.assign(h, { room: activeRegion.roomId, x: b.x, y: b.y, cp: [activeRegion.roomId, b.x, b.y], rested: true }); if (beyond) h.intro = true; } // never back behind a cave-in that is already down
+  h.hp = player.maxHp; h.flasks = 5; saveVisit();
+}
+
+// ---- Harder together (user's rule: clearly harder than alone) ------------------------------------------------------
+const HARD = { hp: 1.6, blow: 1.25, pace: 1.4, extra: 3 }; // health, damage to you, how fast bosses are ready again, one more enemy for every `extra` of the region's
+const coopHard = () => gameMode === 'story' && (couch.on || party.role === 'friend' || (hosting() ? countRole('friend') > 0 : party.role === 'foe' && party.hard));
+const bossPace = () => (coopHard() ? HARD.pace : 1);
+const extraEnemies = r => (r.enemies || []).filter((s, i) => i % HARD.extra === 1 && !s.title && !(r.tunnel && !s.deep && s.x < (r.openFrom || 0))).map(s => { // the same ones in every game, so they need no packets of their own
+  const lo = (s.minX ?? s.x - 260) + 30, hi = (s.maxX ?? s.x + 260) - 30, x = s.x + 150 <= hi ? s.x + 150 : s.x - 150 >= lo ? s.x - 150 : clamp(s.x + 90, lo, hi); return { ...s, id: s.id + '_co', x };
+});
+function syncHard() { // once a frame: goes on when a partner comes and off again when he leaves
+  const on = coopHard(); if (Boolean(roomEnemies.hard) !== on) {
+    if (on) roomEnemies.push(...extraEnemies(activeRegion).filter(s => !roomEnemies.some(e => e.id === s.id)).map(s => buildEnemyInstance(s, getRoomFloorY(activeRegion))));
+    else for (let i = roomEnemies.length - 1; i >= 0; i--) if (String(roomEnemies[i].id).endsWith('_co')) { const e = roomEnemies[i]; if (e.hp > 0 && Math.abs(e.x - player.x) < 1500) spawnParticles(e.x, e.y - 90, '#8d8478', 18, 160); roomEnemies.splice(i, 1); }
+    roomEnemies.hard = on;
+  }
+  for (const list of [roomEnemies, regionBosses]) for (const e of list) { const base = e.baseHp || (e.baseHp = e.maxHp), want = Math.round(base * (on ? HARD.hp : 1)); if (e.maxHp !== want) { if (e.hp > 0) e.hp = Math.max(1, Math.round(e.hp * want / e.maxHp)); e.maxHp = want; } }
 }
 
 // ---- Every frame while others are here ----------------------------------------------------------------------------
@@ -301,8 +385,9 @@ function updateParty(now, rawDt, dt) {
   });
   if (visiting()) {
     const host = party.others.get('h'); // he went somewhere else without us noticing
-    if (host && host.seenAt && host.room !== activeRegion.roomId && !host.away && !scene && player.state !== 'death' && !party.over) { party.apart += rawDt; if (party.apart > 1.5) { party.apart = 0; followHost(host); } } else party.apart = 0;
+    if (host && host.seenAt && host.room !== activeRegion.roomId && !host.away && !scene && !party.rising && !party.over) { party.apart += rawDt; if (party.apart > 1.5) { party.apart = 0; followHost(host); } } else party.apart = 0;
   }
+  fallenStep(rawDt); if (!partyLive()) return;
   if (now - party.lastSend < WORLD_NET.send) return; party.lastSend = now; party.sendCount++;
   if (visiting()) { post(party.up, { t: 's', s: myState() }, true); return; }
   const near = [player.x, ...[...party.links.values()].map(l => l.fig.x)], all = party.sendCount % 45 === 0, w = worldPacket(all, near); let sent = false;
@@ -348,11 +433,13 @@ function drawPartyMarks() {
 }
 
 // ---- Coming and going: guest side ---------------------------------------------------------------------------------
-// Only what is yours goes into your save: gear, bag, loot, felled bosses and flags. Never the host's shrine or his progress.
+// Only what is yours goes into your save: gear, bag, loot, felled bosses and flags. Never the host's progress, but a shrine you rested at with him is yours too (user's choice).
 function saveVisit() {
   const saves = loadAllSaves(), cur = saves[activeSaveSlot]; if (!cur || !party.home) return;
   cur.gear = { ...player.gear }; cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : cur.owned; cur.collectedLoot = [...collectedLootIds];
-  cur.bosses = [...party.home.bosses]; cur.bossDefeated = party.home.bosses.has('gravewarden'); cur.flags = { ...storyFlags }; cur.updatedAt = new Date().toLocaleString(); persistAllSaves(saves);
+  cur.bosses = [...party.home.bosses]; cur.bossDefeated = party.home.bosses.has('gravewarden'); cur.flags = { ...storyFlags }; cur.altars = [...litAltars];
+  if (party.home.rested) { cur.worldV = 3; cur.roomId = party.home.cp[0]; [cur.checkpointRoom, cur.checkpointX, cur.checkpointY] = party.home.cp; cur.introEscaped = party.home.intro; }
+  cur.updatedAt = new Date().toLocaleString(); persistAllSaves(saves);
 }
 const playing = () => gameMode === 'story' && activeSaveSlot !== null && !onTitleScreens && mainMenuEl.classList.contains('hidden');
 const canTravel = () => playing() && !couch.on && !partyLive() && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death' && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0) && !regionBosses.some(b => b.gate && b.gate.phase === 'fight');
@@ -366,7 +453,7 @@ function beginVisit(m, conn, caller) {
     if (gen !== party.visitGen || !playing()) { try { conn.close(); } catch (_) {} return; }
     closePlayMenus(); cancelNarrative(); saveCurrentProgress();
     party.home = { room: activeRegion.roomId, x: player.x, y: player.y, bosses: new Set(defeatedBosses), intro: introEscaped, cp: [checkpointRoom, checkpointX, checkpointY], hp: player.hp, flasks: player.flasks };
-    Object.assign(party, { role: m.role === 'foe' ? 'foe' : 'friend', pid: String(m.pid), up: conn, caller, key: String(m.key), down: 0, over: false, paused: false, apart: 0, lastSend: 0, heardAt: performance.now(), rx: Date.now() });
+    Object.assign(party, { role: m.role === 'foe' ? 'foe' : 'friend', pid: String(m.pid), up: conn, caller, key: String(m.key), down: 0, watch: false, fellT: 0, seen: null, rising: false, hard: m.role !== 'foe', over: false, paused: false, apart: 0, lastSend: 0, heardAt: performance.now(), rx: Date.now() });
     party.others.clear(); clearGhosts(); clearMyShots();
     defeatedBosses.clear(); (Array.isArray(w.bosses) ? w.bosses : []).forEach(id => defeatedBosses.add(String(id))); introEscaped = Boolean(w.out);
     [checkpointRoom, checkpointX, checkpointY] = [w.r, -1e6, 0]; // no shrine burns for you here
@@ -383,10 +470,10 @@ function goHome(text = '') {
   post(up, { t: 'bye' });
   setTimeout(() => { try { up && up.close(); } catch (_) {} endPeer(caller); }, 200);
   cancelNarrative(); player.puppet = false; saveVisit();
-  Object.assign(party, { role: null, pid: 'h', up: null, caller: null, home: null, down: 0, over: false, paused: false, short: null }); party.visitGen++; party.others.clear(); quarry = player;
+  Object.assign(party, { role: null, pid: 'h', up: null, caller: null, home: null, down: 0, over: false, paused: false, short: null, watch: false, rising: false, seen: null, hard: false }); party.visitGen++; party.others.clear(); quarry = player;
   clearGhosts(); clearMyShots(); defeatedBosses.clear(); h.bosses.forEach(id => defeatedBosses.add(id)); introEscaped = h.intro; [checkpointRoom, checkpointX, checkpointY] = h.cp;
   Object.assign(player, { hp: Math.max(1, h.hp), flasks: h.flasks, stamina: player.maxStamina, exhausted: false, sprintLocked: false, exploded: false, state: 'idle', stateTime: 0, vineTimer: 0, chillTimer: 0, spin: 0 }); deathOverlay.classList.remove('show');
-  enterDungeonRoom(h.room, h.x, true, h.y); syncPartyUi(); showWorldToast(text || 'YOU ARE BACK IN YOUR OWN WORLD', 3000);
+  enterDungeonRoom(h.room, h.x, true, h.y); syncFallen(); syncPartyUi(); showWorldToast(text || 'YOU ARE BACK IN YOUR OWN WORLD', 3000);
 }
 const HOME_TEXT = { host: 'THE HOST HAS FALLEN', gate: 'THE HOST HAS GONE TO FACE A BOSS', left: 'THE HOST HAS LEFT', balance: 'THE HOST IS ALONE: ONE INVADER ONLY', closed: 'THE HOST HAS LEFT' };
 function sentHome(why) { // the host closed his world to us
@@ -447,19 +534,22 @@ function dropGuest(l, text = '') {
   if (party.links.get(l.pid) !== l) return; party.links.delete(l.pid); party.others.delete(l.pid); const c = l.conn; setTimeout(() => { try { c.close(); } catch (_) {} }, 400);
   if (text) showWorldToast(text, 2800);
   if (!party.links.size) { party.role = null; quarry = player; clearGhosts(); roomEnemies.forEach(e => { e.prey = null; }); } else keepBalance();
+  if (player.state === 'death' && l.role === 'friend' && !countRole('friend')) { party.watch = false; syncFallen(); deathOverlay.classList.add('show'); } // alone again: the ordinary way back
   syncPartyUi();
 }
 function dismiss(l, why, text = '') { if (l.leaving) return; l.leaving = true; post(l.conn, { t: 'over', why }); setTimeout(() => dropGuest(l, text), 500); }
 // Two invaders only while there is a partner
 function keepBalance() { if (!hosting() || countRole('friend')) return; const foes = [...party.links.values()].filter(l => l.role === 'foe' && !l.leaving && l.fig.hp > 0); foes.slice(1).forEach(l => dismiss(l, 'balance', 'ONE INVADER HAS BEEN SENT AWAY')); }
 function guestFell(l) {
-  showWorldToast(l.role === 'foe' ? 'INVADER DEFEATED' : 'YOUR PARTNER HAS FALLEN', 3000); l.leaving = true; // he goes home by himself; his body lies here a moment
-  setTimeout(() => dropGuest(l), 3200); if (l.role === 'friend') setTimeout(keepBalance, 50);
+  if (l.role === 'friend') { if (player.state !== 'death') showWorldToast('YOUR PARTNER HAS FALLEN. REST AT A SHRINE TO BRING THEM BACK', 4200); return; } // he stays and watches (user's rule)
+  showWorldToast('INVADER DEFEATED', 3000); l.leaving = true; setTimeout(() => dropGuest(l), 3200); // he goes home by himself; his body lies here a moment
 }
-// Called by killPlayer(). Dying ends your visit; the host's death ends everybody's.
+// Called by killPlayer(). In co-op nobody leaves (user's rule). It ends an invader's visit, and the host's death sends invaders home.
 function partyDeath(explode, dir) {
   if (!partyLive()) return; if (explode) tellEveryone({ k: 'burst', dir });
-  if (hosting()) { party.links.forEach(l => { if (!l.leaving) { post(l.conn, worldPacket(false, [])); l.leaving = true; post(l.conn, { t: 'over', why: 'host' }); setTimeout(() => dropGuest(l), 3000); } }); stopSeeking(); return; }
+  party.fellT = party.wipe = 0; party.watch = false; const shared = sharesFate();
+  if (hosting()) { party.links.forEach(l => { if (l.role === 'friend') { if (shared) post(l.conn, worldPacket(false, [])); return; } if (!l.leaving) { post(l.conn, worldPacket(false, [])); l.leaving = true; post(l.conn, { t: 'over', why: 'host' }); setTimeout(() => dropGuest(l), 3000); } }); if (shared) syncFallen(); else stopSeeking(); return; }
+  if (shared) { post(party.up, { t: 's', s: myState() }); syncFallen(); return; }
   post(party.up, { t: 's', s: myState() }); party.over = true; const gen = party.visitGen; setTimeout(() => { if (gen === party.visitGen && visiting()) goHome(); }, 5000);
 }
 // Leave on purpose, or because the game is going back to its menus
@@ -608,7 +698,7 @@ function setPartyMenuOpen(open) { if (open === partyMenuOpen()) return; partyMod
 function partySummary() {
   if (couch.on) return 'Two players are on this screen. Online play is off until player 2 leaves.';
   if (party.down) return 'Connection dropped. Trying to get you back in...';
-  if (party.role === 'friend') return 'You are helping in another world. Loot you pick up is yours, and bosses count for both of you.';
+  if (party.role === 'friend') return 'You are helping in another world. Loot you pick up is yours. Bosses and shrines count for both of you.';
   if (party.role === 'foe') return 'You are invading. Defeat the host. The creatures here leave you alone.';
   if (party.role === 'host') { const f = countRole('friend'), i = countRole('foe'); return `In your world: ${[f && 'your partner', i && (i > 1 ? '2 invaders' : '1 invader')].filter(Boolean).join(' and ') || 'nobody'}.${party.note ? ' ' + party.note : ''}`; }
   return party.note || 'You are alone in your world.';
@@ -620,9 +710,18 @@ function syncPartyUi() {
   btnPartyHost.classList.toggle('pvp-cancel', host); btnPartyJoin.classList.toggle('pvp-cancel', join); btnPartyInvade.classList.toggle('pvp-cancel', foe);
   btnPartyHost.disabled = v || friend || couch.on; btnPartyJoin.disabled = btnPartyInvade.disabled = v || hosting() || couch.on; partyCodeInput.disabled = v || friend || host || join || couch.on; couchButtons.forEach(b => { b.disabled = partyLive(); });
   document.getElementById('btnPartyLeave').classList.toggle('hidden', !partyLive()); document.getElementById('btnPartyLeave').textContent = v ? 'Return to Your World' : 'Send Everyone Home';
+  syncDisconnect();
   const foes = countRole('foe'), tag = party.down ? 'RECONNECTING...' : party.role === 'friend' ? 'CO-OP' : party.role === 'foe' ? 'INVADING' : hosting() ? [friend && 'CO-OP', foes && 'INVADED'].filter(Boolean).join(' + ') : host ? 'HOSTING: WAITING FOR A PARTNER' : join ? 'LOOKING FOR A HOST' : foe ? 'SEARCHING FOR A WORLD' : '';
   partyTag.textContent = tag; partyTag.classList.toggle('hidden', !tag); partyTag.classList.toggle('foe', invading() || foes > 0);
 }
+// Next to Options while others are here. The first press asks, the second one goes
+const btnDisconnect = document.getElementById('btnDisconnect'); let sureTimer = 0;
+function syncDisconnect() { btnDisconnect.classList.toggle('hidden', !partyLive()); if (!partyLive()) { clearTimeout(sureTimer); sureTimer = 0; } btnDisconnect.textContent = sureTimer ? 'Sure?' : 'Disconnect'; btnDisconnect.classList.toggle('active', Boolean(sureTimer)); }
+btnDisconnect.addEventListener('click', () => {
+  btnDisconnect.blur(); if (!partyLive()) return;
+  if (!sureTimer) { sureTimer = setTimeout(() => { sureTimer = 0; syncDisconnect(); }, 3000); syncDisconnect(); return; }
+  clearTimeout(sureTimer); sureTimer = 0; const host = hosting(); setPartyMenuOpen(false); leaveParty(); syncDisconnect(); if (host) showWorldToast('YOU ARE ALONE IN YOUR WORLD AGAIN', 2600);
+});
 btnPartyHost.addEventListener('click', () => { AUDIO.unlock(); if (party.seeking === 'host') stopSeeking(); else hostCoop(partyCodeInput.value); });
 btnPartyJoin.addEventListener('click', () => { AUDIO.unlock(); if (party.seeking === 'join') stopSeeking(); else joinCoop(partyCodeInput.value); });
 btnPartyInvade.addEventListener('click', () => { AUDIO.unlock(); if (party.seeking === 'foe') stopSeeking(); else seekWorld(); });

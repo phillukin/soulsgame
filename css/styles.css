@@ -349,6 +349,20 @@ canvas {
   color: #fff;
 }
 .death-overlay.show { opacity: 1; pointer-events: auto; }
+.death-overlay.shared .death-respawn-btn { display: none; } /* co-op: the other one brings you back */
+.watch-bar {
+  position: fixed; left: 50%; bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); transform: translateX(-50%); z-index: 17; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 26px; white-space: nowrap; font-family: Georgia, 'Times New Roman', serif; color: #f0dfc4;
+  background: linear-gradient(90deg, transparent, rgba(10, 8, 10, 0.86) 18%, rgba(10, 8, 10, 0.86) 82%, transparent); text-shadow: 0 2px 6px #000;
+}
+.watch-bar b { font-size: 16px; font-weight: normal; letter-spacing: 3px; text-transform: uppercase; }
+.watch-bar span { font-size: 13px; color: #c9b896; }
+.watch-bar.hidden, .disconnect-trigger.hidden { display: none; }
+body.watching .mobile-controls { opacity: 0; }
+body.watching .hud-bottom { display: none; }
+.death-overlay.shared .death-title { font-size: 50px; letter-spacing: 11px; }
+body.watching .mobile-controls * { pointer-events: none !important; }
+body.watching .boss-bar-wrap { bottom: 96px; }
 .death-banner {
   width: 100%;
   padding: 26px 0;
@@ -963,6 +977,11 @@ body.controls-off .mobile-controls *,
   border-radius: 5px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.75);
 }
+.disconnect-trigger {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: calc(max(18px, env(safe-area-inset-right)) + 108px); z-index: 30; padding: 8px 14px;
+  font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; background: rgba(46, 16, 16, 0.94); border: 1px solid #a5463a; color: #ffd0c4; border-radius: 5px; box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+}
+.disconnect-trigger.active { background: #8a221e; color: #fff; }
 .options-backdrop {
   position: fixed;
   inset: 0;
@@ -1147,6 +1166,8 @@ body.force-landscape-rotate .dialogue-box { width: min(760px, 92%); max-height: 
   box-shadow: 0 6px 20px rgba(0,0,0,0.75);
 }
 body.mobile-mode .mobile-quick-fs { display: inline-flex; align-items: center; right: max(92px, calc(env(safe-area-inset-right) + 76px)); }
+body.mobile-mode .disconnect-trigger { right: max(150px, calc(env(safe-area-inset-right) + 134px)); padding: 6px 9px; font-size: 10px; letter-spacing: 0.6px; background: rgba(46, 16, 16, 0.7); box-shadow: none; }
+body.mobile-mode .disconnect-trigger.active { background: #8a221e; }
 body.mobile-mode .mobile-quick-fs,
 body.mobile-mode .options-trigger {
   padding: 6px 9px;
