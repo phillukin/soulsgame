@@ -1011,6 +1011,9 @@ body.controls-off .mobile-controls *,
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 8px;
 }
+.shrine-list { display: flex; flex-direction: column; gap: 8px; }
+.shrine-list.hidden { display: none; }
+.shrine-list h3 { margin: 4px 0 0; font-size: 13px; color: #a99e8e; }
 .net-hud-floating {
   position: fixed;
   top: max(56px, calc(env(safe-area-inset-top) + 42px));

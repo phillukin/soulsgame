@@ -419,8 +419,38 @@ const btnCloseOptions = document.getElementById('btnCloseOptions');
 function setOptionsOpen(open) {
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); }
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); }
 }
+// ---- Teleport to any shrine of any region, rested at or not. New `bonfires` show up by themselves, named after their zone ----
+const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
+const shrineName = (r, b) => { const z = r.zones.find(q => !q.deep && b.x >= q.x0 && b.x <= q.x1 && b.y >= q.y0 && b.y <= q.y1); return z ? z.name : b.id; };
+function showShrineList(on) {
+  shrineListEl.classList.toggle('hidden', !on); btnTeleport.classList.toggle('active', on); if (!on) return;
+  shrineListEl.replaceChildren(...Object.values(REGIONS).filter(r => r.bonfires.length).flatMap(r => {
+    const title = document.createElement('h3'), grid = document.createElement('div'); title.textContent = r.name; grid.className = 'options-grid';
+    r.bonfires.forEach(b => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn'; el.textContent = shrineName(r, b); el.addEventListener('click', () => teleportToShrine(r, b)); grid.append(el); });
+    return [title, grid];
+  }));
+  shrineListEl.scrollIntoView({ block: 'nearest' });
+}
+const teleportBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : player.state === 'death' ? 'NOT WHILE YOU ARE DEAD' : scene || leaving ? 'NOT RIGHT NOW' : '';
+let teleportNote = 0;
+function saidNoTeleport() { // said on the button itself: the options cover the toasts
+  const no = teleportBlocked(); if (!no) return false; showShrineList(false);
+  btnTeleport.textContent = no; clearTimeout(teleportNote); teleportNote = setTimeout(() => { btnTeleport.textContent = 'Teleport to Shrine'; }, 1800); return true;
+}
+function teleportToShrine(r, b) {
+  if (saidNoTeleport()) return;
+  setOptionsOpen(false);
+  whenArtReady(regionPacks(r), r.art.layers, () => {
+    if (teleportBlocked()) return;
+    if (r.tunnel) introEscaped = b.x > r.openFrom; // the shrine behind the cave-in opens the tunnel again; any other cave shrine lies beyond it
+    checkpointRoom = r.roomId; checkpointX = b.x; checkpointY = b.y; // dying brings you back here, never to a place the tunnel now cuts off
+    heroBodies().forEach(c => { if (c.state !== 'death') { startAction(c, 'idle'); c.invuln = Math.max(c.invuln, 1.5); } }); // a moment to look round
+    enterDungeonRoom(r.roomId, b.x, false, b.y); roomFadeAlpha = 1;
+  });
+}
+btnTeleport.addEventListener('click', () => { if (saidNoTeleport()) return; showShrineList(shrineListEl.classList.contains('hidden')); });
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
