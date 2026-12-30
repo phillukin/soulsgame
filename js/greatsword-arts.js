@@ -690,7 +690,7 @@ function drakeStep(dt, st, t, once, drive) {
 
 // ---- What is seen of him. Works from the state alone, so another player's looks the same
 function drakeRig(ch) {
-  const now = performance.now(), fresh = !(ch.drakeRig && now - ch.drakeRig.at < 400), R = fresh ? (ch.drakeRig = { at: now, x: ch.x, y: ch.y, phase: 0, vy: 0, fall: 0, low: 0, sway: 0, tailV: 0, show: '', was: '', since: now, up: 0 }) : ch.drakeRig;
+  const now = performance.now(), fresh = !(ch.drakeRig && now - ch.drakeRig.at < 400), R = fresh ? (ch.drakeRig = { at: now, x: ch.x, y: ch.y, phase: 0, vy: 0, fall: 0, low: 0, sway: 0, tailV: 0, show: '', up: 0 }) : ch.drakeRig;
   const dt = clamp((now - R.at) / 1000, 0, 0.05); if (R.at === now && !fresh) return R; R.at = now; const st = ch.state, go = ch.onGround === false ? 0 : st === 'run' || st === 'roll' ? 1 : st === 'walk' ? 0.5 : 0;
   const went = Math.abs(ch.x - R.x) > 200 ? 0 : (ch.x - R.x) * ch.facing; R.x = ch.x; if (dt > 0) { const v = clamp((ch.y - R.y) / dt, -1500, 1500); R.vy = lerp(R.vy, v, 1 - Math.exp(-22 * dt)); } R.y = ch.y;
   if (go) { const was = R.phase; R.phase += Math.abs(went) / (go === 1 ? 327 : 194); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && near(ch.x)) { spawnDust(ch.x, ch.y, -ch.facing, go === 1 ? 4 : 2, 1.2); if (ch === player) shake = Math.max(shake, go === 1 ? 4 : 2); } }
@@ -708,11 +708,11 @@ function drakeShow(ch, R) {
   }
   if (st === 'drk_fire') { const q = t * 13; return { list: [[DRAKE_BLAZE[Math.floor(q) % 4], 1]], turn: 5 + Math.sin(t * 5) * 1.6 + Math.sin(t * 41) * 0.4, dx: 12 + Math.sin(t * 37) * 2, dy: 3 }; }
   if (ch.onGround === false) {
-    const v = R.vy; if (R.fall > 0.10) { const q = 1 - Math.cos(clock * 2.6), i = Math.min(1, Math.floor(q)), k = smoothstep((q - i - 0.2) / 0.6); return { list: [[DRAKE_GLIDE[i], 1], [DRAKE_GLIDE[i + 1], k]], turn: Math.sin(clock * 2.6) * 2 - 1, dx: 0, dy: Math.sin(clock * 2.6 + 1) * 8 }; }
+    const v = R.vy; if (R.fall > 0.10) { const q = 1 - Math.cos(clock * 2.6), i = Math.min(1, Math.floor(q)), k = smoothstep((q - i - 0.42) / 0.16); return { list: [[DRAKE_GLIDE[i], 1], [DRAKE_GLIDE[i + 1], k]], turn: Math.sin(clock * 2.6) * 2 - 1, dx: 0, dy: Math.sin(clock * 2.6 + 1) * 8 }; }
     const name = v < -400 ? 'leap_1' : v < -60 ? 'leap_2' : v < 330 ? 'leap_4' : 'leap_5'; return { list: [[name, 1]], turn: clamp(v / 90, -7, 9), dx: 0, dy: 0 };
   }
   if (R.go || R.low > 0.03) return { legs: R.go === 1 ? 'run' : 'walk' };
-  const q = (1 - Math.cos(clock * 1.75)) * 4, i = Math.min(7, Math.floor(q)), k = smoothstep((q - i - 0.2) / 0.6); return { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], k]], turn: 0, dx: 0, dy: 0 };
+  const q = (1 - Math.cos(clock * 1.75)) * 4, i = Math.min(7, Math.floor(q)), k = smoothstep((q - i - 0.35) / 0.3); return { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], k]], turn: 0, dx: 0, dy: 0 };
 }
 const drakePic = (n, x, y, deg, alpha = 1, far = 0) => { let img = spriteParts['drk_' + n]; const P = DRAKE_ART[n]; if (!img || !P || alpha < 0.02) return; if (far) img = drakeDark(n, img); const g = ctx.globalAlpha; ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * DEG); ctx.globalAlpha = g * alpha; ctx.drawImage(img, -P[4], -P[5], P[2], P[3]); ctx.restore(); };
 const drakeDarks = new Map(); // the far leg
@@ -735,10 +735,11 @@ function drawDrake(ch) { // from drawFigure(), with ctx in the world
   const R = drakeRig(ch), W = drakeShow(ch, R), k = DRAKE.k * (ch.renderScale || 1); ctx.save(); ctx.translate(ch.x + hitShake(ch), ch.y); ctx.scale(ch.facing * k, k); if (onHim(ch, 'invisible')) ctx.globalAlpha = 0.2;
   if (W.legs) { drakeWalks(R, W.legs); R.show = ''; }
   else {
-    const name = W.list[0][0], now = performance.now(), slow = /^(jump|idle)$/.test(ch.state) || !DRAKE_PLAY[ch.state]; if (R.show !== name) { R.was = slow || !R.show ? '' : R.show; R.show = name; R.since = now; }
+    const name = W.list[0][0]; R.show = name;
     ctx.translate(W.dx, W.dy); ctx.translate(-60, 0); ctx.rotate(W.turn * DEG); ctx.translate(60, 0);
-    for (const [n, a] of W.list) drakePic(n, 0, 0, 0, a);
-    const fade = R.was ? 1 - (now - R.since) / 48 : 0; if (fade > 0) drakePic(R.was, 0, 0, 0, fade * 0.42); // the last frame lingers for a blink: the eye reads it as speed
+    // One dragon at a time (the user noticed a second head): no afterimage of the last frame, and of two frames the old one goes as the new one comes
+    const k2 = W.list[1] ? W.list[1][1] : 0; drakePic(name, 0, 0, 0, 1 - k2);
+    if (k2 > 0) { ctx.globalCompositeOperation = 'lighter'; drakePic(W.list[1][0], 0, 0, 0, k2); ctx.globalCompositeOperation = 'source-over'; }
     const q = DRAKE_JAWS[name] || [270, -340], c = Math.cos(W.turn * DEG), s = Math.sin(W.turn * DEG), jx = q[0] + 60; R.jaws = [W.dx - 60 + jx * c - q[1] * s, W.dy + jx * s + q[1] * c];
   }
   if (ch.chillTimer > 0) { ctx.fillStyle = 'rgba(110,210,255,0.18)'; ctx.beginPath(); ctx.ellipse(20, -230, 170, 110, 0, 0, 7); ctx.fill(); }
