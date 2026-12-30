@@ -92,7 +92,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   if (ch.spin) { off.translate(ch.x, ch.y - 92); off.rotate(ch.spin); off.translate(-ch.x, 92 - ch.y); } // tumbling through the air
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
-  const aura = auraWanted(ch); if (aura) auraWash(ch, off, S);
+  const aura = auraWanted(ch); if (aura) auraWash(ch, off, S); burnWash(ch, off, W2, H2);
   const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
   const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
   // 2) Shadows on the ground, thrown away from each light

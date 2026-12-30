@@ -310,6 +310,7 @@ function updateCasts(dt, hasPvpConn) {
 }
 // Once a frame, whoever cast it
 function updateSharedFx(dt) {
+  updateOtherBurns(dt);
   updateGhosts(dt);
   if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
   if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);

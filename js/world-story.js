@@ -921,7 +921,7 @@ function champSlam(re) {
 // Skeletons and bandits
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
-  updateAcid(sdt);
+  updateAcid(sdt); updateMobBurns(sdt);
   const deep = inPassage();
   roomEnemies.forEach(re => {
     claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them

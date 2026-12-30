@@ -141,8 +141,8 @@ function applyFigure(a, s) {
 }
 
 // ---- Enemies as the host sees them ----
-const mobState = e => [e.id, r1(e.x), r1(e.y), Math.round(e.vx || 0), Math.round(e.vy || 0), e.facing, e.state, r2(e.stateTime), Math.round(e.hp), (e.onGround ? 1 : 0) | (e.landed ? 2 : 0) | (e.parried ? 4 : 0) | (e.awake ? 8 : 0) | (e.exploded ? 16 : 0), r2(e.stagger || 0), r2(e.tilt || 0), r2(e.telegraphTimer || 0)];
-const wyrmState = e => ({ id: e.id, hp: Math.round(e.hp), st: e.state, tm: r2(e.stateTime), turn: e.turn || 0, aim: Math.round(e.aim), rage: e.raged ? 1 : 0, up: e.awake ? 1 : 0 });
+const mobState = e => [e.id, r1(e.x), r1(e.y), Math.round(e.vx || 0), Math.round(e.vy || 0), e.facing, e.state, r2(e.stateTime), Math.round(e.hp), (e.onGround ? 1 : 0) | (e.landed ? 2 : 0) | (e.parried ? 4 : 0) | (e.awake ? 8 : 0) | (e.exploded ? 16 : 0), r2(e.stagger || 0), r2(e.tilt || 0), r2(e.telegraphTimer || 0), r1(e.burnTimer || 0)];
+const wyrmState = e => ({ id: e.id, hp: Math.round(e.hp), st: e.state, tm: r2(e.stateTime), turn: e.turn || 0, aim: Math.round(e.aim), rage: e.raged ? 1 : 0, up: e.awake ? 1 : 0, bn: r1(e.burnTimer || 0) });
 function worldPacket(all, near) {
   const wyrm = theWyrm(), mobs = [...roomEnemies, ...regionBosses.filter(b => !isWyrm(b) && !b.def.ambush)];
   const list = mobs.filter(e => { const act = e.state + (e.stateTime < (e.sentTime || 0) - 0.2 ? '!' : ''), fresh = act !== e.sentState; return all || ((party.sendCount & 1 || fresh) && near.some(x => Math.abs(x - e.x) < 2300)); });
@@ -153,7 +153,7 @@ function applyMob(e, s, snap = false) {
   if (e.hp <= 0 && hp > 0) { e.exploded = false; e.landed = false; e.state = 'idle'; e.stateTime = 0; } // it is up again
   e.nx = fin(s[1], -500, 60000); e.ny = fin(s[2], -3000, 12000); e.nvx = fin(s[3], -3000, 3000); e.nvy = fin(s[4], -3000, 3000); e.heard = now;
   if (first || Math.abs(e.nx - e.x) > 320 || Math.abs(e.ny - e.y) > 320) { e.x = e.nx; e.y = e.ny; }
-  const wasUp = e.hp > 0; e.hp = hp; e.onGround = Boolean(fl & 1); e.awake = Boolean(fl & 8); e.stagger = fin(s[10], 0, 9); e.netTilt = fin(s[11], -2, 2); e.telegraphTimer = fin(s[12], 0, 5); if (e.telegraphTimer > 0 || !(now < (e.mine || 0))) e.facing = s[5] < 0 ? -1 : 1;
+  const wasUp = e.hp > 0; e.hp = hp; e.onGround = Boolean(fl & 1); e.awake = Boolean(fl & 8); e.stagger = fin(s[10], 0, 9); e.netTilt = fin(s[11], -2, 2); e.telegraphTimer = fin(s[12], 0, 5); if (!(now < (e.burnMine || 0))) e.burnTimer = fin(s[13], 0, 9); if (e.telegraphTimer > 0 || !(now < (e.mine || 0))) e.facing = s[5] < 0 ? -1 : 1;
   if (fl & 16 && first) e.exploded = true;
   if (now < (e.mine || 0) && !(fl & 4) && st !== 'parried' && hp > 0) return; // I have just stunned it and the host has not heard yet
   if (st !== e.state || tm < e.stateTime - 0.3) {
@@ -190,7 +190,7 @@ function puppetEnemy(e, dt) {
   }
 }
 function applyWyrm(e, s) {
-  e.raged = Boolean(s.rage); if (s.hp > 0 || e.hp <= 0) e.hp = fin(s.hp, 0, 1e5); e.aim = fin(s.aim, -5000, 9000);
+  if (!(performance.now() < (e.burnMine || 0))) e.burnTimer = fin(s.bn, 0, 9); e.raged = Boolean(s.rage); if (s.hp > 0 || e.hp <= 0) e.hp = fin(s.hp, 0, 1e5); e.aim = fin(s.aim, -5000, 9000);
   if (s.up && !e.awake && !scene) { e.hide = 0; e.burst = e.awake = true; } // missed his entrance
   if (!e.awake || s.turn === e.netTurn || !(WYRM_MOVES[s.st] || s.st === 'idle')) return;
   if (performance.now() < (e.mine || 0) && s.st !== 'stun') return;

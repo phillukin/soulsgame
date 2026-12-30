@@ -365,7 +365,7 @@ function takeRivalBlow(ev, foe, reply) {
     if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
     else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
       const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
-      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); } }
+      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)), foe.buffs && foe.buffs.fire > 0 && setAlight(player, null, foe.facing); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); } }
   }
 }
 

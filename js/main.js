@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.72-CAVES';
+const BUILD_VERSION = 'v3.73-CAVES';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -232,6 +232,21 @@ function getOpponentTarget(hasPvpConn) {
   return enemy.enabled ? enemy : null;
 }
 
+// An enemy's end, by a blow or by fire. Only the game that owns the world runs this.
+function mobFalls(e, dir, boom = false, kb = 0) {
+  tellAll({ k: 'felled', id: e.id, boom, dir });
+  if (e.kind === 'dragon') { fellWyrm(e); return; }
+  startAction(e, 'death'); e.vx = dir * 200 * kb;
+  if (boom) explodeCharacter(e, dir);
+  else { AUDIO.playAttack('death'); spawnParticles(e.x, e.y - 95, '#a81414', 26, 230); }
+  if (regionBosses.includes(e)) {
+    bossFell(e.id);
+    document.getElementById('bossBarWrap')?.classList.remove('show');
+    showWorldToast(e.def.felled || `${e.name} FELLED`);
+    saveCurrentProgress();
+  }
+}
+
 // A blow landing on something that lives in the caves. `by` is you, or in co-op a guest whose game says he hit it.
 function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   if (by === player && slipsAway(stTarget)) return; // rolling or darting past you. A guest's blow was judged on his own screen
@@ -253,25 +268,10 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
     if (stTarget.kind) { const c = { x: stTarget.x - by.facing * 30, y: stTarget.y - 95, dx: by.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
     hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
   }
+  if (opts.contact && by.buffs && by.buffs.fire > 0) setAlight(stTarget, opts.contact, by.facing);
   if (visit) return;
-  if (stTarget.hp <= 0) tellAll({ k: 'felled', id: stTarget.id, boom: Boolean(heavy || opts.special), dir: by.facing });
-  if (stTarget.kind === 'dragon') { if (stTarget.hp <= 0) fellWyrm(stTarget); return; } // too big to push or stagger
-  if (stTarget.hp <= 0) {
-    startAction(stTarget, 'death');
-    stTarget.vx = by.facing * 200 * kbMult * bossPoise;
-    if (heavy || opts.special) {
-      explodeCharacter(stTarget, by.facing);
-    } else {
-      AUDIO.playAttack('death');
-      spawnParticles(stTarget.x, stTarget.y - 95, '#a81414', 26, 230);
-    }
-    if (stTarget === dungeonBoss) {
-      bossFell(dungeonBoss.id);
-      document.getElementById('bossBarWrap')?.classList.remove('show');
-      showWorldToast(dungeonBoss.def.felled || `${dungeonBoss.name} FELLED`);
-      saveCurrentProgress();
-    }
-  } else {
+  if (stTarget.hp <= 0) mobFalls(stTarget, by.facing, Boolean(heavy || opts.special), kbMult * bossPoise);
+  else if (stTarget.kind !== 'dragon') { // too big to push or stagger
     stTarget.vx = by.facing * (heavy ? 240 : 120) * kbMult * bossPoise;
     if (opts.kbUp) {
       stTarget.vy = -opts.kbUp * bossPoise;
@@ -310,7 +310,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     if (evading) return;
     if (guarding) { AUDIO.playAttack('block'); if (opts.contact) bladeClash(player, foe, heavy); else { spawnSparks(foe.x + foe.facing * 36, foe.y - 115, foe.facing, -0.4, 14); wardHit(foe); } return; }
     AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
-    if (opts.contact) bladeBite(player, foe, opts.contact, heavy);
+    if (opts.contact) { bladeBite(player, foe, opts.contact, heavy); if (hadFire) setAlight(foe, null, player.facing); }
     if (!opts.contact || (opts.color && opts.color !== '#c92a2a')) spawnParticles(foe.x, foe.y - 100, opts.color || '#ffd466', 14, 180);
     if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65)), castParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
     return;
@@ -333,7 +333,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   if (opts.chill) enemy.chillTimer = Math.max(enemy.chillTimer, 4.0);
 
   const kbMult = opts.kbMult || 1;
-  if (opts.contact) bladeBite(player, enemy, opts.contact, heavy);
+  if (opts.contact) { bladeBite(player, enemy, opts.contact, heavy); if (hadFire) setAlight(enemy, null, player.facing); }
   if (enemy.hp <= 0) {
     startAction(enemy, 'death'); enemy.vx = player.facing * 180 * kbMult;
     if (heavy || opts.special) {
@@ -777,10 +777,12 @@ function tick(now) {
     if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
   }
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
+  drawBurns(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : [hasPvpConn ? pvp.remote : enemy]);
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
   if (gameMode === 'story') drawParty(simDt);
   if (couch.on && couch.pose && !(scene && scene.film)) asMate(() => renderCharacter(player, couch.pose, debugMode, storyFloorBelowPlayer(), player.state === 'run'));
   renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
+  drawBurns([player, ...partyHere()]);
   if (gameMode === 'story' && arenaLayers.caveReady) renderStoryForeground(now);
   renderSpecialEntities();
   renderGibs();

@@ -210,3 +210,81 @@ function auraBite(ch, x, y) {
   if (B.redLightning > 0) { a.flash = 1; for (let i = 0; i < 5; i++) { const g = Math.random() * 6.3, l = 30 + Math.random() * 42; addArc(a, jag(x, y, x + Math.cos(g) * l, y + Math.sin(g) * l, 0.24), 1.1, 0.09 + Math.random() * 0.09, true); } }
   for (let i = 0; i < 14; i++) ember(a, x, y, ch.facing * (40 + Math.random() * 260), -40 - Math.random() * 240, 0.3 + Math.random() * 0.5, B.fire <= 0);
 }
+
+// ---- Burning: what a sword on fire leaves behind on whoever it cuts -------------------------------------------------
+// Weak on purpose: 16 in all, less than one light cut. It never stacks (a new cut only starts the 4 seconds again), never
+// makes anybody flinch, and does half as much to other players. The game that owns the victim's health takes it off:
+// the host for enemies, every player for himself. The timer alone travels, and only to show the flames.
+const BURN = { time: 4, every: 0.5, dmg: 2, rival: 1 };
+function setAlight(ch, c, dir) {
+  if (!(ch.burnTimer > 0)) ch.burnTick = BURN.every;
+  ch.burnTimer = BURN.time; ch.burnDir = dir; ch.burnMine = performance.now() + 450;
+  if (ch.kind === 'dragon' && c) { // far too big to burn all over: only where he was cut
+    let best = 1e9; wyrmBoxes(ch).forEach((h, i) => { for (let q = 0; q <= 1; q += 0.1) { const d = Math.hypot(lerp(h.a[0], h.b[0], q) - c.x, lerp(h.a[1], h.b[1], q) - c.y) - h.r; if (d < best) { best = d; ch.burnSpot = { i, q }; } } });
+  }
+}
+// Counts one victim's fire down; `hurt(dmg)` runs on every tick
+function burnDown(ch, dt, hurt) {
+  if (!(ch.burnTimer > 0)) return;
+  if (ch.exploded) { ch.burnTimer = 0; return; }
+  if (ch.hp <= 0) ch.burnTimer = Math.min(ch.burnTimer, ch.kind ? 0.3 : 1.4); // the fire dies down on the corpse
+  ch.burnTimer = Math.max(0, ch.burnTimer - dt); if (!hurt || ch.hp <= 0) return;
+  ch.burnTick -= dt; if (ch.burnTick > 0) return;
+  ch.burnTick += BURN.every; hurt();
+}
+function updateMobBurns(dt) { // story enemies and bosses
+  if (scene) return;
+  const lost = !partyLive() && heroBodies().every(c => c.hp <= 0); // nobody left standing: no boss falls to an old flame
+  [...roomEnemies, ...regionBosses].forEach(e => burnDown(e, dt, visiting() || lost ? null : () => {
+    e.hp = Math.max(0, e.hp - BURN.dmg); if (e.hp <= 0) mobFalls(e, e.burnDir || 1);
+  }));
+}
+function updateOtherBurns(dt) { // the arena's dummy, rivals, and you
+  burnDown(enemy, dt, gameMode === 'story' ? null : () => { enemy.hp = Math.max(0, enemy.hp - BURN.dmg); if (enemy.hp <= 0) { startAction(enemy, 'death'); AUDIO.playAttack('death'); } });
+  burnDown(pvp.remote, dt, null); party.others.forEach(a => burnDown(a, dt, null));
+  if (player.burnTimer > 0 && (scene || player.state === 'death')) player.burnTimer = 0;
+  burnDown(player, dt, () => { player.hp = Math.max(0, player.hp - BURN.rival); if (player.hp <= 0) killPlayer(false, player.burnDir || 1); });
+}
+
+// The flames: the same heat field as the blade's, fed all over the body. Fields are reused, and only the nearest few burn at once
+const burnFields = [];
+function feedBody(G, boxes, k, t) {
+  const { n, cell } = G;
+  boxes.forEach((h, j) => {
+    const len = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), spots = clamp(Math.round((len + h.r * 2) / 9), 6, 20);
+    for (let i = 0; i < spots; i++) {
+      const lick = noiseAt(i * 37 + j * 19 + G.seed, t * 34 + i * 11), low = h.b[1] > h.a[1] + 20 ? 1 - 0.75 * (i + 0.5) / spots : 1, heat = k * low * smoothstep((lick - 0.34) / 0.30); if (heat < 0.2) continue; // patches flare up and go out
+      const q = (i + 0.5) / spots, side = Math.sin(i * 2.4 + j * 1.7 + t * 1.3) * h.r * 0.85, cx = (lerp(h.a[0], h.b[0], q) + side) / cell - G.gx, cy = (lerp(h.a[1], h.b[1], q) + Math.cos(i * 4.1 + j) * h.r * 0.3) / cell - G.gy, r = (3 + 5.5 * lick) / cell;
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (x < 2 || y < 2 || x > n - 3 || y > n - 4) continue; const v = heat * (1 - Math.hypot(x - cx, y - cy) / (r + 0.8)) * 1.05, c = y * n + x; if (v > G.h[c]) G.h[c] = Math.min(0.96, v); }
+    }
+  });
+}
+function drawBurns(list) {
+  const now = performance.now() * 0.001;
+  burnFields.forEach(F => { if (now - F.at > 0.4) F.who = null; });
+  const lit = list.filter(c => c && !c.exploded && (c.burnTimer > 0 || burnFields.some(F => F.who === c && F.G.warm)) && c.x > cameraX - 500 && c.x < cameraX + viewW + (c.kind === 'dragon' ? 1700 : 500) && !(c.deep && passageShow <= 0) && !(c.buffs && c.buffs.invisible > 0));
+  if (!lit.length) return;
+  lit.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x)).slice(0, mobileGfx ? 3 : 6).forEach(ch => {
+    let F = burnFields.find(f => f.who === ch);
+    if (!F) { F = burnFields.find(f => !f.who); if (!F) { F = { G: newGrid(), embers: [] }; burnFields.push(F); } if (F.G.cell !== (mobileGfx ? 4 : 3)) F.G = newGrid(); F.who = ch; F.at = now; F.embers.length = 0; F.G.h.fill(0); F.G.seat = F.G.warm = false; }
+    const G = F.G, dt = clamp(now - F.at, 0, 0.05), k = clamp((ch.burnTimer || 0) / 0.8, 0, 1); F.at = now;
+    let boxes = hurtboxes(ch), seat = ch;
+    if (ch.kind === 'dragon') { const s = ch.burnSpot || { i: 0, q: 0.5 }, h = boxes[s.i], x = lerp(h.a[0], h.b[0], s.q), y = lerp(h.a[1], h.b[1], s.q); boxes = [{ a: [x - 46, y], b: [x + 46, y], r: 34 }]; seat = { x, y: y + 150 }; }
+    seatGrid(G, seat); G.left = Math.min(G.left + dt * 60, 3.99); const steps = Math.floor(G.left); G.left -= steps;
+    for (let s = 0; s < steps; s++) { stepGrid(G); if (k > 0.05) feedBody(G, boxes, 0.55 + 0.45 * k, now); }
+    if (steps) { let w = 0; for (let i = 0; i < G.h.length; i += 7) w += G.h[i]; G.warm = w > 0.05; paintGrid(G); }
+    const m = boxes[0], mx = (m.a[0] + m.b[0]) / 2, my = (m.a[1] + m.b[1]) / 2;
+    if (k > 0.3 && Math.random() < dt * 14 && F.embers.length < 14) F.embers.push({ x: mx + (Math.random() - 0.5) * m.r * 2, y: my + (Math.random() - 0.5) * 50, vx: (Math.random() - 0.5) * 46, vy: -50 - Math.random() * 80, life: 0.9, s: 0.8 + Math.random() * 1.2 });
+    F.embers = F.embers.filter(e => { e.x += (e.vx + Math.sin(now * 6 + e.s * 9) * 18) * dt; e.y += e.vy * dt; return (e.life -= dt) > 0; });
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'lighter'; const f = k * (0.88 + Math.sin(now * 11 + G.seed) * 0.07 + Math.sin(now * 23.7) * 0.05); glow(mx, my, 150, [[0, `rgba(255,112,30,${0.17 * f})`], [0.45, `rgba(255,96,24,${0.07 * f})`], [1, 'rgba(255,96,24,0)']]);
+    if (G.warm) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.72; ctx.drawImage(G.cv, G.gx * G.cell, G.gy * G.cell, AURA_SIZE, AURA_SIZE); }
+    ctx.globalCompositeOperation = 'lighter'; F.embers.forEach(e => { ctx.globalAlpha = clamp(e.life * 1.6, 0, 1); ctx.strokeStyle = e.life > 0.5 ? '#ffc069' : '#ff6a1c'; ctx.lineWidth = e.s; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - e.vx * 0.022, e.y - e.vy * 0.022); ctx.stroke(); });
+    ctx.restore();
+  });
+}
+// The body under the flames, scorched and glowing (layer pixels)
+function burnWash(ch, off, W2, H2) {
+  const k = clamp((ch.burnTimer || 0) / 0.8, 0, 1); if (k <= 0) return; const t = performance.now() * 0.001;
+  off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,92,18,${k * (0.09 + 0.03 * Math.sin(t * 13) + 0.02 * Math.sin(t * 29))})`; off.fillRect(0, 0, W2, H2);
+}
