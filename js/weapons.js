@@ -18,6 +18,11 @@
 //                           sends them flying into the others    crouch: uppercut | bull charge    air: quick bonk | dive smash that stuns all around
 //   SPEAR, with shield      light: thrust, thrust that drags them in, overhand smash    heavy: hold, then a dashing thrust; longer held, further
 //                           crouch: poke | throw    air: poke downward | throw diagonally down. A thrown spear is simply back in the hand
+//   SPRINTING, light | heavy (swung from a run, like the swords' own)
+//     greatsword: dragged along the ground and ripped up | leap, and the blade splits the ground where he lands
+//     bow: a slide on one knee, shooting on the way | somersault over their heads, then two arrows down at whoever is nearest
+//     mace: shield in the face, mace across it | whirls round twice, the second turn sends them flying
+//     spear: a slide underneath that takes their legs away | vaults on the shaft, both feet first
 // Charging: hold the button (keys.KeyJ light, keys.KeyK heavy; mouse, touch and pads set the same two). A `hold` move simply goes on until let go.
 //
 // ADDING A MOVE: its animation in ANIMS, its line in MOVES, and where it starts in weaponLight()/weaponHeavy() or in `then`.
@@ -151,7 +156,37 @@ Object.assign(ANIMS, {
     line(1.00, IDLE_KF, 26, -118, -2.40, { ...TWO, hipY: -96 })
   ] },
 
+  gs_drag: { dur: 1.00, contact: 0.46, step: 0.40, frames: [ // the point ploughs along behind him, then the run goes into the cut
+    arc(0.00, IDLE_KF, 1.90, 58, 2.60, { ...TWO, hipX: 8, hipY: -88, torsoLean: 0.50, twist: -0.8, headPitch: -0.24 }),
+    arc(0.16, IDLE_KF, 2.04, 62, 2.74, { ...TWO, hipX: 14, hipY: -82, torsoLean: 0.60, twist: -1, headPitch: -0.30, fgFootX: 52, bgFootX: -44, bgFootY: GROUND - 8, bgFootAng: 0.40 }),
+    arc(0.36, IDLE_KF, 2.08, 62, 2.80, { ...TWO, hipX: 16, hipY: -72, torsoLean: 0.60, twist: -1.1, headPitch: -0.30, fgFootX: -40, fgFootAng: 0.30, bgFootX: 62 }),
+    arc(0.47, IDLE_KF, 0.44, 69, 0.56, { ...TWO, hipX: 32, hipY: -80, torsoLean: 0.26, twist: 0.3, headPitch: -0.14, fgFootX: -46, fgFootAng: 0.42, bgFootX: 66, hitbox: true }),
+    arc(0.58, IDLE_KF, -1.10, 69, -1.24, { ...TWO, hipX: 32, hipY: -101, torsoLean: -0.18, twist: 1, headPitch: 0.04, fgFootX: -40, fgFootY: GROUND - 8, fgFootAng: 0.50, bgFootX: 62, hitbox: true }),
+    arc(0.69, IDLE_KF, -1.86, 65, -2.60, { ...TWO, hipX: 26, hipY: -103, torsoLean: -0.30, twist: 1, headPitch: 0.14, fgFootX: -38, fgFootY: GROUND - 6, fgFootAng: 0.40, bgFootX: 58, hitbox: true }),
+    arc(0.82, IDLE_KF, -1.88, 63, -2.70, { ...TWO, hipX: 20, hipY: -101, torsoLean: -0.24, twist: 0.8, headPitch: 0.12, bgFootX: 54 }),
+    arc(1.00, IDLE_KF, -0.90, 48, -2.62, { ...TWO, hipX: 8, hipY: -97, torsoLean: 0.02, twist: 0.2, bgFootX: 40 })
+  ] },
+  gs_leap: { dur: 9, frames: [], pose: (ch, t) => leapPose(ch, t) },
+  gs_crash: { dur: 0.80, contact: 0.05, sweep: 0.1, frames: [ // down with all of it
+    arc(0.00, CROUCH_KF, -0.50, 69, -0.60, { ...TWO, hipX: 18, hipY: -62, torsoLean: 0.36, twist: 0.6, headPitch: -0.20, fgFootX: -40, fgFootAng: 0.40, bgFootX: 52, hitbox: true }),
+    arc(0.10, CROUCH_KF, 0.82, 69, 0.52, { ...TWO, hard: 1, hipX: 30, hipY: -50, torsoLean: 0.66, twist: 1, headPitch: -0.40, fgFootX: -42, fgFootAng: 0.50, bgFootX: 56, hitbox: true }),
+    arc(0.24, CROUCH_KF, 0.72, 67, 0.38, { ...TWO, hipX: 28, hipY: -54, torsoLean: 0.60, twist: 0.95, headPitch: -0.36, fgFootX: -42, fgFootAng: 0.46, bgFootX: 56 }),
+    arc(0.60, CROUCH_KF, 0.78, 66, 0.46, { ...TWO, hipX: 26, hipY: -56, torsoLean: 0.58, twist: 0.9, headPitch: -0.34, fgFootX: -40, fgFootAng: 0.40, bgFootX: 54 }),
+    line(1.00, IDLE_KF, 26, -112, -2.00, { ...TWO, hipX: 6, hipY: -92, torsoLean: 0.14 })
+  ] },
+
   // ---- MACE ----
+  mc_ram: { dur: 0.86, contact: 0.46, sweep: 0.06, step: 0.44, frames: [
+    arc(0.00, IDLE_KF, 1.70, 58, 0.60, { hipX: 6, hipY: -92, torsoLean: 0.42, bgHandX: 52, bgHandY: -112 }),
+    arc(0.14, IDLE_KF, 1.90, 58, 1.80, { hipX: 28, hipY: -84, torsoLean: 0.44, twist: -0.6, headPitch: -0.24, fgFootX: -46, fgFootY: GROUND - 5, fgFootAng: 0.46, bgFootX: 62, bgHandX: 104, bgHandY: -140, shieldAng: 0.20, shieldScaleX: 0.98 }),
+    arc(0.25, IDLE_KF, -2.10, 60, -2.90, { hipX: 26, hipY: -86, torsoLean: 0.30, twist: -0.9, headPitch: -0.18, fgFootX: -44, bgFootX: 60, bgHandX: 98, bgHandY: -138, shieldAng: 0.26, shieldScaleX: 0.98 }),
+    arc(0.37, IDLE_KF, -2.14, 60, -3.10, { hipX: 20, hipY: -88, torsoLean: 0.10, twist: -1, headPitch: -0.04, fgFootX: 30, fgFootY: GROUND - 8, bgFootX: 44, bgHandX: 66, bgHandY: -124, tilt: 0.7 }),
+    arc(0.47, IDLE_KF, -0.34, 69, -0.50, { hipX: 32, hipY: -82, torsoLean: 0.30, twist: 0.5, headPitch: -0.18, fgFootX: 74, bgFootX: -34, bgFootAng: 0.34, bgHandX: 24, bgHandY: -110, shieldAng: -0.20, tilt: 0.6, hitbox: true }),
+    arc(0.58, IDLE_KF, 0.60, 67, 0.90, { hipX: 38, hipY: -78, torsoLean: 0.40, twist: 1.1, headPitch: -0.24, fgFootX: 74, bgFootX: -36, bgFootY: GROUND - 5, bgFootAng: 0.46, bgHandX: 10, bgHandY: -104, shieldAng: -0.30, tilt: 0.6, hitbox: true }),
+    arc(0.74, IDLE_KF, 0.72, 64, 1.10, { hipX: 32, hipY: -82, torsoLean: 0.34, twist: 0.9, headPitch: -0.20, fgFootX: 66, bgFootX: -30, bgFootAng: 0.20, bgHandX: 18, bgHandY: -106, tilt: 0.7 }),
+    arc(1.00, IDLE_KF, 1.10, 57, -0.60, { hipX: 8, hipY: -94, torsoLean: 0.16 })
+  ] },
+  mc_whirl: { dur: 1.18, frames: [], pose: (ch, t) => whirlPose(t) },
   mc_charge: { dur: 0.30, frames: [ // drawn back over the shoulder, and held there as long as you like
     arc(0.00, IDLE_KF, 1.18, 58, -0.82), arc(0.50, IDLE_KF, -1.60, 58, -2.50, { hipX: -10, hipY: -95, torsoLean: -0.12, twist: -0.8, headPitch: 0.08, bgHandX: 54, bgHandY: -124 }),
     arc(1.00, IDLE_KF, -2.16, 60, -3.56, { hipX: -18, hipY: -90, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122, shieldAng: 0.08 })
@@ -238,6 +273,14 @@ Object.assign(ANIMS, {
     line(0.62, JUMP_KF, 52, -90, 1.02, { hipX: 10, torsoLean: 0.50, twist: 0.9, headPitch: 0.06, fgFootX: -34, fgFootY: -40, bgFootX: 18, bgFootY: -50, bgHandX: 30, bgHandY: -118, hitbox: true }),
     line(1.00, JUMP_KF, 24, -106, 0.10, { torsoLean: 0.20 })
   ] },
+  sp_slide: { dur: 0.80, contact: 0.20, frames: [ // down on one knee at full speed, the point along the floor
+    line(0.00, IDLE_KF, 4, -92, -0.10, { hipX: 4, hipY: -88, torsoLean: 0.40 }),
+    line(0.12, CROUCH_KF, -18, -66, 0.10, { hipX: -10, hipY: -54, torsoLean: 0.20, twist: -1, headPitch: -0.10, fgFootX: -48, fgFootAng: 0.70, bgFootX: 54, bgFootAng: -0.20, bgHandX: 44, bgHandY: -84 }),
+    line(0.22, CROUCH_KF, 72, -64, 0.12, { hipX: -2, hipY: -46, torsoLean: 0.34, twist: 0.8, headPitch: -0.26, fgFootX: -56, fgFootAng: 0.80, bgFootX: 62, bgFootAng: -0.24, bgHandX: 10, bgHandY: -76, shieldAng: -0.24, hitbox: true }),
+    line(0.62, CROUCH_KF, 80, -62, 0.10, { hipX: 0, hipY: -44, torsoLean: 0.40, twist: 0.9, headPitch: -0.30, fgFootX: -56, fgFootAng: 0.80, bgFootX: 62, bgFootAng: -0.22, bgHandX: 4, bgHandY: -74, shieldAng: -0.28, hitbox: true }),
+    line(1.00, IDLE_KF, 12, -92, -0.70, { hipX: 4, hipY: -88, torsoLean: 0.20 })
+  ] },
+  sp_vault: { dur: 9, frames: [], pose: (ch, t) => VAULT(t) },
   sp_throw: { dur: 1.02, step: 0.46, frames: throwFrames(IDLE_KF, 0.02) },
   sp_airthrow: { dur: 0.86, frames: throwFrames(JUMP_KF, 0.80) },
 
@@ -250,6 +293,8 @@ Object.assign(ANIMS, {
   bow_uploose: { dur: 0.36, frames: [], pose: (ch, t) => loosePose(ch, t, -0.80, CROUCH_KF) },
   bow_airloose: { dur: 0.34, frames: [], pose: (ch, t) => loosePose(ch, t, 0.80, JUMP_KF) },
   bow_airloose3: { dur: 0.42, frames: [], pose: (ch, t) => loosePose(ch, t, 0.95, JUMP_KF) },
+  bow_slide: { dur: 0.72, frames: [], pose: (ch, t) => slideShot(t) },
+  bow_flip: { dur: 9, frames: [], pose: (ch, t) => flipPose(ch, t) },
   bow_kick: { dur: 0.60, step: 0.4, frames: [], pose: (ch, t) => KICK_BOW(t) },
   bow_upper: { dur: 0.80, step: 0.2, frames: [], pose: (ch, t) => BOW_UPPER(t) },
   mc_kick: { dur: 0.58, step: 0.5, frames: [], pose: (ch, t) => KICK_MACE(t) },
@@ -320,6 +365,43 @@ function loosePose(ch, t, aim, base) {
   return t < 0.07 ? blendPose(p, open, t / 0.07) : t < 0.20 ? open : blendPose(open, { ...base, ...bowCarry(base) }, (t - 0.20) / 0.14);
 }
 const bowCarry = base => ({ bgHandX: 48, bgHandY: base.hipY - 8, shieldAng: 0.34, fgHandX: -6, fgHandY: base.hipY + 6, swordAng: 0 });
+// ---- Out of a run ----
+const LEAP_AT = 0.13;
+function leapPose(ch, t) {
+  if (t < LEAP_AT) return blendPose({ ...IDLE_KF, ...TWO, hipX: 6, hipY: -90, torsoLean: 0.40, fgHandX: 24, fgHandY: -108, swordAng: -2.60 }, { ...CROUCH_KF, ...TWO, hipX: 4, hipY: -62, torsoLean: 0.50, bgFootX: 44, fgHandX: 0, fgHandY: -104, swordAng: -2.85 }, t / LEAP_AT);
+  const fall = smoothstep((ch.vy - 240) / 420), up = smoothstep((t - LEAP_AT) / 0.16); // hangs with the blade far back, and lets it go on the way down
+  return { ...JUMP_KF, ...TWO, usePolarArm: 1, hipX: lerp(-8, 14, fall), hipY: -106, torsoLean: lerp(lerp(0.3, -0.42, up), 0.30, fall), twist: lerp(-1, 0.4, fall), headPitch: lerp(0.24, -0.16, fall), fgFootX: -36, fgFootY: lerp(-66, -34, fall), fgFootAng: 0.7, bgFootX: lerp(26, 40, fall), bgFootY: lerp(-74, -30, fall), bgFootAng: 0.2,
+    armAng: lerp(lerp(-1.5, -2.24, up), -0.8, fall), armReach: 66, wristOff: lerp(-1.4, 0, fall), hitbox: fall > 0.3 };
+}
+const WHIRL = { from: 0.18, turn: 0.38 }; // two turns, blade nearly level: it passes in front of him, then behind his back
+function whirlPose(t) {
+  const a = -2.9 + clamp((t - WHIRL.from) / WHIRL.turn, 0, 2) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), go = smoothstep(t / WHIRL.from), out = smoothstep((t - WHIRL.from - WHIRL.turn * 2) / 0.24);
+  const p = { ...IDLE_KF, ...TWO, hipX: 10 + c * 8, hipY: -82 - Math.abs(s) * 5, torsoLean: 0.16 - c * 0.10, twist: c * 1.1, headPitch: -0.10, fgFootX: -34 - s * 14, bgFootX: 40 + s * 14, fgFootY: GROUND - Math.max(0, s) * 8, bgFootY: GROUND - Math.max(0, -s) * 8, fgHandX: 14 + c * 50, fgHandY: -120 + s * 12, swordAng: a, tilt: 0.24 };
+  if (go < 1) return blendPose({ ...IDLE_KF, twist: 0, tilt: 1, hipX: 6, torsoLean: 0.34, swordAng: -2.2, twoHand: 0.4, fgHandX: -6, fgHandY: -100 }, p, go);
+  if (out > 0) return blendPose(p, { ...IDLE_KF, twist: 0, tilt: 1, swordAng: a + 2.08 }, out);
+  p.hitbox = t > WHIRL.from + 0.06; return p;
+}
+const VAULT_AT = 0.15;
+const VAULT = keyed(IDLE_KF, [
+  [0, { hipX: 6, hipY: -92, torsoLean: 0.40, fgHandX: 10, fgHandY: -100, swordAng: -0.10 }], [0.10, { hipX: 14, hipY: -78, torsoLean: 0.36, twist: 0.5, fgFootX: -40, bgFootX: 50, fgHandX: 64, fgHandY: -126, swordAng: 0.95 }, easeOutCubic], // planted in front of him
+  [0.24, { hipX: 0, hipY: -108, torsoLean: -0.50, twist: 0.3, headPitch: 0.24, fgFootX: 24, fgFootY: -70, fgFootAng: -0.5, bgFootX: 40, bgFootY: -84, bgFootAng: -0.6, fgHandX: 40, fgHandY: -104, swordAng: 1.45, bgHandX: 34, bgHandY: -100 }, easeOutCubic],
+  [0.32, { hipX: 10, hipY: -112, torsoLean: -1.02, twist: 0, headPitch: 0.50, fgFootX: 92, fgFootY: -112, fgFootAng: -1.3, bgFootX: 96, bgFootY: -124, bgFootAng: -1.3, fgHandX: -20, fgHandY: -92, swordAng: 1.9, bgHandX: 2, bgHandY: -110, shieldAng: -0.3 }, easeInCubic], // both feet
+  [0.50, { hipX: 10, hipY: -110, torsoLean: -0.94, headPitch: 0.46, fgFootX: 88, fgFootY: -104, fgFootAng: -1.2, bgFootX: 94, bgFootY: -118, bgFootAng: -1.2, fgHandX: -20, fgHandY: -90, swordAng: 1.8, bgHandX: 2, bgHandY: -108, shieldAng: -0.3 }],
+  [0.72, { hipX: 0, hipY: -101, torsoLean: 0.16, fgFootX: -20, fgFootY: -40, bgFootX: 24, bgFootY: -48, fgHandX: 12, fgHandY: -100, swordAng: -0.5 }]
+]);
+const SLIDE_KF = { ...CROUCH_KF, hipX: -10, hipY: -48, fgFootX: -56, fgFootAng: 0.80, bgFootX: 60, bgFootAng: -0.24 }, SLIDE_SHOT = 0.30, FLIP = { off: 0.09, over: 0.46, first: 0.56, second: 0.70 };
+function slideShot(t) {
+  const lying = { ...SLIDE_KF, ...bowCarry(SLIDE_KF) }; if (t < 0.10) return blendPose({ ...IDLE_KF, ...bowCarry(IDLE_KF), torsoLean: 0.40 }, lying, t / 0.10);
+  if (t < SLIDE_SHOT) return aimed(-0.04, SLIDE_KF, smoothstep((t - 0.10) / 0.16));
+  const p = aimed(-0.04, SLIDE_KF, 1); if (t < SLIDE_SHOT + 0.16) return { ...p, fgHandX: p.fgHandX - 28 * smoothstep((t - SLIDE_SHOT) / 0.06), fgHandY: p.fgHandY - 8 };
+  return blendPose(p, { ...IDLE_KF, ...bowCarry(IDLE_KF) }, (t - SLIDE_SHOT - 0.16) / 0.26);
+}
+function flipPose(ch, t) {
+  const tuck = { ...JUMP_KF, ...bowCarry(JUMP_KF), hipY: -100, torsoLean: 0.60, headPitch: 0.30, fgFootX: 4, fgFootY: -72, bgFootX: 24, bgFootY: -78, bgHandX: 40, bgHandY: -100, fgHandX: 20, fgHandY: -86 };
+  if (t < FLIP.off) return blendPose({ ...IDLE_KF, ...bowCarry(IDLE_KF), torsoLean: 0.40 }, { ...CROUCH_KF, ...bowCarry(CROUCH_KF), torsoLean: 0.50 }, t / FLIP.off);
+  if (t < FLIP.over) return { ...tuck, bodyRoll: Math.PI * 2 * smoothstep((t - FLIP.off) / (FLIP.over - FLIP.off)) };
+  const gap = t < FLIP.first ? smoothstep((t - FLIP.over) / 0.08) : t < FLIP.second ? smoothstep((t - FLIP.first - 0.03) / 0.09) : 0; return aimed(ch.aimAt ?? 0.9, JUMP_KF, gap);
+}
 function bullPose(ch, t) {
   if (t < BULL.coil) { const p = { ...CROUCH_KF, hipX: -16, hipY: -64, torsoLean: 0.50, headPitch: -0.24, fgFootX: -46, bgFootX: 26, fgHandX: -30, fgHandY: -72, swordAng: 0.6, bgHandX: 44, bgHandY: -100, shieldAng: 0.1 }; return blendPose(CROUCH_KF, p, t / (BULL.coil * 0.7)); }
   const p = makeRunPose((t - BULL.coil) * 2.9); // shield and shoulder first, mace trailing
@@ -375,6 +457,15 @@ const MOVES = {
   gs_skid: {},
   gs_hurl: { cost: 34, air: true, snd: 'jump_heavy' },
   gs_wrench: {},
+  gs_drag: { cost: 26, dmg: 38, heavy: true, kb: 1.4, up: 560, drive: [0.02, 0.50, 450], near: 108, snd: 'sprint_heavy', run: true },
+  gs_leap: { cost: 36, dmg: 48, heavy: true, kb: 2, air: true, snd: 'jump_heavy', run: true },
+  gs_crash: { dmg: 48, heavy: true, kb: 2 },
+  mc_ram: { cost: 24, dmg: 27, heavy: true, kb: 2.4, bash: [10, -170, 112, -50, 0.06, 0.20, 11], drive: [0.02, 0.56, 420], near: 78, snd: 'roll', run: true },
+  mc_whirl: { cost: 34, dmg: 17, heavy: true, kb: 0.4, snd: 'heavy', run: true },
+  sp_slide: { cost: 20, dmg: 26, kb: 0.8, fate: 'trip', near: 112, snd: 'sprint_attack', run: true },
+  sp_vault: { cost: 28, dmg: 32, heavy: true, kb: 4.2, area: [6, -160, 116, -50, 0.27, 0.66], air: true, snd: 'jump', run: true },
+  bow_slide: { cost: 18, snd: 'roll', run: true },
+  bow_flip: { cost: 26, air: true, snd: 'jump', run: true },
   mc_charge: { cost: 16, hold: ['KeyJ', 0.26, 0.95, 'mc_smash'] },
   mc_smash: { dmg: [24, 44], heavy: true, kb: 0.7, fate: 'daze', drive: [0.02, 0.26, 200], then: { light: ['mc_kick', 0.52] }, snd: 'heavy' },
   mc_kick: { cost: 12, dmg: 14, heavy: true, kb: 3, area: [10, -135, 118, -40, 0.18, 0.32], drive: [0.10, 0.40, 170], near: 80, snd: 'roll' },
@@ -407,12 +498,12 @@ Object.keys(MOVES).forEach(k => SWING_STATES.add(k)); SWING_STATES.add('tumble')
 const TOSSED = ['skewered', 'tumble', 'flat'];
 const chargeOf = (ch, m = MOVES[ch.state]) => (m && m.hold && m.hold[0] ? clamp((ch.stateTime - m.hold[1]) / (m.hold[2] - m.hold[1]), 0, 1) : 0);
 const weaponBusy = () => Boolean(MOVES[player.state]) || TOSSED.includes(player.state);
-const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', ...TOSSED].includes(player.state);
+const noAirJump = () => ['hurt_heavy', 'parried', 'death', 'jump_heavy', 'gs_hurl', 'mc_dive', 'mc_bull', 'gs_leap', 'sp_vault', 'bow_flip', ...TOSSED].includes(player.state);
 
 function beginMove2(st, free = false) {
   const m = MOVES[st]; if (!free && m.cost && !canSpendStamina(m.cost)) return false;
   if (!free && m.cost) player.stamina -= m.cost;
-  player.charge = free ? player.charge || 0 : 0; player.queued = ''; player.shot = false; player.fullAt = 0; player.specialTag = null;
+  player.charge = free ? player.charge || 0 : 0; player.queued = ''; player.shot = player.jumped = false; player.aimAt = 0.9; player.mark = null; player.sent = 0; player.fullAt = 0; player.specialTag = null;
   startAction(player, st); if (m.snd) AUDIO.playAttack(m.snd); return true;
 }
 const STANDING = ['idle', 'walk', 'run', 'crouch', 'block'];
@@ -427,6 +518,7 @@ function weaponButton(which) {
     if (beginMove2(st)) { player.airCut = true; player.slamLanded = false; } return;
   }
   if (!STANDING.includes(player.state)) return;
+  if (player.state === 'run' && (keys['ShiftLeft'] || keys['ShiftRight'])) { beginMove2({ greatsword: ['gs_drag', 'gs_leap'], bow: ['bow_slide', 'bow_flip'], mace: ['mc_ram', 'mc_whirl'], spear: ['sp_slide', 'sp_vault'] }[kind][light ? 0 : 1]); return; }
   const low = player.state === 'crouch' || isCrouchingInput();
   beginMove2({
     greatsword: low ? ['gs_low', 'gs_rise'] : ['gs_light1', 'gs_heavy'], bow: low ? ['bow_updraw', 'bow_upper'] : ['bow_draw', 'bow_kick'],
@@ -471,6 +563,36 @@ function weaponStep(dt, moveDir) {
     const long = DASH.least + DASH.more * player.charge;
     if (t < long) { drive(DASH.speed); if (((t * 14) | 0) !== (((t - dt) * 14) | 0)) spawnDust(player.x - dir * 30, player.y, -dir, 3, 0.9); }
     if (t > long + DASH.rest) { neutral(); return; }
+  } else if (st === 'gs_drag') { // the point strikes sparks off the stones until the cut
+    if (u > 0.06 && u < 0.38 && player.onGround && player.rig && player.rig.segs.length) { const g = player.rig.segs[player.rig.segs.length - 1]; spawnSparks(g.tx, player.y - 3, -dir, -0.5, mobileGfx ? 1 : 3); if (Math.random() < 0.3) spawnDust(g.tx, player.y, -dir, 1, 0.8); }
+    if (u > 0.40 && !player.shot) { player.shot = true; AUDIO.playAttack('crouch_heavy'); }
+  } else if (st === 'gs_leap') {
+    if (t < LEAP_AT) { driven = true; player.vx = dir * 400; }
+    else if (!player.shot) { player.shot = true; player.vy = -560; player.vx = dir * 470; player.onGround = false; spawnDust(player.x, player.y, -dir, 7, 1.2); }
+    else { player.vx = lerp(player.vx, dir * 470 * Math.max(0.12, lungeRoom(player, 175)), dt * 14); if (player.vy > 0) player.vy += 1500 * dt; } // comes down harder than he went up, and in front of them, not on top
+  } else if (st === 'mc_ram') {
+    if (t > 0.26 && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); } // the mace hits those the shield has hit
+  } else if (st === 'mc_whirl') {
+    if (t > 0.05 && t < WHIRL.from + WHIRL.turn * 2) { driven = true; player.vx = lerp(player.vx, dir * (t < WHIRL.from ? 460 : 340) * lungeRoom(player, 92), dt * 12); }
+    if (t > WHIRL.from + WHIRL.turn && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); }
+  } else if (st === 'sp_slide' || st === 'bow_slide') {
+    const long = st === 'sp_slide' ? 0.50 : 0.46; if (t < long) { driven = true; player.vx = dir * lerp(620, 260, t / long) * (st === 'sp_slide' ? lungeRoom(player, m.near) : 1); if (((t * 22) | 0) !== (((t - dt) * 22) | 0)) spawnDust(player.x + dir * 30, player.y, -dir, 3, 0.9); }
+    if (st === 'bow_slide' && t > SLIDE_SHOT && !player.shot) { player.shot = true; shootArrow(-0.04, SLIDE_KF, 1300, 520, 24, true); }
+  } else if (st === 'sp_vault') {
+    if (t < VAULT_AT) { driven = true; player.vx = dir * 380; }
+    else if (!player.shot) { player.shot = true; player.vy = -470; player.vx = dir * 620; player.onGround = false; spawnDust(player.x + dir * 90, player.y, dir, 6, 1); }
+    else if (player.hitApplied) player.vx *= Math.pow(0.02, dt); // the kick stops him, not them
+  } else if (st === 'bow_flip') {
+    if (t < FLIP.off) { driven = true; player.vx = dir * 380; }
+    else if (!player.jumped) { player.jumped = true; player.vy = -690; player.vx = dir * 520; player.onGround = false; player.invuln = Math.max(player.invuln, 0.22); spawnDust(player.x, player.y, -dir, 6, 1); }
+    if (t > FLIP.over) {
+      if ((player.sent || 0) < 2) { // follows whoever is nearest until each arrow is gone, turning round as he passes over them
+        const near = preyList().filter(e => Math.abs(e.x - player.x) < 460 && Math.abs(e.y - player.y) < 420).sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0]; player.mark = near || null; if (near) { player.facing = near.x >= player.x ? 1 : -1; player.aimAt = clamp(Math.atan2(near.y - 80 - (player.y - 140), Math.max(0, Math.abs(near.x - player.x) - 8)), 0.1, 1.54); }
+      }
+      player.vx *= Math.pow(0.08, dt); player.vy = Math.min(player.vy, 210); // hangs while he shoots
+      for (const [i, at] of [FLIP.first, FLIP.second].entries()) if (t > at && (player.sent || 0) <= i) { player.sent = i + 1; shootArrow(player.aimAt, JUMP_KF, 1350, 500, 17, false, player.mark); }
+      if (t > FLIP.second + 0.16) { neutral(); return; }
+    }
   } else if (st === 'bow_kick') {
     if (t > 0.27 && !player.shot) { player.shot = true; player.vy = -330; player.vx = -dir * 560; player.onGround = false; player.invuln = Math.max(player.invuln, 0.16); spawnDust(player.x, player.y, dir, 6, 1); AUDIO.playAttack('jump'); }
     if (player.shot) driven = true;
@@ -481,6 +603,7 @@ function weaponStep(dt, moveDir) {
 
   const next = player.queued && m.then && m.then[player.queued];
   if (next && u > next[1] && !player.exhausted && player.stamina >= MOVES[next[0]].cost) { if (moveDir) player.facing = moveDir; beginMove2(next[0]); return; }
+  if (st === 'sp_vault' && t > 0.72) { neutral(); return; }
   if (t >= a.dur && !m.hold && !['mc_bull', 'sp_dash'].includes(st)) neutral(); // a held move goes on until it is let go
 }
 function neutral() { player.state = !player.onGround ? 'jump' : isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0; player.charge = 0; }
@@ -496,6 +619,12 @@ function weaponLands(y) {
     else if (s) projectiles.splice(i, 1);
     startAction(player, 'gs_wrench'); player.vx = 0; return true;
   }
+  if (player.state === 'gs_leap' && player.shot) { // the blade comes down with him
+    const got = player.struck || []; startAction(player, 'gs_crash'); player.struck = got; player.vx = dir * 60; const x = player.x + dir * 135; AUDIO.playAttack('quake_slam_land');
+    shake = Math.max(shake, 18); groundSmash(x, y, dir, 240, true); spawnDust(x, y, 1, 9, 1.5); spawnDust(x, y, -1, 9, 1.5); spawnSparks(x, y - 4, dir * 0.5, -1, 16); kickCamera(0, 9, 0.010);
+    around(x, y, 120, t => { if (!got.includes(t)) { got.push(t); strike(t, Math.abs(t.x - x) < 80 + (t.girth || 0) ? 48 : 30, true, { kbMult: 1.2, kbUp: canToss(t) ? 300 : 0 }); } }); return true;
+  }
+  if ((player.state === 'sp_vault' && player.shot) || (player.state === 'bow_flip' && player.jumped)) { neutral(); spawnDust(player.x, y, dir, 5, 1); return true; }
   if (player.state !== 'mc_dive') return false;
   AUDIO.playAttack('jump_heavy_land'); player.slamLanded = true; player.vx = dir * 90; if (player.stateTime < ANIMS.mc_dive.dur * 0.48) player.stateTime = ANIMS.mc_dive.dur * 0.48;
   shake = Math.max(shake, 17); groundSmash(player.x + dir * 60, y, dir, 230, true); kickCamera(0, 8, 0.008);
@@ -521,16 +650,16 @@ function boxTouch(tgt, x0, y0, x1, y1) { // the point of contact, or null
 }
 function weaponHits(pose, hasPvpConn) {
   const st = player.state, m = MOVES[st]; if (!m || !m.dmg) return;
-  const t = player.stateTime, f = player.facing, A = m.area; if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
-  const struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : m.dmg; let lifted = null;
+  const t = player.stateTime, f = player.facing, bash = m.bash && t < 0.24 ? m.bash : null, A = m.area || bash, last = st === 'mc_whirl' && player.shot; // the shield first, then the mace; the whirl's last turn if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
+  const struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : bash ? bash[6] : last ? 30 : m.dmg; let lifted = null;
   for (const tgt of meleeTargets(hasPvpConn)) {
     if (struck.includes(tgt) || tgt.skewer) continue;
     const at = A ? boxTouch(tgt, Math.min(player.x + f * A[0], player.x + f * A[2]), player.y + A[1], Math.max(player.x + f * A[0], player.x + f * A[2]), player.y + A[3]) : meleeContact(player, tgt); if (!at) continue;
-    struck.push(tgt); player.hitApplied = true; let fate = m.fate || ''; const big = !canToss(tgt);
+    struck.push(tgt); player.hitApplied = true; let fate = last ? 'bowl' : m.fate || ''; const big = !canToss(tgt);
     if (fate === 'daze' && c < 0.85) fate = ''; // only a full swing rings the bell
     if (fate === 'skewer' && (big || lifted || dodging(tgt))) fate = '';
     if (fate === 'skewer') lifted = tgt;
-    const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (fate === 'drag') opts.vx = drag(tgt);
+    const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : bash ? 0.3 : last ? 3 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (fate === 'drag') opts.vx = drag(tgt);
     strike(tgt, fate === 'skewer' ? 18 : dmg, Boolean(m.heavy), opts);
     if (st === 'mc_bull') { player.shot = true; player.hitAtT = t; AUDIO.playAttack('block'); }
   }
@@ -627,6 +756,10 @@ function looseArrows(st, c) {
   (three ? [aim - 0.24, aim, aim + 0.24] : [aim]).forEach(a => castShot({ kind: 'arrow', w: player.gear.sword, x, y, vx: f * Math.cos(a) * v, vy: Math.sin(a) * v, gravity: g, life: 3, r: 6, dmg: three ? 15 : down ? 19 : Math.round(lerp(13, 36, c)), heavy: !down && c > 0.8, color: '#c92a2a' }));
   if (c > 0.8 || down) kickCamera(-f * 3, 0); if (!player.onGround) { player.vy = Math.min(player.vy, -130); player.vx -= f * 60; } // the shot pushes back
 }
+function shootArrow(aim, base, v, g, dmg, heavy, mark = null) { // one, straight from a move. `mark`: at him, from wherever the bow is
+  const f = player.facing, p = aimed(aim, base, 1), x = player.x + f * p.bgHandX, y = player.y + p.bgHandY, a = mark ? Math.atan2(Math.max(20, mark.y - 80 - y), mark.x - x) : Math.atan2(Math.sin(aim), f * Math.cos(aim)); AUDIO.playAttack('bow_loose');
+  castShot({ kind: 'arrow', w: player.gear.sword, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: g, life: 3, r: 6, dmg, heavy, color: '#c92a2a' });
+}
 function throwSpear(air) {
   const f = player.facing, a = air ? 0.80 : -0.04, v = air ? 1500 : 1250; AUDIO.playAttack('sprint_attack');
   castShot({ kind: 'spear', w: player.gear.sword, x: player.x + f * 60, y: player.y - (air ? 120 : 138), vx: f * Math.cos(a) * v, vy: Math.sin(a) * v, gravity: 460, life: 3, r: 10, dmg: air ? 34 : 38, heavy: true, color: '#c92a2a' });
@@ -682,10 +815,11 @@ function drawMissile(p) { // called with ctx saved
 const cleanMissile = (d, N) => ({ w: Math.round(N(d.w, 16, 75, 31)), got: [] });
 
 // ---- The bow on the figure: the stave behind him, string and arrow in front of his chest ----
+const nocked = ch => { const t = ch.stateTime; return ch.state === 'bow_slide' ? t > 0.10 && t < SLIDE_SHOT : ch.state === 'bow_flip' && ((t > FLIP.over && t < FLIP.first) || (t > FLIP.first + 0.05 && t < FLIP.second)); };
 const STRUNG = { bow_draw: 1, bow_updraw: 1, bow_airdraw: 1, bow_airdraw3: 3 };
 function bowGeo(ch, key, hx, hy, pose, fistX, fistY) {
   const img = spriteParts[key]; if (!img) return null;
-  const f = WEAPON_FIT.bow, g = gripOf(key), h = f.w, w = h * img.width / img.height, n = STRUNG[ch.state], held = n && ch.stateTime > 0.19, pull = held ? clamp((Math.hypot(hx - fistX, hy - fistY) - 14) / 70, 0, 1) : 0;
+  const f = WEAPON_FIT.bow, g = gripOf(key), h = f.w, w = h * img.width / img.height, n = STRUNG[ch.state], held = n ? ch.stateTime > 0.19 : nocked(ch), pull = held ? clamp((Math.hypot(hx - fistX, hy - fistY) - 14) / 70, 0, 1) : 0;
   const bend = [1 + pull * 0.42, 1 - pull * 0.09], c = Math.cos(pose.shieldAng), s = Math.sin(pose.shieldAng), at = ([u, v]) => { const x = (u - g.px) * w * bend[0], y = (v - 0.5) * h * bend[1]; return [hx + x * c - y * s, hy + x * s + y * c]; };
   return { img, w, h, g, bend, held, n, hx, hy, ang: pose.shieldAng, top: at(g.top), low: at(g.low), nock: held ? [fistX, fistY] : null };
 }
