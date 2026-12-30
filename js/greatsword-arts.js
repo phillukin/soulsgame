@@ -31,7 +31,7 @@ const ART_LIST = {
 };
 // Numbers worth tuning. Damage, seconds, px
 const ART = {
-  thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, bleed: { hit: 20, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
+  thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, bleed: { hit: 20, push: 900, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
   nado: { full: 3, drain: 0.09, dmg: [24, 66] }, charge: { long: 0.72, speed: 760, dmg: 14, burst: 30 }, portal: { range: 720 }, aura: { dmg: 26, r: 240, push: 820 },
   quake: { crack: 10, dmg: 46, up: 620, wait: 1.0, side: 4, gap: 150 }, hand: { grab: 12, dmg: 48, hold: 1.5, range: 640 }, meteor: { dmg: 58, r: 165, range: 760, lava: 6, burn: 5 }, slam: [20, 54],
   ice: { dmg: 14, long: 10, shatter: 26 }, rex: 20, held: 1.5 // held: the most a player may be frozen or gripped
@@ -69,7 +69,18 @@ Object.assign(ANIMS, {
     arc(0.62, CROUCH_KF, 0.80, 68, 0.50, { ...TWO, hipX: 28, hipY: -54, torsoLean: 0.62, twist: 0.95, headPitch: -0.36, fgFootX: -42, fgFootAng: 0.44, bgFootX: 55 }),
     line(1.00, IDLE_KF, 26, -112, -2.00, { ...TWO, hipX: 6, hipY: -92, torsoLean: 0.14 })
   ] },
-  ga_impale: { ...ANIMS.gs_heavy, dur: 0.98 },
+  ga_impale: { dur: 1.32, contact: 0.34, step: 0.33, frames: [ // coiled, straight through and let go, then the empty hands go up and the next sword grows out of them
+    carried(0.00, IDLE_KF, TWO),
+    line(0.08, IDLE_KF, 50, -124, -1.40, { ...TWO, hipX: -2, hipY: -93, torsoLean: 0.08, headPitch: -0.04 }),
+    line(0.18, IDLE_KF, -26, -94, -0.22, { ...TWO, hipX: -20, hipY: -72, torsoLean: 0.10, twist: -1, headPitch: -0.08, fgFootX: -44, bgFootX: 26 }),
+    line(0.28, IDLE_KF, -30, -92, -0.12, { ...TWO, hipX: -18, hipY: -70, torsoLean: 0.14, twist: -1.1, headPitch: -0.10, fgFootX: -46, bgFootX: 34, bgFootY: GROUND - 12 }),
+    line(0.345, IDLE_KF, 88, -112, -0.04, { ...TWO, hipX: 38, hipY: -75, torsoLean: 0.44, twist: 0.8, headPitch: -0.28, fgFootX: -48, fgFootY: GROUND - 5, fgFootAng: 0.48, bgFootX: 78, hitbox: true }),
+    line(0.45, IDLE_KF, 104, -112, -0.02, { ...TWO, hipX: 48, hipY: -69, torsoLean: 0.52, twist: 1, headPitch: -0.34, fgFootX: -48, fgFootY: GROUND - 9, fgFootAng: 0.62, bgFootX: 82, hitbox: true }),
+    line(0.56, IDLE_KF, 52, -122, -1.10, { ...TWO, hipX: 6, hipY: -88, torsoLean: 0.06, twist: 0, headPitch: -0.12, fgFootX: -36, bgFootX: 40 }),
+    line(0.80, IDLE_KF, 46, -134, -1.30, { ...TWO, hipX: 0, hipY: -99, torsoLean: -0.10, twist: 0, headPitch: -0.16, fgFootX: -34, bgFootX: 36 }),
+    line(0.88, IDLE_KF, 46, -132, -1.28, { ...TWO, hipX: 0, hipY: -97, torsoLean: -0.06, twist: 0, headPitch: -0.12, fgFootX: -34, bgFootX: 36 }),
+    carried(1.00, IDLE_KF, TWO)
+  ] },
   ga_loose: thrustMove(0.62, 10), ga_burst: thrustMove(0.62, 12), ga_ice: thrustMove(0.62, 4),
   ga_shout: { dur: 1.00, frames: [
     carried(0.00, IDLE_KF, TWO),
@@ -98,7 +109,7 @@ Object.assign(ANIMS, {
   ga_portal: { dur: 0.80, frames: [], pose: (ch, t) => { const p = t < 0.36 ? makeRunPose(t * 1.6) : IDLE_KF; return { ...p, ...TWO, usePolarArm: 0, ...onShoulder(p, 1) }; } },
   frozen: { dur: 99, frames: [], pose: () => ({ ...IDLE_KF, usePolarArm: 0, hipY: -90, torsoLean: -0.16, headPitch: 0.24, fgHandX: 34, fgHandY: -120, swordAng: -0.70, bgHandX: 46, bgHandY: -134 }) }
 });
-Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length && k !== 'ga_impale').forEach(k => compileFlow(ANIMS[k]));
+Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length).forEach(k => compileFlow(ANIMS[k]));
 const REX_MOVES = { rex_bite: 0.56, rex_claw: 0.50, rex_grab: 1.42, rex_tail: 0.78, rex_pounce: 9, rex_stomp: 0.55 };
 Object.entries(REX_MOVES).forEach(([k, dur]) => { ANIMS[k] = { dur, frames: [], pose: () => ({ ...IDLE_KF }) }; }); // his own bones move him: rexAngles()
 
@@ -185,6 +196,10 @@ const ART_KINDS = {
     const e = a.on; if (!e || e.exploded) return; const w = woundOf(a), beat = a.t % ART.bleed.every; if (e.kind === 'dragon') stuckBlade(a);
     if (beat < 0.34 && a.t < ART.bleed.long && e.hp > 0) { const k = gone(beat, 0.16, 0.34); artPic(5, w.out[0] + w.dir * 46, w.out[1] + 6, 118 + 70 * beat, { d: w.dir, rot: w.dir * 0.22, a: k }); artPic(5, w.in[0] - w.dir * 26, w.in[1] + 10, 70 + 40 * beat, { d: -w.dir, rot: -w.dir * 0.35, a: k * 0.9 }); }
   } },
+  // A new sword is there: made on every screen by drawForged(), never sent
+  forge: { long: 0.55, begin(a) { embers(a.x, a.y, '#c79bff', 26, 110, 260); embers(a.x, a.y, '#f1e6ff', 16, 150, 200); shake = Math.max(shake, 6); }, draw(a) {
+    const u = a.t / 0.55, f = 1 - u, w = 120 + 300 * easeOutCubic(u); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = f * 0.9; ctx.translate(a.x, a.y); ctx.rotate(u * 1.4); ctx.drawImage(runeRing(), -w / 2, -w / 2, w, w); ctx.restore(); artPic(11, a.x, a.y, w * 1.15, { a: f * 0.8, add: true }); lightMote(a.x, a.y, 170 * f + 30, f);
+  } },
   // ---- 7 ----
   shout: { long: 0.95, begin(a) { shake = Math.max(shake, 12); spawnDust(a.x, a.y, 1, 8, 1.4); spawnDust(a.x, a.y, -1, 8, 1.4); }, draw(a) {
     for (const d of [1, -1]) for (let i = 0; i < 3; i++) { const u = (a.t - i * 0.17) / 0.55; if (u <= 0 || u >= 1) continue; const w = 130 + 300 * u; artPic(6, a.x + d * (40 + 300 * easeOutCubic(u)), a.y - 118, w, { d, a: 0.95 * gone(u, 0.35, 1) * clamp(u / 0.1, 0, 1), add: true }); }
@@ -252,6 +267,7 @@ const ART_KINDS = {
   }, glide: 980, draw(a) { artPic(19, a.x - a.d * 20, a.y, 200, { d: a.d, a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.95, 1.1) }); if (Math.random() < 0.7) embers(a.x - a.d * 60, a.y, '#d8f4ff', 1, 40, 20); } },
   shards: { long: 0.3, begin(a) { if (near(a.x)) AUDIO.playUnique(15); iceChips(a.x, a.y, 14); }, draw(a) { const u = a.t / 0.3; artPic(19, a.x, a.y, 150 + 90 * u, { d: a.d, a: (1 - u) * 0.8, add: true }); } }
 };
+const FORGE = { from: 0.70, to: 1.08 }; // s into ga_impale: the new sword takes shape
 const HAND_BLOWS = 0.34 + ART.hand.hold, METEOR = { falls: 0.62, lands: 0.98 };
 const near = x => Math.abs(x - player.x) < 1500;
 const meteorAt = a => { const u = clamp((a.t - METEOR.falls) / (METEOR.lands - METEOR.falls), 0, 1), e = u * u, h = 640 * a.s; return [a.x - a.d * h * 0.75 * (1 - e), a.y - 40 - h * (1 - e), u]; };
@@ -408,9 +424,20 @@ function artStep(dt, moveDir, m) {
     if (once('vault', a.dur * 0.74)) { go('ga_flip'); player.vy = -720; player.vx = f * 330 * Math.max(0.05, lungeRoom(player, 170)); player.onGround = false; player.invuln = Math.max(player.invuln, 0.12); AUDIO.playAttack('jump'); spawnDust(player.x, player.y, -f, 8, 1.3); return; }
   } else if (st === 'ga_flip') { driven = true; player.vx = lerp(player.vx, f * 330 * (inFront(170, 90) ? 0.05 : Math.max(0.05, lungeRoom(player, 170))), dt * 12); if (player.vy > 0) player.vy += 1700 * dt; if (t > 0.05 && player.onGround) { artLands(player.y); return; } }
   else if (st === 'ga_impale') {
-    if (u > 0.36 && u < 0.58) drive(520, 104);
-    if (u > 0.45 && u < 0.62 && !hits.length) { const got = []; smite(player.x + f * 10, player.y - 158, player.x + f * 205, player.y - 50, got, ART.bleed.hit, true, () => ({ kbMult: 0.3 }), () => got.length > 0); if (got.length) { hits.push(got[0]); player.artDone = { ...(player.artDone || { st }), left: got[0].hp > 0, from: t }; arts.forEach(q => { if (q.mine && q.owner === player && q.k === 'stuck') q.t = Math.max(q.t, ART.bleed.long); }); castSkillSound(12); if (got[0].hp > 0) castArt({ k: 'stuck', x: player.x + f * 150, y: player.y - 112, id: artId(got[0]), on: got[0] }); player.gone = Boolean(got[0].hp > 0); } }
-    if (player.gone && once('new', a.dur * 0.82)) { player.gone = false; castParticles(player.x + f * 60, player.y - 112, '#e7c9ff', 26, 200); AUDIO.playAttack('swap'); }
+    if (t > 0.35 && t < 0.57 && !hits.length) drive(520, 104);
+    if (t > 0.44 && t < 0.61 && !hits.length) {
+      const got = [], big = q => q.kind === 'dragon' || !canToss(q); smite(player.x + f * 10, player.y - 158, player.x + f * 205, player.y - 50, got, ART.bleed.hit, true, q => ({ vx: f * ART.bleed.push * (big(q) ? 1.3 : 1), kbUp: big(q) ? 0 : 150 }), () => got.length > 0); const e = got[0];
+      if (e) { // off the blade's end he goes, sword and all: the next one needs the room (user's wish)
+        hits.push(e); arts.forEach(q => { if (q.mine && q.owner === player && q.k === 'stuck') q.t = Math.max(q.t, ART.bleed.long); }); castSkillSound(12); kickCamera(f * 12, 0, 0.012); shake = Math.max(shake, 13); spawnDust(e.x, player.y, f, 9, 1.4);
+        player.gone = e.hp > 0; if (player.gone) castArt({ k: 'stuck', x: player.x + f * 150, y: player.y - 112, id: artId(e), on: e });
+      }
+    }
+    if (player.gone && t > 0.64) { // whoever does not fly far enough (a boss, a wall behind him, or he comes on again): give ground yourself until there is room
+      const e = hits[0], gap = e && e.hp > 0 ? (e.x - player.x) * f - (e.girth || 0) * 0.6 : 999, g = gap < 225 && floorBy(player.x - f * 40, player.y, 60, 60);
+      if (g && !inRock(player.x - f * 40, player.y - 60)) { driven = true; player.vx = lerp(player.vx, -f * clamp((235 - gap) * 11, 120, 560), 1 - Math.exp(-22 * dt)); if (once('dust', 0.64)) spawnDust(player.x, player.y, f, 6, 1.1); }
+    }
+    if (player.gone && once('call', FORGE.from)) castSkillSound(14);
+    if (player.gone && t >= FORGE.to) { player.gone = false; AUDIO.playAttack('charged'); AUDIO.playAttack('swap'); }
   } else if (st === 'ga_shout') {
     if (once('yell', a.dur * 0.38)) { player.buffs.roar = ART.roar.long; castArt({ k: 'shout', x: player.x, y: player.y }); AUDIO.playWyrm('roar', 1.25, 0.8); castSkillSound(5); if (visiting()) { if (!invading()) tellHost({ k: 'taunt' }); } else if (gameMode === 'story') tauntAround(player); else if (enemy.enabled) enemy.taunt = { by: player, until: fxClock + ART.roar.long }; }
   } else if (st === 'ga_nado') {
@@ -492,8 +519,32 @@ function woundWash(ch, off, M, ox, oy) {
   for (const [p, big] of [[w.in, 0.8], [w.out, 1]]) { const s = big * k * clamp(w.half / 19, 0.8, 1.7), x = lerp(p[0], w.at[0], -0.12); off.drawImage(img, x - 26 * s, p[1] - 23 * s, 52 * s, 81 * s); }
   off.globalAlpha = 1; off.globalCompositeOperation = 'source-over';
 }
+// ---- The next sword, made of light: a ring of runes, motes drawn in from all round, and the blade growing out of the hilt ----
+const runeRing = () => stamp('runes', 256, 256, x => {
+  x.translate(128, 128); x.lineCap = 'round'; const g = x.createRadialGradient(0, 0, 40, 0, 0, 126); g.addColorStop(0, 'rgba(150,90,255,0)'); g.addColorStop(0.8, 'rgba(150,90,255,0.28)'); g.addColorStop(1, 'rgba(150,90,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 126, 0, 7); x.fill();
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (const [r, w, c] of [[108, 5, 'rgba(160,100,255,0.45)'], [108, 1.8, '#efe2ff'], [84, 1.6, '#cfaaff'], [58, 1.2, 'rgba(207,170,255,0.7)']]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+  for (let i = 0; i < 14; i++) { x.save(); x.rotate(i / 14 * Math.PI * 2); x.translate(0, -96); x.strokeStyle = '#f3eaff'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 3; k++) { x.moveTo((rnd() - 0.5) * 12, (rnd() - 0.5) * 16); x.lineTo((rnd() - 0.5) * 12, (rnd() - 0.5) * 16); } x.moveTo(0, -8); x.lineTo(0, 8); x.stroke(); x.restore(); }
+  x.strokeStyle = 'rgba(215,185,255,0.8)'; x.lineWidth = 1.4; for (const o of [0, Math.PI]) { x.beginPath(); for (let i = 0; i < 4; i++) { const t = o + i / 3 * Math.PI * 2; x[i ? 'lineTo' : 'moveTo'](Math.cos(t) * 84, Math.sin(t) * 84); } x.stroke(); }
+});
+const moteStamp = () => stamp('mote', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,255,1)'); g.addColorStop(0.18, 'rgba(226,200,255,0.9)'); g.addColorStop(0.5, 'rgba(150,90,255,0.35)'); g.addColorStop(1, 'rgba(120,60,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+function lightMote(x, y, r, a) { if (a <= 0.01) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(moteStamp(), x - r, y - r, r * 2, r * 2); ctx.restore(); }
+const lightBlade = { img: null, c: null };
+function lightSteel(img) { if (lightBlade.img === img) return lightBlade.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(170,110,255,0.94)'); g.addColorStop(0.5, 'rgba(248,240,255,0.94)'); g.addColorStop(1, 'rgba(150,90,255,0.94)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); lightBlade.img = img; lightBlade.c = c; return c; }
+// From drawFigure(), in the figure's own space, instead of the sword that is gone
+function drawForging(ch, key, x, y, ang, len) {
+  ch.forging = true; const img = spriteParts[key], u = (ch.stateTime - FORGE.from) / (FORGE.to - FORGE.from); if (!img || u <= 0) return; const f = fitOf(key), L = f.w * len, k = clamp(u, 0, 1), from = -f.w * f.px - 4, upTo = from + (f.w + 8) * smoothstep(k * 1.08), c = Math.cos(ang), s = Math.sin(ang), at = q => [x + c * q * len, y + s * q * len], mid = at(f.w * 0.30), now = performance.now() / 1000;
+  const ring = 250 * easeOutCubic(clamp(k * 2.4, 0, 1)), dim = clamp(k * 5, 0, 1); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85 * dim; for (const [d, z] of [[1.6, 1], [-2.3, 0.62]]) { ctx.save(); ctx.translate(mid[0], mid[1]); ctx.rotate(now * d); ctx.drawImage(runeRing(), -ring * z / 2, -ring * z / 2, ring * z, ring * z); ctx.restore(); } ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.rect(from, -60, upTo - from, 120); ctx.clip(); ctx.rotate(-ang); ctx.translate(-x, -y); drawBigWeapon(img, key, x, y, ang, len, 0.25 + 0.6 * k); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = '#a45cff'; ctx.shadowBlur = 24; } drawBigWeapon(lightSteel(img), key, x, y, ang, len, 1 - 0.25 * k); ctx.restore();
+  const n = mobileGfx ? 12 : 22; for (let i = 0; i < n; i++) { const q = (k * 1.7 + i * 0.618) % 1, a0 = i * 2.4 + q * 2.6, r = (150 + (i % 5) * 16) * (1 - q) * (1 - q), e = at(from + (f.w * ((i * 0.37) % 1)) * smoothstep(k * 1.3)); lightMote(e[0] + Math.cos(a0) * r, e[1] + Math.sin(a0) * r * 0.8, 5 + 7 * q + (i % 3) * 2, 0.9 * Math.sin(q * Math.PI) + 0.1); }
+  const tip = at(upTo); lightMote(tip[0], tip[1], 34 + 8 * Math.sin(now * 40), 0.95 * dim); lightMote(x, y, 40, 0.6 * dim);
+}
+// Over the finished sword: one flash, then the light runs out of the steel
+function drawForged(ch, key, x, y, ang, len) {
+  if (ch.forging) { ch.forging = false; if (ch.state !== 'ga_impale' || ch.stateTime < FORGE.to) return; ch.forgedAt = fxClock; const m = fitOf(key) ? WEAPON_FIT.greatsword.w * 0.30 : 40; arts.push({ k: 'forge', x: ch.x + ch.facing * (x + Math.cos(ang) * m), y: ch.y + y + Math.sin(ang) * m, d: ch.facing, s: 1, t: 0, owner: ch, mine: false, got: [], id: '' }); artBegins(arts[arts.length - 1]); }
+  const u = (fxClock - (ch.forgedAt ?? -9)) / 0.9; if (u < 0 || u >= 1 || !spriteParts[key] || !fitOf(key)) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = '#a45cff'; ctx.shadowBlur = 26 * (1 - u); } drawBigWeapon(lightSteel(spriteParts[key]), key, x, y, ang, len, (1 - u) * (1 - u)); ctx.restore();
+}
 // The greatsword is in somebody else, and the next one is not here yet
-const swordLeft = ch => ch.state === 'ga_impale' && (ch === player || heroBodies().includes(ch) ? Boolean(ch.gone) : arts.some(a => a.k === 'stuck' && a.owner === ch && a.t < 0.4)) && ch.stateTime < ANIMS.ga_impale.dur * 0.82;
+const swordLeft = ch => ch.state === 'ga_impale' && (ch === player || heroBodies().includes(ch) ? Boolean(ch.gone) : arts.some(a => a.k === 'stuck' && a.owner === ch && a.t < 0.72)) && ch.stateTime < FORGE.to;
 
 // =========================================================================
 // THE ALLOSAURUS

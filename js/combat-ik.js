@@ -1252,11 +1252,12 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
   const drawSword = () => {
     if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
+    if (swordLeft(ch)) { if (!isInvis) drawForging(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); return; } // js/greatsword-arts.js
     if (swordThrown || weaponAway(ch)) return;
     const pw = rig.power || 0;
     // Real motion blur: the blade drawn along the path it covered this frame
     if (pw > 0.05) rig.ghosts.forEach(g => drawHeldSword(spriteParts[swordKey], swordKey, g.x, g.y, g.ang, g.len, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
-    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1); if (!isInvis) drawGreenBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen);
+    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1); if (!isInvis) { drawGreenBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawForged(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); }
     if (ch.bladeBlood > 0.03 && !isInvis) {
       drawHeldSword(getBloodOverlay(swordKey), swordKey, fistX, fistY, effSwordAng, bladeLen, Math.min(0.75, ch.bladeBlood));
     }
