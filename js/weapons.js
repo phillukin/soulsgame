@@ -78,10 +78,13 @@ function drawBigWeapon(img, key, x, y, ang, len, alpha) {
 // Key poses by the second; what runs past the end holds the last one
 const keyed = (base, list) => { const dur = list[list.length - 1][0], frames = list.map(([t, o, ease = easeInOutQuad]) => ({ t: t / dur, ease, ...base, ...o })); return t => evalKeyframes(frames, t / dur); };
 const TWO = { twoHand: 1 };
+// Where the hands go so that the blade lies ON the near shoulder plate, whatever the body is doing. `rise`: how far above the joint its middle passes
+const REST = { out: 50, ang: -2.50, rise: 27 };
+function carried(t, base, o) { const p = { ...base, ...o }, h = onShoulder(p, 1); return line(t, base, h.fgHandX, h.fgHandY, h.swordAng, o); } // a key pose with the greatsword on the shoulder
 Object.assign(ANIMS, {
   // ---- GREATSWORD. Slow to start, and the whole body goes with it ----
   gs_light1: { dur: 0.80, contact: 0.42, step: 0.42, frames: [ // the lunge
-    line(0.00, IDLE_KF, 33, -121, -2.60, TWO),
+    carried(0.00, IDLE_KF, TWO),
     line(0.10, IDLE_KF, 50, -124, -1.40, { ...TWO, hipX: 0, hipY: -93, torsoLean: 0.08, headPitch: -0.04 }), // lifted off the shoulder and round in front of him, clear of his chest and arm
     line(0.20, IDLE_KF, -20, -114, -0.30, { ...TWO, hipX: -14, hipY: -87, torsoLean: 0.02, twist: -1, headPitch: -0.02, fgFootX: -34, bgFootX: 18 }),
     line(0.30, IDLE_KF, -26, -112, -0.04, { ...TWO, hipX: -8, hipY: -85, torsoLean: 0.10, twist: -1, headPitch: -0.06, fgFootX: -36, bgFootX: 30, bgFootY: GROUND - 14 }),
@@ -100,16 +103,16 @@ Object.assign(ANIMS, {
     arc(0.80, IDLE_KF, -1.90, 63, -2.66, { ...TWO, hipX: 20, hipY: -101, torsoLean: -0.24, twist: 0.85, headPitch: 0.12, fgFootX: 52, bgFootX: -38, bgFootAng: 0.10 }),
     arc(1.00, IDLE_KF, -0.90, 48, -2.62, { ...TWO, hipX: 10, hipY: -97, torsoLean: 0.02, twist: 0.2, fgFootX: 34, bgFootX: -22 })
   ] },
-  gs_light3: { dur: 0.66, contact: 0.30, step: 0.36, frames: [ // the shoulder bash: the sword rides on the far side, the body is the blow
-    line(0.00, IDLE_KF, 26, -120, -2.60, TWO),
-    line(0.20, IDLE_KF, 4, -112, -2.66, { ...TWO, hipX: -18, hipY: -82, torsoLean: -0.06, twist: -1, headPitch: 0.04, fgFootX: -36, bgFootX: 16 }),
-    line(0.36, IDLE_KF, 42, -104, -2.86, { ...TWO, hipX: 40, hipY: -80, torsoLean: 0.66, twist: 1.1, headPitch: -0.34, fgFootX: -46, fgFootY: GROUND - 6, fgFootAng: 0.54, bgFootX: 74 }),
-    line(0.54, IDLE_KF, 48, -102, -2.90, { ...TWO, hipX: 48, hipY: -77, torsoLean: 0.70, twist: 1.1, headPitch: -0.36, fgFootX: -46, fgFootY: GROUND - 8, fgFootAng: 0.60, bgFootX: 78 }),
-    line(0.72, IDLE_KF, 40, -106, -2.80, { ...TWO, hipX: 38, hipY: -82, torsoLean: 0.50, twist: 0.7, headPitch: -0.28, fgFootX: -40, fgFootY: GROUND - 4, fgFootAng: 0.40, bgFootX: 66 }),
-    line(1.00, IDLE_KF, 26, -118, -2.60, { ...TWO, hipX: 10, hipY: -95, torsoLean: 0.16, bgFootX: 40 })
+  gs_light3: { dur: 0.66, contact: 0.30, step: 0.36, frames: [ // the shoulder bash: the sword rides on his shoulder, the body is the blow
+    carried(0.00, IDLE_KF, TWO),
+    carried(0.20, IDLE_KF, { ...TWO, hipX: -18, hipY: -82, torsoLean: -0.06, twist: -1, headPitch: 0.04, fgFootX: -36, bgFootX: 16 }),
+    carried(0.36, IDLE_KF, { ...TWO, hipX: 40, hipY: -80, torsoLean: 0.66, twist: 1.1, headPitch: -0.34, fgFootX: -46, fgFootY: GROUND - 6, fgFootAng: 0.54, bgFootX: 74 }),
+    carried(0.54, IDLE_KF, { ...TWO, hipX: 48, hipY: -77, torsoLean: 0.70, twist: 1.1, headPitch: -0.36, fgFootX: -46, fgFootY: GROUND - 8, fgFootAng: 0.60, bgFootX: 78 }),
+    carried(0.72, IDLE_KF, { ...TWO, hipX: 38, hipY: -82, torsoLean: 0.50, twist: 0.7, headPitch: -0.28, fgFootX: -40, fgFootY: GROUND - 4, fgFootAng: 0.40, bgFootX: 66 }),
+    carried(1.00, IDLE_KF, { ...TWO, hipX: 10, hipY: -95, torsoLean: 0.16, bgFootX: 40 })
   ] },
   gs_heavy: { dur: 1.02, contact: 0.46, step: 0.45, frames: [ // low and coiled, then straight through
-    line(0.00, IDLE_KF, 33, -121, -2.60, TWO),
+    carried(0.00, IDLE_KF, TWO),
     line(0.10, IDLE_KF, 50, -124, -1.40, { ...TWO, hipX: -2, hipY: -93, torsoLean: 0.08, headPitch: -0.04 }), // lifted off the shoulder and round in front of him, clear of his chest and arm
     line(0.24, IDLE_KF, -26, -94, -0.22, { ...TWO, hipX: -20, hipY: -72, torsoLean: 0.10, twist: -1, headPitch: -0.08, fgFootX: -44, bgFootX: 26 }),
     line(0.37, IDLE_KF, -30, -92, -0.12, { ...TWO, hipX: -18, hipY: -70, torsoLean: 0.14, twist: -1.1, headPitch: -0.10, fgFootX: -46, bgFootX: 34, bgFootY: GROUND - 12 }),
@@ -422,6 +425,10 @@ function tumblePose(ch, t) {
 }
 [...Object.keys(ANIMS)].filter(k => /^(gs|mc|sp)_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); });
 
+function onShoulder(p, two, ang = REST.ang) {
+  const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), fo = two ? -11 + 4 * (p.twist || 0) : RIG.fgShoulderX, x = p.hipX + fo * c - RIG.fgShoulderY * s, y = p.hipY + fo * s + RIG.fgShoulderY * c;
+  return { fgHandX: x + REST.out, fgHandY: y - REST.rise + REST.out * Math.tan(Math.PI + ang), swordAng: ang };
+}
 // How the weapon is carried while nothing is being done with it. Swords and maces keep the ordinary poses
 const CARRIED = new Set(['idle', 'walk', 'run', 'crouch', 'jump', 'block', 'parry', 'heal']);
 function carryWeapon(ch, st, t, p) {
@@ -434,14 +441,13 @@ function carryWeapon(ch, st, t, p) {
     if (st === 'block') return Object.assign(p, free, { fgHandX: 2, fgHandY: -96, swordAng: -0.10 });
     return p;
   }
-  // Greatsword: laid over the far shoulder, behind his neck, both hands on it; as a guard the flat of it stands in front of him
+  // Greatsword: laid on the near shoulder, both hands on it; as a guard the flat of it stands in front of him
   if (st === 'block' || st === 'parry') {
     const push = st === 'parry' ? 26 * smoothstep((t - 0.08) / 0.08) * smoothstep((0.42 - t) / 0.2) : 0;
     return Object.assign(p, free, { twoHand: 1, twist: 0, fgHandX: 58 + push, fgHandY: -92 - push * 0.5, swordAng: -1.30 + push * 0.012 });
   }
-  if (st === 'crouch') return Object.assign(p, free, { twoHand: 1, fgHandX: 36, fgHandY: -88, swordAng: -2.66 });
-  if (st === 'heal') return Object.assign(p, free, { fgHandX: 34, fgHandY: p.hipY - 20, swordAng: -2.60 });
-  return Object.assign(p, free, { twoHand: 1, fgHandX: p.hipX + 33 + Math.sin(p.torsoLean) * 42, fgHandY: p.hipY - 23 + (st === 'run' ? 8 : 0), swordAng: -2.60 + p.torsoLean * 0.35 });
+  if (st === 'heal') return Object.assign(p, free, onShoulder(p, 0));
+  return Object.assign(p, free, { twoHand: 1, ...onShoulder(p, 1) });
 }
 
 // =========================================================================

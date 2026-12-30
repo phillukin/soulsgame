@@ -1260,8 +1260,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
-  // A greatsword pointing back over him lies on the far shoulder: all of it behind the body, never half in front and half behind (the user noticed)
-  const swordBehind = !bow && ((twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2) || (wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3));
+  const swordBehind = !bow && twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
+  // A greatsword carried on the near shoulder (user's choice): over the chest, behind the head, on top of the shoulder plate. onShoulder() in js/weapons.js keeps it high enough not to cut through
+  const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
 
   if (bowParts) drawBowStave(bowParts);
@@ -1305,6 +1306,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
   if (offArmFront) drawOffArm();
+  if (swordCarried) drawSword();
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
@@ -1325,7 +1327,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     drawPartWithFit(headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   }
 
-  if (!swordBehind) drawSword();
+  if (!swordBehind && !swordCarried) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
