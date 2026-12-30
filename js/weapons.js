@@ -78,8 +78,8 @@ function drawBigWeapon(img, key, x, y, ang, len, alpha) {
 // Key poses by the second; what runs past the end holds the last one
 const keyed = (base, list) => { const dur = list[list.length - 1][0], frames = list.map(([t, o, ease = easeInOutQuad]) => ({ t: t / dur, ease, ...base, ...o })); return t => evalKeyframes(frames, t / dur); };
 const TWO = { twoHand: 1 };
-// Where the hands go so that the blade lies ON the near shoulder plate, whatever the body is doing. `rise`: how far above the joint its middle passes
-const REST = { out: 50, ang: -2.50, rise: 27 };
+// Where the hands go so that the blade lies ON the near shoulder plate, whatever the body is doing. `rise`: how far above the shoulder joint its middle passes. Low enough to leave the face free
+const REST = { out: 50, ang: -2.50, rise: 0 };
 function carried(t, base, o) { const p = { ...base, ...o }, h = onShoulder(p, 1); return line(t, base, h.fgHandX, h.fgHandY, h.swordAng, o); } // a key pose with the greatsword on the shoulder
 Object.assign(ANIMS, {
   // ---- GREATSWORD. Slow to start, and the whole body goes with it ----

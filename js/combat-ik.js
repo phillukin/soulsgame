@@ -1261,7 +1261,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   };
   // Two-handed wind-ups carry the blade behind the head and back
   const swordBehind = !bow && twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
-  // A greatsword carried on the near shoulder (user's choice): over the chest, behind the head, on top of the shoulder plate. onShoulder() in js/weapons.js keeps it high enough not to cut through
+  // A greatsword carried on the near shoulder (user's choice): in front of chest, head and shoulder plate alike (user's choice), only the forearm and hand over it, so nothing can cut through it
   const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
 
@@ -1306,7 +1306,6 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
   if (offArmFront) drawOffArm();
-  if (swordCarried) drawSword();
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
@@ -1329,6 +1328,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
 
   if (!swordBehind && !swordCarried) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
+  if (swordCarried) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
   if (ch.vineTimer > 0 && vfxFrames[12] && vfxFrames[12].length) {
