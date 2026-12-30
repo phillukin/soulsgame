@@ -74,17 +74,18 @@ function seatGrid(G, ch) { // the field stays still in the world; when the fight
   if (G.seat && Math.abs(dx) < n && Math.abs(dy) < n) for (let y = Math.max(0, -dy); y < Math.min(n, n - dy); y++) { const x0 = Math.max(0, -dx), x1 = Math.min(n, n - dx); G.h2.set(G.h.subarray((y + dy) * n + x0 + dx, (y + dy) * n + x1 + dx), y * n + x0); }
   [G.h, G.h2] = [G.h2, G.h]; G.gx = gx; G.gy = gy; G.seat = true;
 }
-function stepGrid(G) { // 1/60 s
+function stepGrid(G) { // 1/60 s. lift: how fast it climbs (a blast more than a blade), tear: how much the air pulls it apart
+  const lift = G.lift || 1, tear = G.tear || 1;
   const { n, h, h2, cell, gx, gy } = G, f = 3 / cell, scroll = G.t * 0.95 | 0, slow = G.t * 0.31 | 0, z = cell / 3; G.t++;
   h2.fill(0);
   for (let y = 1; y < n - 3; y++) {
     const wy = (y + gy) * z | 0;
     for (let x = 2; x < n - 2; x++) {
       const i = y * n + x; if (!(h[i] + h[i + n] + h[i + n * 2] + h[i + n + 1] + h[i + n - 1] > 0.02)) continue;
-      const wx = (x + gx) * z | 0, a = noiseAt(wx * 3 + G.seed, wy * 1.6 + scroll * 2.6), b = noiseAt(wx + 40, wy + slow + G.seed), sx = x + (b - 0.5) * 2.2 * f, sy = y + (0.95 + a * 0.9) * f;
+      const wx = (x + gx) * z | 0, a = noiseAt(wx * 3 + G.seed, wy * 1.6 + scroll * 2.6), b = noiseAt(wx + 40, wy + slow + G.seed), sx = x + (b - 0.5) * 2.2 * f * tear, sy = y + (0.95 + a * 0.9) * f * lift;
       const ix = sx | 0, iy = sy | 0, u = sx - ix, v = sy - iy, k = iy * n + ix;
       const q = (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
-      const c = q * 0.985 - (0.004 + 0.125 * a * a) * (1.15 - q * 0.6); if (c > 0) h2[i] = c;
+      const c = q * 0.985 - (0.004 + 0.125 * a * a * tear) * (1.15 - q * 0.6); if (c > 0) h2[i] = c;
     }
   }
   [G.h, G.h2] = [h2, h];
@@ -202,6 +203,55 @@ function drawAura(ch, front, unseen) {
     a.embers.forEach(e => { const k = clamp(e.life / e.max * 1.5, 0, 1); ctx.globalAlpha = k * see; ctx.strokeStyle = e.volt ? '#ff6a50' : k > 0.6 ? '#ffc069' : '#ff6a1c'; ctx.lineWidth = e.s; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - e.vx * 0.022, e.y - e.vy * 0.022); ctx.stroke(); });
   }
   ctx.restore();
+}
+
+// ---- Free fire: what a blow or a meteor sets off. The same live heat as on the blade, but it stands in the world by itself. ----
+// setBlaze(x, y) gives the fire at that spot, a new one or the one already burning there; stoke() puts heat in, jet() throws a burning lump out of it.
+// updateBlazes() burns them on and puts them away cold. The fields are used again and again: phones must not build one in mid-fight (readyBlazes()).
+const blazes = [], coldBlazes = [], BLAZES = () => (mobileGfx ? 2 : 4);
+function setBlaze(x, y, back = false) {
+  let B = blazes.find(q => Math.abs(q.x - x) < 24 && Math.abs(q.y - y) < 24); if (B) return B;
+  B = coldBlazes.pop() || (blazes.length >= BLAZES() ? blazes.shift() : { G: newGrid() }); const G = B.G; G.h.fill(0); G.left = 0; G.warm = false; G.lift = 1.7; G.tear = 1.7; paintGrid(G);
+  G.gx = Math.round((x - AURA_SIZE / 2) / G.cell); G.gy = Math.round((y - AURA_UP) / G.cell); Object.assign(B, { x, y, back, t: 0, idle: 0, hot: 0, jets: [], soot: [] }); blazes.push(B); return B;
+}
+function readyBlazes() { if (blazes.length + coldBlazes.length < BLAZES()) coldBlazes.push({ G: newGrid() }); } // one a frame
+function clearBlazes() { while (blazes.length) coldBlazes.push(blazes.pop()); }
+function stoke(B, x, y, r, heat) { // a round lump of heat with a ragged edge
+  const G = B.G, n = G.n, cx = x / G.cell - G.gx, cy = y / G.cell - G.gy, R = r / G.cell; B.idle = 0;
+  for (let iy = Math.max(2, Math.ceil(cy - R)); iy <= Math.min(n - 4, cy + R); iy++) for (let ix = Math.max(2, Math.ceil(cx - R)); ix <= Math.min(n - 3, cx + R); ix++) {
+    const d = Math.hypot(ix - cx, iy - cy) / R; if (d >= 1) continue; const v = heat * (1 - d * d) * (0.55 + 0.75 * noiseAt(ix * 5 + G.seed, iy * 5 + G.t * 3 | 0)), k = iy * n + ix; if (v > G.h[k]) G.h[k] = Math.min(1, v);
+  }
+}
+const jet = (B, x, y, vx, vy, r, life) => B.jets.push({ x, y, vx, vy, r, life, max: life });
+const soot = (B, x, y, vx, vy, r, life) => B.soot.push({ x, y, vx, vy, r, life, max: life });
+function updateBlazes(dt) {
+  for (let i = blazes.length - 1; i >= 0; i--) {
+    const B = blazes[i], G = B.G; B.t += dt; B.idle += dt; B.hot = Math.max(0, B.hot - dt * 2.4); G.left = Math.min(G.left + dt * 60, 3.99); const steps = Math.floor(G.left); G.left -= steps;
+    for (let s = 0; s < steps; s++) {
+      stepGrid(G);
+      B.jets = B.jets.filter(j => { j.x += j.vx / 60; j.y += j.vy / 60; j.vx *= 0.955; j.vy = j.vy * 0.955 + 9; const k = j.life / j.max; if (j.y < B.y) stoke(B, j.x, j.y, j.r * (0.35 + 0.65 * k), 0.45 + 0.65 * k); return (j.life -= 1 / 60) > 0; });
+    }
+    B.soot = B.soot.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.3, dt); p.vy *= Math.pow(0.45, dt); p.r += 34 * dt; return (p.life -= dt) > 0; });
+    if (steps) { let w = 0; for (let q = 0; q < G.h.length; q += 5) w += G.h[q]; G.warm = w > 0.05; if (G.warm) paintGrid(G); }
+    if (!G.warm && !B.soot.length && B.idle > 0.15) { blazes.splice(i, 1); coldBlazes.push(B); }
+  }
+}
+const sootStamp = () => stamp('soot', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(24,18,16,0.62)'); g.addColorStop(0.55, 'rgba(26,20,18,0.30)'); g.addColorStop(1, 'rgba(28,22,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+function drawBlazes(back) { // back: behind the fighters
+  for (const B of blazes) {
+    if (B.back !== back || B.x < cameraX - 500 || B.x > cameraX + viewW + 500) continue; const G = B.G, f = 0.86 + 0.14 * noiseAt(B.t * 40, G.seed);
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    for (const p of B.soot) { const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 1.5) * Math.min(1, (1 - k) * 5); ctx.drawImage(sootStamp(), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
+    if (G.warm) {
+      ctx.globalAlpha = 0.97; ctx.drawImage(G.cv, G.gx * G.cell, G.gy * G.cell, AURA_SIZE, AURA_SIZE);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22; ctx.drawImage(G.cv, G.gx * G.cell, G.gy * G.cell, AURA_SIZE, AURA_SIZE);
+    }
+    if (B.hot > 0.01) { // its light on the air and on the floor
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; const k = B.hot * f; glow(B.x, B.y - 70, 260, [[0, `rgba(255,150,60,${0.50 * k})`], [0.4, `rgba(255,96,26,${0.20 * k})`], [1, 'rgba(255,80,20,0)']]);
+      ctx.translate(B.x, B.y); ctx.scale(1, 0.16); glow(0, 0, 290, [[0, `rgba(255,140,50,${0.60 * k})`], [1, 'rgba(255,90,20,0)']]);
+    }
+    ctx.restore();
+  }
 }
 
 // A burning or charged blade that bites: sparks fly off the wound

@@ -795,7 +795,7 @@ function swordQuake(x, y) {
   around(x, y, 215, t => strike(t, 40, true, { kbMult: 1.4, kbUp: canToss(t) ? 420 : 160 }));
 }
 const castQuakeRing = (x, y) => castQuake({ x, y, radius: 30, life: 0.55, maxLife: 0.55, hit: true }); // only to look at: swordQuake() does the damage
-const inRock = (x, y) => gameMode === 'story' && (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH);
+const inRock = (x, y) => gameMode === 'story' && ((!inPassage() && inWall(x, y)) || (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH));
 // Moves one along its way in small steps, so nothing is passed through at any frame rate. True: gone.
 function stepMissile(p, dt, mine) {
   if (p.stuck) { p.life -= dt; return p.life <= 0; }

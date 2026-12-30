@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v3.96-GREATSOUND';
+const BUILD_VERSION = 'v3.97-LIVEFIRE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -543,7 +543,7 @@ function updatePlayer(dt) {
         else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
       }
     }
-    holdAtGate(prevPlayerX);
+    holdAtWalls(dt); holdAtGate(prevPlayerX);
   }
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
   const curRoom = gameMode === 'story' ? activeRegion : null;

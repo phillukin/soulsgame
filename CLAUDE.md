@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.96-GREATSOUND`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v3.97-LIVEFIRE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -70,6 +70,8 @@
 - A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
 - PvP: `holdAtRival()`. Each client moves only its own fighter, softly, with no packets of its own; never move `pvp.remote`. Rolls, the dead, an invisible opponent and a dropped link are exempt. Test changes with two clients and 40 to 300 ms of lag.
 
+- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`WALLS` in `js/regions/hub.js`), kept by `holdAtWalls()`; blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
+
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
 - `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
@@ -116,6 +118,7 @@
 - A sword left in somebody goes THROUGH him (user's rule): `stuckBlade()` draws it behind his body, only the handle in front, in up to the guard, with blood where it enters and leaves (`woundWash()`: dark stains at the edges of the body, never round holes).
 - The impaling throws him far back (`ART.bleed.push`), and the player gives ground from whoever does not fly: the new sword must never overlap the old one (user's rule). It is made of light by `drawForging()` / `drawForged()`, on every screen by itself, without packets.
 - Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it. Still to come from the user: impale, wind thrust, green enchant, bleeding, lava, allosaurus roar and step (older sounds stand in, or none).
+- Fire is never a picture (the user noticed a painted blast does not move): blasts, meteor and lava burn live through `setBlaze()` / `stoke()` / `jet()` in `js/blade-aura.js`. Use them for any new fire.
 - Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
 - Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/allosaurus.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `rex` load with the weapon (`artPacksOf()`).
 

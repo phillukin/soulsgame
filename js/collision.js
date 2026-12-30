@@ -25,6 +25,22 @@ function holdAtBodies(fromX, dt) {
   roomEnemies.forEach(stop); regionBosses.forEach(b => { if (inArena(b)) stop(b); });
 }
 
+// ---- Walls of houses: `walls: [{ x1, x2, y, h }]` in a region, y: the floor they stand on, h: how high. A low one (a railing) can be jumped.
+// Nobody walks, rolls or is thrown through one (user's rule), and nothing on the other side is hit. Enemies stay on their side by their minX and maxX.
+const wallsNear = (x, reach) => (gameMode === 'story' && activeRegion.walls || []).filter(w => x > w.x1 - reach && x < w.x2 + reach);
+const inWall = (x, y) => wallsNear(x, 0).some(w => w.h > 120 && y > w.y - w.h && y < w.y);
+const wallBetween = (a, b) => gameMode === 'story' && !inPassage() && (activeRegion.walls || []).some(w => w.h > 120 && (a.x - (w.x1 + w.x2) / 2) * (b.x - (w.x1 + w.x2) / 2) < 0 && Math.min(a.y, b.y) - 60 < w.y && Math.max(a.y, b.y) > w.y - w.h && Math.abs(a.y - b.y) < 170);
+// Goes by where he was at the end of the last frame, so whatever moved him since is covered. A longer way than any step is a teleport
+function holdAtWalls(dt) {
+  const was = player.wallAt, from = was && was.r === activeRegion && Math.abs(player.x - was.x) < 170 && Math.abs(player.y - was.y) < 170 ? was.x : player.x, half = rexOn(player) ? 150 : 42; // room for the weapon in his hand too
+  if (gameMode === 'story' && !inPassage()) wallsNear(player.x, 260).forEach(w => {
+    if (player.y <= w.y - w.h || player.y - BODY.tall >= w.y) return;
+    const side = from < (w.x1 + w.x2) / 2 ? -1 : 1, face = side < 0 ? w.x1 : w.x2, least = Math.min(half, (from - face) * side + BODY.ease * dt); // came up through the floor right beside it: slides out, never snaps
+    if ((player.x - face) * side < least) { player.x = face + side * least; if (player.vx * side < 0) player.vx = 0; }
+  });
+  player.wallAt = { x: player.x, y: player.y, r: activeRegion };
+}
+
 // After the enemies' step: they make room for you and for each other, softly, and never leave their own ground.
 // Of two in a heap the one nearer to you steps in. Pushing the far one back would keep it out of reach, walking on the spot.
 const canShuffle = e => ['idle', 'walk', 'run'].includes(e.state) && e.onGround;

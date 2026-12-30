@@ -645,6 +645,7 @@ function holdAtGate(fromX) {
 // Nothing on the other side of a closed gate, or on the other level of a passage, can be hurt, and a gated boss only during its fight
 function gateShields(e) {
   if (Boolean(e.deep) !== inPassage()) return true; // rock between you
+  if (wallBetween(e, player)) return true; // a house wall (js/collision.js)
   if (e.kind === 'dragon' && !e.awake) return true; // still inside the wall
   if (e.gate && e.hp > 0 && e.gate.phase !== 'fight') return true;
   return regionBosses.some(({ gate: g }) => g && g.phase !== 'fading' && besideGate(g, player.y) && pastGate(g, player.x) * pastGate(g, e.x) < 0);
@@ -903,6 +904,7 @@ function updateExploration(banner = true) {
 
 // A skeleton's swing against you. In co-op every game judges this for its own player.
 function skeletonBlow(re) {
+  if (wallBetween(re, player)) return;
   const a = ANIMS[re.state]; let bite = null; if (invading()) return;
   if (a && !re.hitApplied && ['light1', 'light2', 'light3', 'heavy'].includes(re.state) && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
     if (player.state !== 'death' && player.invuln <= 0) {

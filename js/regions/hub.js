@@ -23,7 +23,10 @@
   };
   // A tree house. x: its middle, y: its floor. Everything about its picture is in HOUSES in js/forest.js
   const HOUSE = { hut: [690, 45, 682, 1.35], manor: [980, 12, 935, 1.35], lookout: [800, 15, 788, 1.3], ruin_hut: [845, 58, 796, 1.35] };
-  const house = (x, y, k) => { const [w, a, b, s] = HOUSE[k], left = x - w * s / 2; houses.push({ x, y, k, s }); platforms.push({ x: Math.round(left + a * s), y, w: Math.round((b - a) * s), style: 'forest_deck', solid: false, oneWay: true }); };
+  // Its walls, seen edge-on: [from, to, height], measured in the levelled picture. Solid from both sides (user's rule: never walk through a wall); the low ones are
+  // railings, to be jumped. No wall where a rope bridge comes in: that end is the way in. Everything else is reached from the boughs below
+  const WALLS = { hut: [[56, 76, 200]], manor: [[17, 30, 34], [386, 416, 210], [657, 683, 200]], lookout: [[745, 768, 60]], ruin_hut: [[772, 792, 190]] }, walls = [];
+  const house = (x, y, k) => { const [w, a, b, s] = HOUSE[k], left = x - w * s / 2; WALLS[k].forEach(([p, q, h]) => walls.push({ x1: left + p * s, x2: left + q * s, y, h: h * s })); houses.push({ x, y, k, s }); platforms.push({ x: Math.round(left + a * s), y, w: Math.round((b - a) * s), style: 'forest_deck', solid: false, oneWay: true }); };
   const ledge = (x, y, w) => platforms.push({ x, y, w, style: 'forest_prop', solid: false, oneWay: true }); // the top of something painted: crates, a beam, a bridge
 
   // First climb: the hermit's hut, a rope bridge, the lookout, and on up into the leaves
@@ -170,7 +173,7 @@
       { name: 'Mouth of the Caves', x0: 22100, x1: 23420, y0: -400, y1: 2900 }
     ],
     floorGaps: [{ x1: 17600, x2: 18700 }],
-    platforms, slopes,
+    platforms, slopes, walls,
     ladders: [{ x: 5095, yTop: 1600, yBottom: 1800 }], // painted on the hermit's hut
     bonfires: [
       { id: 'bf_road', x: 3080, y: 2230, h: 150 },
@@ -186,7 +189,7 @@
     ],
     loot: [
       { id: 'loot_hub_legs_2', x: 4560, y: 1600, slot: 'legs', itemId: 2, label: 'Rogue Leather Legs (#2)', chest: true },
-      { id: 'loot_hub_shield_2', x: 6960, y: 1600, slot: 'shield', itemId: 's2', label: 'Round Shield (S2)' },
+      { id: 'loot_hub_shield_2', x: 6890, y: 1600, slot: 'shield', itemId: 's2', label: 'Round Shield (S2)' },
       { id: 'loot_hub_helmet_2', x: 6880, y: 905, slot: 'helmet', itemId: 2, label: 'Rogue Leather Helmet (#2)', chest: true },
       { id: 'loot_hub_arms_2', x: 8860, y: 2175, slot: 'arms', itemId: 2, label: 'Rogue Leather Arms (#2)', chest: true },
       { id: 'loot_hub_chest_3', x: 19930, y: 1560, slot: 'chest', itemId: 3, label: 'Wanderer Wraps Chest (#3)', chest: true },
@@ -213,7 +216,7 @@
       bandit('bandit_oaks1', 4250, 2330, 3950, 4650, 1, 'eyepatch', 4),
       bandit('bandit_oaks2', 5450, 2330, 5000, 5900, 2, 'beard_rugged', 1),
       bandit('bandit_hut', 4880, 1600, 4420, 5080, 1, 'bald_scar', 4),
-      bandit('bandit_lookout', 6700, 1600, 6080, 6980, 2, 'woman_braid', 4),
+      bandit('bandit_lookout', 6700, 1600, 6080, 6900, 2, 'woman_braid', 4),
       bandit('bandit_hollow1', 7720, 2350, 7450, 8100, 2, 'merc_dark', 2),
       bandit('bandit_hollow2', 8480, 2175, 8120, 8990, 3, 'eyepatch', 1),
       bandit('bandit_hollow3', 9080, 2350, 8800, 9300, 1, 'woman_short', 4),
@@ -222,9 +225,9 @@
       bandit('bandit_abbey3', 16620, 2290, 16250, 17200, 3, 'bald_scar', 1, { helmet: 3 }),
       bandit('bandit_boughs1', 18980, 2290, 18780, 19300, 2, 'merc_dark', 1),
       bandit('bandit_boughs2', 19900, 2290, 19600, 20280, 1, 'woman_short', 4),
-      bandit('bandit_manor1', 19100, 1560, 18860, 19480, 2, 'eyepatch', 2),
-      bandit('bandit_manor2', 19780, 1560, 19500, 20020, 3, 'beard_rugged', 1, { helmet: 2 }),
-      bandit('bandit_ruin', 21380, 1560, 20800, 21700, 3, 'merc_crop', 4, { helmet: 3 }),
+      bandit('bandit_manor1', 19520, 1560, 19390, 19640, 2, 'eyepatch', 2),
+      bandit('bandit_manor2', 19850, 1560, 19750, 20020, 3, 'beard_rugged', 1, { helmet: 2 }),
+      bandit('bandit_ruin', 21380, 1560, 20800, 21680, 3, 'merc_crop', 4, { helmet: 3 }),
       bandit('bandit_boughs3', 21350, 2350, 20900, 21700, 2, 'bald_scar', 2),
       // The Rootway
       { id: 'bat_root1', kind: 'bat', x: 1800, y: 3300, minX: 1480, maxX: 2300, alt: 130, hp: 40, deep: true },

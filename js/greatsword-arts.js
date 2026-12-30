@@ -188,6 +188,25 @@ function artPic(n, x, y, w, o = {}) {
 const spun = t => ((t * 15) | 0) & 1 ? -1 : 1; // a whirl turned over again and again looks as if it were spinning
 const gone = (t, from, to) => clamp((to - t) / (to - from), 0, 1);
 
+// The ground bursts: burning lumps fly out of it, the rest boils up as one ball, rolls over into smoke, and little fires go on where it was
+function burstOpen(a, back) {
+  const B = setBlaze(a.x, a.y, back), s = a.s, n = mobileGfx ? 15 : 22; B.back = back; B.hot = 1;
+  for (let i = 0; i < n; i++) { const q = (i + 0.5) / n * 2 - 1 + (Math.random() - 0.5) * 0.12, up = 1 - Math.abs(q) * 0.75, v = (560 + Math.random() * 520) * s; jet(B, a.x + q * 46 * s, a.y - 8, q * v * 0.95, -v * up * (0.7 + Math.random() * 0.6), (9 + 13 * up * Math.random()) * s, 0.16 + Math.random() * 0.30); }
+  for (let i = 0; i < 9; i++) soot(B, a.x + (Math.random() - 0.5) * 120 * s, a.y - 60 - Math.random() * 70, (Math.random() - 0.5) * 120, -110 - Math.random() * 190, 26 + Math.random() * 22, 0.8 + Math.random() * 0.8);
+  for (let i = 0; i < (mobileGfx ? 9 : 18); i++) particles.push({ kind: 'chip', x: a.x + (Math.random() - 0.5) * 80, y: a.y - 8, vx: (Math.random() - 0.5) * 760 * s, vy: -180 - Math.random() * 560, life: 0.7 + Math.random() * 0.6, maxLife: 1.3, size: 3 + Math.random() * 7, color: ['#2b211c', '#443429', '#5a4636'][i % 3], floor: a.y });
+}
+const G0 = a => Math.abs(a.x * 7 | 0) & 127; // no two fires stand alike
+function burnLow(a, dt) {
+  if (!artInSight(a.x)) return; const B = setBlaze(a.x, a.y, a.k === 'slam'), u = a.t / 1.15, s = a.s;
+  if (a.t < 0.26) for (let i = 0; i < 5; i++) { const h = Math.random() ** 1.3 * clamp(a.t / 0.07, 0.3, 1); stoke(B, a.x + (Math.random() - 0.5) * 150 * (1 - h * 0.75) * s, a.y - 14 - h * 175 * s, (27 - 12 * h + Math.random() * 11) * s, 0.8 + Math.random() * 0.35); } // widest at the foot
+  for (let i = 0; i < 9; i++) { const k = noiseAt(a.t * 60 + i * 31, i * 17), odd = noiseAt(i * 53, i * 29 + G0(a)), x = a.x + ((i - 4) * 23 * (1 - 0.35 * u) + (odd - 0.5) * 70) * s; if (k > 0.25 + 0.40 * u + 0.25 * odd) stoke(B, x, a.y - 6, (5 + 22 * k * (1.2 - odd)) * (1.1 - 0.6 * u) * s, 1.05 - 0.35 * u); }
+}
+// The stone out of the middle of the painted meteor; the fire round it is live
+function meteorRock(x, y, turn, a) {
+  const img = spriteParts.art_17; if (!img) return; const rock = stamp('meteor', 160, 160, c => { const r = img.width * 0.20; c.drawImage(img, img.width * 0.675 - r, img.height * 0.635 - r, r * 2, r * 2, 0, 0, 160, 160); c.globalCompositeOperation = 'destination-in'; const g = c.createRadialGradient(80, 80, 40, 80, 80, 78); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 160, 160); });
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.rotate(turn); ctx.drawImage(rock, -56, -56, 112, 112); ctx.restore();
+}
+
 const ART_KINDS = {
   // ---- 1: the wind round each thrust ----
   wind: { long: 0.36, draw(a) {
@@ -195,11 +214,10 @@ const ART_KINDS = {
     artPic(1, x, o.y - 112, w, { d: o.facing, up: spun(a.t), a: f, add: true }); artPic(1, x + o.facing * 22, o.y - 112, w * 0.72, { d: o.facing, up: -spun(a.t + 0.03), a: f * 0.8 });
   } },
   // ---- 4: the second smash ----
-  boom: { long: 0.62, begin(a) { shake = Math.max(shake, 18); embers(a.x, a.y - 40, '#ff9a3c', 26, 120, 380); }, draw(a) {
-    const u = a.t / 0.62, w = 330 * a.s * (0.62 + 0.50 * easeOutCubic(clamp(u * 2.2, 0, 1))); artPic(3, a.x, a.y - w * 0.40, w, { d: a.d, a: gone(u, 0.45, 1) });
-  } },
+  // Real fire (setBlaze() in js/blade-aura.js), never a picture of it: the user noticed that a painted blast does not move
+  boom: { long: 1.15, begin(a) { shake = Math.max(shake, 18); embers(a.x, a.y - 40, '#ff9a3c', 26, 120, 380); if (artInSight(a.x)) burstOpen(a, false); }, tick(a, dt) { burnLow(a, dt); } },
   // The same behind him, so that the blade in the ground stays in sight
-  slam: { long: 0.62, begin(a) { ART_KINDS.boom.begin(a); }, floor(a) { ART_KINDS.boom.draw(a); } },
+  slam: { long: 1.15, begin(a) { shake = Math.max(shake, 18); embers(a.x, a.y - 40, '#ff9a3c', 26, 120, 380); if (artInSight(a.x)) burstOpen(a, true); }, tick(a, dt) { burnLow(a, dt); } },
   // ---- 5: from the green blade ----
   blast: { long: 0.9, step(a, dt) {
     a.x += a.d * 860 * dt; if (smite(a.x - 50, a.y - 46, a.x + 50, a.y + 46, a.got, ART.blast, false, () => ({ color: '#39ff7a', vx: a.d * 220 }))) { castArt({ k: 'flash', x: a.x, y: a.y, d: a.d }); return true; }
@@ -273,14 +291,17 @@ const ART_KINDS = {
   meteor: { long: 1.25, begin(a) { if (near(a.x)) AUDIO.playGs('meteor_fall'); }, step(a) {
     if (a.hit || a.t < METEOR.lands) return; a.hit = true; const R = ART.meteor.r; smite(a.x - R, a.y - 190, a.x + R, a.y + 14, a.got, ART.meteor.dmg, true, t => ({ color: '#ff7a1a', kbUp: canToss(t) ? 420 : 120, ...away(a.x, 460)(t) })); castArt({ k: 'boom', x: a.x, y: a.y, s: 1.25 }); castArt({ k: 'lava', x: a.x, y: a.y });
   }, tick(a) {
-    if (a.t > METEOR.falls && a.t < METEOR.lands) { const [x, y] = meteorAt(a); embers(x, y, '#ffae42', 2, 50, 60); if (near(a.x)) shake = Math.max(shake, 5); }
+    if (a.t > METEOR.falls && a.t < METEOR.lands) { const [x, y] = meteorAt(a); embers(x, y, '#ffae42', 2, 50, 60); if (artInSight(a.x)) { const B = setBlaze(a.x, a.y), was = a.tail || [x, y]; for (let i = 0; i < 5; i++) stoke(B, lerp(was[0], x, i / 4), lerp(was[1], y, i / 4), 34 + Math.random() * 8, 1); B.hot = Math.max(B.hot, 0.35); a.tail = [x, y]; } if (near(a.x)) shake = Math.max(shake, 5); }
     if (!a.loud && a.t >= METEOR.lands) { a.loud = 1; if (near(a.x)) { AUDIO.playGs('boom', 0.88); AUDIO.playGs('slam', 0.92); shake = Math.max(shake, 26); kickCamera(0, 12, 0.016); } groundStrike(a.x, a.y, a.d, 1.7); }
   }, floor(a) { if (a.t < METEOR.lands) { const k = clamp(a.t / 0.3, 0, 1) * (0.55 + 0.25 * Math.sin(a.t * 22)), r = 150; ctx.save(); ctx.translate(a.x, a.y + 2); ctx.scale(1, 0.18); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, 10, 0, 0, r); g.addColorStop(0, `rgba(255,150,40,${0.75 * k})`); g.addColorStop(0.75, `rgba(255,70,10,${0.45 * k})`); g.addColorStop(1, 'rgba(255,60,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore(); } },
-  draw(a) { if (a.t < METEOR.falls || a.t >= METEOR.lands) return; const [x, y, u] = meteorAt(a); artPic(17, x - a.d * 40, y - 64, 300, { d: a.d, a: clamp(u / 0.12, 0, 1) }); } },
+  draw(a) { if (a.t < METEOR.falls || a.t >= METEOR.lands) return; const [x, y, u] = meteorAt(a); meteorRock(x, y, a.t * 7 * a.d, clamp(u / 0.12, 0, 1)); } },
   lava: { long: ART.meteor.lava, step(a) {
     const n = Math.floor(a.t / 0.5); if (n === a.n) return; a.n = n; if (!n) return;
     preyList().forEach(t => { if (t.onGround === false || (t.kind && t.kind !== 'dragon' && CREATURES[t.kind].flies) || !boxTouch(t, a.x - 112, a.y - 26, a.x + 112, a.y + 14)) return; strike(t, ART.meteor.burn, false, { dot: true, color: '#ff7a1a' }); });
-  }, tick(a) { if (Math.random() < 0.22) embers(a.x + (Math.random() - 0.5) * 170, a.y, '#ff8a2a', 1, 20, 130); },
+  }, tick(a, dt) {
+    if (Math.random() < 0.22) embers(a.x + (Math.random() - 0.5) * 170, a.y, '#ff8a2a', 1, 20, 130);
+    if (artInSight(a.x) && a.t < ART.meteor.lava - 0.9) { const B = setBlaze(a.x, a.y); B.hot = Math.max(B.hot, 0.16); for (let i = 0; i < 7; i++) { const k = noiseAt(a.t * 26 + i * 37, i * 19); if (k > 0.42) stoke(B, a.x + (i - 3) * 31 + Math.sin(a.t * 2 + i * 2) * 9, a.y - 5 + (i & 1) * 5, 7 + 10 * k, 0.55 + 0.6 * k); } } // tongues of flame run over it
+  },
   floor(a) { const L = ART.meteor.lava, k = clamp(a.t / 0.25, 0, 1), f = gone(a.t, L - 0.9, L), g = floorBy(a.x, a.y); artPic(18, a.x, a.y - 31, 290 * (0.6 + 0.4 * easeOutCubic(k)), { sy: 0.60, rot: Math.atan(g ? g.slope : 0), a: f }); artPic(18, a.x, a.y - 31, 290, { sy: 0.60, rot: Math.atan(g ? g.slope : 0), a: f * (0.18 + 0.14 * Math.sin(a.t * 5)) * k, add: true }); } },
   // ---- 15 ----
   icicle: { long: 1.1, begin(a) { if (near(a.x)) AUDIO.playGs('ice_throw'); }, step(a, dt) {
@@ -300,7 +321,7 @@ function runArt(a, dt) { // true: over
   if (a.mine) { if (K.step && a.owner.hp > 0 && K.step(a, dt) === true) return true; } else if (K.glide) { a.x += a.d * K.glide * dt; if (wall(a)) return true; }
   return a.t >= K.long;
 }
-function clearArts() { arts.length = 0; }
+function clearArts() { arts.length = 0; clearBlazes(); }
 // For `player`, from updateCasts(): what he has cast, and what is on him
 function updateArts(dt) {
   if (artsPlace !== activeRegion || (gameMode !== 'story' && arts.some(a => a.on && a.on.id))) { artsPlace = activeRegion; clearArts(); }
@@ -320,7 +341,7 @@ function updateArts(dt) {
 }
 // Once a frame, from updateSharedFx()
 function updateGhostArts(dt) {
-  gsSounds();
+  gsSounds(); updateBlazes(dt); if ([19, 29].includes(player.gear.sword)) readyBlazes();
   for (let i = arts.length - 1; i >= 0; i--) if (!arts[i].mine && runArt(arts[i], dt)) arts.splice(i, 1);
   if (gameMode !== 'story' && enemy.taunt && enemy.taunt.until > fxClock) enemy.aiTimer = Math.min(enemy.aiTimer, 0.2);
 }
@@ -678,9 +699,10 @@ function drawGreenBlade(ch, key, x, y, ang, len) {
   if (!onHim(ch, 'green') || !spriteParts[key]) return; const f = 0.55 + 0.25 * Math.sin(performance.now() * 0.009), k = Math.min(1, ch.buffs.green / 0.8); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = '#2bff77'; ctx.shadowBlur = 26; } drawBigWeapon(greenSteel(spriteParts[key]), key, x, y, ang, len, f * k); ctx.restore();
 }
 const artInSight = x => x > cameraX - 700 && x < cameraX + viewW + 700;
-function drawArtFloor() { for (const a of arts) { const K = ART_KINDS[a.k]; if (K.floor && artInSight(a.x)) K.floor(a); } } // under the players' feet
+function drawArtFloor() { drawBlazes(true); for (const a of arts) { const K = ART_KINDS[a.k]; if (K.floor && artInSight(a.x)) K.floor(a); } } // under the players' feet
 function drawArts() {
   for (const a of arts) { const K = ART_KINDS[a.k]; if (K.draw && (artInSight(a.x) || a.on)) K.draw(a); }
+  drawBlazes(false);
   const now = performance.now() / 1000;
   artBodies().forEach(ch => {
     if (!ch || ch.hp <= 0 || !artInSight(ch.x)) return;
