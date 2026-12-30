@@ -1346,7 +1346,9 @@ function regionPacks(r = newGameRegion()) { // everything that can appear in a r
     ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].map(l => item[l.slot] + l.itemId)
   ];
 }
-const ownedPacks = o => !o ? [] : [
+const PRELOAD_BAG = 60; // a bag fuller than this (Give All Items) is not fetched ahead: the bag shows its small pictures, and gear loads as it is put on
+const ownedPacks = o => { const l = bagPacks(o); return l.length > PRELOAD_BAG ? [] : l; };
+const bagPacks = o => !o ? [] : [
   ...(o.swords || []).map(i => 'sword_' + (i || 1)), ...(o.shields || []).map(i => 'shield_' + i), ...(o.helmets || []).map(i => 'helmet_' + i),
   ...(o.chests || []).map(i => 'chest_' + i), ...(o.arms || []).map(i => 'arms_' + i), ...(o.legs || []).map(i => 'legs_' + i)
 ];

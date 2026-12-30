@@ -429,7 +429,7 @@ const btnCloseOptions = document.getElementById('btnCloseOptions');
 function setOptionsOpen(open) {
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); }
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); } syncAllItems();
 }
 // ---- Teleport to any shrine of any region, rested at or not. New `bonfires` show up by themselves, named after their zone ----
 const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
@@ -462,6 +462,21 @@ function teleportToShrine(r, b) {
   });
 }
 btnTeleport.addEventListener('click', () => { if (saidNoTeleport()) return; showShrineList(shrineListEl.classList.contains('hidden')); });
+// ---- Every weapon, shield and piece of armor, for testing. Alone in story mode only; the save keeps them, so the first press asks ----
+const btnAllItems = document.getElementById('btnAllItems'), ids = list => list.map(q => q.id);
+const everything = () => ({ swords: ids([...SWORD_ROSTER, ...WEAPON_ROSTER]), shields: ids(SHIELD_ROSTER), helmets: ids(ARMOR_SETS), chests: ids(ARMOR_SETS), arms: ids(ARMOR_SETS), legs: ids(ARMOR_SETS) });
+const hasEverything = () => gameMode === 'story' && Boolean(ownedInventory) && Object.entries(everything()).every(([k, l]) => l.every(id => (ownedInventory[k] || []).includes(id)));
+const allItemsBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : couch.on ? 'NOT IN LOCAL CO-OP' : '';
+let allItemsTimer = 0, allItemsSure = false;
+function syncAllItems(text = '', sure = false) { // what it says for a moment, then its ordinary name again
+  clearTimeout(allItemsTimer); allItemsSure = sure; btnAllItems.textContent = text || (hasEverything() ? 'All Items: Owned' : 'Give All Items'); btnAllItems.classList.toggle('active', sure);
+  if (text) allItemsTimer = setTimeout(() => syncAllItems(), sure ? 4000 : 1800);
+}
+btnAllItems.addEventListener('click', () => {
+  const no = allItemsBlocked(); if (no) { syncAllItems(no); return; } if (hasEverything()) { syncAllItems(); return; }
+  if (!allItemsSure) { syncAllItems('Sure? This save keeps them', true); return; }
+  ownedInventory = { ...ownedInventory, ...everything() }; saveCurrentProgress(); AUDIO.playAttack('parry_success'); syncAllItems('All items are in your bag');
+});
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.

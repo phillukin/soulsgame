@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.05-LIVEFIRE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.06-ARSENAL`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -36,6 +36,8 @@
 - `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). The Gravewarden's gate loads the Violet Grave this way.
 
 - Options > Teleport to Shrine (`teleportToShrine()` in `js/ui-modals.js`) lists every region's `bonfires` by itself, named after their zone. It sets the checkpoint, and `introEscaped` to fit the side of the cave-in. Not while online.
+
+- Options > Give All Items (`everything()` in `js/ui-modals.js`), for testing alone in story mode: fills the bag from the rosters, so new gear is in it by itself. The save keeps it. New kinds of item must be added there.
 
 ## World Map & Story Plan (the user's)
 - Tutorial -> Hub. Hub -> Jungle Pass, Caves, and Swamp (diagonally down left). Caves -> Undead Castle and Secret Ruins -> Secret Sanctum. Undead Castle gives a key item for Jungle Pass. Jungle Pass -> Mountain Tops (locked, needs that key item) -> Skytop.
