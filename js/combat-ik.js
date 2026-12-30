@@ -1235,13 +1235,16 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const fgArm = upper.arm, effSwordAng = upper.ang, bladeLen = upper.len;
   // Off-hand 2H grip sits right below the main hand on the pommel
   const wKind = holds(ch), gripGap = wKind === 'sword' ? 11 : WEAPON_FIT[wKind].gap, bow = wKind === 'bow', slung = twoHanded(ch.gear);
-  const hiltGripX = fistX + Math.cos(effSwordAng) * (-gripGap);
-  const hiltGripY = fistY + Math.sin(effSwordAng) * (-gripGap);
+  // Carried on the shoulder, the off arm comes out in front of the chest and down onto the end of the grip (user's choice) instead of folding away behind the body. 0..1, follows the blade so that it never snaps
+  const reach = wKind === 'greatsword' && !(twoHand > 0.5 && Math.sin(pose.armAng) < 0.2) ? twoHand * smoothstep((-Math.cos(effSwordAng) - 0.05) / 0.4) * smoothstep((-Math.sin(effSwordAng) - 0.2) / 0.3) : 0;
+  const offGap = lerp(gripGap, 25, reach), offShX = bgShX + 4 * reach;
+  const hiltGripX = fistX + Math.cos(effSwordAng) * (-offGap);
+  const hiltGripY = fistY + Math.sin(effSwordAng) * (-offGap);
   // When the body turns through a cut the shield arm tucks to the chest instead of trailing out behind the back
   const tuckX = bow ? pose.bgHandX : lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
   const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
   const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
-  const bgArm = solve2BoneIK(bgShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
+  const bgArm = solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
 
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
@@ -1279,7 +1282,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
 
   const drawOffArm = () => {
-  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
+  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
+  };
+  const drawOffForearm = () => {
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
     drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
@@ -1288,8 +1293,8 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
   };
   // Both hands low on the near side: the off arm crosses in front of the body, not behind it
-  const offArmFront = twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
-  if (!offArmFront) drawOffArm();
+  const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
+  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); }
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
@@ -1305,7 +1310,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
 
-  if (offArmFront) drawOffArm();
+  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
@@ -1329,6 +1334,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (!swordBehind && !swordCarried) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
   if (swordCarried) drawSword();
+  if (reach >= 0.5) drawOffForearm();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
   if (ch.vineTimer > 0 && vfxFrames[12] && vfxFrames[12].length) {
