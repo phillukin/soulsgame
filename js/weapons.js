@@ -78,8 +78,9 @@ function drawBigWeapon(img, key, x, y, ang, len, alpha) {
 // Key poses by the second; what runs past the end holds the last one
 const keyed = (base, list) => { const dur = list[list.length - 1][0], frames = list.map(([t, o, ease = easeInOutQuad]) => ({ t: t / dur, ease, ...base, ...o })); return t => evalKeyframes(frames, t / dur); };
 const TWO = { twoHand: 1 };
-// Where the hands go so that the blade lies ON the near shoulder plate, whatever the body is doing. `rise`: how far above the shoulder joint its middle passes. Low enough to leave the face free
-const REST = { out: 50, ang: -2.50, rise: 0 };
+// Where the hands go so that the blade lies on the near shoulder, whatever the body is doing: hilt close to the chest, elbows bent back behind him, blade steep (user's choice).
+// out: how far in front of the shoulder joint the near fist is. ang: the blade. rise: how far above the joint its middle passes
+const REST = { out: 16, ang: -2.18, rise: 0 };
 function carried(t, base, o) { const p = { ...base, ...o }, h = onShoulder(p, 1); return line(t, base, h.fgHandX, h.fgHandY, h.swordAng, o); } // a key pose with the greatsword on the shoulder
 Object.assign(ANIMS, {
   // ---- GREATSWORD. Slow to start, and the whole body goes with it ----
@@ -447,7 +448,7 @@ function carryWeapon(ch, st, t, p) {
     return Object.assign(p, free, { twoHand: 1, twist: 0, fgHandX: 58 + push, fgHandY: -92 - push * 0.5, swordAng: -1.30 + push * 0.012 });
   }
   if (st === 'heal') return Object.assign(p, free, onShoulder(p, 0));
-  return Object.assign(p, free, { twoHand: 1, ...onShoulder(p, 1) });
+  return Object.assign(p, free, { twoHand: 1, ...onShoulder(p, 1, REST.ang - (st === 'run' ? 0.16 : 0) + (st === 'idle' ? Math.sin(t * 2.2 - 0.7) * 0.018 : 0)) }); // breathes with him; laid further back at a run
 }
 
 // =========================================================================
