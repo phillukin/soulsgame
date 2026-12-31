@@ -342,7 +342,7 @@ function updateArts(dt) {
 }
 // Once a frame, from updateSharedFx()
 function updateGhostArts(dt) {
-  gsSounds(); drakeFlames(); maceWorld(dt); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
+  gsSounds(); fighterVoices(); drakeFlames(); maceWorld(dt); updateBlazes(dt); if ([17, 19, 29].includes(player.gear.sword)) readyBlazes();
   for (let i = arts.length - 1; i >= 0; i--) if (!arts[i].mine && runArt(arts[i], dt)) arts.splice(i, 1);
   if (gameMode !== 'story' && enemy.taunt && enemy.taunt.until > fxClock) enemy.aiTimer = Math.min(enemy.aiTimer, 0.2);
 }

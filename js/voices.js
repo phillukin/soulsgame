@@ -1,0 +1,37 @@
+'use strict';
+
+// VOICES: grunts, cries and death rattles of everybody drawn as a figure (bandits, undead, players). Creatures and bosses with sounds of their own are not in here.
+//
+// HOW IT WORKS: fighterVoices() runs once a frame (from updateGhostArts()) and only looks: health that fell is a cry, a swing that began is a grunt.
+// So every way of being hurt counts, and online nothing has to be sent. The files are listed in VOICE_SFX (js/audio.js): a voice without files stays silent,
+// and starts to sound by itself once its files are listed there (still to come: hero_hurt, hero_hurt_heavy, hero_death).
+
+const VOICE = { ouch: 8, hard: 28, gap: 0.26 }; // damage that makes him cry out (burning and bleeding take less), damage that knocks the wind out of him, seconds between two cries
+// When in a swing he grunts, in seconds, and how often
+const HERO_GRUNTS = {
+  light3: [0.14, 0.5], heavy: [0.34, 1], crouch_heavy: [0.28, 1], jump_heavy: [0.12, 1], sprint_heavy: [0.32, 1], sprint_attack: [0.12, 0.6],
+  gs_light2: [0.20, 0.5], gs_light3: [0.12, 0.5], gs_heavy: [0.36, 1], gs_lift: [0.45, 1], gs_rise: [0.30, 1], gs_drag: [0.30, 1], gs_leap: [0.08, 1], gs_hurl: [0.14, 1],
+  mc_smash: [0.04, 1], mc_heavy: [0.38, 1], mc_bat: [0.20, 1], mc_ram: [0.24, 1], mc_dive: [0.12, 1], mc_whirl: [0.26, 1], sp_light3: [0.24, 1], sp_dash: [0.01, 1], sp_vault: [0.10, 0.7], sp_throw: [0.42, 1], sp_airthrow: [0.36, 1]
+};
+const mobGrunt = st => (st === 'light1' || st === 'light2' || st === 'gs_light1' || st === 'gs_low' ? [0.06, 0.5] : ['light3', 'heavy', 'bow_kick'].includes(st) || (MOB_HEAVY.has(st) && st !== 'mc_smash') || st === 'mc_charge' ? [0.10, 0.9] : null);
+const pitchOf = e => (/^woman/.test((e.gear && e.gear.head) || '') ? 1.24 : 1) * (e.title ? 0.84 : 1); // women higher, a champion deeper
+const voiceOf = new WeakMap(); // body -> { hp, maxHp, st, t, cried, asked }
+
+function speak(who, e, what) { return AUDIO.playVoice(`${who}_${what}`, pitchOf(e) * (0.95 + Math.random() * 0.1)); }
+function listenTo(e, who) {
+  let v = voiceOf.get(e); const t = e.stateTime || 0;
+  if (!v) { voiceOf.set(e, { hp: e.hp, maxHp: e.maxHp, st: e.state, t: 99, cried: -9 }); return; }
+  const lost = v.maxHp === e.maxHp ? v.hp - e.hp : 0, wasUp = v.hp > 0; v.hp = e.hp; v.maxHp = e.maxHp; // health rescaled for co-op is no wound
+  if (v.st !== e.state || t < v.t - 0.15) { v.st = e.state; v.t = -1; }
+  const from = v.t; v.t = Math.max(from, t); if (!near(e.x)) return;
+  if (wasUp && e.hp <= 0) { v.cried = fxClock; if (!e.exploded) speak(who, e, 'death'); else speak(who, e, 'hurt_heavy') || speak(who, e, 'hurt'); return; } // blown to pieces: cut short
+  if (e.hp <= 0) return;
+  if (lost >= VOICE.ouch && fxClock - v.cried > VOICE.gap) { v.cried = fxClock; if (!(lost >= VOICE.hard && speak(who, e, 'hurt_heavy'))) speak(who, e, 'hurt'); return; }
+  const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : mobGrunt(e.state);
+  if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, 'attack');
+}
+function fighterVoices() {
+  artBodies().forEach(e => listenTo(e, 'hero'));
+  const mobs = gameMode === 'story' ? roomEnemies : pvpOn() || !enemy.enabled ? [] : [enemy];
+  mobs.forEach(e => { if (!e.kind && e.gear) listenTo(e, e.gear.head === 'undead_skull' ? 'undead' : 'bandit'); });
+}
