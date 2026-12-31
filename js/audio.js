@@ -16,7 +16,7 @@ const AUDIO = (() => {
 
   const SFX_FILES = {
     block: 'sfx_block.mp3',
-    explode: 'sfx_explode.mp3',
+    explode: 'sfx_explode.mp3', flask: 'sfx_flask.mp3', swap: 'sfx_swap.mp3',
     heal: 'sfx_heal.mp3',
     heavy: 'sfx_heavy.mp3',
     hit_heavy: 'sfx_hit_heavy.mp3',
@@ -62,7 +62,9 @@ const AUDIO = (() => {
   // The greatswords' own sounds, fetched as soon as somebody holds one (gsSounds() in js/greatsword-arts.js). Cut and balanced like the dragon's.
   // Three of his are lent to them. Online a sound goes by its number in this list: add new ones at the end.
   const GS_SFX = ['swing', 'thrust', 'body_slam', 'drag', 'ground_stab', 'wrench_out', 'holy_ward', 'sword_appear', 'war_shout', 'tornado_hold', 'tornado_launch', 'charge_rush', 'hand_rise', 'hand_squeeze', 'meteor_fall', 'ice_throw', 'ice_freeze', 'rex_morph', 'rex_claw', 'rex_tail', 'hit', 'boom', 'erupt', 'slam', 'rumble', 'wave',
-    'dome_up', 'dome_hit', 'blood_drink', 'blood_smash', 'mirror_up', 'pillar_rise', 'pillar_fall', 'skull', 'flame', 'frost']; // the maces'. flame, frost, blood_drink: held, see HUMS in js/greatsword-arts.js
+    'dome_up', 'dome_hit', 'blood_drink', 'blood_smash', 'mirror_up', 'pillar_rise', 'pillar_fall', 'skull', 'flame', 'frost',
+    'impale', 'wind_thrust', 'green_enchant', 'bleed_tick', 'lava', 'dragon_roar', 'dragon_step', 'portal_step', 'ice_shatter', 'acid_swing', 'leg_break', 'holy_beam', 'harpoon_throw', 'harpoon_hit', 'titan_grow', 'boulder_roll'];
+    // flame, frost, holy_beam, blood_drink, lava, boulder_roll: held, see HUMS in js/greatsword-arts.js
   const GS_LENT = { slam: 'wyrm_ground_slam', rumble: 'wyrm_rumble', wave: 'wyrm_shockwave' };
   GS_SFX.forEach(k => { SFX_FILES['gs_' + k] = `sfx_${GS_LENT[k] || 'gs_' + k}.mp3`; });
   const loadGs = () => { if (mobileGfx && !fxCtx) return; GS_SFX.forEach(k => { if (mobileGfx) decodeFx('gs_' + k); else getTemplate('gs_' + k); }); };
@@ -328,6 +330,9 @@ const AUDIO = (() => {
         playMp3('block', 0.95, 1.0);
         break;
       case 'heal':
+        playMp3('flask', 0.95, 1.0);
+        break;
+      case 'rest': // at a shrine
         playMp3('heal', 0.95, 1.0);
         break;
       case 'death':
@@ -340,7 +345,7 @@ const AUDIO = (() => {
         playMp3('parry_success', 0.45, 1.5);
         break;
       case 'swap':
-        playMp3('block', 0.4, 1.5);
+        playMp3('swap', 0.9, 0.97 + Math.random() * 0.06);
         break;
       case 'explode':
         playMp3('explode', 1.0, 1.0);

@@ -274,7 +274,7 @@ function hearHost(m) { // guest
     if (party.role === 'friend') {
       if (player.state !== 'death') { player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = player.sprintLocked = false; }
       const b = activeRegion.bonfires.find(q => q.id === m.id); if (b) { markRest(b); if (Math.hypot(b.x - player.x, b.y - player.y) < 900) { lightAltar(b); if (m.by !== party.pid) altar.kneel = 0; } }
-      AUDIO.playAttack('heal'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
+      AUDIO.playAttack('rest'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
     }
   } else if (m.k === 'cave') { if (activeRegion.tunnel && !introEscaped && !caveIn.on) startCaveIn(m.pid === party.pid ? player : { x: fin(m.x, 0, 60000), y: fin(m.y, 0, 5000) }); }
   else if (m.k === 'bar') { (party.bars = party.bars || new Set()).add(String(m.f)); const b = (activeRegion.barriers || []).find(q => q.flag === m.f); if (b) breakBarrier(b); } // the host has broken through (js/crimson.js)
@@ -354,7 +354,7 @@ function doRest(b, x, y, guest = null) {
   roomEnemies = livingEnemies(activeRegion, getRoomFloorY(activeRegion)); roomEnemies._loaded = true; leftBehind.clear();
   if (hosting()) { countRise(x, y, false); tellAll({ k: 'rest', id: b ? b.id : '', by: guest ? guest.pid : 'h' }); }
   if (!guest || Math.hypot(player.x - x, player.y - y) < 900) { lightAltar(b); if (guest) altar.kneel = 0; }
-  AUDIO.playAttack('heal'); if (guest) showWorldToast(back ? 'YOUR PARTNER BROUGHT YOU BACK' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800); else if (hosting() && countRole('friend')) showWorldToast('SAVED FOR BOTH OF YOU', 2400);
+  AUDIO.playAttack('rest'); if (guest) showWorldToast(back ? 'YOUR PARTNER BROUGHT YOU BACK' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800); else if (hosting() && countRole('friend')) showWorldToast('SAVED FOR BOTH OF YOU', 2400);
   syncFallen(); saveCurrentProgress();
 }
 // Guest: the shrine is lit in my own save, and I wake up there in my own world (user's choice)

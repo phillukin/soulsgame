@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.15-SKILLSOUND`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.16-ARTSOUND`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -118,8 +118,8 @@
 - World and menu sounds: `sfx/sfx_w_<name>_<n>.mp3`, counted in `WORLD_SFX` (`js/audio.js`), played with `AUDIO.playWorld(name)`; loudness is balanced inside the file (steps, clicks and rungs soft). Footsteps are in `js/voices.js`; `groundKind()` picks wood, grass, flesh or stone. The dragons get no `boss_felled` gong: their song has its own ending.
 - `js/voices.js` (its header explains it): bandits, undead and players cry out, grunt and die, judged from health and state alone, so nothing is sent. Files `sfx/sfx_vo_<who>_<what>_<n>.mp3`, counted in `VOICE_SFX` (`js/audio.js`); raise the count to add a take. Cut to start at 0, all equally loud.
 - Every sound of a blow must start at 0 in its file (`hit_light` and `hit_heavy` used to start 0.3 s late).
-- The user makes the sounds in ElevenLabs, batch by batch. Still to come: `hero_hurt`, `hero_death`, Gravewarden, the Bandit King's roar, flesh hits, creatures, basics, and special moves 1 to 16 (greatswords, acid, leg break, holy beam, harpoon, titan mace, boulder).
-- Sounds that last while something is held (tornado, fire, ice, drinking blood): `HUMS` in `js/greatsword-arts.js`. Takes overlap, so the files fade in and out; never loop an mp3, it leaves a gap.
+- The user makes the sounds in ElevenLabs, batch by batch. Still to come: `hero_hurt`, `hero_death`, Gravewarden, the Bandit King's roar, flesh hits (with `body_burst` for bodies blown apart, which borrow `explode`), creatures, and basics 1 to 13.
+- Sounds that last while something is held (tornado, fire, ice, holy beam, drinking blood) or lies in the world (lava, boulder: `ART_HUMS`): `HUMS` in `js/greatsword-arts.js`. Takes overlap, so the files fade in and out; never loop an mp3, it leaves a gap.
 
 ## Guard & Parry
 - Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. Every parry attempt shows an ash swipe from the same sheet, tinted yellow (`drawParrySwipe()`, `SWIPE_TINT`); the big gold burst only when it lands. The user does not want the plain white crescent: it is only a stand-in while the art loads.
@@ -153,7 +153,7 @@
 - Its fire is live (user's choice over his own drawn fire sheet): `drakeFlames()`. A `dot` blow colored `FIRE_RED` also sets alight.
 - A sword left in somebody goes THROUGH him (user's rule): `stuckBlade()` draws it behind his body, only the handle in front, in up to the guard, with blood where it enters and leaves (`woundWash()`: dark stains at the edges of the body, never round holes).
 - The impaling throws him far back (`ART.bleed.push`), and the player gives ground from whoever does not fly: the new sword must never overlap the old one (user's rule). It is made of light by `drawForging()` / `drawForged()`, on every screen by itself, without packets.
-- Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it. Still to come from the user: impale, wind thrust, green enchant, bleeding, lava, dragon form roar and step (older sounds stand in, or none).
+- Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it.
 - Fire is never a picture (the user noticed a painted blast does not move): blasts, meteor and lava burn live through `setBlaze()` / `stoke()` / `jet()` in `js/blade-aura.js`. Use them for any new fire.
 - Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
 - Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/dragon-form.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `drake` load with the weapon (`artPacksOf()`).
@@ -170,7 +170,7 @@
 - On a victim: `muck` (acid), `lame` (broken leg), `frost`. `hobble(e)` is the slower walk they give: every new way of walking must multiply its speed by it. The broken leg (`drawBrokenShin()`) splits the shin of ANY armor and lays the user's wound over it.
 - Hauled in or rolled up (`e.reel`, `e.rolled`): `maceHeld()` owns the body then, like `tossStep()`.
 - Fire and the holy beam are live, never pictures. The other effects are the user's art: `effects/mace-arts.webp` (5 x 4 cells), `effects/dragonling.webp` (4 x 4); `python3 tools/cut-sprites.py maces`. Packs `maces` and `whelp` load with the weapon (`artPacksOf()`).
-- Own sounds (`sfx_gs_*`, in `GS_SFX`): dome, mirror, pillar, skull, fire, ice, blood. Still borrowed: acid, leg breaker, holy beam, harpoon, titan mace, earth shift, boulder, dragonling.
+- Own sounds (`sfx_gs_*`, in `GS_SFX`): all but the earth shift and the dragonling, which still borrow.
 
 ## Standing Fires
 - `js/fires.js`: every brazier, campfire, candle and lantern, and the fires inside the big paintings, burn live (user's rule: no still fire anywhere). All share a few small heat fields, so more of them cost next to nothing.

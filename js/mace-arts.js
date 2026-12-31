@@ -86,8 +86,8 @@ Object.assign(ANIMS, {
 Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frames.length) compileFlow(ANIMS[k]); MOVES[k] = { art: true }; SWING_STATES.add(k); });
 TOSSED.push('reeled'); ['slime', 'cripple', 'quake', 'hook', 'roll', 'frost'].forEach(k => FATES.add(k));
 Object.assign(GS_CUES, {
-  ma_acid: [['swing', 0.20, 1.1]], ma_break: [['swing', 0.22, 0.9]], ma_roll: [['swing', 0.20, 0.86]], ma_hook: [['thrust', 0.22, 1.05], ['drag', 0.30, 1.3]], ma_haul: [['wrench_out', 0.06, 1.1]], ma_shift: [['swing', 0.38, 0.88]], ma_pillar: [['swing', 0.36, 0.9]], ma_gore: [['swing', 0.42, 0.74]],
-  ma_grow: [['sword_appear', 0.10, 0.8]], ma_mirror: [['mirror_up', 0.10]], ma_dome: [['dome_up', 0.04]], ma_skulls: [['hand_rise', 0.12, 1.2]]
+  ma_acid: [['acid_swing', 0.23]], ma_break: [['swing', 0.22, 0.9]], ma_roll: [['swing', 0.20, 0.86]], ma_hook: [['harpoon_throw', 0.22]], ma_haul: [['wrench_out', 0.06, 1.1]], ma_shift: [['swing', 0.38, 0.88]], ma_pillar: [['swing', 0.36, 0.9]], ma_gore: [['swing', 0.42, 0.74]],
+  ma_grow: [['titan_grow', 0.06]], ma_mirror: [['mirror_up', 0.10]], ma_dome: [['dome_up', 0.04]], ma_skulls: [['hand_rise', 0.12, 1.2]]
 });
 
 // =========================================================================
@@ -166,7 +166,7 @@ Object.assign(ART_KINDS, {
     const n = Math.floor(a.t / 0.5); if (n === a.n) return; a.n = n; preyList().forEach(t => { if (t.onGround === false || (t.kind && t.kind !== 'dragon' && CREATURES[t.kind].flies) || !boxTouch(t, a.x - 74, a.y - 24, a.x + 74, a.y + 12)) return; strike(t, MACE.acid.tick, false, { color: '#a6e22e', kbMult: 0.05, fate: 'slime' }); });
   }, floor(a) { const w = 190 * (0.5 + 0.5 * easeOutCubic(clamp(a.t / 0.2, 0, 1))), g = floorBy(a.x, a.y); mart(3, a.x, a.y - w * 0.06, w, { sy: 0.62, rot: Math.atan(g ? g.slope : 0), a: gone(a.t, MACE.acid.puddle - 0.7, MACE.acid.puddle) }); } },
   // ---- 2 ----
-  snap: { long: 0.3, begin(a) { if (near(a.x)) { AUDIO.playAttack('block'); AUDIO.playHit('heavy'); shake = Math.max(shake, 12); } spurt([a.x, a.y], a.d, 26, 420); for (let i = 0; i < 9; i++) particles.push({ kind: 'chip', x: a.x, y: a.y, vx: a.d * (80 + Math.random() * 320), vy: -80 - Math.random() * 260, life: 0.6, maxLife: 0.7, size: 2 + Math.random() * 3, color: '#e9dcc0', floor: a.y + 26 }); } },
+  snap: { long: 0.3, begin(a) { if (near(a.x)) { AUDIO.playGs('leg_break'); AUDIO.playHit('heavy'); shake = Math.max(shake, 12); } spurt([a.x, a.y], a.d, 26, 420); for (let i = 0; i < 9; i++) particles.push({ kind: 'chip', x: a.x, y: a.y, vx: a.d * (80 + Math.random() * 320), vy: -80 - Math.random() * 260, life: 0.6, maxLife: 0.7, size: 2 + Math.random() * 3, color: '#e9dcc0', floor: a.y + 26 }); } },
   // ---- 3: where the beam bites ----
   // ---- 4: out, and back again with whoever is on it ----
   hook: { long: 4, begin(a) { a.way = 0; a.back = false; }, tick(a, dt) {
@@ -176,7 +176,7 @@ Object.assign(ART_KINDS, {
     if (a.over) return true; if (a.back || a.on) return;
     const x = a.x - a.d * 40; smite(x, a.y - 20, a.x + a.d * 40, a.y + 20, a.got, MACE.hook.dmg, false, () => ({ color: '#c92a2a', kbMult: 0.1, fate: 'hook' }), () => a.got.length > 0); if (a.got.length) { a.on = a.got[0]; a.back = true; castArt({ k: 'caught', x: a.x, y: a.y, d: a.d, id: artId(a.on) }); }
   }, draw(a) { const t = maceTip(a.owner), L = 150, rx = a.x - a.d * L * 0.40; ropeLine(t.x, t.y, rx, a.y, a.back ? 2 : 16 * (1 - clamp(a.way / 500, 0, 1))); mart(6, a.x, a.y, L * 1.06, { d: a.d }); } },
-  caught: { long: 0.2, begin(a) { const h = arts.find(q => q.k === 'hook' && q.owner === a.owner && !q.over); if (h) { h.back = true; h.on = h.on || bodyById(a.id); } if (near(a.x)) { AUDIO.playAttack('arrow_hit'); shake = Math.max(shake, 8); } spurt([a.x, a.y], a.d, 12, 260); } },
+  caught: { long: 0.2, begin(a) { const h = arts.find(q => q.k === 'hook' && q.owner === a.owner && !q.over); if (h) { h.back = true; h.on = h.on || bodyById(a.id); } if (near(a.x)) { AUDIO.playGs('harpoon_hit'); shake = Math.max(shake, 8); } spurt([a.x, a.y], a.d, 12, 260); } },
   // ---- 6: the ground heaves, wave after wave, away from him on both sides ----
   shift: { long: 1.5, begin(a) {
     a.segs = [{ x: a.x, y: a.y, at: 0, d: a.d }]; for (const d of [1, -1]) { let y = a.y; for (let i = 1; i <= MACE.shift.side; i++) { const x = a.x + d * i * MACE.shift.gap, g = floorBy(x, y, 60, 60); if (!g || inRock(x, y - 40)) break; y = g.y; a.segs.push({ x, y, at: i * 0.085, slope: g.slope, d }); } }
@@ -508,11 +508,10 @@ function columnBlows() {
 }
 const holdAtColumns = () => { if (arts.length && player.state !== 'death' && !player.rolled) keepOut(player, 24, BODY.tall); }; // from updatePlayer(), after the walls
 // What streams out of a held mace: the fire burns live, the ice is puffs of it, the beam is drawn in drawMaceArts()
-const puffs = [], sprayHeard = new Map();
+const puffs = [];
 function maceSprays(dt) {
   for (const ch of artBodies()) {
-    const on = ch.hp > 0 && spraying(ch); if (!on) { sprayHeard.delete(ch); continue; } if (!artInSight(ch.x)) continue; const f = ch.facing, m = maceTip(ch), st = ch.state, heard = sprayHeard.get(ch) || 0; sprayHeard.set(ch, heard - dt);
-    if (heard <= 0 && near(ch.x)) { if (st === 'ma_beam') AUDIO.playUnique(3); sprayHeard.set(ch, 0.9); /* fire and ice: HUMS */ }
+    const on = ch.hp > 0 && spraying(ch); if (!on) continue; if (!artInSight(ch.x)) continue; const f = ch.facing, m = maceTip(ch), st = ch.state;
     if (st === 'ma_flame') {
       const room = sprayRoom(ch, m, MACE.flame.reach); if (room < 14) continue; const B = setBlaze(ch.x + f * 268, ch.y + 6); B.hot = Math.max(B.hot, 0.5); stoke(B, m.x, m.y, 11, 1);
       for (let i = 0; i < (mobileGfx ? 3 : 5); i++) { const v = 820 + Math.random() * 380, a = (Math.random() - 0.5) * 0.30, life = Math.min(0.5, room / 640) * (0.65 + 0.35 * Math.random()); jet(B, m.x + f * (Math.random() * 14 - 4), m.y + (Math.random() - 0.5) * 9, f * v * Math.cos(a), v * Math.sin(a) + 30, 10 + Math.random() * 12, life); } if (Math.random() < 0.5) embers(m.x + f * Math.random() * room, m.y, '#ffae42', 2, 40, 140);

@@ -177,7 +177,7 @@ const DREAD_ASH = [4.2, 6.0]; // seconds after his fall: he burns away, and only
 function dreadRig(e) { // how far his feet have come, and the swing of his tail
   const now = performance.now(), R = e.dreadRig && now - e.dreadRig.at < 400 ? e.dreadRig : (e.dreadRig = { at: now, x: e.x, phase: 0.12, low: 0, sway: 0, tailV: 0, go: 0, jaws: [280, -320] }), dt = clamp((now - R.at) / 1000, 0, 0.05), go = e.state === 'walk' && e.onGround ? 0.5 : 0; if (!dt) return R;
   R.at = now; const went = Math.abs(e.x - R.x) > 200 ? 0 : (e.x - R.x) * e.facing; R.x = e.x;
-  if (go) { const was = R.phase; R.phase += went / (194 * e.size); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && Math.abs(e.x - player.x) < 1400) { spawnDust(e.x, e.y, -e.facing, 5, 1.7); shake = Math.max(shake, 4); if (e.hp > 0) AUDIO.playWyrm('rock_fall', 0.7, 0.25); } } else R.phase = 0.12;
+  if (go) { const was = R.phase; R.phase += went / (194 * e.size); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && Math.abs(e.x - player.x) < 1400) { spawnDust(e.x, e.y, -e.facing, 5, 1.7); shake = Math.max(shake, 4); if (e.hp > 0) AUDIO.playGs('dragon_step', 0.82, 0.7); } } else R.phase = 0.12;
   R.go = go; const want = Math.sin(now / 1000 * (go ? 5 : 1.7)) * 5; for (let i = 0; i < 2; i++) { R.tailV += ((want - R.sway) * 90 - R.tailV * 11) * dt / 2; R.sway += R.tailV * dt / 2; } return R;
 }
 function drawDread(e) {

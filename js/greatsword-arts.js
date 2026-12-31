@@ -116,28 +116,36 @@ const GS_CUES = {
   gs_light1: [['thrust', 0.25]], gs_light2: [['swing', 0.20]], gs_light3: [['thrust', 0.12, 0.82]], gs_heavy: [['thrust', 0.38, 0.88]], gs_lift: [['swing', 0.60, 0.88]],
   gs_low: [['swing', 0.14, 1.12]], gs_rise: [['swing', 0.32, 0.94]], gs_spin: [['swing', 0, 1.12], ['swing', 0.38, 1.04]], gs_hurl: [['swing', 0.18, 0.92]], gs_wrench: [['wrench_out', 0.24]],
   gs_drag: [['drag', 0.03], ['swing', 0.32, 0.94]], gs_leap: [['swing', 0.10, 0.84]], gs_crash: [['slam', 0]],
-  ga_thrust1: [['thrust', 0.09, 1.15]], ga_thrust2: [['thrust', 0.08, 1.22]], ga_thrust3: [['thrust', 0.18, 0.92]], ga_morph: [['rex_morph', 0.02]],
+  ga_thrust1: [['wind_thrust', 0.09]], ga_thrust2: [['wind_thrust', 0.08, 1.08]], ga_thrust3: [['wind_thrust', 0.18, 0.86]], ga_morph: [['dragon_roar', 0.02]], ga_portal: [['portal_step', 0.05]],
   ga_slam: [['swing', 0.15]], ga_flip: [['swing', 0.34, 0.88]], ga_crash: [['slam', 0], ['boom', 0]], ga_impale: [['thrust', 0.34, 0.88]], ga_loose: [['thrust', 0.16, 0.9]],
   ga_charge: [['charge_rush', 0]], ga_quake: [['swing', 0.38, 0.84]], ga_ice: [['thrust', 0.16, 1.1]],
   drk_claw: [['rex_claw', 0.10]], drk_tail: [['rex_tail', 0.18]], drk_crash: [['slam', 0, 0.9]]
 };
 // Sounds that last as long as something is held: after how many seconds the next take starts, over the end of the one before (their files fade in and out)
-const HUMS = { tornado_hold: 9.3, flame: 2.65, frost: 2.65, blood_drink: 2.65 };
+const HUMS = { tornado_hold: 9.3, flame: 2.65, frost: 2.65, holy_beam: 2.65, blood_drink: 2.65, lava: 2.65, boulder_roll: 2.65 };
+const ART_HUMS = { lava: a => a.t < ART.meteor.lava - 0.7 && 'lava', boulder: a => !a.over && 'boulder_roll' }, humming = new Set(); // things in the world that sound as long as they are there
+function keepHum(q, name) { // q.hum: what sounds now, or null
+  if (q.hum && q.hum.name !== name) { q.hum.on.forEach(n => n.pause()); q.hum = null; }
+  if (name && (!q.hum || fxClock - q.hum.at > HUMS[name])) { const n = AUDIO.playGs(name); q.hum = { name, at: fxClock, on: [...(q.hum ? q.hum.on.slice(-1) : []), ...(n ? [n] : [])] }; }
+}
+function artHums(still) {
+  arts.forEach(a => { if (ART_HUMS[a.k]) humming.add(a); });
+  humming.forEach(a => { const on = arts.includes(a); keepHum(a, on && !still && near(a.x) && AUDIO.isSfxOn() && ART_HUMS[a.k](a) || null); if (!on) humming.delete(a); });
+}
 function humOf(ch, q) {
-  if (ch.state === 'ga_nado') return 'tornado_hold'; if (spraying(ch) && ch.state !== 'ma_beam') return ch.state === 'ma_flame' ? 'flame' : 'frost';
+  if (ch.state === 'ga_nado') return 'tornado_hold'; if (spraying(ch)) return { ma_flame: 'flame', ma_frost: 'frost', ma_beam: 'holy_beam' }[ch.state];
   if (gore.some(g => g.to === ch)) q.sip = fxClock; return fxClock - (q.sip ?? -9) < 0.25 ? 'blood_drink' : null; // blood on its way to his mace
 }
 const gsHeard = new Map(); // body -> { st, t: how far into it he was heard, hum: what sounds while he holds it }
 function gsSounds() { // once a frame, from updateGhostArts()
   const all = artBodies(), still = isModalBlockingInput() && !bodyKeepsMoving(); if (all.some(ch => ch.gear && (holds(ch) === 'greatsword' || holds(ch) === 'mace'))) AUDIO.loadGs();
-  for (const [ch, q] of gsHeard) if (!all.includes(ch)) { if (q.hum) q.hum.on.forEach(n => n.pause()); gsHeard.delete(ch); }
+  artHums(still); for (const [ch, q] of gsHeard) if (!all.includes(ch)) { if (q.hum) q.hum.on.forEach(n => n.pause()); gsHeard.delete(ch); }
   for (const ch of all) {
     const q = gsHeard.get(ch) || { st: '', t: -1, hum: null }, t = ch.stateTime || 0, close = near(ch.x); gsHeard.set(ch, q);
     if (q.st !== ch.state || t < q.t - 0.15) { q.st = ch.state; q.t = -1; } // the packets set a clock back a little now and then: that is no new move
     if (close) for (const [name, at, rate = 1] of GS_CUES[ch.state] || []) if (at > q.t && t >= at && t < at + 0.25) AUDIO.playGs(name, rate * (0.97 + Math.random() * 0.06));
     q.t = Math.max(q.t, t); const hum = close && !still && AUDIO.isSfxOn() ? humOf(ch, q) : null;
-    if (q.hum && q.hum.name !== hum) { q.hum.on.forEach(n => n.pause()); q.hum = null; }
-    if (hum && (!q.hum || fxClock - q.hum.at > HUMS[hum])) { const n = AUDIO.playGs(hum); q.hum = { name: hum, at: fxClock, on: [...(q.hum ? q.hum.on.slice(-1) : []), ...(n ? [n] : [])] }; }
+    keepHum(q, hum);
   }
 }
 const DRAKE_MOVES = { drk_bite: 0.56, drk_claw: 0.50, drk_grab: 1.42, drk_fire: 9, drk_ember: 0.34, drk_tail: 0.80, drk_slam: 1.10, drk_dive: 9, drk_crash: 0.55, drk_morph: 1.02, drk_back: 0.48 };
@@ -237,6 +245,7 @@ const ART_KINDS = {
     const e = a.on; if (e && e.hp > 0 && a.t >= (a.n + 1) * ART.bleed.every && a.n < ART.bleed.long / ART.bleed.every) { a.n++; strike(e, ART.bleed.tick, false, { dot: true, color: '#c4141c' }); }
   }, tick(a, dt) {
     const e = a.on; if (!e || e.hp <= 0 || e.state === 'death') { a.t = Math.max(a.t, ART.bleed.long); return; } if (a.t > ART.bleed.long || !artInSight(e.x) || e.exploded) return;
+    const beat = Math.floor(a.t / ART.bleed.every); if (beat !== (a.beat || 0)) { a.beat = beat; AUDIO.playGs('bleed_tick', 0.92 + Math.random() * 0.16); }
     if (Math.random() < dt * (mobileGfx ? 9 : 20)) { const w = woundOf(a), back = Math.random() < 0.6; spurt(back ? w.out : w.in, (back ? 1 : -1) * w.dir * 0.25, 1, 70); } // runs out of both holes all the while
   }, draw(a) {
     const e = a.on; if (!e || e.exploded) return; const w = woundOf(a), beat = a.t % ART.bleed.every; if (e.kind === 'dragon') stuckBlade(a);
@@ -261,7 +270,7 @@ const ART_KINDS = {
     const u = a.t / 0.75, w = 150 + 300 * easeOutCubic(u); artPic(9, a.x, a.y, w, { rot: u * 0.8, a: gone(u, 0.35, 1) }); artPic(9, a.x, a.y, w * 0.8, { rot: -u * 1.2, a: gone(u, 0.1, 0.7), add: true });
   } },
   // ---- 10 ----
-  portal: { long: 0.80, begin(a) { AUDIO.playUnique('q9'); embers(a.x, a.y - 95, '#b46bff', 18, 90, 160); }, draw(a) {
+  portal: { long: 0.80, begin(a) { embers(a.x, a.y - 95, '#b46bff', 18, 90, 160); }, draw(a) {
     const u = a.t / 0.80, open = easeOutCubic(clamp(u / 0.22, 0, 1)) * easeOutCubic(gone(u, 0.72, 1)), w = 262 + Math.sin(a.t * 26) * 5; artPic(10, a.x, a.y - 100, w, { sx: open * 0.95, sy: 0.96, a: 1 }); artPic(10, a.x, a.y - 100, w * 1.05, { sx: open, up: -1, a: 0.45, add: true });
   } },
   // ---- 11 ----
@@ -315,7 +324,7 @@ const ART_KINDS = {
     a.x += a.d * 980 * dt; if (smite(a.x - 40, a.y - 22, a.x + 66, a.y + 22, a.got, ART.ice.dmg, false, () => ({ color: '#bfeaff', kbMult: 0.3, fate: 'freeze' }), () => a.got.length > 0)) { castArt({ k: 'shards', x: a.x + a.d * 50, y: a.y, d: a.d }); return true; }
     if (wall(a)) { castArt({ k: 'shards', x: a.x, y: a.y, d: a.d }); return true; }
   }, glide: 980, draw(a) { artPic(19, a.x - a.d * 20, a.y, 200, { d: a.d, a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.95, 1.1) }); if (Math.random() < 0.7) embers(a.x - a.d * 60, a.y, '#d8f4ff', 1, 40, 20); } },
-  shards: { long: 0.3, begin(a) { if (near(a.x)) AUDIO.playUnique('q8'); iceChips(a.x, a.y, 14); }, draw(a) { const u = a.t / 0.3; artPic(19, a.x, a.y, 150 + 90 * u, { d: a.d, a: (1 - u) * 0.8, add: true }); } }
+  shards: { long: 0.3, begin(a) { if (near(a.x)) AUDIO.playGs('ice_shatter'); iceChips(a.x, a.y, 14); }, draw(a) { const u = a.t / 0.3; artPic(19, a.x, a.y, 150 + 90 * u, { d: a.d, a: (1 - u) * 0.8, add: true }); } }
 };
 const FORGE = { from: 0.70, to: 1.08 }; // s into ga_impale: the new sword takes shape
 const HAND_BLOWS = 0.34 + ART.hand.hold, METEOR = { falls: 0.62, lands: 0.98 };
@@ -393,7 +402,7 @@ function heldStep(e, dt) {
   return true;
 }
 // A blow on somebody in the ice: it bursts. Returns the extra damage
-function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stagger = 0; iceChips(e.x, e.y - 90, 34); if (near(e.x)) AUDIO.playUnique('q8'); shake = Math.max(shake, 9); return ART.ice.shatter; }
+function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stagger = 0; iceChips(e.x, e.y - 90, 34); if (near(e.x)) AUDIO.playGs('ice_shatter'); shake = Math.max(shake, 9); return ART.ice.shatter; }
 // Bleeding, burning ground: it hurts, but nobody staggers
 function drip(e, c = '#c4141c') { for (let i = 0; i < (mobileGfx ? 5 : 10); i++) particles.push({ kind: c === '#c4141c' ? 'blood' : 'spark', isBlood: c === '#c4141c', x: e.x + (Math.random() - 0.5) * 24, y: e.y - 95 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, life: 0.5, maxLife: 0.6, size: 2 + Math.random() * 2.5, color: c, floor: floorUnder(e) }); }
 function dotMob(e, dmg, opts, by) {
@@ -464,7 +473,7 @@ function artStep(dt, moveDir, m) {
 
   if (st.startsWith('ga_thrust')) {
     const n = Number(st.slice(-1)) - 1; if (t < 0.02 && moveDir && n) player.facing = moveDir;
-    if (u > 0.26 && u < 0.62) drive([520, 560, 760][n], 116); if (once('wind', a.dur * 0.34)) { castArt({ k: 'wind', x: player.x, y: player.y, s: [1, 1.08, 1.35][n] }); if (n === 2) castSkillSound(9); }
+    if (u > 0.26 && u < 0.62) drive([520, 560, 760][n], 116); if (once('wind', a.dur * 0.34)) { castArt({ k: 'wind', x: player.x, y: player.y, s: [1, 1.08, 1.35][n] }); }
     if (u > 0.38 && u < 0.64) smite(player.x + f * 10, player.y - 158, player.x + f * [236, 244, 290][n], player.y - 58, hits, ART.thrust[n], n === 2, () => ({ color: '#ff3b3b', kbMult: n === 2 ? 2.4 : 0.35 }));
     if (n < 2 && u > 0.92) { go('ga_thrust' + (n + 2)); return; }
   } else if (st === 'ga_morph') {
@@ -472,7 +481,7 @@ function artStep(dt, moveDir, m) {
   } else if (st === 'ga_ward') {
     if (once('up', 0.16)) { player.buffs.ward = ART.ward; player.wardAt = fxClock; castGs('holy_ward'); castParticles(player.x, player.y - 90, '#ffe9a0', 28, 240); }
   } else if (st === 'ga_green') {
-    if (once('up', a.dur * 0.40)) { player.buffs.green = ART.green; castSkillSound(1); castParticles(player.x + f * 30, player.y - 220, '#39ff7a', 30, 240); shake = Math.max(shake, 5); }
+    if (once('up', a.dur * 0.40)) { player.buffs.green = ART.green; castGs('green_enchant'); castParticles(player.x + f * 30, player.y - 220, '#39ff7a', 30, 240); shake = Math.max(shake, 5); }
   } else if (st === 'ga_slam') {
     if (u > 0.36 && u < 0.55) drive(220); if (u > 0.48 && u < 0.66) smite(player.x + f * 10, player.y - 170, player.x + f * 200, player.y + 10, hits, ART.slam[0], true, () => ({ kbMult: 0.3 }));
     if (once('vault', a.dur * 0.74)) { go('ga_flip'); player.vy = -720; player.vx = f * 330 * Math.max(0.05, lungeRoom(player, 170)); player.onGround = false; player.invuln = Math.max(player.invuln, 0.12); AUDIO.playAttack('jump'); spawnDust(player.x, player.y, -f, 8, 1.3); return; }
@@ -482,7 +491,7 @@ function artStep(dt, moveDir, m) {
     if (t > 0.44 && t < 0.61 && !hits.length) {
       const got = [], big = q => q.kind === 'dragon' || !canToss(q); smite(player.x + f * 10, player.y - 158, player.x + f * 205, player.y - 50, got, ART.bleed.hit, true, q => ({ vx: f * ART.bleed.push * (big(q) ? 1.3 : 1), kbUp: big(q) ? 0 : 150 }), () => got.length > 0); const e = got[0];
       if (e) { // off the blade's end he goes, sword and all: the next one needs the room (user's wish)
-        hits.push(e); arts.forEach(q => { if (q.mine && q.owner === player && q.k === 'stuck') q.t = Math.max(q.t, ART.bleed.long); }); castSkillSound(9); kickCamera(f * 12, 0, 0.012); shake = Math.max(shake, 13); spawnDust(e.x, player.y, f, 9, 1.4);
+        hits.push(e); arts.forEach(q => { if (q.mine && q.owner === player && q.k === 'stuck') q.t = Math.max(q.t, ART.bleed.long); }); castGs('impale'); kickCamera(f * 12, 0, 0.012); shake = Math.max(shake, 13); spawnDust(e.x, player.y, f, 9, 1.4);
         player.gone = e.hp > 0; if (player.gone) castArt({ k: 'stuck', x: player.x + f * 150, y: player.y - 112, id: artId(e), on: e });
       }
     }
@@ -700,7 +709,7 @@ function drakeRig(ch) {
   const now = performance.now(), fresh = !(ch.drakeRig && now - ch.drakeRig.at < 400), R = fresh ? (ch.drakeRig = { at: now, x: ch.x, y: ch.y, phase: 0, vy: 0, fall: 0, low: 0, sway: 0, tailV: 0, show: '', up: 0 }) : ch.drakeRig;
   const dt = clamp((now - R.at) / 1000, 0, 0.05); if (R.at === now && !fresh) return R; R.at = now; const st = ch.state, go = ch.onGround === false ? 0 : st === 'run' || st === 'roll' ? 1 : st === 'walk' ? 0.5 : 0;
   const went = Math.abs(ch.x - R.x) > 200 ? 0 : (ch.x - R.x) * ch.facing; R.x = ch.x; if (dt > 0) { const v = clamp((ch.y - R.y) / dt, -1500, 1500); R.vy = lerp(R.vy, v, 1 - Math.exp(-22 * dt)); } R.y = ch.y;
-  if (go) { const was = R.phase; R.phase += Math.abs(went) / (go === 1 ? 327 : 194); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && near(ch.x)) { spawnDust(ch.x, ch.y, -ch.facing, go === 1 ? 4 : 2, 1.2); if (ch === player) shake = Math.max(shake, go === 1 ? 4 : 2); } }
+  if (go) { const was = R.phase; R.phase += Math.abs(went) / (go === 1 ? 327 : 194); if (Math.floor(was * 2) !== Math.floor(R.phase * 2) && near(ch.x)) { AUDIO.playGs('dragon_step', (go === 1 ? 1 : 0.92) * (0.95 + Math.random() * 0.1)); spawnDust(ch.x, ch.y, -ch.facing, go === 1 ? 4 : 2, 1.2); if (ch === player) shake = Math.max(shake, go === 1 ? 4 : 2); } }
   else if (dt > 0) R.phase = 0.12;
   R.go = go; R.low = lerp(R.low, st === 'crouch' ? 1 : st === 'roll' ? 0.75 : 0, 1 - Math.exp(-15 * dt)); R.fall = ch.onGround === false && R.vy > 15 && R.vy < 190 ? R.fall + dt : 0; R.up = ch.onGround === false ? R.up + dt : 0;
   const want = Math.sin(now / 1000 * (go ? 6.2 : 1.9)) * (go === 1 ? 7 : 4) - clamp(R.vy / 60, -8, 8), steps = 2; for (let i = 0; i < steps; i++) { R.tailV += ((want - R.sway) * 90 - R.tailV * 11) * dt / steps; R.sway += R.tailV * dt / steps; } // the end of the tail trails behind
