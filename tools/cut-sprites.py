@@ -359,7 +359,20 @@ def cut_flesh():
         save(name, pics)
         if name == 'hall': save('heart', {'c_heart': piece(im, [1934, 48, 2275, 521], .7)})
     save('wall', {'c_wall': Image.open(f'{ROOT}/background/flesh/wall.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).convert('RGBA')})
-    return built
+    cut_depths(); return built
+
+def cut_depths():
+    """The Bleeding Dark's view (js/depths.js), in three layers: background/flesh/{cavern,pillars,fangs}.webp -> background/parts/blood_{far,mid,top,low}.webp"""
+    import numpy as np
+    out = lambda im, name, q: im.save(f'{ROOT}/background/parts/blood_{name}.webp', 'WEBP', quality=q, alpha_quality=92, method=6)
+    def lit(im, k, gamma=1): a = np.asarray(im).astype(np.float32).copy(); a[..., :3] = np.clip(255 * (a[..., :3] / 255) ** gamma * k, 0, 255); return Image.fromarray(a.astype(np.uint8), im.mode)
+    size = lambda im, w: im.convert('RGBa').resize((w, round(im.height * w / im.width)), Image.LANCZOS).convert('RGBA')
+    im = Image.open(f'{ROOT}/background/flesh/cavern.webp').convert('RGB'); w, h = im.size; shore = 1078 # under the lake the painting ends in a black bar: the water runs on instead, into the dark
+    lake = np.asarray(im.crop((0, 985, w, shore)).transpose(Image.FLIP_TOP_BOTTOM).resize((w, h - shore), Image.BICUBIC).filter(ImageFilter.GaussianBlur(5))).astype(np.float32); u = np.linspace(0, 1, h - shore)[:, None, None]
+    a = np.asarray(im).astype(np.float32).copy(); a[shore:] = lake * (1 - u) ** 1.1 * .92 + np.array([14, 4, 5]) * u; n = 14; k = np.linspace(0, 1, n)[:, None, None]; a[shore - n:shore] = a[shore - n:shore] * (1 - k) + a[shore] * k
+    out(lit(Image.fromarray(a.astype(np.uint8)), 1.32, .94).resize((2048, 1152), Image.LANCZOS), 'far', 86)
+    out(lit(size(Image.open(f'{ROOT}/background/flesh/pillars.webp').convert('RGBA'), 2048), .80), 'mid', 86)
+    im = lit(size(Image.open(f'{ROOT}/background/flesh/fangs.webp').convert('RGBA'), 2048), .80); out(im.crop((0, 0, 2048, 360)), 'top', 86); out(im.crop((0, 872, 2048, im.height)), 'low', 86)
 
 # The ways you walk through, seen from the side (js/ways.js): a door in four pictures and the mouth of the Undead Caves, each with a layer that passes in front of you.
 # Both layers of one thing are cut at the same corner and size, so they fall on each other exactly. Cut out first with tools/key-magenta.py

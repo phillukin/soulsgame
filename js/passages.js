@@ -124,6 +124,7 @@ function paintPassage(P) {
     for (let i = 0; i <= 14; i++) { const u = i / 14, half = w / 2 * (0.62 + 0.75 * Math.pow(Math.abs(u - 0.5) * 2, 2.4)); L.push([x - half + (rnd() - 0.5) * 26, lerp(y0, y1, u)]); R.push([x + half + (rnd() - 0.5) * 26, lerp(y0, y1, u)]); }
     return { x, w, y0, y1, pts: [...L, ...R.reverse()] };
   });
+  const view = F && P.depths ? (() => { let q = 41; return wallLumps(P, roof, () => (q = (q * 16807) % 2147483647) / 2147483647); })() : null; // where the wall is torn open (js/depths.js)
   const stone = new Map(); // floor pieces lie across several tiles
   const web = (x, [cx, cy, r, a0, a1]) => { // an old web across a corner: spokes and sagging threads
     const n = 6, at = (i, q) => { const w = lerp(a0, a1, i / n); return [cx + Math.cos(w) * r * q * (0.86 + 0.14 * Math.sin(i * 2.3)), cy + Math.sin(w) * r * q]; };
@@ -139,12 +140,13 @@ function paintPassage(P) {
     const [bc, b] = mk(); b.save(); opening(b); b.clip(); tile(b, back, 430, X0, X1);
     b.fillStyle = 'rgba(4,7,12,0.45)'; b.fillRect(X0 - 4, top, cw + 10, bottom - top);
     b.strokeStyle = 'rgba(2,3,6,0.24)'; b.lineJoin = 'round'; [150, 110, 78, 50, 28].forEach(w => { b.lineWidth = w; opening(b); b.stroke(); isles(b); b.stroke(); });
+    if (F) wallGrowths(P).forEach(([k, x, y, h, f]) => { const img = dressed(k, 'wall'); if (!img || !level(y + h / 2, h + 20)) return; const w = h * img.width / img.height; if (!near(x, w)) return; b.save(); b.translate(x, y); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h / 2, w, h); b.restore(); }); // grown out of the back wall
+    if (P.gore) goreBack(b, P, near, level); // js/crimson.js
+    if (view) tearWall(b, X0, top, S, P, view, opening, isles);
     props.forEach(q => {
       if (!near(q.x, q.w + 80) || q.y1 < top || q.y0 > bottom) return; b.save(); b.beginPath(); q.pts.forEach(([a, c], i) => i ? b.lineTo(a, c) : b.moveTo(a, c)); b.closePath(); b.save(); b.shadowColor = 'rgba(2,3,6,0.9)'; b.shadowBlur = 34; b.fillStyle = '#05060a'; b.fill(); b.restore(); b.clip(); tile(b, rock, 300, X0, X1);
       const g = b.createLinearGradient(q.x - q.w * 0.7, 0, q.x + q.w * 0.7, 0); [[0, 0.80], [0.3, 0.16], [0.5, 0.04], [0.72, 0.26], [1, 0.86]].forEach(([u, a]) => g.addColorStop(u, `rgba(4,6,10,${a})`)); b.fillStyle = g; b.fillRect(q.x - q.w * 1.2, q.y0 - 20, q.w * 2.4, q.y1 - q.y0 + 40); b.restore();
     });
-    if (F) (P.growths || []).forEach(([k, x, y, h, f]) => { const img = dressed(k, 'wall'); if (!img || !level(y + h / 2, h + 20)) return; const w = h * img.width / img.height; if (!near(x, w)) return; b.save(); b.translate(x, y); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h / 2, w, h); b.restore(); }); // grown out of the back wall
-    if (P.gore) goreBack(b, P, near, level); // js/crimson.js
     P.dressing.forEach(([k, x, h, f, y]) => { if (noBlood && k === 'c_gore') return; const img = dressed(k, F ? 'flesh' : 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
     P.braziers.forEach(q => { const [x, y] = [q].flat(), im = F && caveParts.c_brazier || coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
@@ -224,7 +226,9 @@ function drawPassage() {
   }
   const i0 = Math.floor((camX - 60) / cw), i1 = Math.min(end, Math.floor((camX + viewW + 60) / cw)), j0 = Math.max(0, Math.floor((camY - 60 - top) / th)), j1 = Math.min(rows - 1, Math.floor((camY + VIRTUAL_H + 60 - top) / th));
   ctx.save(); ctx.globalAlpha = passageShow; if (P.lip) { ctx.beginPath(); ctx.rect(cameraX - 100, cameraY - 100, P.mouth - cameraX + 100, VIRTUAL_H + 200); ctx.clip(); }
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { bake(i, j); const c = st[i + ',' + j]; if (c) ctx.drawImage(c, i * cw + dx, top + j * th + dy, c.width / PASSAGE_SCALE, c.height / PASSAGE_SCALE); }
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) bake(i, j);
+  if (O.depths) { const holes = []; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (st[i + ',' + j]) holes.push([i * cw, top + j * th, cw, th]); drawDepths(O, dx, dy, holes); } // js/depths.js
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = st[i + ',' + j]; if (c) ctx.drawImage(c, i * cw + dx, top + j * th + dy, c.width / PASSAGE_SCALE, c.height / PASSAGE_SCALE); }
   drawPassageFires(P, performance.now()); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
   ctx.restore();
   ahead: for (const j of [j1 + 1, j0 - 1]) for (let i = i0; i <= i1; i++) if (bake(i, j)) break ahead; // paint ahead, one a frame each way: a fall is faster than a run

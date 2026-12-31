@@ -27,6 +27,7 @@ const DARK = (() => {
     cover: [[0, 1200], [13040, 1200], [13800, 1240], [15800, 1220], [16420, 1210], [16900, 1100], [19600, 1000], [20600, -400], [28000, -400]], // what lies over it: the forest, then nothing
     turn: [16450, 17100], fleshRight: true,                            // ordinary cave rock to the left of this, flesh to the right, one melting into the other
     dark: ['rgba(9,1,3,0.68)', 'rgba(9,1,3,0.68)'], rockDark: ['rgba(2,3,6,0.80)', 'rgba(2,3,8,0.27)'], // hardly any light among the flesh (user's rule)
+    depths: [17530, 26960],                                            // here the back wall is torn open and the living cavern shows behind it (js/depths.js)
     flesh: true, stone: { color: '#4a2224', back: '#a88a88', rock: '#d6bebc' }, gore: 5, mist: '176,20,24',
     falls: [[25200, 630, 1120], [24180, 720, 1800], [21940, 1260, 1900], [19530, 1650, 2500], [17820, 1590, 2500]], // blood that never stops running: x, from, to
     roots: [11990, 16100],                                             // roots of the forest above come through the roof
@@ -90,7 +91,7 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     width: 27700,
     height: 2950,
     start: { x: 20360, y: 2500 },
-    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall', 'way_art_maw'], layers: [] },
+    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall', 'way_art_maw'], layers: ['bloodFar', 'bloodMid', 'bloodTop', 'bloodLow'] },
     mist: '176,20,24',
     openTop: true,
     crimson: true, // js/crimson.js

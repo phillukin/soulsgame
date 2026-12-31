@@ -2,7 +2,11 @@
 
 // HUNT: nobody can be fought from a spot he cannot get to (user's rule: no ledge, slope, bank or far side of a line from which an enemy or mini boss can be killed for free).
 // An enemy still LIVES between the minX and maxX of its region file. Once it is after you it leaves that ground: it follows along the floor, up and down slopes, into and out of
-// caves, and jumps from floor to ledge to floor, on the ways a body can really take (WEB, below). When you are gone it walks back home.
+// caves, and jumps from floor to ledge to floor, on the ways a body can really take (WEB, below). When you are gone it goes back home.
+//   TOO FAR (user's rule): led more than `roam` off its own ground it has enough after a few seconds, runs back to the very spot it was placed at, and is as new there. Strike it on
+//   the way and it turns on you once more.
+//   BIG ONES (user's rule: isBig(), every mini boss, bear and oversized one) jump small gaps only. At a wide or deep one they stop, look across, and go back to their spot, where they
+//   wait, whole again, until there is a way to you on foot.
 //   SHRINES are safe (user's rule): nobody follows you into the ground round one, unless you strike from in there. The camp is safe always.
 //   OUT OF REACH, where there is no way at all (the camp, a fallen bridge): whoever is hurt from there backs off out of your sight and heals.
 // It works by moving e.minX and e.maxX, which every brain already keeps to, and takes the body over only on the way to another floor. Gated bosses fight in closed arenas and are left alone.
@@ -11,6 +15,8 @@ const HUNT = {
   see: 640, keen: 5, sore: 8,          // how near it notices you; seconds it keeps after you; seconds a wound makes it forget shrines
   leash: 1500, lordLeash: 2100,        // how far beyond its own ground, and a mini boss
   ward: 520, up: 330, down: 760, wide: 560, // safe ground on either side of a shrine; the highest, deepest and longest jump
+  roam: 600, lordRoam: 800, tired: 4, // px off its own ground, and how many seconds out there until it has enough
+  big: { wide: 180, high: 150 }, balk: 0.9, // the longest and highest (or deepest) jump of a big one; how long it looks across before it turns round
   tell: 0.20, heal: 0.14               // crouch before a jump; share of its health a second on the way home, or out of reach
 };
 const STEP = 60; // px between two points of the web
@@ -65,13 +71,13 @@ function hopsFrom(W, a) {
   return a.hops;
 }
 // The way from one point to another: a list of { to, H } (H only for a jump), or null. `ok` says where he may go
-function findWay(W, from, goal, ok) {
+function findWay(W, from, goal, ok, dares) { // dares(from, to): will he take that jump?
   const open = [{ n: from, g: 0, f: 0 }], best = new Map([[from.id, 0]]), via = new Map(); let left = 700;
   while (open.length && left-- > 0) {
     let k = 0; for (let i = 1; i < open.length; i++) if (open[i].f < open[k].f) k = i; const { n, g } = open.splice(k, 1)[0]; if (g > best.get(n.id)) continue;
     if (n === goal || (n.run === goal.run && Math.abs(n.x - goal.x) < STEP * 2 && Math.abs(n.y - goal.y) < 60)) { const way = []; let q = n; while (via.has(q.id)) { const v = via.get(q.id); way.unshift({ from: v.from, to: q, H: v.H }); q = v.from; } return way; }
     const go = (m, cost, H) => { if (!m || !ok(m)) return; const c = g + cost; if (c >= (best.get(m.id) ?? 1e9)) return; best.set(m.id, c); via.set(m.id, { from: n, H }); open.push({ n: m, g: c, f: c + Math.hypot(m.x - goal.x, (m.y - goal.y) * 1.4) }); };
-    go(n.l, STEP, 0); go(n.r, STEP, 0); for (const h of hopsFrom(W, n)) go(h.to, h.cost, h.H);
+    go(n.l, STEP, 0); go(n.r, STEP, 0); for (const h of hopsFrom(W, n)) if (!dares || dares(n, h.to)) go(h.to, h.cost, h.H);
   } return null;
 }
 
@@ -85,17 +91,23 @@ const huntsAlong = e => gameMode === 'story' && e.def && !regionBosses.includes(
 const canStride = e => ['idle', 'walk', 'run', 'crouch'].includes(e.state) && e.onGround && !(e.vineTimer > 0) && !(e.frost >= 2.9) && !(e.kind && !creatureStands(e));
 const creatureStands = e => !creatureMove(e) && !inSlip(e);
 const homeOf = e => e.home || (e.home = { x: e.def.x, y: typeof e.def.y === 'number' ? e.def.y : e.baseY, lo: e.def.minX, hi: e.def.maxX, deep: Boolean(e.def.deep) });
+const isBig = e => !(e.kind && CREATURES[e.kind].flies) && (Boolean(e.title) || (e.size || 1) > 1.2 || e.kind === 'bear');
+const smallHop = (a, b) => Math.abs(a.x - b.x) <= HUNT.big.wide && Math.abs(a.y - b.y) <= HUNT.big.high;
 function holdRange(e, lo, hi) { e.minX = Math.min(lo, e.x); e.maxX = Math.max(hi, e.x); }
 function huntStep(e, dt) {
   if (!huntsAlong(e)) return false; if (e.hop) { if (e.hp > 0 && (e.state === 'jump' || e.state === 'slip' || e.state === 'crouch' || !groundUnder(e.x, e.y - 30))) return hopStep(e, dt); /* struck over a pit he still gets across */ dropHop(e); }
   if (e.hp <= 0) return false; const home = homeOf(e), flies = Boolean(e.kind && CREATURES[e.kind].flies), lord = Boolean(e.title), away = Math.abs(e.x - player.x);
-  if (e.hp < (e.hpSeen ?? e.maxHp)) { e.sore = HUNT.sore; e.hunt = HUNT.keen; } e.hpSeen = e.hp; e.sore = Math.max(0, (e.sore || 0) - dt);
+  if (e.hp < (e.hpSeen ?? e.maxHp)) { e.sore = HUNT.sore; e.hunt = HUNT.keen; e.astray = 0; if (e.going === 'far') e.going = ''; } e.hpSeen = e.hp; e.sore = Math.max(0, (e.sore || 0) - dt);
   const sore = e.sore > 0, q = quarry, alive = q.hp > 0 && q.state !== 'death', dx = q.x - e.x, adx = Math.abs(dx), dy = q.y - e.y, leash = lord ? HUNT.lordLeash : HUNT.leash;
   const far = q.x < home.lo - leash || q.x > home.hi + leash || adx > 1500, safe = alive && wardAt(q.x, q.y, sore);
   if (!alive || far) e.hunt = 0; else if (!safe && adx < (lord ? 720 : HUNT.see) && Math.abs(dy) < 260 && sameLevel(e, q) && (!e.kind || e.awake || adx < 480)) e.hunt = HUNT.keen; else e.hunt = Math.max(0, Math.min(e.hunt || 0, safe ? 0.8 : 1e9) - dt);
+  { const off = Math.max(home.lo - e.x, e.x - home.hi, flies ? 0 : Math.abs((e.baseY ?? e.y) - home.y) * 1.2); // led too far: enough of it after a while
+    if (e.going === 'far' && off < 0) e.going = ''; // on his own ground again he may notice you, like anybody
+    if (e.hunt > 0 && !e.going) { e.astray = off > (lord ? HUNT.lordRoam : HUNT.roam) ? (e.astray || 0) + dt : 0; if (e.astray > HUNT.tired) { e.going = 'far'; e.back = true; e.way = null; } } else if (!e.going) e.astray = 0;
+    if (e.going === 'gap' && (!alive || far)) e.going = ''; if (e.going) e.hunt = 0; if (e.hunt > 0) { e.back = false; e.roused = true; } else if (e.roused) { e.roused = false; e.back = true; } } // over: back to the spot, wherever that left him
   if (flies) return flierHunt(e, dt, home, leash);
   const strayed = e.x < home.lo - 4 || e.x > home.hi + 4 || Math.abs((e.baseY ?? e.y) - home.y) > 190;
-  if (!(e.hunt > 0) && !strayed) { e.minX = home.lo; e.maxX = home.hi; e.way = null; e.lost = 0; if (e.healing && !sore) healUp(e, dt); if (e.hp >= e.maxHp) e.healing = false; if (!(sore && safe)) return false; }
+  if (!(e.hunt > 0) && !strayed && !e.back) { e.minX = home.lo; e.maxX = home.hi; e.way = null; e.lost = 0; if (e.healing && !sore) healUp(e, dt); if (e.hp >= e.maxHp) e.healing = false; if (!(sore && safe)) return false; }
   const W = theWeb(), me = pointAt(W, e.x, e.baseY ?? e.y); if (!me) { holdRange(e, e.x, e.x); return false; }
   if (W.walls.length && W.solid(e.x, e.y - 60)) e.x += clamp(me.x - e.x, -300 * dt, 300 * dt); // thrown into a house wall: out of it
   let lo = Math.max(me.run.lo, home.lo - leash), hi = Math.min(me.run.hi, home.hi + leash); // his ground now: as far as the floor goes, up to safe ground
@@ -103,8 +115,14 @@ function huntStep(e, dt) {
   holdRange(e, Math.min(lo, hi), Math.max(lo, hi)); e.deep = inPassage({ x: e.x, y: e.y - 4 }); if (!canStride(e)) return false; const free = n => !wardAt(n.x, n.y, sore) || Math.abs(n.x - e.x) < STEP;
   if (sore && safe) return backOff(e, dt, dx, adx); // struck from the camp
   if (!(e.hunt > 0)) { // home again
-    if (away > 1300 && Math.abs(home.x - player.x) > 1300) { Object.assign(e, { x: home.x, y: home.y, baseY: home.y, deep: home.deep, minX: home.lo, maxX: home.hi, way: null, vx: 0, awake: false }); return false; } // nobody sees it
-    e.healing = true; if (!sore) healUp(e, dt); const to = pointAt(W, clamp(home.x, home.lo, home.hi), home.y); return Boolean(to) && walkWay(e, dt, W, me, to, free, 0.8);
+    e.back = true; if (away > 1300 && Math.abs(home.x - player.x) > 1300) { Object.assign(e, { x: home.x, y: home.y, baseY: home.y, deep: home.deep }); likeNew(e, home); return false; } // nobody sees it
+    if (e.going === 'gap' && gapClosed(e, dt, W, me, free)) { Object.assign(e, { going: '', back: false, hunt: HUNT.keen, way: null }); return false; } // he can come after you now
+    e.healing = true; if (!sore || e.going) healUp(e, dt); const to = pointAt(W, clamp(home.x, home.lo, home.hi), home.y), near = to && me.run === to.run && Math.abs(me.y - to.y) < 90, gap = home.x - e.x;
+    if (near && Math.abs(gap) < 16) { // on his spot
+      if (e.going === 'gap') { if (adx < 330 && Math.abs(dy) < 260) { e.minX = home.lo; e.maxX = home.hi; return false; } stand(e, dt); if (adx > 20) e.facing = Math.sign(dx); return true; } likeNew(e, home); return false; }
+    if (near && Math.abs(gap) < 200) { stride(e, dt, Math.sign(gap), Math.min(1.2, 0.35 + Math.abs(gap) / 90)); return true; }
+    const pace = e.going ? 1.3 : 1; if (to && isBig(e) && walkWay(e, dt, W, me, to, free, pace, smallHop)) return true;
+    if (to && walkWay(e, dt, W, me, to, free, pace)) return true; if (!e.going) return false; stand(e, dt); return true;
   }
   const under = groundUnder(q.x, q.y - 30), to = under && pointAt(W, q.x, under.y); if (!to) return false;
   const arms = armsOf(e), bow = arms && arms.near && adx < arms.reach && Math.abs(dy) < 260 && !wallBetween(e, q) && aimClear(W, e, q); if (bow) return false; // an archer needs no way
@@ -114,10 +132,15 @@ function huntStep(e, dt) {
   }
   if (e.kind === 'spider' && e.aiTimer <= 0 && adx > 270 * e.size && adx < 620 * e.size && Math.abs(dy) < 230) return false; e.aiTimer = Math.max(0, e.aiTimer - dt); // she spits first
   if (e.kind) e.awake = true;
-  if (walkWay(e, dt, W, me, to, free, 1.25)) { e.lost = 0; return true; }
+  if (walkWay(e, dt, W, me, to, free, 1.25, isBig(e) ? smallHop : null)) { e.lost = e.balk = 0; return true; }
+  if (isBig(e) && !safe) { e.balk = (e.balk || 0) + dt; if (adx > 20) e.facing = Math.sign(dx); if (e.balk > HUNT.balk) Object.assign(e, { balk: 0, going: 'gap', back: true, hunt: 0, way: null, askAt: 0 }); stand(e, dt); return true; } // too wide for him
   if (!sore) return false; e.lost = (e.lost || 0) + dt; if (e.lost < 0.9) return false; // hurt from where he can never get to: he will not stand there for it
   return backOff(e, dt, dx, adx);
 }
+// As he was placed: whole, asleep, and everything forgotten
+function likeNew(e, home) { Object.assign(e, { minX: home.lo, maxX: home.hi, way: null, vx: 0, awake: false, going: '', back: false, healing: false, hunt: 0, sore: 0, astray: 0, balk: 0, lost: 0, hp: e.maxHp, hpSeen: e.maxHp, facing: e.def.facing || -1 }); }
+// He would not jump. Is there another way to you by now?
+function gapClosed(e, dt, W, me, free) { e.askAt = (e.askAt || 0) - dt; if (e.askAt > 0 || quarry.state === 'jump') return false; e.askAt = 0.6; const g = groundUnder(quarry.x, quarry.y - 30), to = g && Math.abs(g.y - quarry.y) < 40 && pointAt(W, quarry.x, g.y); return Boolean(to) && !wardAt(quarry.x, quarry.y, e.sore > 0) && Math.abs(quarry.x - e.x) < 900 && Boolean(me.run === to.run || findWay(W, me, to, free, smallHop)); }
 function backOff(e, dt, dx, adx) { const back = -Math.sign(dx) || 1; e.healing = true; healUp(e, dt); if ((back < 0 ? e.x > e.minX + 20 : e.x < e.maxX - 20) && adx < 1150) stride(e, dt, back, 1.35); else stand(e, dt); return true; }
 // No rock between his bow and you
 const aimClear = (W, e, q) => { for (let i = 1; i < 14; i++) if (W.solid(lerp(e.x, q.x, i / 14), lerp(e.y - 128, q.y - 96, i / 14))) return false; return true; };
@@ -128,9 +151,9 @@ function stride(e, dt, dir, k = 1) {
   const v = paceOf(e) * k, x0 = e.x; e.facing = dir; e.vx = lerp(e.vx, dir * v, 1 - Math.exp(-9 * dt)); e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); const went = Math.abs(e.x - x0); e.y = mobFloor(e); e.onGround = true; e.vy = 0;
   if (e.kind) { e.clock += dt; e.floorY = e.y; e.state = v > 170 ? 'run' : 'walk'; e.gait = ((e.gait || 0) + went / ((CREATURES[e.kind].stride || SPIDER_STRIDE) * e.size)) % 1; } else { e.state = 'walk'; e.gaitPhase = (e.gaitPhase + went / (121.43 * (e.size || 1))) % 1; }
 }
-function walkWay(e, dt, W, me, to, ok, k) {
+function walkWay(e, dt, W, me, to, ok, k, dares) {
   e.wayAt = (e.wayAt || 0) - dt; if ((e.wayAt <= 0 || (e.way && e.wayW !== W)) && (W.planned !== motionFrame || !e.way)) { W.planned = motionFrame; // as a rule one of them thinks per frame
-    e.wayAt = 0.45 + Math.random() * 0.25; e.wayW = W; e.way = findWay(W, me, to, ok); }
+    e.wayAt = 0.45 + Math.random() * 0.25; e.wayW = W; e.way = findWay(W, me, to, ok, dares); }
   const way = e.way; if (!way || !way.length) return false;
   let i = way.findIndex(s => s.H); const hop = i >= 0 ? way[i] : null, goalX = hop ? hop.from.x : way[way.length - 1].to.x, d = goalX - e.x;
   if (hop && Math.abs(d) < 16 && Math.abs(hop.from.y - me.y) < 60) { if (hopRest(e, dt)) return true; startHop(e, hop); return true; }
@@ -162,6 +185,12 @@ function flierHunt(e, dt, home, leash) {
   let lo = hot ? home.lo - leash : home.lo, hi = hot ? home.hi + leash : home.hi; if (hot) { const P = home.deep && passageAt(home.x); if (P) { lo = Math.max(lo, P.x0 + 90); hi = Math.min(hi, P.mouth - 90); } }
   for (const w of wardsOf(activeRegion)) { if ((e.sore > 0 && !w.always) || home.y < w.y - 330 || home.y > w.y + 190) continue; if (home.x < w.x1) hi = Math.min(hi, w.x1); else if (home.x > w.x2) lo = Math.max(lo, w.x2); }
   if (hot) holdRange(e, lo, hi); else { const s = 170 * dt; e.minX = Math.min(home.lo, Math.max(e.minX, e.x - s)); e.maxX = Math.max(home.hi, Math.min(e.maxX, e.x + s)); } // drifts back, never snaps
+  if (hot) e.jam = 0; else if (e.back || e.x < home.lo - 4 || e.x > home.hi + 4) { // back to its own spot in the air
+    e.back = true; const tx = home.x; let ty = home.y - (e.alt || 0); if (e.kind === 'redwhelp') for (let k = 0; k < 16 && whelpStuck(e, tx, ty); k++) ty += 10; /* a low roof over his spot */ const gx = tx - e.x, gy = ty - e.y, d = Math.hypot(gx, gy); if (Math.abs(e.x - player.x) > 1300 && Math.abs(home.x - player.x) > 1300) { e.x = tx; e.y = ty; } if (Math.hypot(tx - e.x, ty - e.y) < 24 || ((e.jam || 0) > 1.5 && e.x > home.lo && e.x < home.hi)) { e.jam = 0; // there, or as near as the rock lets it
+      e.homeY = home.y; e.vy = 0; likeNew(e, home); return false; }
+    if (['idle', 'fly', 'walk'].includes(e.state) && !(e.vineTimer > 0) && !(e.frost >= 2.9) && !((e.jam || 0) > 3)) { const v = Math.min(300, 90 + d * 1.6) * (e.chillTimer > 0 ? 0.5 : 1) * hobble(e), x0 = e.x, y0 = e.y, q = 1 - Math.exp(-5 * dt); e.vx = lerp(e.vx, gx / d * v, q); e.vy = lerp(e.vy, gy / d * v, q); e.clock += dt; e.tilt = 0; if (e.kind !== 'redwhelp') e.state = d > 60 ? 'fly' : 'idle'; if (Math.abs(gx) > 12) e.facing = Math.sign(gx); healUp(e, dt);
+      if (e.kind === 'redwhelp') whelpMoves(e, e.vx * dt, e.vy * dt); else { e.x += e.vx * dt; e.y += e.vy * dt; keepFlierOut(e, x0, y0, dt); } e.jam = Math.hypot(e.x - x0, e.y - y0) < v * dt * 0.25 ? (e.jam || 0) + dt : 0; e.minX = Math.min(home.lo, e.x); e.maxX = Math.max(home.hi, e.x); return true; }
+  }
   const y = want && Math.abs(want.y - home.y) < 900 && !home.deep ? want.y : home.y; e.homeY += clamp(y - e.homeY, -k, k); return false;
 }
 // Around a flier's own brain: rock stops it on ground that is not its own, and a floor coming up under it never throws it upwards

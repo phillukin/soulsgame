@@ -1468,6 +1468,7 @@ function renderStoryForeground(now) {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);
   });
+  drawDepthsFront(); // js/depths.js
   // Procedural rising steam / ground fog drifting up from the bottom of the cavern (no sprite needed!)
   ctx.save();
   ctx.translate(cameraX, cameraY);
