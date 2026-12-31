@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.29-NEW-SHINS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.30-TREE-HOMES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -51,7 +51,8 @@
 - Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
 - Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
 - The Dragon Form is drawn in front of the houses (`overHouses()`, user's choice), and the houses, their bridges and ladder are drawn `HOUSE_DROP` lower, so that people stand well in on the boards (user's wish).
-- The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
+- Tree houses (`treeHouse()` in `hub.js`, kind `tree`): the user's painting of tree, boughs and room in one, plus a front wall that fades while you are inside. Cut by `cut_treehouse()`. No rope bridges or separate boughs on them.
+- The hideout's house (`ruin_hut`) is drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
 - `FOREST_HOUSES` fronts outline ONLY wood. Floor or back wall inside an outline cuts holes in people and corpses (the user noticed). Check with a flat color between house and front.
 - Bridges (`f_bridge`, made by `cut_bridges()` in `tools/cut-sprites.py`): posts at the edges of what they join, end planks lying ON those floors, drawn over the houses. Never cut a rope off in mid-air: the broken half has snapped, hanging ends (the user noticed all of this).
 - Things standing on the ground must fit the strip of ground there is (about 50 px deep, 15 px of it in front of the walking line); the camp fire is drawn flat enough for it. Tufts fade at the foot (`rooted()`).

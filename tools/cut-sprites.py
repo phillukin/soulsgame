@@ -208,15 +208,6 @@ FOREST = {
 # Outline only the wood: any floor or back wall inside an outline would cover part of a person.
 box = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 FOREST_HOUSES = {
-    'hut': [[320, 90, 1010, 715], 640, .237, .17, [
-        [(0, 20), (330, 0), (500, 20), (640, 250), (600, 257), (575, 237), (340, 238), (310, 250), (60, 262), (0, 290)], box(56, 250, 141, 415), box(143, 341, 166, 414), box(166, 368, 189, 414), box(302, 230, 336, 411),
-        box(428, 384, 445, 470), box(510, 374, 526, 470), box(595, 398, 607, 470), box(645, 404, 656, 470)]],
-    'manor': [[1335, 50, 2315, 755], 1735, .28, .18, [
-        [(100, 20), (850, 20), (980, 312), (900, 296), (790, 296), (600, 272), (440, 262), (400, 268), (170, 285), (100, 312)], box(383, 250, 420, 455), box(657, 270, 683, 456), box(908, 290, 928, 456),
-        box(17, 428, 35, 470), box(256, 414, 276, 470), [(35, 443), (256, 436), (256, 450), (35, 456)], [(276, 424), (396, 377), (396, 390), (276, 435)]]],
-    'lookout': [[262, 752, 1062, 1412], 835, .10, .46, [
-        [(0, 60), (130, 30), (400, 18), (505, 130), (470, 137), (450, 120), (345, 165), (300, 205), (0, 210)], box(46, 200, 74, 388), box(278, 195, 303, 383), [(28, 323), (548, 303), (548, 316), (28, 335)], box(548, 272, 578, 373),
-        [(578, 299), (776, 324), (776, 339), (578, 312)], box(123, 306, 135, 386), box(203, 302, 215, 385), box(361, 297, 374, 382), box(463, 291, 477, 377), box(630, 289, 641, 379), box(695, 299, 707, 384), box(736, 288, 762, 386)]],
     'ruin_hut': [[1465, 755, 2310, 1412], 1755, .32, .218, [
         [(0, 60), (290, 60), (420, 130), (470, 200), (490, 285), (470, 320), (350, 300), (290, 290), (270, 262), (100, 285), (0, 345)], [(560, 85), (690, 80), (842, 312), (780, 322), (600, 300), (565, 258), (620, 200)],
         [(66, 275), (290, 250), (290, 360), (228, 362), (228, 318), (126, 332), (126, 356), (66, 356)], box(66, 285, 82, 488), box(132, 330, 143, 482), box(210, 330, 227, 488), box(286, 290, 309, 488), box(653, 405, 675, 488)]],
@@ -295,6 +286,15 @@ def cut_bridges():
     out.alpha_composite(front)
     x0, y0, x1, y1 = whole.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
     return {'f_bridge': whole.crop((x0, y0, x1, y1)), 'f_bridge_broken': out.crop((x0, y0, 470, y0 + 330))}
+def cut_treehouse():
+    """The user's tree with a house in it, two layers on one canvas: everything (inside open), and the front wall that hides it from outside. Keyed with tools/key-magenta.py"""
+    import numpy as np
+    a = np.array(Image.open(f'{ROOT}/background/forest/treehouse.webp').convert('RGBA').crop((50, 0, 2522, 1449))).astype(float)
+    a[..., 3] *= np.clip(np.arange(a.shape[0]) / 110, 0, 1)[:, None]   # the leaves end flat on the top edge: they thin out instead
+    glass = a[515:575, 1415:1465]; hot = (glass[..., 0] > 190) & (glass[..., 1] > 110); glass[hot, :3] = (92, 48, 18)   # the painted flame of the lantern: a live one burns there (js/forest.js)
+    front = Image.open(f'{ROOT}/background/forest/treehouse_front.webp').convert('RGBA').crop((810, 244, 1824, 828))
+    front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 110 else v))   # the glow round it on the magenta sheet
+    return {'f_treehouse': Image.fromarray(a.astype(np.uint8), 'RGBA'), 'f_treehouse_front': front}
 def cut_forest():
     """background/forest/*.webp -> background/parts/forest_<sheet>.webp, pictures named f_<name>, and the repeating tree line. Slightly lossy: these came from JPEGs, and they load first in a new game"""
     from PIL import ImageDraw, ImageChops
@@ -315,12 +315,10 @@ def cut_forest():
     im = warm_up(Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA')); pics = {}
     for n, (box, corner, left, right, fronts) in FOREST_HOUSES.items():
         whole = level_house(im, box, corner, left, right)
-        if n == 'manor': whole = close_doorway(whole)
-        if n == 'hut': pics['f_ladder'] = cut_ladder(whole)
         mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
         for f in fronts: d.polygon(f, fill=255)
         near = whole.copy(); near.putalpha(ImageChops.multiply(whole.getchannel('A'), mask)); pics['f_' + n], pics[f'f_{n}_front'] = whole, near
-    save('houses', pics); save('bridge', cut_bridges())
+    save('houses', pics); save('bridge', cut_bridges()); save('treehouse', cut_treehouse())
     im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
     ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)

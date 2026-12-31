@@ -29,20 +29,21 @@
   // railings, to be jumped. No wall where a rope bridge comes in: that end is the way in. Everything else is reached from the boughs below
   const WALLS = { hut: [[56, 76, 200]], manor: [[17, 30, 34], [386, 416, 210], [657, 683, 200]], lookout: [[745, 768, 60]], ruin_hut: [[772, 792, 190]] }, walls = [];
   const house = (x, y, k) => { const [w, a, b, s] = HOUSE[k], left = x - w * s / 2; WALLS[k].forEach(([p, q, h]) => walls.push({ x1: left + p * s, x2: left + q * s, y, h: h * s })); houses.push({ x, y, k, s }); platforms.push({ x: Math.round(left + a * s), y, w: Math.round((b - a) * s), style: 'forest_deck', solid: false, oneWay: true }); };
+  // The user's tree with a house in it: one painting, the tree, its boughs and the room together. x: its trunk, y: the floor. All numbers are pixels of the painting, from its trunk and floor
+  // You climb the three stubs of the trunk to the bough at the doorway. The right wall is solid; the only way in is the door on the left
+  const treeHouse = (x, y) => {
+    const s = 1.1, at = (x0, x1, dy, style) => platforms.push({ x: Math.round(x + x0 * s), y: Math.round(y + dy * s), w: Math.round((x1 - x0) * s), style, solid: false, oneWay: true });
+    houses.push({ x, y, k: 'tree', s });
+    at(-220, 30, 379, 'forest_bough'); at(-554, -226, 235, 'forest_bough'); at(-746, -498, 102, 'forest_bough'); at(-490, 392, 0, 'forest_deck');
+    walls.push({ x1: x + 392 * s, x2: x + 435 * s, y, h: 290 * s });
+  };
   const ledge = (x, y, w) => platforms.push({ x, y, w, style: 'forest_prop', solid: false, oneWay: true }); // the top of something painted: crates, a beam, a bridge
 
-  // First climb: the hermit's hut, a rope bridge, the lookout, and on up into the leaves
-  const T1 = 4700, T2 = 6500, T3 = 19450, T4 = 21250;
-  bough(T1, 1, 2150, 'mid'); bough(T1, 1, 1975, 'moss'); bough(T1, 1, 1800, 'long', true); bough(T1, -1, 1800, 'long', true); house(T1, 1600, 'hut');
-  bough(T2, -1, 2110, 'mid'); bough(T2, -1, 1950, 'dead'); bough(T2, -1, 1790, 'long', true); bough(T2, 1, 1790, 'long', true); house(T2, 1600, 'lookout');
-  bough(T2, 1, 1425, 'long'); bough(T2, 1, 1250, 'mid'); bough(T2, 1, 1075, 'moss'); bough(T2, 1, 905, 'plank');
-  // Second climb: the big house, a rope bridge, the ruined hut, and the highest bough of all
-  bough(T3, 1, 1935, 'moss'); /* from the bank over the mine */ bough(T3, 1, 1760, 'long', true); bough(T3, -1, 1760, 'long', true); house(T3, 1560, 'manor');
-  bough(T4, 1, 1860, 'mid'); /* from the bank over the mine */ bough(T4, -1, 1755, 'long', true); bough(T4, 1, 1755, 'long', true); house(T4, 1560, 'ruin_hut');
-  bough(T4, -1, 1385, 'long'); bough(T4, -1, 1210, 'moss'); bough(T4, -1, 1040, 'plank');
+  // Four tree houses. The floor is 615 above the ground under it, so that the lowest stub is one double jump up
+  const T1 = 4700, T2 = 6500, T3 = 20260, T4 = 22000;
+  treeHouse(T1, 1715); treeHouse(T2, 1665); treeHouse(T3, 1675); treeHouse(T4, 1685);
   // The bandits' hideout stands on the ground
   house(8560, 2175, 'ruin_hut'); ledge(7800, 2262, 170);
-  ledge(5140, 1600, 870); ledge(20040, 1560, 730);           // rope bridges between the tree houses
   ledge(17600, 2290, 440); ledge(18258, 2290, 444);          // the broken bridge: jump the hole, or look down into it
 
   // The way into the secret cave: a lip under the left cliff, two ledges to climb back out by, then the floor inside
@@ -158,7 +159,7 @@
     width: 27000,            // from 23400 on it is the Undead Caves' tunnel: js/regions/threshold.js
     height: 2800,
     start: { x: 300, y: 2300 },
-    art: { packs: ['forest_trees', 'forest_giant', 'forest_boughs', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_houses', 'forest_bridge', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_mouth'], layers: ['forestBg', 'forestLine'] },
+    art: { packs: ['forest_trees', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_houses', 'forest_treehouse', 'forest_bridge', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_mouth'], layers: ['forestBg', 'forestLine'] },
     backdrop: 'forestBg',
     haze: 'rgba(255, 170, 90, 0.05)',
     gloom: 'rgba(26, 10, 16, 0.10)',
@@ -180,7 +181,7 @@
     ],
     floorGaps: [{ x1: 17600, x2: 18700 }],
     platforms, slopes, walls,
-    ladders: [{ x: 5095, yTop: 1600, yBottom: 1800 }, { x: 19540, yTop: 1560, yBottom: 1760 }], // the first is painted on the hermit's hut, the other is the way up into the manor's left room
+    ladders: [],
     bonfires: [
       { id: 'bf_road', x: 3080, y: 2230, h: 150 },
       { id: 'bf_ember_camp', x: 11600, y: 2290, fire: true }, // the campfire
@@ -192,13 +193,13 @@
       { x: 13230, y: 2290, text: 'EAST: THE UNDEAD CAVES   |   JUNGLE PASS (closed)' }
     ],
     loot: [
-      { id: 'loot_hub_legs_2', x: 4560, y: 1600, slot: 'legs', itemId: 2, label: 'Rogue Leather Legs (#2)', chest: true },
-      { id: 'loot_hub_shield_2', x: 6890, y: 1600, slot: 'shield', itemId: 's2', label: 'Round Shield (S2)' },
-      { id: 'loot_hub_helmet_2', x: 6880, y: 905, slot: 'helmet', itemId: 2, label: 'Rogue Leather Helmet (#2)', chest: true },
+      { id: 'loot_hub_legs_2', x: 4900, y: 1715, slot: 'legs', itemId: 2, label: 'Rogue Leather Legs (#2)', chest: true },
+      { id: 'loot_hub_shield_2', x: 6850, y: 1665, slot: 'shield', itemId: 's2', label: 'Round Shield (S2)' },
+      { id: 'loot_hub_helmet_2', x: 6280, y: 1665, slot: 'helmet', itemId: 2, label: 'Rogue Leather Helmet (#2)', chest: true },
       { id: 'loot_hub_arms_2', x: 8860, y: 2175, slot: 'arms', itemId: 2, label: 'Rogue Leather Arms (#2)', chest: true },
-      { id: 'loot_hub_chest_3', x: 19930, y: 1560, slot: 'chest', itemId: 3, label: 'Wanderer Wraps Chest (#3)', chest: true },
-      { id: 'loot_hub_legs_3', x: 21560, y: 1560, slot: 'legs', itemId: 3, label: 'Wanderer Wraps Legs (#3)' },
-      { id: 'loot_hub_sword_4', x: 20880, y: 1040, slot: 'sword', itemId: 4, label: 'Assassin Falchion (Sword #4)', chest: true },
+      { id: 'loot_hub_chest_3', x: 20520, y: 1675, slot: 'chest', itemId: 3, label: 'Wanderer Wraps Chest (#3)', chest: true },
+      { id: 'loot_hub_legs_3', x: 22300, y: 1685, slot: 'legs', itemId: 3, label: 'Wanderer Wraps Legs (#3)' },
+      { id: 'loot_hub_sword_4', x: 22120, y: 1685, slot: 'sword', itemId: 4, label: 'Assassin Falchion (Sword #4)', chest: true },
       { id: 'loot_hub_helmet_3', x: 4400, y: 3420, slot: 'helmet', itemId: 3, label: 'Wanderer Wraps Helmet (#3)', chest: true },
       { id: 'loot_hub_shield_10', x: 5410, y: 2940, slot: 'shield', itemId: 's10', label: 'Leaf Kite Shield (S10)', chest: true },
       { id: 'loot_hub_arms_3', x: 18990, y: 3260, slot: 'arms', itemId: 3, label: 'Wanderer Wraps Arms (#3)', chest: true },
@@ -206,7 +207,7 @@
       { id: 'loot_hub_chest_4', x: 14440, y: 2990, slot: 'chest', itemId: 4, label: 'Brigand Studded Chest (#4)', chest: true, after: 'bandit_king' },
       // One plain weapon of each new kind (js/weapons.js); the user will place the others
       { id: 'loot_hub_mace_1', x: 2640, y: 2205, slot: 'sword', itemId: 46, label: 'Knight Mace' },
-      { id: 'loot_hub_bow_1', x: 5250, y: 1975, slot: 'sword', itemId: 31, label: 'Knight Bow', chest: true },
+      { id: 'loot_hub_bow_1', x: 5050, y: 1715, slot: 'sword', itemId: 31, label: 'Knight Bow', chest: true },
       { id: 'loot_hub_greatsword_1', x: 16700, y: 2290, slot: 'sword', itemId: 16, label: 'Knight Greatsword', chest: true },
       { id: 'loot_hub_spear_1', x: 20200, y: 2290, slot: 'sword', itemId: 61, label: 'Knight Spear' },
       // At the bottom of the deep caves
@@ -219,19 +220,19 @@
       bandit('bandit_road1', 1860, 2240, 1560, 2080, 1, 'merc_crop', 1),
       bandit('bandit_oaks1', 4310, 2020, 4160, 4450, 1, 'eyepatch', 34),
       bandit('bandit_oaks2', 5450, 2330, 5000, 5900, 2, 'beard_rugged', 16),
-      bandit('bandit_hut', 4880, 1600, 4420, 5080, 1, 'bald_scar', 4),
-      bandit('bandit_lookout', 6700, 1600, 6080, 6900, 2, 'woman_braid', 31),
+      bandit('bandit_hut', 4820, 1715, 4280, 5050, 1, 'bald_scar', 4),
+      bandit('bandit_lookout', 6700, 1665, 6080, 6880, 2, 'woman_braid', 31),
       bandit('bandit_hollow1', 7850, 2345, 7640, 8100, 2, 'merc_dark', 2),
       bandit('bandit_hollow2', 8480, 2175, 8120, 8990, 3, 'eyepatch', 32),
       bandit('bandit_hollow3', 9080, 2350, 8800, 9300, 1, 'woman_short', 4),
       bandit('bandit_abbey1', 15300, 2310, 15080, 15560, 2, 'beard_rugged', 17),
       bandit('bandit_abbey2', 15860, 2310, 15640, 16150, 1, 'merc_crop', 4),
       bandit('bandit_abbey3', 16620, 2290, 16250, 17200, 3, 'bald_scar', 16, { helmet: 3 }),
-      bandit('bandit_boughs1', 19420, 2030, 19060, 19700, 2, 'merc_dark', 1),
+      bandit('bandit_boughs1', 19150, 1980, 19060, 19300, 2, 'merc_dark', 1),
       bandit('bandit_boughs2', 20060, 2290, 19900, 20280, 1, 'woman_short', 34),
-      bandit('bandit_manor1', 19520, 1560, 19390, 19640, 2, 'eyepatch', 2),
-      bandit('bandit_manor2', 19850, 1560, 19750, 20020, 3, 'beard_rugged', 19, { helmet: 2 }),
-      bandit('bandit_ruin', 21380, 1560, 20800, 21680, 3, 'merc_crop', 31, { helmet: 3 }),
+      bandit('bandit_manor1', 20000, 1675, 19780, 20300, 2, 'eyepatch', 2),
+      bandit('bandit_manor2', 20400, 1675, 20100, 20660, 3, 'beard_rugged', 19, { helmet: 2 }),
+      bandit('bandit_ruin', 21350, 2040, 21220, 21490, 3, 'merc_crop', 31, { helmet: 3 }),
       bandit('bandit_boughs3', 21060, 2104, 20640, 21450, 2, 'bald_scar', 17),
       // Beasts of the open forest (js/beasts.js): a dog beside its master, packs where the road is empty, crows over the ruins. None near the camp or a shrine
       { id: 'crow_road', kind: 'crow', x: 1700, y: 2160, minX: 1390, maxX: 2060, alt: 175 },
@@ -277,8 +278,8 @@
     ],
     lights: [
       { x: 11965, y: 2130, r: 300, c: '255,176,92', a: 0.7, f: 1, g: 2290 }, { x: 13065, y: 2130, r: 300, c: '255,176,92', a: 0.7, f: 1, g: 2290 }, { x: 10240, y: 2130, r: 300, c: '255,176,92', a: 0.7, f: 1, g: 2290 },
-      { x: 12480, y: 2140, r: 260, c: '255,190,110', a: 0.5, f: 1 }, { x: 4700, y: 1470, r: 330, c: '255,176,92', a: 0.75, f: 1, g: 1600 }, { x: 6330, y: 1450, r: 300, c: '255,176,92', a: 0.6, f: 1, g: 1600 },
-      { x: 19420, y: 1430, r: 330, c: '255,176,92', a: 0.75, f: 1, g: 1560 }, { x: 19830, y: 1430, r: 300, c: '255,176,92', a: 0.65, f: 1, g: 1560 }, { x: 8700, y: 2050, r: 280, c: '255,150,70', a: 0.6, f: 1, g: 2175 },
+      { x: 12480, y: 2140, r: 260, c: '255,190,110', a: 0.5, f: 1 }, { x: 4875, y: 1480, r: 360, c: '255,176,92', a: 0.75, f: 1, g: 1715 }, { x: 6675, y: 1430, r: 360, c: '255,176,92', a: 0.7, f: 1, g: 1665 },
+      { x: 20435, y: 1440, r: 360, c: '255,176,92', a: 0.75, f: 1, g: 1675 }, { x: 22175, y: 1450, r: 360, c: '255,176,92', a: 0.7, f: 1, g: 1685 }, { x: 8700, y: 2050, r: 280, c: '255,150,70', a: 0.6, f: 1, g: 2175 },
       { x: 17480, y: 2650, r: 230, c: '90,215,255', a: 0.55 }, { x: 18130, y: 2420, r: 190, c: '90,215,255', a: 0.4 } // a glow in the ravine, for whoever looks down
     ],
     passages: [rootway, grotto, mine], // and the secret cave, which js/regions/crimson-hollow.js adds: it is one with the Bleeding Dark
@@ -291,10 +292,10 @@
       ['f_dry_grass', 13800, 220], ['f_rubble', 14900, 240], ['f_thorn', 16050, 270], ['f_fern', 17100, 240], ['f_dry_grass', 19000, 220], ['f_thorn', 20500, 270], ['f_fern', 21900, 240]
     ].map(([k, x, h], i) => ({ k, x, h, flipX: i % 2 === 1 })),
     forest: {
-      boughs, houses, rungs: [[19540, 1772, 250]], // ladders standing by themselves: x, foot, height
-      giants: [T1, T2, T3, T4], roots: { [T3]: 2290, [T4]: 2350 }, // where a tree stands lower than the ground before it: behind a bank
+      boughs, houses,
+      giants: [],
       paved: [[13900, 14460], [16000, 17600], [18700, 18850]], // old flagstones instead of leaves
-      bridges: [[5042, 6112, 1610], [19965, 20848, 1545], [17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]
+      bridges: [[17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]
       // [picture, x, height, mirrored]: standing on the ground, behind everybody
       decor: [
         ['arch', 560, 470, 0], ['log', 1900, 130, 0], ['graves', 2830, 190, 0], ['column_stub', 3000 - 140, 170, 1],
