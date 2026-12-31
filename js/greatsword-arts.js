@@ -121,16 +121,23 @@ const GS_CUES = {
   ga_charge: [['charge_rush', 0]], ga_quake: [['swing', 0.38, 0.84]], ga_ice: [['thrust', 0.16, 1.1]],
   drk_claw: [['rex_claw', 0.10]], drk_tail: [['rex_tail', 0.18]], drk_crash: [['slam', 0, 0.9]]
 };
-const gsHeard = new Map(); // body -> { st, t: how far into it he was heard, hum: the whirlwind round his blade }
+// Sounds that last as long as something is held: after how many seconds the next take starts, over the end of the one before (their files fade in and out)
+const HUMS = { tornado_hold: 9.3, flame: 2.65, frost: 2.65, blood_drink: 2.65 };
+function humOf(ch, q) {
+  if (ch.state === 'ga_nado') return 'tornado_hold'; if (spraying(ch) && ch.state !== 'ma_beam') return ch.state === 'ma_flame' ? 'flame' : 'frost';
+  if (gore.some(g => g.to === ch)) q.sip = fxClock; return fxClock - (q.sip ?? -9) < 0.25 ? 'blood_drink' : null; // blood on its way to his mace
+}
+const gsHeard = new Map(); // body -> { st, t: how far into it he was heard, hum: what sounds while he holds it }
 function gsSounds() { // once a frame, from updateGhostArts()
   const all = artBodies(), still = isModalBlockingInput() && !bodyKeepsMoving(); if (all.some(ch => ch.gear && (holds(ch) === 'greatsword' || holds(ch) === 'mace'))) AUDIO.loadGs();
-  for (const [ch, q] of gsHeard) if (!all.includes(ch)) { if (q.hum) q.hum.pause(); gsHeard.delete(ch); }
+  for (const [ch, q] of gsHeard) if (!all.includes(ch)) { if (q.hum) q.hum.on.forEach(n => n.pause()); gsHeard.delete(ch); }
   for (const ch of all) {
     const q = gsHeard.get(ch) || { st: '', t: -1, hum: null }, t = ch.stateTime || 0, close = near(ch.x); gsHeard.set(ch, q);
     if (q.st !== ch.state || t < q.t - 0.15) { q.st = ch.state; q.t = -1; } // the packets set a clock back a little now and then: that is no new move
     if (close) for (const [name, at, rate = 1] of GS_CUES[ch.state] || []) if (at > q.t && t >= at && t < at + 0.25) AUDIO.playGs(name, rate * (0.97 + Math.random() * 0.06));
-    q.t = Math.max(q.t, t); const hums = ch.state === 'ga_nado' && close && !still && AUDIO.isSfxOn();
-    if (hums && !q.hum) q.hum = AUDIO.playGs('tornado_hold') || null; else if (!hums && q.hum) { q.hum.pause(); q.hum = null; }
+    q.t = Math.max(q.t, t); const hum = close && !still && AUDIO.isSfxOn() ? humOf(ch, q) : null;
+    if (q.hum && q.hum.name !== hum) { q.hum.on.forEach(n => n.pause()); q.hum = null; }
+    if (hum && (!q.hum || fxClock - q.hum.at > HUMS[hum])) { const n = AUDIO.playGs(hum); q.hum = { name: hum, at: fxClock, on: [...(q.hum ? q.hum.on.slice(-1) : []), ...(n ? [n] : [])] }; }
   }
 }
 const DRAKE_MOVES = { drk_bite: 0.56, drk_claw: 0.50, drk_grab: 1.42, drk_fire: 9, drk_ember: 0.34, drk_tail: 0.80, drk_slam: 1.10, drk_dive: 9, drk_crash: 0.55, drk_morph: 1.02, drk_back: 0.48 };
@@ -254,7 +261,7 @@ const ART_KINDS = {
     const u = a.t / 0.75, w = 150 + 300 * easeOutCubic(u); artPic(9, a.x, a.y, w, { rot: u * 0.8, a: gone(u, 0.35, 1) }); artPic(9, a.x, a.y, w * 0.8, { rot: -u * 1.2, a: gone(u, 0.1, 0.7), add: true });
   } },
   // ---- 10 ----
-  portal: { long: 0.80, begin(a) { AUDIO.playUnique(10); embers(a.x, a.y - 95, '#b46bff', 18, 90, 160); }, draw(a) {
+  portal: { long: 0.80, begin(a) { AUDIO.playUnique('q9'); embers(a.x, a.y - 95, '#b46bff', 18, 90, 160); }, draw(a) {
     const u = a.t / 0.80, open = easeOutCubic(clamp(u / 0.22, 0, 1)) * easeOutCubic(gone(u, 0.72, 1)), w = 262 + Math.sin(a.t * 26) * 5; artPic(10, a.x, a.y - 100, w, { sx: open * 0.95, sy: 0.96, a: 1 }); artPic(10, a.x, a.y - 100, w * 1.05, { sx: open, up: -1, a: 0.45, add: true });
   } },
   // ---- 11 ----
@@ -308,7 +315,7 @@ const ART_KINDS = {
     a.x += a.d * 980 * dt; if (smite(a.x - 40, a.y - 22, a.x + 66, a.y + 22, a.got, ART.ice.dmg, false, () => ({ color: '#bfeaff', kbMult: 0.3, fate: 'freeze' }), () => a.got.length > 0)) { castArt({ k: 'shards', x: a.x + a.d * 50, y: a.y, d: a.d }); return true; }
     if (wall(a)) { castArt({ k: 'shards', x: a.x, y: a.y, d: a.d }); return true; }
   }, glide: 980, draw(a) { artPic(19, a.x - a.d * 20, a.y, 200, { d: a.d, a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.95, 1.1) }); if (Math.random() < 0.7) embers(a.x - a.d * 60, a.y, '#d8f4ff', 1, 40, 20); } },
-  shards: { long: 0.3, begin(a) { if (near(a.x)) AUDIO.playUnique(8); iceChips(a.x, a.y, 14); }, draw(a) { const u = a.t / 0.3; artPic(19, a.x, a.y, 150 + 90 * u, { d: a.d, a: (1 - u) * 0.8, add: true }); } }
+  shards: { long: 0.3, begin(a) { if (near(a.x)) AUDIO.playUnique('q8'); iceChips(a.x, a.y, 14); }, draw(a) { const u = a.t / 0.3; artPic(19, a.x, a.y, 150 + 90 * u, { d: a.d, a: (1 - u) * 0.8, add: true }); } }
 };
 const FORGE = { from: 0.70, to: 1.08 }; // s into ga_impale: the new sword takes shape
 const HAND_BLOWS = 0.34 + ART.hand.hold, METEOR = { falls: 0.62, lands: 0.98 };
@@ -386,7 +393,7 @@ function heldStep(e, dt) {
   return true;
 }
 // A blow on somebody in the ice: it bursts. Returns the extra damage
-function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stagger = 0; iceChips(e.x, e.y - 90, 34); if (near(e.x)) AUDIO.playUnique(8); shake = Math.max(shake, 9); return ART.ice.shatter; }
+function breakIce(e) { if (!(e.ice > 0)) return 0; e.ice = 0; if (e.kind) e.stagger = 0; iceChips(e.x, e.y - 90, 34); if (near(e.x)) AUDIO.playUnique('q8'); shake = Math.max(shake, 9); return ART.ice.shatter; }
 // Bleeding, burning ground: it hurts, but nobody staggers
 function drip(e, c = '#c4141c') { for (let i = 0; i < (mobileGfx ? 5 : 10); i++) particles.push({ kind: c === '#c4141c' ? 'blood' : 'spark', isBlood: c === '#c4141c', x: e.x + (Math.random() - 0.5) * 24, y: e.y - 95 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 200, life: 0.5, maxLife: 0.6, size: 2 + Math.random() * 2.5, color: c, floor: floorUnder(e) }); }
 function dotMob(e, dmg, opts, by) {

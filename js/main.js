@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.14-WORLDSOUND';
+const BUILD_VERSION = 'v4.15-SKILLSOUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -521,7 +521,7 @@ function updatePlayer(dt) {
       player.vineSpawned = true;
       const stabX = player.x + player.facing * 52;
       shake = Math.max(shake, 7);
-      AUDIO.playAttack('vine_erupt');
+      castSkillSound(12);
       castParticles(stabX, player.y - 6, '#37b24d', 18, 200);
       castShot({
         kind: 'vine', x: stabX, y: player.y - 26,
@@ -594,7 +594,7 @@ function updatePlayer(dt) {
         if (player.specialTag === 'quake_slam') {
           player.specialTag = null;
           shake = 24;
-          AUDIO.playAttack('quake_slam_land');
+          AUDIO.playUnique('quake_slam');
           castQuake({ x: player.x, y: landY, radius: 30, life: 0.55, maxLife: 0.55, hit: false });
           groundSmash(player.x, landY, player.facing, 270, true);
           castParticles(player.x, landY - 6, '#d4a373', 36, 320);

@@ -87,7 +87,7 @@ Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frame
 TOSSED.push('reeled'); ['slime', 'cripple', 'quake', 'hook', 'roll', 'frost'].forEach(k => FATES.add(k));
 Object.assign(GS_CUES, {
   ma_acid: [['swing', 0.20, 1.1]], ma_break: [['swing', 0.22, 0.9]], ma_roll: [['swing', 0.20, 0.86]], ma_hook: [['thrust', 0.22, 1.05], ['drag', 0.30, 1.3]], ma_haul: [['wrench_out', 0.06, 1.1]], ma_shift: [['swing', 0.38, 0.88]], ma_pillar: [['swing', 0.36, 0.9]], ma_gore: [['swing', 0.42, 0.74]],
-  ma_grow: [['sword_appear', 0.10, 0.8]], ma_mirror: [['holy_ward', 0.10, 1.25]], ma_dome: [['holy_ward', 0.04, 1.0]], ma_skulls: [['hand_rise', 0.12, 1.2]]
+  ma_grow: [['sword_appear', 0.10, 0.8]], ma_mirror: [['mirror_up', 0.10]], ma_dome: [['dome_up', 0.04]], ma_skulls: [['hand_rise', 0.12, 1.2]]
 });
 
 // =========================================================================
@@ -161,7 +161,7 @@ Object.assign(ART_KINDS, {
     if (smite(a.x - 34, a.y - 30, a.x + 34, a.y + 30, a.got, MACE.acid.dmg, false, () => ({ color: '#a6e22e', kbMult: 0.6, fate: 'slime' }), () => a.got.length > 0)) { castArt({ k: 'acidhit', x: a.x, y: a.y }); return true; }
     const g = floorBy(a.x, a.y, 40, 30); if (g && a.y > g.y - 14) { castArt({ k: 'puddle', x: a.x, y: g.y }); return true; } if (wall(a)) { castArt({ k: 'acidhit', x: a.x, y: a.y }); return true; }
   }, draw(a) { if (!a.mine && arts.some(q => q !== a && q.owner === a.owner && ['acidhit', 'puddle'].includes(q.k) && q.t < a.t)) return; mart(1, a.x - a.d * 26, a.y, 150, { d: a.d, rot: Math.atan2(a.vy, 640) * a.d }); } },
-  acidhit: { long: 0.35, begin(a) { splashAcid(a.x, a.y, 22); if (near(a.x)) AUDIO.playUnique(11); }, draw(a) { const u = a.t / 0.35; mart(2, a.x, a.y + 10, 70 + 90 * easeOutCubic(u), { a: 1 - u }); } },
+  acidhit: { long: 0.35, begin(a) { splashAcid(a.x, a.y, 22); if (near(a.x)) AUDIO.playUnique('q10'); }, draw(a) { const u = a.t / 0.35; mart(2, a.x, a.y + 10, 70 + 90 * easeOutCubic(u), { a: 1 - u }); } },
   puddle: { long: MACE.acid.puddle, begin(a) { splashAcid(a.x, a.y - 6, 16); }, step(a) {
     const n = Math.floor(a.t / 0.5); if (n === a.n) return; a.n = n; preyList().forEach(t => { if (t.onGround === false || (t.kind && t.kind !== 'dragon' && CREATURES[t.kind].flies) || !boxTouch(t, a.x - 74, a.y - 24, a.x + 74, a.y + 12)) return; strike(t, MACE.acid.tick, false, { color: '#a6e22e', kbMult: 0.05, fate: 'slime' }); });
   }, floor(a) { const w = 190 * (0.5 + 0.5 * easeOutCubic(clamp(a.t / 0.2, 0, 1))), g = floorBy(a.x, a.y); mart(3, a.x, a.y - w * 0.06, w, { sy: 0.62, rot: Math.atan(g ? g.slope : 0), a: gone(a.t, MACE.acid.puddle - 0.7, MACE.acid.puddle) }); } },
@@ -203,7 +203,7 @@ Object.assign(ART_KINDS, {
   } },
   rubble: { long: 2.4, begin(a) { const b = arts.find(q => q.k === 'boulder' && q.owner === a.owner && !q.mine); if (b) { b.over = true; b.t = 99; } }, floor(a) { const w = 250 * clamp(a.s, 0.5, 1.2); mart(15, a.x, a.y - w * 0.29, w, { a: gone(a.t, 1.5, 2.4) }); } },
   // ---- 9: everything he has drunk, at once ----
-  gore: { long: 1.25, begin(a) { for (const d of [1, -1]) spawnBloodBurst(a.x, a.y - 50, d, mobileGfx ? 45 : 110); spurt([a.x, a.y - 30], 1, 40, 900); spurt([a.x, a.y - 30], -1, 40, 900); if (near(a.x)) { AUDIO.playGs('boom', 0.8); AUDIO.playGs('slam', 0.86); AUDIO.playUnique(12); shake = Math.max(shake, 28); kickCamera(0, 14, 0.018); } groundStrike(a.x, a.y, a.d, 1.8); for (let i = 0; i < 9; i++) bloodDecals.push({ drop: true, x: a.x + (Math.random() - 0.5) * 520, y: a.y + (Math.random() - 0.5) * 8, w: 40 + Math.random() * 110, h: 10 + Math.random() * 12, life: 8, maxLife: 8, grow: 0.2 }); },
+  gore: { long: 1.25, begin(a) { for (const d of [1, -1]) spawnBloodBurst(a.x, a.y - 50, d, mobileGfx ? 45 : 110); spurt([a.x, a.y - 30], 1, 40, 900); spurt([a.x, a.y - 30], -1, 40, 900); if (near(a.x)) { AUDIO.playGs('blood_smash'); AUDIO.playGs('slam', 0.86); shake = Math.max(shake, 28); kickCamera(0, 14, 0.018); } groundStrike(a.x, a.y, a.d, 1.8); for (let i = 0; i < 9; i++) bloodDecals.push({ drop: true, x: a.x + (Math.random() - 0.5) * 520, y: a.y + (Math.random() - 0.5) * 8, w: 40 + Math.random() * 110, h: 10 + Math.random() * 12, life: 8, maxLife: 8, grow: 0.2 }); },
   draw(a) { const u = a.t / 1.25, up = easeOutCubic(clamp(u / 0.22, 0, 1)), w = 640 * (0.55 + 0.45 * up), sink = smoothstep((u - 0.35) / 0.65) * 170; ctx.save(); ctx.beginPath(); ctx.rect(a.x - 420, a.y - 700, 840, 712); ctx.clip(); mart(13, a.x, a.y - w * 0.40 + sink, w, { a: gone(u, 0.6, 1) }); mart(13, a.x + a.d * 40, a.y - w * 0.34 + sink * 1.2, w * 0.8, { d: -1, a: gone(u, 0.4, 0.9) }); ctx.restore(); } },
   // ---- 11: something of theirs on its way back. s 1: acid, 2: a rock ----
   returned: { long: 2.2, begin(a) { a.on = bodyById(a.id); }, tick(a, dt) {
@@ -211,7 +211,7 @@ Object.assign(ART_KINDS, {
   }, step(a) { if (smite(a.x - 30, a.y - 30, a.x + 30, a.y + 30, a.got, MACE.mirror.dmg, true, () => ({ color: a.s > 1.5 ? '#d4a373' : '#a6e22e', vx: Math.sign(a.vx) * 300, fate: a.s > 1.5 ? '' : 'slime' }), () => a.got.length > 0)) { if (a.s < 1.5) castArt({ k: 'acidhit', x: a.x, y: a.y }); else stonesFly(a.x, a.y, 14, 360); return true; } return inRock(a.x, a.y); },
   draw(a) { if (a.s > 1.5) mart(9, a.x, a.y, 130, { rot: a.t * 9 }); else mart(1, a.x, a.y, 120, { rot: Math.atan2(a.vy, a.vx) }); } },
   // ---- 12: stands there like rock until its time is up, or somebody knocks it over ----
-  column: { long: MACE.pillar.long + 0.5, /* hurt: 1 when struck, dies away: it shudders */ begin(a) { spawnDust(a.x, a.y, 1, 12, 2); spawnDust(a.x, a.y, -1, 12, 2); stonesFly(a.x, a.y, 22, 520); if (near(a.x)) { AUDIO.playGs('erupt'); AUDIO.playGs('rumble', 1.1); shake = Math.max(shake, 18); kickCamera(0, 9, 0.012); } }, tick(a, dt) { if (a.hurt > 0) a.hurt = Math.max(0, a.hurt - dt * 4); if (a.t >= MACE.pillar.long && !a.fell && !a.tipped) { a.fell = true; a.gone = true; stonesFly(a.x, a.y - 120, 40, 420); spawnDust(a.x, a.y, 1, 12, 2.2); spawnDust(a.x, a.y, -1, 12, 2.2); if (near(a.x)) AUDIO.playGs('rumble', 1.2); } }, step(a) {
+  column: { long: MACE.pillar.long + 0.5, /* hurt: 1 when struck, dies away: it shudders */ begin(a) { spawnDust(a.x, a.y, 1, 12, 2); spawnDust(a.x, a.y, -1, 12, 2); stonesFly(a.x, a.y, 22, 520); if (near(a.x)) { AUDIO.playGs('pillar_rise'); shake = Math.max(shake, 18); kickCamera(0, 9, 0.012); } }, tick(a, dt) { if (a.hurt > 0) a.hurt = Math.max(0, a.hurt - dt * 4); if (a.t >= MACE.pillar.long && !a.fell && !a.tipped) { a.fell = true; a.gone = true; stonesFly(a.x, a.y - 120, 40, 420); spawnDust(a.x, a.y, 1, 12, 2.2); spawnDust(a.x, a.y, -1, 12, 2.2); if (near(a.x)) AUDIO.playGs('rumble', 1.2); } }, step(a) {
     if (a.t < 0.34) smite(a.x - 74, a.y - MACE.pillar.h * columnUp(a), a.x + 74, a.y + 10, a.got, MACE.pillar.dmg, true, t => ({ color: '#d4a373', kbUp: canToss(t) ? 620 : 0, ...away(a.x, 320)(t) }));
   }, floor(a) { /* behind the player, so he is seen striking it */ if (a.tipped || a.fell) return; const w = 340, up = columnUp(a), jig = a.t < 0.34 ? Math.sin(a.t * 90) * 3 : a.hurt > 0 ? Math.sin(a.t * 95) * 9 * a.hurt * (a.hurtS || 1) : 0; ctx.save(); ctx.beginPath(); ctx.rect(a.x - w, a.y - w * 1.2, w * 2, w * 1.2 + 10); ctx.clip(); mart(14, a.x + jig, a.y - w * 0.445 + (1 - up) * w * 0.92, w); if (a.knocks > 0) drawCracks(a, jig); ctx.restore(); } },
   // A blow on it: slabs and stones burst out of the side that was struck. Made on every screen by columnBlows(), never sent. d: which way they fly, s: how hard
@@ -220,7 +220,7 @@ Object.assign(ART_KINDS, {
     for (let i = 0; i < 5; i++) particles.push({ kind: 'dust', x: a.x, y: a.y + (Math.random() - 0.5) * 40, vx: a.d * (80 + Math.random() * 260) * a.s, vy: (Math.random() - 0.6) * 160, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: (14 + Math.random() * 16) * a.s, color: '#8d7a62', floor: 1e9 });
     spawnSparks(a.x, a.y, a.d, -0.4, Math.round(7 * a.s), '#ffd9a0'); if (near(a.x)) { AUDIO.playGs('ground_stab', 1.15 - 0.2 * a.s); if (a.s > 1) AUDIO.playGs('boom', 1.1); shake = Math.max(shake, 7 * a.s); }
   }, floor(a) { /* the slabs behind whoever struck it, the loose stones in front */ const u = a.t / 0.55, w = (120 + 90 * easeOutCubic(clamp(u * 2.4, 0, 1))) * a.s; ctx.save(); ctx.translate(a.x, a.y); for (const [r, k] of [[0.95, 1], [0.15, 0.8], [1.75, 0.8]]) { ctx.save(); ctx.rotate(a.d * r); mart(8, 0, -w * k * 0.34, w * k, { d: a.d, a: gone(u, 0.3, 1) }); ctx.restore(); } ctx.restore(); } },
-  topple: { long: 2.6, begin(a) { const c = arts.find(q => standing(q) && Math.abs(q.x - a.x) < 12); if (c) { c.tipped = true; breakColumn(c); } rockBurst(a.x - a.d * 14, a.y - 122, -a.d, 1.5, a.y); if (near(a.x)) { AUDIO.playGs('hit', 0.8); AUDIO.playGs('rumble', 0.95); shake = Math.max(shake, 10); } stonesFly(a.x, a.y - 100, 14, 300); }, tick(a) {
+  topple: { long: 2.6, begin(a) { const c = arts.find(q => standing(q) && Math.abs(q.x - a.x) < 12); if (c) { c.tipped = true; breakColumn(c); } rockBurst(a.x - a.d * 14, a.y - 122, -a.d, 1.5, a.y); if (near(a.x)) { AUDIO.playGs('pillar_fall'); shake = Math.max(shake, 10); } stonesFly(a.x, a.y - 100, 14, 300); }, tick(a) {
     if (a.t >= 0.62 && !a.down) { a.down = true; const x = a.x + a.d * 170, g = floorBy(x, a.y) || a; spawnDust(x, g.y, 1, 14, 2.4); spawnDust(x, g.y, -1, 14, 2.4); stonesFly(x, g.y, 40, 560); groundStrike(x, g.y, a.d, 1.8); if (near(a.x)) { AUDIO.playGs('boom', 0.85); AUDIO.playGs('slam', 0.9); shake = Math.max(shake, 26); kickCamera(0, 13, 0.016); } }
       if (a.s > 1.5 && a.t >= 0.56 && !a.fellOn) { a.fellOn = true; const x = a.x + a.d * (MACE.pillar.h + 40); eachHero(() => { if (touchesPlayer(Math.min(a.x, x), a.y - 150, Math.max(a.x, x), a.y + 14)) creatureStrikes(null, a.x - a.d * 30, 26, true, true); }); } // s 2: an enemy knocked it over: it falls on you. Every game judges its own player
   }, step(a) { if (a.s < 1.5 && a.t >= 0.56 && !a.hit) { a.hit = true; smite(a.x + a.d * 10, a.y - 150, a.x + a.d * (MACE.pillar.h + 40), a.y + 14, a.got, MACE.pillar.fall, true, t => { if (!isBossBody(t) && !t.title) t.dazeRest = 0; return { color: '#d4a373', kbMult: 0.2, fate: 'daze' }; }); } },
@@ -228,7 +228,7 @@ Object.assign(ART_KINDS, {
     const w = 340, u = clamp(a.t / 0.62, 0, 1), r = a.d * (u * u * u) * Math.PI / 2; if (a.t < 0.70) { ctx.save(); ctx.beginPath(); ctx.rect(a.x - 700, a.y - 700, 1400, 710); ctx.clip(); ctx.translate(a.x + a.d * MACE.pillar.half * 0.8 * u, a.y); ctx.rotate(r); mart(14, -a.d * MACE.pillar.half * 0.8 * u, -w * 0.445, w); ctx.restore(); }
     if (a.t < 0.62) return; const f = gone(a.t, 1.9, 2.6); for (const [d, k] of [[95, 0.8], [215, 1]]) { const x = a.x + a.d * d, g = floorBy(x, a.y) || a; mart(15, x, g.y - 210 * k * 0.29, 210 * k, { d: d > 100 ? 1 : -1, a: f }); } } },
   // ---- 13: one at a time; whoever rolls through it is rid of it (user's rules): it flies on and goes out ----
-  skull: { long: MACE.skull.life, begin(a) { a.n = Math.round(a.s); a.vx = a.d * (60 + a.n * 40); a.vy = -170 + a.n * 40; if (near(a.x)) AUDIO.playUnique(14); embers(a.x, a.y, '#ff9a3c', 10, 40, 120); }, tick(a, dt) {
+  skull: { long: MACE.skull.life, begin(a) { a.n = Math.round(a.s); a.vx = a.d * (60 + a.n * 40); a.vy = -170 + a.n * 40; if (near(a.x)) AUDIO.playGs('skull'); embers(a.x, a.y, '#ff9a3c', 10, 40, 120); }, tick(a, dt) {
     const wait = 0.45 + a.n * 0.22, foes = a.mine ? preyList() : hostileTo(a.owner), q = a.t > wait && !a.lost ? foes.filter(t => Math.hypot(t.x - a.x, (t.y - 90 - a.y) * 1.3) < 900).sort((p, r) => Math.abs(p.x - a.x) - Math.abs(r.x - a.x))[0] : null;
     if (!a.lost && a.t > 0.3 && foes.some(e => (e.state === 'roll' || slipping(e)) && Math.abs(e.x - a.x) < 62 && Math.abs(e.y - 80 - a.y) < 90)) { a.lost = true; a.t = Math.max(a.t, MACE.skull.life - 0.9); a.vx = (Math.sign(a.vx) || a.d) * 430; }
     if (a.lost) { a.x += a.vx * dt; a.y += a.vy * 0.3 * dt; if (Math.random() < 0.6) embers(a.x - a.d * 14, a.y - 10, '#ff8a2a', 1, 26, 90); return; }
@@ -242,7 +242,7 @@ Object.assign(ART_KINDS, {
   skullburst: { long: 0.6, begin(a) { const g = arts.filter(q => q.k === 'skull' && q.owner === a.owner && !q.mine).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; if (g) g.t = 99; embers(a.x, a.y, '#ff9a3c', 26, 60, 320); if (near(a.x)) { AUDIO.playGs('boom', 1.25); shake = Math.max(shake, 11); }
     if (artInSight(a.x)) { const B = setBlaze(a.x, a.y + 60); B.hot = 0.8; for (let i = 0; i < 14; i++) { const q = Math.random() * 7, v = 200 + Math.random() * 420; jet(B, a.x, a.y, Math.cos(q) * v, Math.sin(q) * v - 60, 9 + Math.random() * 12, 0.14 + Math.random() * 0.24); } } }, draw(a) { const u = a.t / 0.6, w = 100 + 130 * easeOutCubic(u); mart(18, a.x, a.y, w, { d: a.d, a: gone(u, 0.15, 0.7) }); lightMote2(a.x, a.y, 190 * (1 - u), 1 - u); } },
   // ---- 10: comes, or goes ----
-  whelpin: { long: 0.6, begin(a) { embers(a.x, a.y, '#ff8a3c', 30, 110, 260); for (let i = 0; i < 8; i++) particles.push({ kind: 'dust', x: a.x, y: a.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 300, life: 0.6, maxLife: 0.7, size: 16 + Math.random() * 16, color: '#555', floor: 1e9 }); if (near(a.x)) AUDIO.playUnique(10); }, draw(a) { const u = a.t / 0.6; lightMote2(a.x, a.y, 40 + 170 * easeOutCubic(u), 1 - u); } }
+  whelpin: { long: 0.6, begin(a) { embers(a.x, a.y, '#ff8a3c', 30, 110, 260); for (let i = 0; i < 8; i++) particles.push({ kind: 'dust', x: a.x, y: a.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 300, life: 0.6, maxLife: 0.7, size: 16 + Math.random() * 16, color: '#555', floor: 1e9 }); if (near(a.x)) AUDIO.playUnique('q9'); }, draw(a) { const u = a.t / 0.6; lightMote2(a.x, a.y, 40 + 170 * easeOutCubic(u), 1 - u); } }
 });
 const groundUnder0 = (x, y) => (gameMode === 'story' ? groundUnder(x, y) : { y: groundY, slope: 0 }), hostileTo = o => (o && o.role === 'foe') || o === pvp.remote ? [player] : gameMode === 'story' ? roomEnemies.filter(e => e.hp > 0) : [enemy];
 
@@ -268,7 +268,7 @@ function maceArt() { // Q with a mace in hand
   if (bloodReady(player)) { goreSmash(); return; }
   const wait = (player.artRest && player.artRest[id]) || 0, on = { 50: onHim(player, 'grow'), 54: onHim(player, 'blood'), 55: Boolean(player.pet && player.pet.hp > 0), 58: arts.some(q => q.k === 'skull' && q.mine && q.owner === player), 56: mirrored(player) }[id];
   if (wait > 0 || on) { showWorldToast(wait > 0 ? `${A.name.replace(/ \(.*/, '').toUpperCase()}: ${Math.ceil(wait)}s` : id === 54 ? `BLOOD ${Math.round(bloodFill(player) * 100)}%` : 'ALREADY ACTIVE', 900); return; }
-  const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost; player.sprayAt = 0; beginMove2(A.go, true); player.artHits = []; if (id === 55 || id === 59) AUDIO.loadWyrm();
+  const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost; player.sprayAt = 0; beginMove2(A.go, true); player.artHits = []; if (id === 55) AUDIO.loadWyrm();
 }
 function goreSmash() { beginMove2('ma_gore', true); player.artHits = []; castSkillSound(9); }
 // From artStep(): one frame of a mace's move
@@ -290,7 +290,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
         if (room > 10) { const y = st === 'ma_beam' ? beamY(player) : m.y; smite(player.x + f * 40, y - tall, m.x + f * room, y + (st === 'ma_beam' ? tall : 96), [], M.dmg, false, () => ({ bolt: 'ray', ...(st === 'ma_beam' ? (gust ? { color: '#ffe9a0', kbMult: 1.1 } : { dot: true, color: '#ffe066' }) : st === 'ma_flame' ? (gust ? { color: FIRE_RED, vx: f * 260 } : { dot: true, color: FIRE_RED }) : { dot: true, color: '#bfeaff', fate: 'frost' }) })); }
       }
     }
-    if ((t > SPRAY[st] + 0.25 && !held) || player.stamina <= 0.02) { if (st === 'ma_flame') AUDIO.hushWyrm(['fire_breath']); neutral(); return; }
+    if ((t > SPRAY[st] + 0.25 && !held) || player.stamina <= 0.02) { neutral(); return; }
   } else if (st === 'ma_hook') {
     if (once('shoot', 0.29)) { castArt({ k: 'hook', x: player.x + f * 190, y: player.y - 114 }); player.vx = -f * 120; shake = Math.max(shake, 5); }
     const h = arts.find(q => q.k === 'hook' && q.mine && q.owner === player); if (t > 0.34 && (!h || h.back)) { beginMove2('ma_haul', true); player.artHits = []; return; }
@@ -306,8 +306,8 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     }
   } else if (st === 'ma_roll') { if (u > 0.2 && u < 0.4) run(140); if (once('roll', a.dur * 0.40)) { const p = front(118); castArt({ k: 'boulder', x: p.x, y: p.y }); player.vx = -f * 90; } }
   else if (st === 'ma_dome') {
-    if (moveDir) player.facing = moveDir; drain(BLOCK_COST.hold); if ((t > 0.2 && !held) || player.stamina <= 0.02) { if (player.stamina <= 0.02) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique(8); } neutral(); return; }
-  } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(12); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
+    if (moveDir) player.facing = moveDir; drain(BLOCK_COST.hold); if ((t > 0.2 && !held) || player.stamina <= 0.02) { if (player.stamina <= 0.02) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique('q8'); } neutral(); return; }
+  } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(9); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
   else if (st === 'ma_gore') {
     if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
   } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playWyrm('roar', 1.7, 0.5); } }
@@ -334,7 +334,7 @@ function maceBuffs(dt) {
   if (player.pet) { if (id !== 55) { castArt({ k: 'whelpin', x: player.pet.x, y: player.pet.y }); player.pet = null; } else whelpStep(player.pet, dt); } // gone when he takes another weapon (user's rule)
 }
 // A blow on the dome: costs what it would on a shield, and throws back whoever dealt it. From wardFlash()
-function domeHit(heavy) { spendGuard(heavy); kickCamera(-player.facing * 4, 0, 0.006); embers(player.x, player.y - 100, '#ffe9a0', 14, 240, 160); }
+function domeHit(heavy) { spendGuard(heavy); if (!(fxClock - (player.wardRang || -9) < 0.12)) { player.wardRang = fxClock; AUDIO.playGs('dome_hit', heavy ? 0.9 : 1.05); } kickCamera(-player.facing * 4, 0, 0.006); embers(player.x, player.y - 100, '#ffe9a0', 14, 240, 160); }
 function domeThrows(e) { const d = e.x >= player.x ? 1 : -1; if (canToss(e)) toss(e, d * MACE.dome.push, -240, { dmg: 0, by: player }); else { e.vx = d * 380; if (!isBossBody(e) && !e.title) startAction(e, 'hurt_heavy'); } }
 function mirrorFlash(x, y) { player.mirrorAt = fxClock; spawnSparks(x, y, Math.sign(x - player.x) || 1, -0.3, 18, '#eef6fa'); if (!(fxClock - (player.mirrorRang || -9) < 0.1)) { player.mirrorRang = fxClock; AUDIO.playAttack('parry_success'); } shake = Math.max(shake, 5); }
 const slipping = e => Boolean(e.kind || e.def) && !e.pid && inSlip(e) && slipPhase(e).moving;
@@ -512,7 +512,7 @@ const puffs = [], sprayHeard = new Map();
 function maceSprays(dt) {
   for (const ch of artBodies()) {
     const on = ch.hp > 0 && spraying(ch); if (!on) { sprayHeard.delete(ch); continue; } if (!artInSight(ch.x)) continue; const f = ch.facing, m = maceTip(ch), st = ch.state, heard = sprayHeard.get(ch) || 0; sprayHeard.set(ch, heard - dt);
-    if (heard <= 0 && near(ch.x)) { if (st === 'ma_flame') { AUDIO.loadWyrm(); AUDIO.playWyrm('fire_breath', 1.2, 0.6); sprayHeard.set(ch, 2.2); } else if (st === 'ma_frost') { AUDIO.playGs('ice_throw', 0.8, 0.7); sprayHeard.set(ch, 0.62); } else { AUDIO.playUnique(3); sprayHeard.set(ch, 0.9); } }
+    if (heard <= 0 && near(ch.x)) { if (st === 'ma_beam') AUDIO.playUnique(3); sprayHeard.set(ch, 0.9); /* fire and ice: HUMS */ }
     if (st === 'ma_flame') {
       const room = sprayRoom(ch, m, MACE.flame.reach); if (room < 14) continue; const B = setBlaze(ch.x + f * 268, ch.y + 6); B.hot = Math.max(B.hot, 0.5); stoke(B, m.x, m.y, 11, 1);
       for (let i = 0; i < (mobileGfx ? 3 : 5); i++) { const v = 820 + Math.random() * 380, a = (Math.random() - 0.5) * 0.30, life = Math.min(0.5, room / 640) * (0.65 + 0.35 * Math.random()); jet(B, m.x + f * (Math.random() * 14 - 4), m.y + (Math.random() - 0.5) * 9, f * v * Math.cos(a), v * Math.sin(a) + 30, 10 + Math.random() * 12, life); } if (Math.random() < 0.5) embers(m.x + f * Math.random() * room, m.y, '#ffae42', 2, 40, 140);

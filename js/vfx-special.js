@@ -40,7 +40,7 @@ function receiveFx(t, d, who = pvp.remote) {
   else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice', ...MISSILES].includes(d.kind)) {
     const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color), ...(isMissile(d) ? cleanMissile(d, N) : {}) };
     if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
-  } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playAttack('quake_slam_land'); }
+  } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playUnique('quake_slam'); }
   else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
   else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
   else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
@@ -60,7 +60,8 @@ function triggerUniqueAttack() {
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;
-  if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
+  if (sw === 8 || sw === 12) AUDIO.playAttack('sprint_heavy'); // theirs come when the ground breaks
+  else if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
 
   // Sword 1 (or 0): Thrusting strike with green sparks
   if (sw === 0 || sw === 1) {

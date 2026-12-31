@@ -44,7 +44,7 @@ const AUDIO = (() => {
     q12: 'sfx_q12_blood_slash.mp3',
     q13: 'sfx_q13_thunder_strike.mp3',
     q14: 'sfx_q14_astral_nova.mp3',
-    q15: 'sfx_q13_thunder_strike.mp3' // no Q15 file; shares thunder strike
+    ice_shard: 'sfx_q_ice_shard.mp3', stalagmite: 'sfx_q_stalagmite.mp3', vine_snare: 'sfx_q_vine_snare.mp3', raise_skeleton: 'sfx_q_raise_skeleton.mp3', shadow_veil: 'sfx_q_shadow_veil.mp3', quake_slam: 'sfx_q_quake_slam.mp3'
   };
 
   // The dragon's own sounds. Not fetched with the rest at the start: loadWyrm() gets them as the player reaches the gate before him.
@@ -53,15 +53,16 @@ const AUDIO = (() => {
   // Voices of fighters: who and when is in js/voices.js. All are cut to start at 0 and equally loud, because iPhones ignore `volume`.
   const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3 }; // how many takes there are
   Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
-  // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself. step_stone waits for its files
-  const WORLD_SFX = { step_grass: 2, step_wood: 2, step_flesh: 2, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1 };
+  // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself.
+  const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1 };
   Object.entries(WORLD_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`w_${k}_${i}`] = `sfx_w_${k}_${i}.mp3`; });
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
   const loadWyrm = () => phoneFx() ? WYRM_SFX.forEach(k => decodeFx('wyrm_' + k)) : WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
   // The greatswords' own sounds, fetched as soon as somebody holds one (gsSounds() in js/greatsword-arts.js). Cut and balanced like the dragon's.
   // Three of his are lent to them. Online a sound goes by its number in this list: add new ones at the end.
-  const GS_SFX = ['swing', 'thrust', 'body_slam', 'drag', 'ground_stab', 'wrench_out', 'holy_ward', 'sword_appear', 'war_shout', 'tornado_hold', 'tornado_launch', 'charge_rush', 'hand_rise', 'hand_squeeze', 'meteor_fall', 'ice_throw', 'ice_freeze', 'rex_morph', 'rex_claw', 'rex_tail', 'hit', 'boom', 'erupt', 'slam', 'rumble', 'wave'];
+  const GS_SFX = ['swing', 'thrust', 'body_slam', 'drag', 'ground_stab', 'wrench_out', 'holy_ward', 'sword_appear', 'war_shout', 'tornado_hold', 'tornado_launch', 'charge_rush', 'hand_rise', 'hand_squeeze', 'meteor_fall', 'ice_throw', 'ice_freeze', 'rex_morph', 'rex_claw', 'rex_tail', 'hit', 'boom', 'erupt', 'slam', 'rumble', 'wave',
+    'dome_up', 'dome_hit', 'blood_drink', 'blood_smash', 'mirror_up', 'pillar_rise', 'pillar_fall', 'skull', 'flame', 'frost']; // the maces'. flame, frost, blood_drink: held, see HUMS in js/greatsword-arts.js
   const GS_LENT = { slam: 'wyrm_ground_slam', rumble: 'wyrm_rumble', wave: 'wyrm_shockwave' };
   GS_SFX.forEach(k => { SFX_FILES['gs_' + k] = `sfx_${GS_LENT[k] || 'gs_' + k}.mp3`; });
   const loadGs = () => { if (mobileGfx && !fxCtx) return; GS_SFX.forEach(k => { if (mobileGfx) decodeFx('gs_' + k); else getTemplate('gs_' + k); }); };
@@ -347,7 +348,7 @@ const AUDIO = (() => {
     }
   }
 
-  function playUnique(sw) {
+  function playUnique(sw) { // the sword's number, or a sound by name
     if (!sfxOn) return;
     const map = {
       0: 'q1',
@@ -360,14 +361,14 @@ const AUDIO = (() => {
       7: 'q7',
       8: 'q8',
       9: 'q12',
-      10: 'q9',
-      11: 'q11',
-      12: 'q10',
-      13: 'q14',
+      10: 'shadow_veil',
+      11: 'stalagmite',
+      12: 'vine_snare',
+      13: 'raise_skeleton',
       14: 'q6',
-      15: 'q13'
+      15: 'ice_shard'
     };
-    const key = map[sw];
+    const key = typeof sw === 'string' ? sw : map[sw];
     if (key) playMp3(key, 0.98, 1.0);
   }
 
