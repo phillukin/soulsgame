@@ -145,7 +145,7 @@ defineRegion({
   enemies: [
     // The Buried Hollow
     { id: 'hollow1', x: 1330, y: 930, minX: 1010, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
-    { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80 },
+    { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80, sword: 46 },
     { id: 'bat_hollow', kind: 'bat', x: 2230, y: 1010, minX: 1880, maxX: 2420, alt: 130, hp: 36 },
     // Cavern Trail — The Rim
     { id: 'sk1', x: 9760, y: 960, minX: 9550, maxX: 9930, chest: 1, arms: 1, legs: 1, hp: 90 },
@@ -153,17 +153,17 @@ defineRegion({
     { id: 'bat_rim2', kind: 'bat', x: 9930, y: 960, minX: 9300, maxX: 10150, alt: 190 },
     { id: 'spider_rim', kind: 'spider', x: 10590, y: 820, minX: 10240, maxX: 10740, hp: 180 },
     // Vine-Woven Gallery
-    { id: 'sk3', x: 13120, y: 800, minX: 12660, maxX: 13300, chest: 2, arms: 2, legs: 1, hp: 110 },
+    { id: 'sk3', x: 13120, y: 800, minX: 12660, maxX: 13300, chest: 2, arms: 2, legs: 1, hp: 110, sword: 46 },
     { id: 'bat_gallery1', kind: 'bat', x: 13560, y: 880, minX: 13260, maxX: 14200 },
     { id: 'spider_gallery', kind: 'spider', x: 13930, y: 910, minX: 13600, maxX: 14180 },
     { id: 'bat_gallery2', kind: 'bat', x: 14380, y: 830, minX: 14000, maxX: 14600, alt: 180 },
     // The Great Cliff
     // The Broken Causeway
-    { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115 },
+    { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115, sword: 16 },
     { id: 'bat_causeway1', kind: 'bat', x: 17830, y: 900, minX: 17600, maxX: 18400 },
     { id: 'bat_causeway2', kind: 'bat', x: 18200, y: 900, minX: 17600, maxX: 18400, alt: 195 },
-    { id: 'sk7', x: 18690, y: 830, minX: 18500, maxX: 18830, chest: 3, arms: 1, legs: 2, hp: 115 },
-    { id: 'sk8', x: 20640, y: 890, minX: 20460, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125 },
+    { id: 'sk7', x: 18690, y: 830, minX: 18500, maxX: 18830, chest: 3, arms: 1, legs: 2, hp: 115, sword: 47 },
+    { id: 'sk8', x: 20640, y: 890, minX: 20460, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125, sword: 52 },
     // The nest: the caves' big fight, last thing before the climb to the Gravewarden's gate
     { id: 'spider_nest', kind: 'spider', x: 20860, y: 890, minX: 20380, maxX: 21080, hp: 230 },
     { id: 'bat_nest1', kind: 'bat', x: 20480, y: 890, minX: 20280, maxX: 21180 },

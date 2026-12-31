@@ -143,7 +143,7 @@
   shelves([[21620, 3275, 170], [21790, 3120, 160], [21610, 2970, 170]]);                                              // behind the right door
   shelves([[22730, 4095, 180], [22490, 3955, 180], [22720, 3805, 180], [22490, 3660, 180]]);                          // the far shaft
 
-  // Bandits wear armor sets 1 to 3 (user's rule)
+  // Bandits wear armor sets 1 to 3 (user's rule). The number after the head is the weapon: 1-15 swords, 16-30 greatswords, 31-45 bows (js/mob-arms.js)
   const bandit = (id, x, y, minX, maxX, set, head, sword, more = {}) => ({ id, x, y, minX, maxX, hp: 60 + set * 20, chest: set, arms: set, legs: set, head, sword, speed: 135 + set * 5, ...more });
 
   defineRegion({
@@ -213,26 +213,26 @@
     ],
     enemies: [
       bandit('bandit_road1', 2050, 2300, 1700, 2500, 1, 'merc_crop', 1),
-      bandit('bandit_oaks1', 4250, 2330, 3950, 4650, 1, 'eyepatch', 4),
-      bandit('bandit_oaks2', 5450, 2330, 5000, 5900, 2, 'beard_rugged', 1),
+      bandit('bandit_oaks1', 4250, 2330, 3950, 4650, 1, 'eyepatch', 34),
+      bandit('bandit_oaks2', 5450, 2330, 5000, 5900, 2, 'beard_rugged', 16),
       bandit('bandit_hut', 4880, 1600, 4420, 5080, 1, 'bald_scar', 4),
-      bandit('bandit_lookout', 6700, 1600, 6080, 6900, 2, 'woman_braid', 4),
+      bandit('bandit_lookout', 6700, 1600, 6080, 6900, 2, 'woman_braid', 31),
       bandit('bandit_hollow1', 7720, 2350, 7450, 8100, 2, 'merc_dark', 2),
-      bandit('bandit_hollow2', 8480, 2175, 8120, 8990, 3, 'eyepatch', 1),
+      bandit('bandit_hollow2', 8480, 2175, 8120, 8990, 3, 'eyepatch', 32),
       bandit('bandit_hollow3', 9080, 2350, 8800, 9300, 1, 'woman_short', 4),
-      bandit('bandit_abbey1', 15100, 2310, 14760, 15500, 2, 'beard_rugged', 2),
+      bandit('bandit_abbey1', 15100, 2310, 14760, 15500, 2, 'beard_rugged', 17),
       bandit('bandit_abbey2', 15780, 2310, 15520, 16150, 1, 'merc_crop', 4),
-      bandit('bandit_abbey3', 16620, 2290, 16250, 17200, 3, 'bald_scar', 1, { helmet: 3 }),
+      bandit('bandit_abbey3', 16620, 2290, 16250, 17200, 3, 'bald_scar', 16, { helmet: 3 }),
       bandit('bandit_boughs1', 18980, 2290, 18780, 19300, 2, 'merc_dark', 1),
-      bandit('bandit_boughs2', 19900, 2290, 19600, 20280, 1, 'woman_short', 4),
+      bandit('bandit_boughs2', 19900, 2290, 19600, 20280, 1, 'woman_short', 34),
       bandit('bandit_manor1', 19520, 1560, 19390, 19640, 2, 'eyepatch', 2),
-      bandit('bandit_manor2', 19850, 1560, 19750, 20020, 3, 'beard_rugged', 1, { helmet: 2 }),
-      bandit('bandit_ruin', 21380, 1560, 20800, 21680, 3, 'merc_crop', 4, { helmet: 3 }),
-      bandit('bandit_boughs3', 21350, 2350, 20900, 21700, 2, 'bald_scar', 2),
+      bandit('bandit_manor2', 19850, 1560, 19750, 20020, 3, 'beard_rugged', 19, { helmet: 2 }),
+      bandit('bandit_ruin', 21380, 1560, 20800, 21680, 3, 'merc_crop', 31, { helmet: 3 }),
+      bandit('bandit_boughs3', 21350, 2350, 20900, 21700, 2, 'bald_scar', 17),
       // The Rootway
       { id: 'bat_root1', kind: 'bat', x: 1800, y: 3300, minX: 1480, maxX: 2300, alt: 130, hp: 40, deep: true },
       bandit('bandit_root', 2650, 3400, 2370, 2880, 1, 'merc_crop', 4, { deep: true }),
-      bandit('bandit_root2', 4250, 3420, 3960, 4500, 2, 'woman_braid', 1, { deep: true }),
+      bandit('bandit_root2', 4250, 3420, 3960, 4500, 2, 'woman_braid', 31, { deep: true }),
       { id: 'spider_root', kind: 'spider', x: 2950, y: 4080, minX: 2600, maxX: 3080, hp: 170, deep: true },
       { id: 'spider_root2', kind: 'spider', x: 1900, y: 3950, minX: 1640, maxX: 2280, hp: 170, deep: true },
       { id: 'bat_root2', kind: 'bat', x: 3600, y: 3960, minX: 3420, maxX: 4300, alt: 140, hp: 40, deep: true },
@@ -248,15 +248,15 @@
       // The Old Mine
       bandit('bandit_mine1', 19640, 3340, 19440, 19760, 2, 'eyepatch', 2, { deep: true }),
       { id: 'bat_mine1', kind: 'bat', x: 19950, y: 4060, minX: 19640, maxX: 20280, alt: 160, hp: 40, deep: true },
-      bandit('bandit_mine2', 21600, 3430, 21280, 21880, 3, 'bald_scar', 1, { deep: true, helmet: 3 }),
+      bandit('bandit_mine2', 21600, 3430, 21280, 21880, 3, 'bald_scar', 32, { deep: true, helmet: 3 }),
       bandit('bandit_mine3', 20780, 3320, 20520, 20960, 1, 'woman_short', 4, { deep: true }),
       bandit('bandit_mine4', 20950, 4200, 20640, 21280, 2, 'merc_dark', 2, { deep: true }),
-      bandit('bandit_mine5', 21900, 4330, 21620, 22180, 3, 'beard_rugged', 1, { deep: true, helmet: 2 }),
+      bandit('bandit_mine5', 21900, 4330, 21620, 22180, 3, 'beard_rugged', 16, { deep: true, helmet: 2 }),
       { id: 'spider_mine', kind: 'spider', x: 19150, y: 3960, minX: 18970, maxX: 19290, hp: 200, deep: true },
       { id: 'bat_mine2', kind: 'bat', x: 22700, y: 4250, minX: 22460, maxX: 22900, alt: 140, hp: 40, deep: true },
       // The secret cave: two on watch, and the one they take their orders from
       bandit('bandit_watch1', 16500, 2880, 16270, 16760, 2, 'merc_dark', 1, { deep: true }),
-      bandit('bandit_watch2', 15640, 2990, 15450, 15980, 3, 'woman_braid', 4, { deep: true, helmet: 2 }),
+      bandit('bandit_watch2', 15640, 2990, 15450, 15980, 3, 'woman_braid', 19, { deep: true, helmet: 2 }),
       { id: 'bandit_king', x: 14860, y: 2990, minX: 14330, maxX: 15760, hp: 520, deep: true, size: 1.35, power: 1.35, speed: 165, head: 'beard_rugged', helmet: 4, chest: 4, arms: 4, legs: 4, sword: 7, weight: 'heavy',
         title: 'VARGA, THE BANDIT KING', felled: 'THE BANDIT KING HAS FALLEN', drop: { id: 'loot_hub_sword_7', slot: 'sword', itemId: 7, label: 'Executioner Blade (Sword #7)' } }
     ],
@@ -273,7 +273,7 @@
       cover: [[14240, 2430], [15000, 2470], [17000, 2450], [17620, 2440]],
       dressing: [ // [rock, x, height, mirrored]
         ['rock_cluster_crystal', 17080, 150, 0], ['wood_scaffold', 16820, 200, 1], ['crystal_cluster', 16620, 130, 0], ['rock_stalagmite_group', 16330, 240, 1], ['f_crates', 16130, 150, 0], ['rock_spire_cluster', 15930, 200, 0],
-        ['crystal_cluster', 15700, 150, 1], ['gothic_arch', 15180, 400, 0], ['f_crates', 14980, 190, 1], ['rock_cluster_crystal', 14700, 230, 0], ['f_bedroll', 14620, 80, 0], ['crystal_cluster', 14520, 190, 1], ['rock_cluster_low', 14330, 210, 1]
+        ['crystal_cluster', 15700, 150, 1], ['f_crates', 14980, 190, 1], ['rock_cluster_crystal', 14700, 230, 0], ['f_bedroll', 14620, 80, 0], ['crystal_cluster', 14520, 190, 1], ['rock_cluster_low', 14330, 210, 1]
       ],
       webs: [[15640, 2650, 190, 1.8, 3.2], [14360, 2670, 240, -0.1, 1.4]],
       braziers: [16960, 15480, 14850],
@@ -283,6 +283,7 @@
       ]
     }],
     doors: DOORS,
+    gateways: [{ x: 15180, y: 2990, to: 'crimson_hollow', tx: 2900, ty: 1180, flag: 'crimson_door', shut: 'BARRED FROM THE OTHER SIDE', label: 'the Bleeding Dark' }], // at the back of the Bandit King's cave (js/crimson.js)
     // Dark shapes between the camera and the action (x in the world, h on screen)
     nearRocks: [
       ['f_fern', 700, 230], ['f_thorn', 1900, 260], ['f_dry_grass', 3300, 220], ['f_fern', 4300, 240], ['f_thorn', 5800, 270], ['f_dry_grass', 7150, 220], ['f_fern', 8050, 250], ['f_thorn', 9350, 260],

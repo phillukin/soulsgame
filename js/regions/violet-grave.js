@@ -18,6 +18,7 @@ defineRegion({
   mist: '150,84,226',             // colour of all fog here
   openTop: true,                  // no cave roof: you fall in from above
   grave: { floor: 3400, wall: 2250, door: { x: 372, y: 3400 }, land: 980 },
+  gateways: [{ x: 372, y: 3400, to: 'crimson_hollow', tx: 7250, ty: 1180, flag: 'grave_door', h: 400, boss: 'hollow_wyrm', label: 'the Bleeding Dark' }], // js/crimson.js: opens once the Wyrm is dead
   wyrmGrave: { id: 'hollow_wyrm', x: 2250, y: 3400 }, // where his bones lie once he is beaten
   zones: [{ name: 'Foot of the Great Cliff', x0: 0, x1: 2760, y0: 0, y1: 4000 }],
   platforms: [{ x: -260, y: 3400, w: 3300, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 500 }],

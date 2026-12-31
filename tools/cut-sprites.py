@@ -152,6 +152,26 @@ def cut_mace_arts():
     save('whelp', {f'whelp_{i + 1}': small(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)), 400) for i in range(16)})
     return built
 
+# The Bleeding Dark (js/crimson.js): the dragon form and the dragonling again, in blood red. No art of their own: `python3 tools/cut-sprites.py crimson` after either sheet changes
+def cut_crimson():
+    """effects/dragon-form.webp -> effects/parts/dread.webp as drd_<frame> (Sangrath), effects/dragonling.webp -> effects/parts/redwhelp.webp as rwh_1 to rwh_16"""
+    import numpy as np
+    built = {}
+    def bloody(im, dark, amount): # hide and wings to the colour of old blood, whatever glows stays as it was
+        a = np.asarray(im.convert('RGBA')).astype('f4'); c, al = a[..., :3], a[..., 3:]; hi, lo = c.max(-1, keepdims=True), c.min(-1, keepdims=True); L = (c * [.3, .59, .11]).sum(-1, keepdims=True)
+        glow = np.clip((hi - 170) / 50, 0, 1) * np.clip((hi - lo - 90) / 50, 0, 1); warm = np.clip((c[..., :1] - c[..., 2:3]) / 70, 0, 1) # wings and belly take more of it than the back
+        red = np.concatenate([L * (1.30 + .55 * warm) * dark + 9, L * (.42 + .10 * warm) * dark, L * (.40 + .04 * warm) * dark], -1); k = amount * (.50 + .50 * warm) * (1 - glow) # the back stays nearly black, or he is lost in the red mist
+        return Image.fromarray(np.concatenate([np.clip(c * (1 - k) + red * k, 0, 255), al], -1).astype('u1'), 'RGBA')
+    def save(name, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=84, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
+    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA')
+    save('dread', {f'drd_{n}': bloody(im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA'), .92, .86) for n, b in boxes.items() if not re.match('morph|grab|run', n)})
+    im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
+    save('redwhelp', {f'rwh_{i + 1}': bloody(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)).convert('RGBa').resize((400, 400), Image.LANCZOS).convert('RGBA'), 1.08, .84) for i in range(16)})
+    return built
+
 # The hub's art. New sheets come on flat blue: cut that out first with tools/key-blue.py.
 # sheet: { name: [left, top, right, bottom, size] }. Rough boxes: empty margins are trimmed off. `size` shrinks what is only ever shown small.
 FOREST = {
@@ -324,6 +344,9 @@ def main():
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('creature_')}
         new = {p.split('/')[-1]: v for p, v in cut_creatures().items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])} frames, {v['bytes'] / 1e6:.1f} MB" for k, v in new.items())); return
+    if 'crimson' in sys.argv[1:]:
+        old = json.load(open(f'{ROOT}/data/sprite-packs.json')); new = {p.split('/')[-1]: v for p, v in cut_crimson().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
     if 'forest' in sys.argv[1:]:
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('forest_')}
         new = {p.split('/')[-1]: v for p, v in cut_forest().items()}; write_manifest({**old, **new})
@@ -365,7 +388,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_weapons())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_weapons()); built.update(cut_crimson())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

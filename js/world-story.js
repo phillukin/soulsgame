@@ -586,12 +586,13 @@ function buildEnemyInstance(spec, floorY) {
     aiTimer: 1.0, hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
     def: spec, title: spec.title || '', awake: false, size: spec.size || 1, renderScale: spec.size || 1, power: spec.power || 1, speed: spec.speed || 120, poise: 0,
-    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: 'none', weight: spec.weight || 'medium' }
+    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: 'none', weight: spec.weight || 'medium', plain: true }
   };
 }
 
 function buildBossInstance(b) {
   if (b.kind === 'dragon') return buildDragon(b);
+  if (b.kind) return Object.assign(buildCreature(b, b.y), { name: b.name, telegraphTimer: 0, gate: b.gate ? buildGate(b) : null }); // a creature behind a gate: Sangrath (js/crimson.js)
   return {
     id: b.id, def: b, x: b.x, y: b.y, baseY: b.y, minX: b.minX, maxX: b.maxX,
     vx: 0, vy: 0, facing: -1, onGround: true,
@@ -626,7 +627,7 @@ function buildGate(b) {
 }
 const gatedBosses = () => regionBosses.filter(b => b.gate);
 const pastGate = (g, x) => (x - g.x) * g.dir; // above 0: on the boss's side
-const besideGate = (g, y) => y > g.y - GATE_TALL && y < g.y + 200;
+const besideGate = (g, y) => y > g.y - Math.min(GATE_TALL, g.tall + 160) && y < g.y + 200;
 // Read by the control and cutscene code: the direction you are being walked, 0 when you are not
 function gateWalk() {
   if (gameMode !== 'story') return 0;
@@ -807,6 +808,7 @@ const lootHeld = it => Boolean(it.after) && !defeatedBosses.has(it.after); // `a
 function giveLoot(item) {
   lootOf(couch.cur).add(item.id);
   if (!ownedInventory) ownedInventory = makeStarterInventory();
+  if (item.slot === 'key') { ownedInventory.keys = ownedInventory.keys || []; if (!ownedInventory.keys.includes(item.itemId)) ownedInventory.keys.push(item.itemId); }
   const bag = ownedInventory[{ sword: 'swords', shield: 'shields', helmet: 'helmets', chest: 'chests', arms: 'arms', legs: 'legs' }[item.slot]];
   if (bag && !bag.includes(item.itemId)) bag.push(item.itemId);
   saveCurrentProgress();
@@ -829,6 +831,8 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
   else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
   else if (activeInteractTarget.kind === 'cave') useDoor(activeInteractTarget.hole);
+  else if (activeInteractTarget.kind === 'gateway') useGateway(activeInteractTarget.way);
+  else if (activeInteractTarget.kind === 'seal') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('SEALED IN STONE. SOMETHING ELSE MUST BREAK IT', 3200); }
   else if (activeInteractTarget.kind === 'sign') showWorldToast(activeInteractTarget.sign.text, 4200);
 }
 
@@ -872,6 +876,10 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'gate', boss: gated };
     if (promptEl) { promptEl.textContent = cap('KeyG') + ' Enter the Gate'; promptEl.classList.add('show'); }
   }
+  const way = activeInteractTarget ? null : gatewayInReach();
+  if (way) { activeInteractTarget = { kind: 'gateway', way }; if (promptEl) { promptEl.textContent = cap('KeyG') + gatewayPrompt(way); promptEl.classList.add('show'); } }
+  const shut = activeInteractTarget ? null : sealInReach();
+  if (shut) { activeInteractTarget = { kind: 'seal' }; if (promptEl) { promptEl.textContent = cap('KeyG') + ' Examine the Sealed Door'; promptEl.classList.add('show'); } }
   const door = world.grave && world.grave.door;
   if (!activeInteractTarget && door && Math.abs(player.x - door.x) < 95 && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0)) {
     activeInteractTarget = { kind: 'locked' };
@@ -936,7 +944,7 @@ function updateRoomEnemies(sdt) {
     claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
     if (re.deep !== deep && !partnerOn(re.deep)) return; // the other level of a passage stands still
     aimAt(re);
-    re.stateTime += sdt;
+    re.stateTime += sdt * mobTempo(re);
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
     if (tossStep(re, sdt)) return; // on a blade, thrown, or flat on the floor (js/weapons.js)
@@ -954,30 +962,32 @@ function updateRoomEnemies(sdt) {
       return;
     }
     const ddx = quarry.x - re.x, ddy = Math.abs(quarry.y - re.y), adx = Math.abs(ddx);
+    const arms = armsOf(re);
     if (re.title) re.awake = quarry.state !== 'death' && (re.awake ? adx < 1500 : adx < 640 && ddy < 260);
-    if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'light2', 'light3', 'heavy'].includes(re.state)) {
+    if (mobArmStep(re, sdt, adx)) { /* swinging a greatsword or a mace, or drawing a bow (js/mob-arms.js) */ }
+    else if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'light2', 'light3', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
       const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re)); if (re.title) { brawl(re, adx, ddx); if (re.state !== 'heavy' && ANIMS[re.state] !== a) return; }
       if (a && re.stateTime >= a.dur && re.onGround) { re.state = 'idle'; re.stateTime = 0; re.hitApplied = false; }
-    } else if (re.onGround && quarry.state !== 'death' && ddy < 160 && adx < 680) {
+    } else if (re.onGround && quarry.state !== 'death' && (arms && arms.near ? ddy < 260 && adx < 860 : ddy < 160 && adx < 680)) {
       re.facing = ddx >= 0 ? 1 : -1;
       re.aiTimer -= sdt * (re.title ? bossPace() : 1);
       if (re.vineTimer > 0) {
         re.vx = 0; re.state = 'idle';
       } else {
-        const spd = (re.chillTimer > 0 ? 60 : re.speed) * hobble(re), reach = 135 * (re.title ? 1.15 : 1);
+        const spd = (re.chillTimer > 0 ? 60 : re.speed) * hobble(re), reach = arms ? arms.reach : 135 * (re.title ? 1.15 : 1);
         const nextX = re.x + re.facing * spd * sdt;
         const atEdge = (re.facing < 0 && nextX <= re.minX) || (re.facing > 0 && nextX >= re.maxX);
-        if (adx > reach && !atEdge) {
+        if (mobArcher(re, sdt, ddx, adx, spd)) { /* keeps his distance and shoots */ }
+        else if (adx > reach && !atEdge) {
           re.state = 'walk';
           re.vx = re.facing * spd;
           re.gaitPhase = (re.gaitPhase + (spd * sdt) / 121.43) % 1;
         } else if (adx <= reach && re.aiTimer <= 0) {
           re.vx = 0;
           const useHeavy = !spamsLight(re) && Math.random() < (re.title ? 0.45 : 0.36);
-          startAction(re, useHeavy ? 'heavy' : 'light1');
-          AUDIO.playAttack(useHeavy ? 'heavy' : 'light1');
-          re.aiTimer = re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
+          if (arms) mobAttack(re, useHeavy); else { startAction(re, useHeavy ? 'heavy' : 'light1'); AUDIO.playAttack(useHeavy ? 'heavy' : 'light1'); }
+          re.aiTimer = arms ? arms.rest + Math.random() * 0.9 : re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
         } else {
           re.vx *= Math.pow(0.002, sdt);
           re.state = 'idle';
@@ -1023,6 +1033,9 @@ function updateBoss(sdt) {
   if (dungeonBoss && inSanctum && visiting()) { // the host moves him
     puppetEnemy(dungeonBoss, sdt); if (dungeonBoss.telegraphTimer > 0) dungeonBoss.telegraphTimer -= sdt; const on = dungeonBoss.hp > 0; bossWrap.classList.toggle('show', on);
     if (on) { document.getElementById('bossNameLabel').textContent = dungeonBoss.name; document.getElementById('bossBarFill').style.width = `${clamp((dungeonBoss.hp / dungeonBoss.maxHp) * 100, 0, 100)}%`; }
+  } else if (dungeonBoss && inSanctum && dungeonBoss.kind) { // Sangrath: moved like any other creature
+    const b = dungeonBoss; aimAt(b); b.stateTime += sdt; for (const k of ['vineTimer', 'chillTimer']) if (b[k] > 0) b[k] = Math.max(0, b[k] - sdt); updateCreature(b, sdt);
+    const on = b.hp > 0; bossWrap.classList.toggle('show', on); if (on) { document.getElementById('bossNameLabel').textContent = b.name; document.getElementById('bossBarFill').style.width = `${clamp((b.hp / b.maxHp) * 100, 0, 100)}%`; }
   } else if (dungeonBoss && inSanctum) {
     aimAt(dungeonBoss); dungeonBoss.stateTime += sdt;
     const bFloor = typeof dungeonBoss.baseY === 'number' ? dungeonBoss.baseY : groundY;
@@ -1069,7 +1082,7 @@ function updateBoss(sdt) {
   }
 }
 
-const paintedGround = q => q.style === 'tunnel' || q.style === 'passage' || q.style.startsWith('forest'); // drawn by drawTunnel(), drawPassage() and drawForestBack()
+const paintedGround = q => q.style === 'tunnel' || q.style.startsWith('passage') || q.style.startsWith('forest'); // drawn by drawTunnel(), drawPassage() and drawForestBack()
 // Everything behind the player
 function renderStoryWorld(now, maxCam, maxCamY, simDt) {
   const world = activeRegion;
@@ -1180,7 +1193,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
 
   drawTunnel(now); drawTunnelMouth();
   drawCaveIn(now);
-  drawPassage();
+  drawPassage(); drawCrimson(now);
 
   // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
   (world.platforms || []).forEach((pl, pIdx) => {
@@ -1351,6 +1364,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
   (world.loot || []).forEach(it => {
     if (lootGoneForAll(it.id) || lootHeld(it)) return;
     if (it.x < cameraX - 160 || it.x > cameraX + viewW + 160) return;
+    if (it.slot === 'key') { if (!(dungeonBoss && dungeonBoss.id === it.after && dungeonBoss.stateTime < 4.4)) drawKeyLoot(it, now); return; }
     const pulse = 16 + Math.sin(now * 0.008) * 4;
     const lg = ctx.createRadialGradient(it.x, it.y - 28, 2, it.x, it.y - 28, pulse * 1.8);
     lg.addColorStop(0, '#fff3bf'); lg.addColorStop(0.5, 'rgba(255, 209, 102, 0.75)'); lg.addColorStop(1, 'rgba(255, 209, 102, 0)');
@@ -1372,13 +1386,16 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
       ctx.fillStyle = '#b52828'; ctx.fillRect(re.x - 31, barY + 1, 62 * (re.hp / re.maxHp), 4);
     }
   });
-  drawAcid();
+  drawAcid(); drawMobArrows(simDt);
 
   renderNpcs(simDt);
 
   // PASS K: Boss
   drawWyrm(now); drawGraveFront(now, simDt); drawFilmActors(simDt);
-  if (dungeonBoss && dungeonBoss.kind !== 'dragon' && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
+  if (dungeonBoss && dungeonBoss.kind && dungeonBoss.kind !== 'dragon' && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && Math.abs(dungeonBoss.x - cameraX - viewW / 2) < viewW / 2 + 1000) {
+    const b = dungeonBoss, z = b.size; ctx.save(); ctx.translate(b.x, b.y); ctx.scale(z, z); ctx.translate(-b.x, -b.y); renderCharacter(b, creaturePose(b), debugMode, b.y, false); ctx.restore();
+  }
+  if (dungeonBoss && !dungeonBoss.kind && !(dungeonBoss.gate && dungeonBoss.gate.phase === 'sealed') && dungeonBoss.x > cameraX - 360 && dungeonBoss.x < cameraX + viewW + 360) {
     const bPose = animateCharacter(dungeonBoss, simDt);
     ctx.save(); ctx.translate(dungeonBoss.x, dungeonBoss.y); ctx.scale(dungeonBoss.renderScale, dungeonBoss.renderScale); ctx.translate(-dungeonBoss.x, -dungeonBoss.y);
     if (dungeonBoss.hp > 0 && dungeonBoss.telegraphTimer > 0) {

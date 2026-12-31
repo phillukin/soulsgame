@@ -30,6 +30,10 @@
 //   { x, y, px, py }   a cave mouth on the surface and where it comes out below. Two doors to one passage make a way through.
 // A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
 //
+//   In a passage: `dark`, `stone`, `gore` change its darkness, rock colour and blood (see crimson-hollow.js).
+// `gateways: [{ x, y, to, tx, ty, flag, label, shut, boss }]`: doors into other regions (js/crimson.js). `seal: { x, y }`: the cemented door in the floor.
+// loot with `slot: 'key'` is a key item (KEY_ITEMS in js/crimson.js).
+//
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
 // Boss, loot, bonfire and enemy ids must be unique across the whole game: saves remember them by id alone.
 const REGIONS = {};

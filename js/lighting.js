@@ -10,7 +10,7 @@ function drawCaveAtmosphere(now) {
     const q = 0.25, W2 = Math.ceil(vw * q), H2 = Math.ceil(vh * q); if (!darkCv || darkCv.width !== W2 || darkCv.height !== H2) darkCv = makeCanvas(W2, H2);
     const d = darkCv.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W2, H2); d.setTransform(q, 0, 0, q, -left * q, -topY * q);
     if (activeRegion.tunnel) { const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; } else d.fillStyle = activeRegion.gloom || 'rgba(2,3,8,0.27)'; d.globalAlpha = 1 - passageShow * 0.999; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
-    if (passageShow > 0) { const m = activeRegion.passage.mouth + (activeRegion.passage.closed ? 1e5 : 0), g = d.createLinearGradient(m - 500, 0, m + 60, 0); g.addColorStop(0, 'rgba(2,3,6,0.80)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.globalAlpha = passageShow; d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20); } d.globalAlpha = 1;
+    if (passageShow > 0) { const m = activeRegion.passage.mouth + (activeRegion.passage.closed ? 1e5 : 0), g = d.createLinearGradient(m - 500, 0, m + 60, 0), [a, b] = activeRegion.passage.dark || ['rgba(2,3,6,0.80)', 'rgba(2,3,8,0.27)']; g.addColorStop(0, a); g.addColorStop(1, b); d.globalAlpha = passageShow; d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20); } d.globalAlpha = 1;
     d.globalCompositeOperation = 'destination-out';
     const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -87,7 +87,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
 }
 function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
-  if (ch.exploded || veiled(ch)) return; BOX = drakeOn(ch) ? BOX_DRAKE : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
+  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;
@@ -117,7 +117,7 @@ function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
     let own = 0;
     lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
     if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
-    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' ? 150 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
+    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' ? 150 : ch.kind === 'dread' ? 130 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
     ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
   }
   if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) { ctx.save(); ctx.translate(ch.x, ch.y); if (g) ctx.rotate(Math.atan(g.slope)); ctx.scale(ch.facing, 1); drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2)); ctx.restore(); }

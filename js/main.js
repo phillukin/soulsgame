@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.07-ARSENAL';
+const BUILD_VERSION = 'v4.08-BLOOD';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -143,6 +143,7 @@ function musicScene() {
     if (gate.gate.phase === 'entering' || gate.gate.phase === 'shut') return 'portal';
     if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
   }
+  const red = crimsonMusic(); if (red) return red; // js/crimson.js
   if (activeRegion.quiet) { const f = activeRegion.bonfires.find(b => b.fire); AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return 'hush'; } // no song yet: wind and fire (js/audio.js)
   if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
   return caveIn.on ? 'collapse' : 'dread';
@@ -831,7 +832,7 @@ function tick(now) {
   renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
-  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
+  if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); }
   ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {

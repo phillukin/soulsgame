@@ -431,9 +431,9 @@ function petDanger(q) {
     if (e.kind === 'dragon') { const m = e.awake && ['claw', 'bite', 'breath', 'quake'].includes(e.state) && e.stateTime > 0.85 && e.stateTime < 1.05; if (m && q.x > e.x - 620 && e.petAt !== e.state) { e.petAt = e.state; hurtPet(q, 30, -1); return; } if (!m) e.petAt = ''; continue; }
     if (Math.abs(e.x - q.x) > 260 * (e.size || e.renderScale || 1)) continue; const m = e.kind && creatureMove(e), a = ANIMS[e.state], reach = 170 * (e.size || e.renderScale || 1);
     if (e.kind) { if (!m || !m.hit || e.stateTime < m.hit.t0 || e.petAt === e.state) { if (!m) e.petAt = ''; continue; } if ((q.x - e.x) * e.facing > -40 && Math.abs(e.x - q.x) < reach) { e.petAt = e.state; hurtPet(q, Math.round((m.hit.dmg || 16) * (e.power || 1)), e.facing); return; } }
-    else if (a && a.contact && ['light1', 'light2', 'light3', 'heavy'].includes(e.state) && e.petAt !== e.state && e.rig && e.rig.active && bladeTouch(e, q)) { e.petAt = e.state; hurtPet(q, Math.round((e.state === 'heavy' ? 28 : 15) * (e.power || 1)), e.facing); return; } else if (!a || !a.contact) e.petAt = '';
+    else if (a && a.contact && (['light1', 'light2', 'light3', 'heavy'].includes(e.state) || MOB_DMG[e.state]) && e.petAt !== e.state && e.rig && e.rig.active && bladeTouch(e, q)) { e.petAt = e.state; hurtPet(q, Math.round((MOB_DMG[e.state] || (e.state === 'heavy' ? 28 : 15)) * (e.power || 1)), e.facing); return; } else if (!a || !a.contact) e.petAt = '';
   } else if (gameMode !== 'story' && !pvpOn() && enemy.enabled && enemy.hp > 0 && enemy.rig && enemy.rig.active && enemy.petAt !== enemy.state && bladeTouch(enemy, q)) { enemy.petAt = enemy.state; hurtPet(q, 18, enemy.facing); return; } else if (enemy.state !== 'light1') enemy.petAt = '';
-  for (let i = acidShots.length - 1; i >= 0; i--) { const s = acidShots[i]; if (s.x > box[0] && s.x < box[2] && s.y > box[1] && s.y < box[3]) { acidShots.splice(i, 1); acidLands(s.x, s.y, false); hurtPet(q, s.dmg, Math.sign(s.vx) || 1); return; } }
+  for (let i = acidShots.length - 1; i >= 0; i--) { const s = acidShots[i]; if (s.x > box[0] && s.x < box[2] && s.y > box[1] && s.y < box[3]) { acidShots.splice(i, 1); if (s.arrow) arrowLands(s, null); else acidLands(s.x, s.y, false); hurtPet(q, s.dmg, Math.sign(s.vx) || 1); return; } }
 }
 // From aimAt(): an enemy who has the dragonling closer in front of him goes for that one. Bosses and champions do not let themselves be led away
 function petPrey(e, folk) {
@@ -473,6 +473,7 @@ function pushFromColumns(dt) {
 function hackAt(e, dt) {
   if (!['idle', 'walk', 'run'].includes(e.state) || e.telegraphTimer > 0 || player.state === 'death') return; e.hack = (e.hack ?? 0.35) - dt; if (e.hack > 0) return; e.hack = 0.55; const f = e.facing;
   if (e.kind) { if (!CREATURE_MOVES[e.kind].stab) return; beginMove(e, 'stab'); e.facing = f; AUDIO.playAttack('light2'); return; }
+  if (armsOf(e)) { mobAttack(e, false); e.facing = f; return; }
   const st = e === enemy || Math.random() < 0.5 ? 'light1' : 'heavy'; startAction(e, st); e.vx = 0; AUDIO.playAttack(st);
 }
 // Steel on a pillar, whoever swings it: goes by the blade that is seen, so every screen shows it by itself. Once a swing

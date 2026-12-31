@@ -218,6 +218,16 @@ function renderInventoryModal() {
     return;
   }
 
+  if (activeInvTab === 'keys') { // things to open doors with: nothing to put on
+    const mine = ((ownedInventory && ownedInventory.keys) || []).filter(id => KEY_ITEMS[id]);
+    if (!mine.length) { const p = document.createElement('p'); p.className = 'inv-empty'; p.textContent = 'You have not found any key items yet.'; invGrid.appendChild(p); return; }
+    mine.forEach(id => {
+      const box = document.createElement('div'); box.className = 'inv-item inv-key'; const c = document.createElement('canvas'); c.width = c.height = 144; c.getContext('2d').drawImage(keyPicture(id), 0, 0);
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = KEY_ITEMS[id].name; const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = KEY_ITEMS[id].text; box.append(c, name, text); invGrid.appendChild(box);
+    });
+    return;
+  }
+
   if (activeInvTab === 'helmet') {
     const noneBtn = document.createElement('button');
     noneBtn.type = 'button';
@@ -464,7 +474,7 @@ function teleportToShrine(r, b) {
 btnTeleport.addEventListener('click', () => { if (saidNoTeleport()) return; showShrineList(shrineListEl.classList.contains('hidden')); });
 // ---- Every weapon, shield and piece of armor, for testing. Alone in story mode only; the save keeps them, so the first press asks ----
 const btnAllItems = document.getElementById('btnAllItems'), ids = list => list.map(q => q.id);
-const everything = () => ({ swords: ids([...SWORD_ROSTER, ...WEAPON_ROSTER]), shields: ids(SHIELD_ROSTER), helmets: ids(ARMOR_SETS), chests: ids(ARMOR_SETS), arms: ids(ARMOR_SETS), legs: ids(ARMOR_SETS) });
+const everything = () => ({ swords: ids([...SWORD_ROSTER, ...WEAPON_ROSTER]), shields: ids(SHIELD_ROSTER), helmets: ids(ARMOR_SETS), chests: ids(ARMOR_SETS), arms: ids(ARMOR_SETS), legs: ids(ARMOR_SETS), keys: Object.keys(KEY_ITEMS) });
 const hasEverything = () => gameMode === 'story' && Boolean(ownedInventory) && Object.entries(everything()).every(([k, l]) => l.every(id => (ownedInventory[k] || []).includes(id)));
 const allItemsBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : couch.on ? 'NOT IN LOCAL CO-OP' : '';
 let allItemsTimer = 0, allItemsSure = false;

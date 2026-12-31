@@ -1306,7 +1306,7 @@ function requestPacks(names, urgent = false, retry = false) {
 }
 
 const artPacksOf = g => { // the greatswords' and maces' Q moves (js/greatsword-arts.js, js/mace-arts.js)
-  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (!has(16, 30) && !has(46, 60)) return [];
+  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (g.plain || (!has(16, 30) && !has(46, 60))) return []; // `plain`: an enemy, who has no Q move to load
   return [...(has(16, 30) || has(60) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : [])]; // 60 borrows the block of ice
 };
 const gearPacks = g => !g ? [] : [
@@ -1343,7 +1343,7 @@ function regionPacks(r = newGameRegion()) { // everything that can appear in a r
     ...r.art.packs, ...vfxPacks(),
     ...r.enemies.flatMap(e => e.kind ? creaturePacks(e.kind) : gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
     ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
-    ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].map(l => item[l.slot] + l.itemId)
+    ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].filter(l => item[l.slot]).map(l => item[l.slot] + l.itemId)
   ];
 }
 const PRELOAD_BAG = 60; // a bag fuller than this (Give All Items) is not fetched ahead: the bag shows its small pictures, and gear loads as it is put on

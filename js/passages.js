@@ -40,12 +40,12 @@ function holdInPassage() {
 }
 
 // ---- Painting: in tiles, so a deep cave costs no more than a flat one; otherwise the same way as the Buried Hollow ------------------------------------------
-const passageTop = P => P.top || 860, PASSAGE_W = 700, PASSAGE_H = 700, PASSAGE_SCALE = 0.75;
+const passageTop = P => P.top ?? 860, PASSAGE_W = 700, PASSAGE_H = 700, PASSAGE_SCALE = 0.75;
 function preparePassage(P) {
   const wallImg = caveParts.fill_rock_earth; if (!wallImg || !caveParts.center_floor || !caveParts.stalactite_cluster || !caveParts.rock_cluster_low) return null;
   const S = PASSAGE_SCALE, cw = PASSAGE_W, th = PASSAGE_H; let top = 0, bottom = 0; let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const cool = tint => { const c = makeCanvas(wallImg.width, wallImg.height), x = c.getContext('2d'); x.drawImage(wallImg, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
-  const back = cool('#6d7680'), rock = cool('#98a0a6');
+  const Q = P.stone || { color: '#39434d', back: '#6d7680', rock: '#98a0a6' }, cool = tint => { const c = makeCanvas(wallImg.width, wallImg.height), x = c.getContext('2d'); x.drawImage(wallImg, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = Q.color; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
+  const back = cool(Q.back), rock = cool(Q.rock);
   const tile = (x, img, size, X0, X1) => { for (let i = Math.floor(X0 / size); i * size < X1; i++) for (let j = Math.floor(top / size); j * size < bottom; j++) { x.save(); x.translate((i + (i & 1)) * size, (j + (j & 1)) * size); x.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1); x.drawImage(img, img.width * 0.02, img.height * 0.02, img.width * 0.96, img.height * 0.96, 0, 0, size + 0.6, size + 0.6); x.restore(); } };
   const roof = []; // the painted roof is broken rock, never a ruled line; the solid one stays as listed
   const steep = (out, [x, y], n) => { const dy = n[1] - y, k = Math.floor(Math.abs(dy) / 70); if (k < 2 || Math.abs(dy) < Math.abs(n[0] - x) * 1.5) return false; for (let q = 1; q < k; q++) out.push([lerp(x, n[0], q / k) - 20 + rnd() * 40, y + dy * (q - 0.3 + rnd() * 0.6) / k]); return true; }; // a tall wall is no ruled line either
@@ -83,6 +83,7 @@ function preparePassage(P) {
       if (!near(q.x, q.w + 80) || q.y1 < top || q.y0 > bottom) return; b.save(); b.beginPath(); q.pts.forEach(([a, c], i) => i ? b.lineTo(a, c) : b.moveTo(a, c)); b.closePath(); b.save(); b.shadowColor = 'rgba(2,3,6,0.9)'; b.shadowBlur = 34; b.fillStyle = '#05060a'; b.fill(); b.restore(); b.clip(); tile(b, rock, 300, X0, X1);
       const g = b.createLinearGradient(q.x - q.w * 0.7, 0, q.x + q.w * 0.7, 0); [[0, 0.80], [0.3, 0.16], [0.5, 0.04], [0.72, 0.26], [1, 0.86]].forEach(([u, a]) => g.addColorStop(u, `rgba(4,6,10,${a})`)); b.fillStyle = g; b.fillRect(q.x - q.w * 1.2, q.y0 - 20, q.w * 2.4, q.y1 - q.y0 + 40); b.restore();
     });
+    if (P.gore) goreBack(b, P, near, level); // js/crimson.js
     P.dressing.forEach(([k, x, h, f, y]) => { const img = dressed(k, 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
     P.braziers.forEach(q => { const [x, y] = [q].flat(), im = coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
@@ -95,8 +96,8 @@ function preparePassage(P) {
     const [hc, o0] = mk(); opening(o0); o0.fill(); if (slabs.length) { o0.globalCompositeOperation = 'destination-out'; isles(o0); o0.fill(); } // everything open, less the floors in it
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-out'; f.drawImage(hc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S); f.globalCompositeOperation = 'source-over';
     hang.forEach(o => {
-      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = o.y || lineAt(P.ceil, o.x), room = passageFloor(P, o.x, roof + 60) - roof; if (!level(roof + 200, 320)) return; const h = clamp(room * 0.28, 62, 170) * o.h, w = h * src.width / src.height, id = 'hang_' + o.k;
-      if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(5,6,10,0.92)'); g.addColorStop(0.55, 'rgba(10,14,20,0.46)'); g.addColorStop(1, 'rgba(10,14,20,0.30)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
+      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = o.y || lineAt(P.ceil, o.x), room = passageFloor(P, o.x, roof + 60) - roof; if (!level(roof + 200, 320)) return; const h = clamp(room * 0.28, 62, 170) * o.h, w = h * src.width / src.height, id = 'hang_' + o.k + (P.stone ? P.stone.color : '');
+      if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(5,6,10,0.92)'); g.addColorStop(0.55, 'rgba(10,14,20,0.46)'); g.addColorStop(1, 'rgba(10,14,20,0.30)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); if (P.stone) { x.fillStyle = P.stone.color; x.globalAlpha = 0.55; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; } softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
       f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
     });
     // walkable stone
@@ -104,9 +105,10 @@ function preparePassage(P) {
     pieces.forEach(([x1, y1, x2, y2]) => {
       if (x1 > X1 + 60 || x2 < X0 - 60 || !level(Math.max(y1, y2) + 170, Math.abs(y2 - y1) + 220)) return; const w = x2 - x1 + 40, y0 = Math.min(y1, y2) - 50, hh = Math.abs(y2 - y1) + 220, id = x1 + ',' + y1, had = stone.get(id); if (had) { f.drawImage(had, x1 - 20, y0, w, hh); return; } const c = makeCanvas(w * S, hh * S), x = c.getContext('2d'), a = Math.atan2(y2 - y1, x2 - x1); x.scale(S, S); x.translate(-(x1 - 20), -y0);
       layFloor(x, 'center_floor', x1 - 20, y1 - 20 * Math.tan(a), x2 + 20, y2 + 20 * Math.tan(a), 330, 18);
-      x.globalCompositeOperation = 'destination-in'; const lg = x.createLinearGradient(x1 - Math.sin(a) * 20, y1 + Math.cos(a) * 20, x1 - Math.sin(a) * 125, y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(x1 - 30, y0, w + 20, hh);
+      if (P.stone) { const own = makeCanvas(c.width, c.height); own.getContext('2d').drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.72; x.fillStyle = P.stone.color; x.fillRect(x1 - 30, y0, w + 20, hh); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(own, x1 - 20, y0, c.width / S, c.height / S); } x.globalCompositeOperation = 'destination-in'; const lg = x.createLinearGradient(x1 - Math.sin(a) * 20, y1 + Math.cos(a) * 20, x1 - Math.sin(a) * 125, y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(x1 - 30, y0, w + 20, hh);
       fadeEdges(c, { l: 36 / w, r: 36 / w }); f.drawImage(c, x1 - 20, y0, w, hh); stone.set(id, c); if (stone.size > 10) stone.delete(stone.keys().next().value);
     });
+    if (P.gore) goreFloor(f, P, near, level);
     // one picture, melting into the ground above it and into the open air at the mouth
     const [oc, o] = mk(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(bc, 0, 0); o.drawImage(fc, 0, 0); o.setTransform(S, 0, 0, S, -X0 * S, -top * S); o.globalCompositeOperation = 'destination-out';
     for (let x = X0 - 1; x < X1 + 2; x += 7) { const y = lineAt(P.cover, x); if (y + 46 <= top) continue; const g = o.createLinearGradient(0, y - 40, 0, y + 45); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x, top, 7, y + 46 - top); }
@@ -155,7 +157,7 @@ function drawPassageFog(t) {
     const x0 = Math.max(P.x0, line[0][0]), x1 = Math.min(P.mouth, line[line.length - 1][0]), span = x1 - x0 - 300, puffs = n || Math.ceil(span / 420);
     for (let i = 0; i < puffs; i++) {
       const w = 560 + (i % 3) * 130, x = x0 - 200 + (i * span / puffs + t * 15) % span, y = lineAt(line, x + w / 2); if (x + w < cameraX || x > cameraX + viewW || y < cameraY - 100 || y > cameraY + VIRTUAL_H + 140) continue;
-      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
+      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * (P.gore ? 0.6 : 1) * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(P.gore ? mistSprite(i) : fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
     }
   });
   ctx.globalAlpha = 1;

@@ -714,9 +714,10 @@ function drakeShow(ch, R) {
   if (R.go || R.low > 0.03) return { legs: R.go === 1 ? 'run' : 'walk' };
   const q = (1 - Math.cos(clock * 1.75)) * 4, i = Math.min(7, Math.floor(q)), k = smoothstep((q - i - 0.35) / 0.3); return { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], k]], turn: 0, dx: 0, dy: 0 };
 }
-const drakePic = (n, x, y, deg, alpha = 1, far = 0) => { let img = spriteParts['drk_' + n]; const P = DRAKE_ART[n]; if (!img || !P || alpha < 0.02) return; if (far) img = drakeDark(n, img); const g = ctx.globalAlpha; ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * DEG); ctx.globalAlpha = g * alpha; ctx.drawImage(img, -P[4], -P[5], P[2], P[3]); ctx.restore(); };
+let drakeSkin = 'drk_'; // whose colours: 'drd_' while Sangrath is drawn (js/crimson.js)
+const drakePic = (n, x, y, deg, alpha = 1, far = 0) => { let img = spriteParts[drakeSkin + n]; const P = DRAKE_ART[n]; if (!img || !P || alpha < 0.02) return; if (far) img = drakeDark(n, img); const g = ctx.globalAlpha; ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * DEG); ctx.globalAlpha = g * alpha; ctx.drawImage(img, -P[4], -P[5], P[2], P[3]); ctx.restore(); };
 const drakeDarks = new Map(); // the far leg
-function drakeDark(n, img) { const h = drakeDarks.get(n); if (h && h.img === img) return h.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(24,23,28,0.58)'; x.fillRect(0, 0, c.width, c.height); drakeDarks.set(n, { img, c }); return c; }
+function drakeDark(n, img) { n = drakeSkin + n; const h = drakeDarks.get(n); if (h && h.img === img) return h.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(24,23,28,0.58)'; x.fillRect(0, 0, c.width, c.height); drakeDarks.set(n, { img, c }); return c; }
 function drakeWalks(R, body) {
   const run = body === 'run', ph = R.phase, go = R.go ? 1 : 0, bob = go ? Math.cos(ph * Math.PI * 4) * (run ? 9 : 5) : 0, low = R.low, hx = DRAKE.hip[0], hy = DRAKE.hip[1] + bob + low * 46 + (run ? 6 : 0), lean = (go ? Math.sin(ph * Math.PI * 4 + 0.6) * (run ? 1.6 : 0.9) : 0) + low * 5;
   const B = DRAKE_ART[body], c = Math.cos(lean * DEG), s = Math.sin(lean * DEG), tx = hx + (B[6] - B[4]) * c - (B[7] - B[5]) * s, ty = hy + (B[6] - B[4]) * s + (B[7] - B[5]) * c, S = run ? 98 : 72, duty = run ? 0.42 : 0.52, T = DRAKE_ART.thigh, N = DRAKE_ART.shin;

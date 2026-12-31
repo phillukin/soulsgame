@@ -183,7 +183,7 @@ function mobActed(e, wasUp) {
   if (Math.abs(e.x - player.x) > 1500) return; const st = e.state;
   if (st === 'death') { if (wasUp && !e.exploded) { AUDIO.playAttack('death'); spawnParticles(e.x, e.y - 95, '#a81414', 26, 230); } return; }
   if (st === slipState(e)) { AUDIO.playAttack('roll'); return; }
-  if (!e.kind) { if (st === 'heavy' || st === 'light1') AUDIO.playAttack(st); return; }
+  if (!e.kind) { if (mobSwings(st)) { e.shot = false; swingSound(st); return; } if (st === 'heavy' || st === 'light1') AUDIO.playAttack(st); return; }
   if (e.kind === 'spider') { if (st === 'slam') AUDIO.playAttack('heavy'); else if (st === 'stab') AUDIO.playAttack('light2'); }
   else if (st === 'claw') AUDIO.playAttack('light1'); else if (st === 'dive') AUDIO.playAttack('sprint_attack'); else if (st === 'slammed') { const g = groundUnder(e.x, e.y - 40); batBoom(e, g ? g.y : e.y); }
 }
@@ -192,17 +192,18 @@ const hostHeard = () => !party.paused && !party.down && performance.now() - part
 function puppetEnemy(e, dt) {
   if (e.nx === undefined) return;
   if (e.skewer) { if (holdOnBlade(e, dt)) return; e.skewer = null; } // on my own blade: here he hangs where I see it, and the host throws him
-  if (hostHeard()) { const lead = performance.now() - e.heard < 250; if (lead) { e.nx += e.nvx * dt; if (!e.onGround || CREATURES[e.kind]?.flies) e.ny += e.nvy * dt; } e.stateTime += dt; if (e.kind) e.clock += dt; }
+  if (hostHeard()) { const lead = performance.now() - e.heard < 250; if (lead) { e.nx += e.nvx * dt; if (!e.onGround || CREATURES[e.kind]?.flies) e.ny += e.nvy * dt; } e.stateTime += dt * mobTempo(e); if (e.kind) { e.clock += dt; crimsonCues(e); } }
   const k = 1 - Math.exp(-16 * dt), x0 = e.x; e.x = lerp(e.x, e.nx, k); e.y = lerp(e.y, e.ny, k); e.vx = e.nvx; e.vy = e.nvy; const went = Math.abs(e.x - x0);
   if (e.vineTimer > 0) e.vineTimer = Math.max(0, e.vineTimer - dt); if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
   if (e.kind) { e.gait = ((e.gait || 0) + went / (SPIDER_STRIDE * e.size)) % 1; e.tilt = lerp(e.tilt || 0, e.netTilt || 0, k); const g = groundUnder(e.x, e.y - 40); e.floorY = g ? g.y : e.y; } else e.gaitPhase = (e.gaitPhase + went / 121.43) % 1;
-  if (e.hp <= 0) { if (e.state !== 'death') startAction(e, 'death'); return; }
+  if (e.hp <= 0) { if (e.state !== 'death') startAction(e, 'death'); if (e.kind === 'dread') { e.stateTime += hostHeard() ? 0 : dt; e.floorY = mobFloor(e); } return; }
+  if (e.kind === 'dread') { e.raged = e.hp < e.maxHp * DREAD.half; e.floorY = mobFloor(e); }
   if (!hostHeard() || Boolean(e.deep) !== inPassage()) return;
   if (e.kind) {
     const m = creatureMove(e); if (!m) return; moveHits(e, m);
     if (e.kind === 'spider' && e.state === 'slam' && e.stateTime >= 0.74 && !e.boomed) spiderBoom(e, e.floorY);
   } else {
-    if (e === dungeonBoss) bossBlow(); else { skeletonBlow(e); if (e.title) champSlam(e); }
+    if (e === dungeonBoss) bossBlow(); else { if (mobSwings(e.state)) mobArmBlow(e); else skeletonBlow(e); if (e.title) champSlam(e); }
     const a = ANIMS[e.state]; if (a && e.stateTime >= a.dur && e.state !== 'death') { e.state = 'idle'; e.stateTime = 0; }
   }
 }
@@ -260,7 +261,7 @@ function hearHost(m) { // guest
   if (m.t === 'over') { sentHome(m.why); return; }
   if (m.t !== 'e' || party.over) return;
   if (m.from) { hearEvent(m, party.others.get(m.from)); return; }
-  if (m.k === 'acid') { const a = m.a || {}, big = 60000; if (acidShots.length < 40) acidShots.push({ x: fin(a.x, -big, big), y: fin(a.y, -big, big), vx: fin(a.vx, -900, 900), vy: fin(a.vy, -900, 900), g: 520, life: 2.4, hide: fin(a.hide, 0, 1), dmg: fin(a.dmg, 0, 60, 11) }); if (Math.abs(fin(a.x, -big, big) - player.x) < 1500) AUDIO.playAttack('vine_stab'); }
+  if (m.k === 'acid') { const a = m.a || {}, big = 60000; if (acidShots.length < 40) acidShots.push({ x: fin(a.x, -big, big), y: fin(a.y, -big, big), vx: fin(a.vx, -900, 900), vy: fin(a.vy, -900, 900), g: fin(a.g, 100, 900, 520), life: 2.4, hide: fin(a.hide, 0, 1), dmg: fin(a.dmg, 0, 60, 11), ...(a.arrow ? { arrow: Math.round(fin(a.arrow, 31, 45, 31)) } : {}) }); if (Math.abs(fin(a.x, -big, big) - player.x) < 1500) AUDIO.playAttack(a.arrow ? 'bow_loose' : 'vine_stab'); }
   else if (m.k === 'rocks') { const e = theWyrm(); if (e && e.awake && Array.isArray(m.l)) m.l.slice(0, 8).forEach(r => e.rocks.push({ x: fin(r.x, 0, 60000), t: fin(r.t, -4, 0), y: e.y - 1010, vy: 0, a: fin(r.a, 0, 7), r: fin(r.r, 10, 80, 40), k: r.k === 'boulder_cluster' ? 'boulder_cluster' : 'rock_cluster_low' })); }
   else if (m.k === 'felled') {
     const e = findFoe(m.id); if (!e) return; const up = e.hp > 0; e.hp = 0; e.mine = 0;

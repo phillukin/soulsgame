@@ -84,7 +84,7 @@ const CREATURE_MOVES = {
 };
 
 // ---- Art -------------------------------------------------------------------------------------------------
-const creaturePacks = kind => CREATURES[kind] ? (kind === 'dragon' ? [kind] : ['bat', 'spider', kind]).filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
+const creaturePacks = kind => CREATURES[kind] ? CREATURES[kind].packs || (kind === 'dragon' ? [kind] : ['bat', 'spider', kind]).filter((k, i, a) => a.indexOf(k) === i).map(k => 'creature_' + k) : []; // acid art is shared between the two
 const creatureFrameNames = kind => Object.entries(CREATURES[kind].frames).flatMap(([anim, list]) => list.map((_, i) => `${kind}_${anim}_${i}`));
 const creatureSheet = (def, anim) => (def.sheets && def.sheets[anim]) || def.sheet;
 // Only when the ready-cut packs cannot be read (game opened straight from disk): cut the original sheets here instead
@@ -128,6 +128,7 @@ function creatureFrame(e) {
 const creaturePose = e => ({ hipX: 0, puddleScale: 0, deadLevel: e.state === 'death' && (e.landed || !CREATURES[e.kind].flies) ? clamp(e.stateTime / 0.5, 0, 1) : 0 });
 // Called by drawFigure(), so creatures get the same light, rim and shadows as everybody else
 function drawCreature(e) {
+  if (CREATURES[e.kind].draw) { CREATURES[e.kind].draw(e); return; } // draws itself (js/crimson.js)
   const def = CREATURES[e.kind], name = creatureFrame(e), cut = name.lastIndexOf('_'), f = def.frames[name.slice(0, cut)][name.slice(cut + 1)], img = spriteParts[`${e.kind}_${name}`];
   if (!img) return;
   const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitShake(e);
@@ -141,14 +142,14 @@ function drawCreature(e) {
   const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
-const creatureBoxes = e => CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1 * e.size, e.y + y1 * e.size], b: [e.x + e.facing * x2 * e.size, e.y + y2 * e.size], r: r * e.size }));
+const creatureBoxes = e => CREATURES[e.kind].hurtAt ? CREATURES[e.kind].hurtAt(e) : CREATURES[e.kind].boxes.map(([x1, y1, x2, y2, r]) => ({ a: [e.x + e.facing * x1 * e.size, e.y + y1 * e.size], b: [e.x + e.facing * x2 * e.size, e.y + y2 * e.size], r: r * e.size }));
 
 // ---- Taking hits ---------------------------------------------------------------------------------------------
 const hurtTime = e => (e.stagger || 0) > 0 ? e.stagger : e.state === 'hurt_heavy' ? 0.42 : 0.28;
 const ichor = (e, n) => { for (let i = 0; i < n; i++) particles.push({ kind: 'spark', x: e.x + (Math.random() - 0.5) * 40, y: e.y - 95 + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 420, vy: -60 - Math.random() * 260, life: 0.3 + Math.random() * 0.3, maxLife: 0.6, size: 1.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? '#7fc241' : '#4f8f2a', floor: 1e9 }); };
 // Bats reel from anything. The spider shrugs off light cuts while it is attacking, and cannot be held in a flinch for ever.
 function creatureHurt(e, heavy) {
-  e.awake = true;
+  e.awake = true; if (CREATURES[e.kind].hurt) { CREATURES[e.kind].hurt(e, heavy); return; }
   if (e.kind === 'spider' && !heavy && (creatureMove(e) || e.clock < (e.steadyUntil || 0))) { e.vx *= 0.25; return; }
   if (isStunned(e)) { e.vx *= 0.25; return; } // parried: stays open to every blow
   e.stagger = 0; startAction(e, heavy ? 'hurt_heavy' : 'hurt_light');
@@ -156,7 +157,7 @@ function creatureHurt(e, heavy) {
 }
 // A heavy or skill kill: no limbs to throw, so it bursts and still falls apart in its own death frames
 function burstCreature(e, dir) {
-  AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); ichor(e, 40);
+  AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); if (!CREATURES[e.kind].red) ichor(e, 40);
   hitstop = Math.max(hitstop, 0.15); shake = Math.max(shake, 16);
 }
 
@@ -185,8 +186,8 @@ function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
 }
 
 // ---- Acid --------------------------------------------------------------------------------------------------------
-const acidShots = [], acidSplashes = [];
-function clearCreatureShots() { acidShots.length = acidSplashes.length = 0; }
+const acidShots = [], acidSplashes = []; // arrows of enemies fly here too: `arrow` is the bow (js/mob-arms.js)
+function clearCreatureShots() { acidShots.length = acidSplashes.length = arrowsDown.length = 0; }
 // A giant spits three at once: one at you, one short, one long
 function spitAcid(e, s) { (e.size > 1.4 ? [0, -210, 210] : [0]).forEach(off => throwAcid(e, s, off)); }
 function throwAcid(e, s, off) {
@@ -205,7 +206,8 @@ function updateAcid(dt) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
     let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
-    if (spent || inColumn(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    if (a.arrow && (spent || inRock(a.x, a.y) || floor || (activeRegion.walls || []).some(w => w.h > 120 && a.x > w.x1 && a.x < w.x2 && a.y > w.y - w.h && a.y < w.y))) { arrowLands(a, floor && !spent ? g.y : null); acidShots.splice(i, 1); }
+    else if (spent || inColumn(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
     else if (a.life <= 0 || a.y > Math.max(activeRegion.height, activeRegion.passage ? activeRegion.passage.height : 0) + 80) acidShots.splice(i, 1);
   }
@@ -214,7 +216,7 @@ function updateAcid(dt) {
 function drawAcid() {
   const glob = spriteParts.spider_glob_0, splash = spriteParts.bat_splash_0;
   acidShots.forEach(a => {
-    if (a.hide > 0 || !glob) return; const w = 58, h = w * glob.height / glob.width;
+    if (a.hide > 0 || a.arrow || !glob) return; const w = 58, h = w * glob.height / glob.width;
     ctx.save(); ctx.translate(a.x, a.y); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const r = 56, q = ctx.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, 'rgba(120,220,40,0.55)'); q.addColorStop(1, 'rgba(120,220,40,0)'); ctx.fillStyle = q; ctx.fillRect(-r, -r, r * 2, r * 2);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.rotate(Math.atan2(a.vy, a.vx)); ctx.drawImage(glob, -w * 0.62, -h * 0.5, w, h); ctx.restore();
   });
@@ -237,6 +239,7 @@ function moveHits(e, m) {
     const [x0, y0, x1, y1] = m.hit.box.map(v => v * e.size), a = e.x + e.facing * x0, b = e.x + e.facing * x1;
     if (touchesPlayer(Math.min(a, b), e.y + y0, Math.max(a, b), e.y + y1) && creatureStrikes(e, e.x, Math.round(m.hit.dmg * e.power), Boolean(m.hit.heavy), false, (m.hit.push || 0) * (e.size > 1 ? 1.2 : 1))) e.hitApplied = true;
   }
+  if (m.also) m.also(e); // fire, waves along the ground (js/crimson.js)
 }
 function runMove(e, m) {
   const t = e.stateTime; swingAtHeroes(e, () => { if (creatureMove(e) === m) moveHits(e, m); });
@@ -355,7 +358,7 @@ function slipEnd(e, p, dir) {
   return [x, (x + e.x) / 2].every(q => { const g = groundUnder(q, e.y - 80); return g && Math.abs(g.y - e.y) < 80; }) ? x : null;
 }
 function trySlip(e, dt) {
-  if (e.kind && CREATURES[e.kind].flies) return false;
+  if (e.kind && (CREATURES[e.kind].flies || CREATURES[e.kind].ownSlip)) return false; // they cross over with an attack of their own
   if (e.slipWait === undefined) e.slipWait = 1 + Math.random() * 2;
   const p = slipOf(e), dx = quarry.x - e.x, near = Math.abs(dx) < p.reach * (e.size || 1) && Math.abs(quarry.y - e.y) < 80; if (near) e.slipWait -= dt;
   if (!near || e.slipWait > 0 || e.hp <= 0 || !['idle', 'walk', 'run'].includes(e.state) || !e.onGround || e.vineTimer > 0 || e.chillTimer > 0 || (e.kind && !e.awake)) return false;
@@ -395,6 +398,7 @@ function claimFelled(e) {
 function updateCreature(e, dt) {
   e.clock += dt; if (Math.abs(e.x - quarry.x) > 2200) return; // too far off to matter
   if (e.hp <= 0 && e.state !== 'death') startAction(e, 'death');
+  crimsonCues(e);
   if (slipStep(e, dt) || trySlip(e, dt)) return;
   CREATURE_AI[e.kind](e, dt);
 }

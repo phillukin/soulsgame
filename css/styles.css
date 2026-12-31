@@ -576,6 +576,11 @@ input[type="range"] { width: 130px; accent-color: #c45b3b; }
   text-align: center;
   line-height: 1.15;
 }
+/* Key items: a picture and what it is, nothing to press */
+.inv-key { cursor: default; grid-column: span 2; }
+.inv-key canvas { width: 72px; height: 72px; }
+.inv-key .inv-item-skill { font-size: 11px; color: #d8c8b8; line-height: 1.3; }
+.inv-empty { grid-column: 1 / -1; margin: 12px 4px; color: #b9aa98; }
 .inv-slot-card {
   background: #191b24;
   border: 1px solid #3e372f;

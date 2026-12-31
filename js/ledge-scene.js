@@ -189,7 +189,10 @@ function paintGrave() {
   const mountain = mass(960, 1100, [[330, 0], [372, 110], [452, 210], [500, 330], [560, 420], [600, 560], [676, 660], [716, 790], [800, 900], [850, 1010], [930, 1100]], 0);
   const wall = mass(760, 1300, [[150, 0], [110, 180], [150, 330], [96, 470], [120, 640], [70, 800], [100, 960], [50, 1120], [30, 1300]], 1), plug = mass(420, 1300, [[120, 0], [80, 200], [140, 380], [60, 560], [110, 720], [40, 880], [84, 1040], [10, 1300]], 1);
   const side = mass(520, 1320, [[430, 0], [360, 150], [420, 300], [330, 460], [440, 620], [370, 790], [430, 940], [340, 1120], [430, 1320]], 0, true);
-  // The door: two iron-bound leaves, chained, with a dead rune for a lock
+  return { mountain, wall, plug, side, door: paintGraveDoor() };
+}
+// The door: two iron-bound leaves, chained, with a dead rune for a lock. Also in the Bleeding Dark and the Bandit King's cave (js/crimson.js)
+function paintGraveDoor() {
   const door = makeCanvas(300 * 1.5, 400 * 1.5); { const x = door.getContext('2d'); x.scale(1.5, 1.5); const arch = () => { x.beginPath(); x.moveTo(14, 400); x.lineTo(14, 150); x.quadraticCurveTo(20, 50, 150, 4); x.quadraticCurveTo(280, 50, 286, 150); x.lineTo(286, 400); x.closePath(); };
     x.save(); arch(); x.clip(); x.fillStyle = '#17121c'; x.fillRect(0, 0, 300, 400);
     for (let i = 0; i < 10; i++) { const X = 14 + i * 27.2, g = x.createLinearGradient(X, 0, X + 27, 0), tone = [52, 44, 58, 48, 54][i % 5]; g.addColorStop(0, '#0b080f'); g.addColorStop(0.16, `rgb(${tone + 14},${tone + 6},${tone + 12})`); g.addColorStop(0.8, `rgb(${tone + 4},${tone - 3},${tone + 4})`); g.addColorStop(1, '#09070c'); x.fillStyle = g; x.fillRect(X, 0, 27.2, 400); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1; for (let j = 0; j < 4; j++) { const gx = X + 5 + (i * 7 + j * 5) % 18; x.beginPath(); x.moveTo(gx, 0); x.bezierCurveTo(gx + 3, 130, gx - 3, 270, gx + 1, 400); x.stroke(); } }
@@ -199,7 +202,7 @@ function paintGrave() {
     chain(10, 150, 290, 330, 16); chain(290, 150, 10, 330, 16);
     x.fillStyle = '#0a080e'; x.beginPath(); x.arc(150, 250, 47, 0, 7); x.fill(); const lg = x.createRadialGradient(138, 236, 5, 150, 250, 43); lg.addColorStop(0, '#8d839c'); lg.addColorStop(1, '#2d2736'); x.fillStyle = lg; x.beginPath(); x.arc(150, 250, 42, 0, 7); x.fill(); x.strokeStyle = '#120e17'; x.lineWidth = 3; x.beginPath(); x.arc(150, 250, 31, 0, 7); x.stroke(); x.fillStyle = '#08050c'; x.beginPath(); x.arc(150, 243, 8, 0, 7); x.fill(); x.beginPath(); x.moveTo(146, 246); x.lineTo(154, 246); x.lineTo(158, 268); x.lineTo(142, 268); x.fill();
     const s = x.createLinearGradient(0, 0, 0, 400); s.addColorStop(0, 'rgba(4,2,8,0.55)'); s.addColorStop(0.4, 'rgba(4,2,8,0)'); s.addColorStop(1, 'rgba(4,2,8,0.25)'); x.fillStyle = s; x.fillRect(0, 0, 300, 400); x.restore(); x.save(); arch(); x.clip(); arch(); x.strokeStyle = 'rgba(2,1,4,0.8)'; x.lineWidth = 26; x.stroke(); x.restore(); }
-  return { mountain, wall, plug, side, door };
+  return door;
 }
 // fogSprite() in this region's colour
 const tintedFog = {};
@@ -216,7 +219,8 @@ function drawGraveBack(now) {
   }
   if (cameraX < 960) {
     ctx.drawImage(A.mountain, -40, G.floor - 1086, 960, 1100); const D = G.door, arch = dressed('ruin_arch_gothic', 'ruin');
-    const h = 400, w = arch ? h * arch.width / arch.height : 560; ctx.fillStyle = '#030206'; ctx.beginPath(); ctx.ellipse(D.x + w * 0.004, D.y - h * 0.47, w * 0.2, h * 0.42, 0, 0, 7); ctx.fill();
+    const h = 400; if (gatewayOpen(activeRegion.gateways[0])) return; // once it is open drawGateway() draws it
+    const w = arch ? h * arch.width / arch.height : 560; ctx.fillStyle = '#030206'; ctx.beginPath(); ctx.ellipse(D.x + w * 0.004, D.y - h * 0.47, w * 0.2, h * 0.42, 0, 0, 7); ctx.fill();
     ctx.drawImage(A.door, D.x - w * 0.207 + w * 0.006, D.y - h * 0.845, w * 0.414, h * 0.86); if (arch) ctx.drawImage(arch, D.x - w / 2, D.y - h + 14, w, h);
     const a = 0.5 + Math.sin(now * 0.0017) * 0.16; ctx.save(); ctx.globalCompositeOperation = 'lighter'; wyrmGlow(D.x + 3, D.y - h * 0.845 + h * 0.86 * 0.625, 74, a); ctx.restore();
   }
