@@ -310,7 +310,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
   } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(9); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
   else if (st === 'ma_gore') {
     if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
-  } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playWyrm('roar', 1.7, 0.5); } }
+  } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playVoice('whelp_call'); } }
   else if (st === 'ma_mirror') { if (once('up', a.dur * 0.32)) { player.buffs.mirror = MACE.mirror.long; player.mirrorAt = fxClock; castParticles(player.x + f * 40, player.y - 100, '#e8f2f6', 26, 220); } }
   else if (st === 'ma_skulls') { if (once('call', a.dur * 0.34)) castArt({ k: 'skull', x: player.x + f * 40, y: player.y - 210, s: 0 }); }
   if (!driven && player.onGround) player.vx *= Math.pow(0.001, dt);
@@ -407,7 +407,7 @@ function whelpStep(q, dt) { // for the owner
     } else { if (Math.abs(q.vx) > 60) q.facing = q.vx > 0 ? 1 : -1; else q.facing = o.facing; steer(o.x - o.facing * 88, o.y - 172 + Math.sin(q.clock * 2) * 14, Math.max(300, Math.hypot(q.x - o.x, q.y - o.y) * 2.4), 4); q.rest = Math.max(q.rest, 0.35); }
   } else if (q.state === 'bite') {
     if (foe && t < 0.40) { q.facing = P.x >= q.x ? 1 : -1; q.aim = P; } if (t < 0.20) steer(q.x - q.facing * 60, q.y - 20, 160, 9); else if (t < 0.46) steer(q.aim.x - q.facing * 78, q.aim.y - 6, 1100, 16); else steer(q.x - q.facing * 120, q.y - 40, 260, 6);
-    if (t > 0.34 && !q.did && petBlow(q, q.x, q.y - 46, q.x + q.facing * 112, q.y + 50, M.bite, false, { kbMult: 0.6 })) { q.did = true; AUDIO.playWyrm('bite_snap', 1.7, 0.5); } if (t > 0.74) { petGo(q, 'fly'); q.rest = 0.7 + Math.random() * 0.6; }
+    if (t > 0.34 && !q.did && petBlow(q, q.x, q.y - 46, q.x + q.facing * 112, q.y + 50, M.bite, false, { kbMult: 0.6 })) { q.did = true; AUDIO.playVoice('whelp_bite', 1.08); } if (t > 0.74) { petGo(q, 'fly'); q.rest = 0.7 + Math.random() * 0.6; }
   } else if (q.state === 'fire') {
     if (foe) steer(P.x - q.facing * (190 + (foe.girth || 0)), P.y - 54, 240, 6); else steer(q.x, q.y, 60); if (t > 0.42 && !q.did) { q.did = true; AUDIO.playWyrm('fire_breath', 1.6, 0.4); }
     if (t > 0.42 && t < 1.45 && Math.floor((t - 0.42) / 0.2) >= q.n) { q.n++; petBlow(q, q.x + q.facing * 50, q.y - 40, q.x + q.facing * 280, q.y + 130, M.fire, false, { dot: true, color: FIRE_RED }); } if (t > 1.6) { petGo(q, 'fly'); q.rest = 0.9 + Math.random() * 0.7; }
@@ -420,7 +420,7 @@ function whelpStep(q, dt) { // for the owner
 }
 function hurtPet(q, dmg, dir) {
   if (q.invuln > 0 || q.hp <= 0) return; q.hp = Math.max(0, q.hp - (coopHard() ? Math.round(dmg * HARD.blow) : dmg)); q.invuln = 0.45; AUDIO.playHit('light1'); spurt([q.x, q.y], dir, 10, 260); shake = Math.max(shake, 3);
-  if (q.hp <= 0) { petGo(q, 'dead'); q.vx = dir * 150; q.vy = -160; AUDIO.playWyrm('stunned', 1.7, 0.5); showWorldToast('YOUR DRAGONLING HAS FALLEN', 1600); } else { petGo(q, 'hurt'); q.vx = dir * 300; q.vy = -60; }
+  if (q.hp <= 0) { petGo(q, 'dead'); q.vx = dir * 150; q.vy = -160; AUDIO.playVoice('whelp_death', 1.08); showWorldToast('YOUR DRAGONLING HAS FALLEN', 1600); } else { AUDIO.playVoice('whelp_hurt', 1.08); petGo(q, 'hurt'); q.vx = dir * 300; q.vy = -60; }
 }
 // Whose swing reaches him just now. Like every blow, judged in the game he belongs to
 function petDanger(q) {

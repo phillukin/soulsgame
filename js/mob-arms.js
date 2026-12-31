@@ -16,7 +16,7 @@ const armsOf = e => (!e.kind && !e.pid && e.gear ? MOB_ARMS[holds(e)] : null) ||
 const mobSwings = st => MOB_DMG[st] !== undefined || st === 'mc_charge' || st === 'bow_draw' || st === 'bow_loose';
 const mobTempo = e => (mobSwings(e.state) ? (armsOf(e) || { tempo: 1 }).tempo : 1);
 const pickOf = l => l[Math.floor(Math.random() * l.length)];
-const swingSound = st => { if (st.startsWith('gs_')) AUDIO.playGs('swing', 0.9 + Math.random() * 0.15, 0.7); else if (st === 'bow_draw') AUDIO.playAttack('bow_draw'); else if (st === 'bow_kick') AUDIO.playAttack('roll'); else if (st.startsWith('mc_') && st !== 'mc_charge') AUDIO.playAttack(MOB_HEAVY.has(st) ? 'heavy' : 'light2'); };
+const swingSound = st => { if (st.startsWith('gs_')) AUDIO.playGs('swing', 0.9 + Math.random() * 0.15, 0.7); else if (st === 'bow_draw') AUDIO.playAttack('bow_draw'); else if (st === 'bow_kick') AUDIO.playAttack('roll'); else if (st.startsWith('mc_') && st !== 'mc_charge') AUDIO.playAttack(st === 'mc_smash' ? 'whoosh' : MOB_HEAVY.has(st) ? 'heavy' : 'light2'); };
 function mobSwing(e, st) { startAction(e, st); e.facing = quarry.x >= e.x ? 1 : -1; e.shot = false; swingSound(st); }
 // What he begins when his moment has come; the plain sword keeps light1 and heavy
 function mobAttack(e, heavy) { const A = armsOf(e); mobSwing(e, A.light ? pickOf(heavy ? A.heavy : A.light) : 'bow_kick'); }

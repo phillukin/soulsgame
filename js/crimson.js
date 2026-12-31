@@ -49,18 +49,18 @@ function lickedByFire(e, dmg, every) {
 }
 const cueList = {
   redwhelp: {
-    bite: [[0.02, () => AUDIO.playWyrm('bite_windup', 1.9, 0.35)], [0.54, () => AUDIO.playWyrm('bite_snap', 1.7, 0.5)]],
+    bite: [[0.26, () => AUDIO.playVoice('whelp_bite')], [0.54, () => AUDIO.playWyrm('bite_snap', 1.7, 0.5)]],
     fire: [[0.92, () => AUDIO.playWyrm('fire_charge', 1.8, 0.4)], [1.44, () => AUDIO.playWyrm('fire_breath', 1.55, 0.4)]],
     dive: [[0.02, () => AUDIO.playWyrm('claw_raise', 1.8, 0.4)], [0.56, () => AUDIO.playAttack('sprint_attack')]]
   },
   dread: {
-    roar: [[0.42, e => { AUDIO.playWyrm('roar', 0.94); shake = Math.max(shake, 18); kickCamera(0, -8, 0.012); for (const d of [1, -1]) spawnDust(e.x, e.y, d, 14, 2.4); }]],
+    roar: [[0.42, e => { AUDIO.playVoice('sangrath_roar'); shake = Math.max(shake, 18); kickCamera(0, -8, 0.012); for (const d of [1, -1]) spawnDust(e.x, e.y, d, 14, 2.4); }]],
     bite: [[0.02, () => AUDIO.playWyrm('bite_windup')], [0.80, () => AUDIO.playWyrm('bite_snap')]],
     claw: [[0.02, () => AUDIO.playWyrm('claw_raise', 1.1)], [0.62, e => { AUDIO.playWyrm('claw_slam', 1.1, 0.8); spawnDust(e.x + e.facing * 200 * e.size, e.y, e.facing, 8, 1.6); }]],
     tail: [[0.10, () => AUDIO.playWyrm('rear_up', 1.25, 0.7)], [0.80, e => { AUDIO.playGs('rex_tail'); spawnDust(e.x + e.facing * 150 * e.size, e.y, e.facing, 12, 1.9); shake = Math.max(shake, 7); }]],
     slam: [[0.02, () => AUDIO.playWyrm('rear_up')], [1.14, e => dreadCrash(e, 130, 2.6)]],
     breath: [[0.05, () => AUDIO.playWyrm('fire_charge')], [0.98, () => { AUDIO.playWyrm('fire_breath'); shake = Math.max(shake, 8); }]],
-    leap: [[0.02, () => AUDIO.playWyrm('claw_raise', 0.9)], [0.72, e => { AUDIO.playAttack('sprint_heavy'); for (const d of [1, -1]) spawnDust(e.x, e.floorY ?? e.y, d, 14, 2.2); }], [1.39, e => dreadCrash(e, 20, 2.4)]]
+    leap: [[0.02, () => AUDIO.playWyrm('claw_raise', 0.9)], [0.72, e => { AUDIO.playAttack('whoosh'); for (const d of [1, -1]) spawnDust(e.x, e.floorY ?? e.y, d, 14, 2.2); }], [1.39, e => dreadCrash(e, 20, 2.4)]]
   }
 };
 function dreadCrash(e, ahead, size) { AUDIO.playWyrm('ground_slam'); AUDIO.playWyrm('shockwave', 1.1, 0.8); groundStrike(e.x + e.facing * ahead * e.size, e.floorY ?? e.y, e.facing, size); shake = Math.max(shake, 22); kickCamera(0, 13, 0.012); }

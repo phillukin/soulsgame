@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.16-ARTSOUND';
+const BUILD_VERSION = 'v4.17-STEELSOUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -600,6 +600,7 @@ function updatePlayer(dt) {
           castParticles(player.x, landY - 6, '#d4a373', 36, 320);
         } else groundSmash(player.x + player.facing * 60, landY, player.facing, 180, true);
       } else if (player.state === 'jump') {
+        if (drakeOn(player)) AUDIO.playGs('dragon_step', 0.86); else AUDIO.playAttack('land');
         player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
       }
     };

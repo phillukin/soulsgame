@@ -476,25 +476,25 @@ const MOVES = {
   gs_leap: { cost: 36, dmg: 48, heavy: true, kb: 2, air: true, run: true },
   gs_crash: { dmg: 48, heavy: true, kb: 2 },
   mc_ram: { cost: 24, dmg: 27, heavy: true, kb: 2.4, bash: [10, -170, 112, -50, 0.06, 0.20, 11], drive: [0.02, 0.56, 420], near: 78, snd: 'roll', run: true },
-  mc_whirl: { cost: 34, dmg: 17, heavy: true, kb: 0.4, snd: 'heavy', run: true },
+  mc_whirl: { cost: 34, dmg: 17, heavy: true, kb: 0.4, snd: 'special', run: true },
   sp_slide: { cost: 20, dmg: 26, kb: 0.8, fate: 'trip', near: 112, snd: 'sprint_attack', run: true },
   sp_vault: { cost: 28, dmg: 32, heavy: true, kb: 4.2, area: [6, -160, 116, -50, 0.27, 0.66], air: true, snd: 'jump', run: true },
   bow_slide: { cost: 72, snd: 'roll', run: true },
   bow_flip: { cost: 104, air: true, snd: 'jump', run: true },
   mc_charge: { cost: 16, hold: ['KeyJ', 0.26, 1.80, 'mc_smash'] },
-  mc_smash: { dmg: [24, 44], heavy: true, kb: 0.7, fate: 'daze', drive: [0.02, 0.26, 200], then: { light: ['mc_kick', 0.52] }, snd: 'heavy' },
+  mc_smash: { dmg: [24, 44], heavy: true, kb: 0.7, fate: 'daze', drive: [0.02, 0.26, 200], then: { light: ['mc_kick', 0.52] }, snd: 'whoosh' },
   mc_kick: { cost: 12, dmg: 14, heavy: true, kb: 3, area: [10, -135, 118, -40, 0.18, 0.32], drive: [0.10, 0.40, 170], near: 80, snd: 'roll' },
   mc_heavy: { cost: 30, dmg: 36, heavy: true, kb: 0.4, fate: 'bounce', drive: [0.36, 0.55, 200], then: { heavy: ['mc_bat', 0.64] }, snd: 'heavy' },
-  mc_bat: { cost: 24, dmg: 34, heavy: true, kb: 3.4, fate: 'bowl', drive: [0.22, 0.44, 260], near: 84, snd: 'sprint_heavy' },
+  mc_bat: { cost: 24, dmg: 34, heavy: true, kb: 3.4, fate: 'bowl', drive: [0.22, 0.44, 260], near: 84, snd: 'special' },
   mc_upper: { cost: 16, dmg: 22, heavy: true, kb: 0.5, up: 430, drive: [0.20, 0.44, 200], snd: 'light2' },
-  mc_bull: { cost: 30, dmg: 30, heavy: true, kb: 4.4, area: [0, -150, 112, -25, 0.20, 9], snd: 'sprint_heavy' },
+  mc_bull: { cost: 30, dmg: 30, heavy: true, kb: 4.4, area: [0, -150, 112, -25, 0.20, 9], snd: 'whoosh' },
   mc_bonk: { cost: 16, dmg: 23, kb: 1, air: true, snd: 'jump_light' },
   mc_dive: { cost: 30, dmg: 34, heavy: true, kb: 1, air: true, snd: 'jump_heavy' },
   sp_light1: { cost: 13, dmg: 17, kb: 0.8, drive: [0.22, 0.44, 210], near: 150, then: { light: ['sp_light2', 0.56] }, snd: 'light3' },
   sp_light2: { cost: 13, dmg: 17, kb: 0, fate: 'drag', drive: [0.14, 0.36, 300], near: 146, then: { light: ['sp_light3', 0.60] }, snd: 'light3' },
-  sp_light3: { cost: 17, dmg: 30, heavy: true, kb: 1.5, drive: [0.30, 0.48, 180], near: 110, snd: 'heavy' },
+  sp_light3: { cost: 17, dmg: 30, heavy: true, kb: 1.5, drive: [0.30, 0.48, 180], near: 110, snd: 'special' },
   sp_charge: { cost: 20, hold: ['KeyK', 0.24, 2.10, 'sp_dash'] },
-  sp_dash: { dmg: [24, 50], heavy: true, kb: 2.2, near: 130, snd: 'sprint_attack' },
+  sp_dash: { dmg: [24, 50], heavy: true, kb: 2.2, near: 130, snd: 'dash' },
   sp_poke: { cost: 9, dmg: 13, kb: 0.7, drive: [0.24, 0.44, 90], near: 150, snd: 'crouch_light' },
   sp_throw: { cost: 96, shoots: 0.52, snd: 'light2' },
   sp_airpoke: { cost: 13, dmg: 20, kb: 0.7, air: true, snd: 'jump_light' },
@@ -505,7 +505,7 @@ const MOVES = {
   bow_airdraw3: { cost: 104, air: true, hold: ['KeyK', 0.80, 1.60, 'bow_airloose3'], snd: 'bow_draw' },
   bow_loose: {}, bow_uploose: {}, bow_airloose: { air: true }, bow_airloose3: { air: true },
   bow_kick: { cost: 18, dmg: 14, heavy: true, kb: 3.6, area: [10, -135, 118, -40, 0.15, 0.27], near: 70, drive: [0.12, 0.34, 220], snd: 'roll' },
-  bow_upper: { cost: 26, dmg: 28, heavy: true, kb: 3, up: 460, area: [14, -225, 124, -40, 0.28, 0.46], drive: [0.30, 0.52, 220], near: 80, snd: 'crouch_heavy' }
+  bow_upper: { cost: 26, dmg: 28, heavy: true, kb: 3, up: 460, area: [14, -225, 124, -40, 0.28, 0.46], drive: [0.30, 0.52, 220], near: 80, snd: 'special' }
 };
 const BULL = { coil: 0.20, long: 0.62, speed: 640 };
 const DASH = { least: 0.10, more: 0.34, speed: 980, rest: 0.34 };
@@ -589,10 +589,10 @@ function weaponStep(dt, moveDir) {
     else if (!player.shot) { player.shot = true; player.vy = -560; player.vx = dir * 470; player.onGround = false; spawnDust(player.x, player.y, -dir, 7, 1.2); }
     else { player.vx = lerp(player.vx, dir * 470 * Math.max(0.12, lungeRoom(player, 175)), dt * 14); if (player.vy > 0) player.vy += 1500 * dt; } // comes down harder than he went up, and in front of them, not on top
   } else if (st === 'mc_ram') {
-    if (t > 0.26 && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); } // the mace hits those the shield has hit
+    if (t > 0.26 && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('whoosh'); } // the mace hits those the shield has hit
   } else if (st === 'mc_whirl') {
     if (t > 0.05 && t < WHIRL.from + WHIRL.turn * 2) { driven = true; player.vx = lerp(player.vx, dir * (t < WHIRL.from ? 460 : 340) * lungeRoom(player, 92), dt * 12); }
-    if (t > WHIRL.from + WHIRL.turn && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('sprint_heavy'); }
+    if (t > WHIRL.from + WHIRL.turn && !player.shot) { player.shot = true; player.struck = []; AUDIO.playAttack('whoosh'); }
   } else if (st === 'sp_slide' || st === 'bow_slide') {
     const long = st === 'sp_slide' ? 0.50 : 0.46; if (t < long) { driven = true; player.vx = dir * lerp(620, 260, t / long) * (st === 'sp_slide' ? lungeRoom(player, m.near) : 1); if (((t * 22) | 0) !== (((t - dt) * 22) | 0)) spawnDust(player.x + dir * 30, player.y, -dir, 3, 0.9); }
     if (st === 'bow_slide' && t > SLIDE_SHOT && !player.shot) { player.shot = true; shootArrow(-0.04, SLIDE_KF, 1300, 520, 24, true); }

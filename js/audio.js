@@ -16,6 +16,7 @@ const AUDIO = (() => {
 
   const SFX_FILES = {
     block: 'sfx_block.mp3',
+    block2: 'sfx_block2.mp3', land: 'sfx_land.mp3', hard_landing: 'sfx_hard_landing.mp3', parry_try: 'sfx_parry_try.mp3', charge_ready: 'sfx_charge_ready.mp3',
     explode: 'sfx_explode.mp3', flask: 'sfx_flask.mp3', swap: 'sfx_swap.mp3',
     heal: 'sfx_heal.mp3',
     heavy: 'sfx_heavy.mp3',
@@ -51,7 +52,8 @@ const AUDIO = (() => {
   // Each file is already cut to its attack and balanced against the others, because iPhones ignore `volume`.
   const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
   // Voices of fighters: who and when is in js/voices.js. All are cut to start at 0 and equally loud, because iPhones ignore `volume`.
-  const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3 }; // how many takes there are
+  const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3,
+    bat_death: 1, whelp_bite: 1, whelp_hurt: 1, whelp_death: 1, whelp_call: 1, sangrath_roar: 1, sangrath_death: 1 }; // how many takes there are
   Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
   // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself.
   const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1 };
@@ -275,32 +277,27 @@ const AUDIO = (() => {
     return sfxOn;
   }
 
+  // playAttack() is called as a swing begins. The files start at 0, so the rush of air waits until the blade really comes round, in seconds. 'whoosh', 'dash': at once
+  const SWING_AT = { light1: 0.12, light2: 0.14, light3: 0.13, sprint_attack: 0.12, crouch_light: 0.10, jump_light: 0.10, heavy: 0.34, crouch_heavy: 0.28, jump_heavy: 0.14, sprint_heavy: 0.32, special: 0.2, enemy_swing: 0.08 };
+  function swing(kind, file, rate = 1) { const go = () => playMp3(file, 0.95, rate * (0.96 + Math.random() * 0.08)), at = SWING_AT[kind]; if (!at) { go(); return; } const n = setTimeout(go, at * 1000); if (kind === 'jump_heavy') diving = n; }
+  let diving = 0; // a dive that is down already has no swing left to be heard
   function playAttack(kind) {
     if (!sfxOn) return;
     switch (kind) {
-      case 'light1':
-        playMp3('light1', 0.92, 1.0);
+      case 'light1': case 'light2':
+        swing(kind, kind);
         break;
-      case 'light2':
-        playMp3('light2', 0.92, 1.0);
+      case 'light3': case 'sprint_attack': case 'crouch_light': case 'jump_light': case 'dash':
+        swing(kind, 'light3', kind === 'sprint_attack' ? 1.08 : 1);
         break;
-      case 'light3':
-      case 'sprint_attack':
-      case 'crouch_light':
-      case 'jump_light':
-        playMp3('light3', 0.95, kind === 'sprint_attack' ? 1.08 : 1.0);
+      case 'heavy': case 'crouch_heavy': case 'jump_heavy': case 'sprint_heavy': case 'special': case 'enemy_swing': case 'whoosh':
+        swing(kind, 'heavy', kind === 'sprint_heavy' ? 1.06 : 1);
         break;
-      case 'heavy':
-      case 'crouch_heavy':
-      case 'jump_heavy':
-      case 'sprint_heavy':
-      case 'special':
-      case 'enemy_swing':
-        playMp3('heavy', 0.96, kind === 'sprint_heavy' ? 1.06 : 1.0);
+      case 'jump_heavy_land': case 'quake_slam_land':
+        clearTimeout(diving); playMp3('hard_landing', 0.95, 0.96 + Math.random() * 0.08);
         break;
-      case 'jump_heavy_land':
-      case 'quake_slam_land':
-        playMp3('hit_heavy', 0.95, 0.92);
+      case 'land':
+        playMp3('land', 0.9, 0.94 + Math.random() * 0.12);
         break;
       case 'lava_explode':
         playMp3('q10', 0.90, 0.94);
@@ -321,13 +318,13 @@ const AUDIO = (() => {
         playMp3('jump', 0.92, 0.98 + Math.random() * 0.04);
         break;
       case 'parry':
-        playMp3('block', 0.85, 1.22);
+        playMp3('parry_try', 0.85, 0.97 + Math.random() * 0.06);
         break;
       case 'parry_success':
         playMp3('parry_success', 1.0, 1.0);
         break;
       case 'block':
-        playMp3('block', 0.95, 1.0);
+        playMp3(Math.random() < 0.5 ? 'block' : 'block2', 0.95, 0.96 + Math.random() * 0.08);
         break;
       case 'heal':
         playMp3('flask', 0.95, 1.0);
@@ -342,7 +339,7 @@ const AUDIO = (() => {
         playMp3(kind, 0.9, 0.96 + Math.random() * 0.08);
         break;
       case 'charged': // a held blow has reached its full strength
-        playMp3('parry_success', 0.45, 1.5);
+        playMp3('charge_ready', 0.9, 1);
         break;
       case 'swap':
         playMp3('swap', 0.9, 0.97 + Math.random() * 0.06);

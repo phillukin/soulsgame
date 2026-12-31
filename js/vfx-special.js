@@ -60,7 +60,7 @@ function triggerUniqueAttack() {
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;
-  if (sw === 8 || sw === 12) AUDIO.playAttack('sprint_heavy'); // theirs come when the ground breaks
+  if (sw === 8 || sw === 12) AUDIO.playAttack('whoosh'); // theirs come when the ground breaks
   else if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
 
   // Sword 1 (or 0): Thrusting strike with green sparks

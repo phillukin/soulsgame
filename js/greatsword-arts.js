@@ -682,7 +682,7 @@ function drakeStep(dt, st, t, once, drive) {
     if (keys.KeyK && t >= F.tap && t < 0.27) { const c = player.artHits; beginMove2('drk_fire', true); player.artHits = c; AUDIO.playWyrm('fire_charge', 1.5, 0.7); return; } // still held: fire instead
     if (t > 0.28 && t < 0.46) run(560, 130); if (once('up', 0.21)) AUDIO.playWyrm('bite_windup', 1.4, 0.6); if (once('snap', 0.38)) AUDIO.playWyrm('bite_snap', 1.05, 0.9);
     if (t > 0.34 && t < 0.50) { let full = hits.some(q => q.skewer); smite(player.x + f * 40, player.y - 250, player.x + f * 280, player.y - 20, hits, 26, true, q => { if (full || !canToss(q) || dodging(q)) return { kbMult: 1.6 }; full = true; return { kbMult: 0, fate: 'skewer' }; }); }
-    const held = hits.some(q => q.skewer && q.skewer.by === player); if (held) { if (once('shake1', 0.66) || once('shake2', 0.87)) { AUDIO.playHit('light1'); shake = Math.max(shake, 8); } if (once('fling', 1.03)) { AUDIO.playAttack('sprint_heavy'); shake = Math.max(shake, 10); } }
+    const held = hits.some(q => q.skewer && q.skewer.by === player); if (held) { if (once('shake1', 0.66) || once('shake2', 0.87)) { AUDIO.playHit('light1'); shake = Math.max(shake, 8); } if (once('fling', 1.03)) { AUDIO.playAttack('whoosh'); shake = Math.max(shake, 10); } }
     else if (t > 0.56 && t < 1.0) player.stateTime = 1.22; // nobody in his jaws: no need to shake them
   } else if (st === 'drk_fire') {
     if (once('blow', 0.38)) { AUDIO.playWyrm('fire_breath', 1.12, 0.8); player.fireAt = 0.42; player.gusts = 0; shake = Math.max(shake, 6); }

@@ -1,10 +1,10 @@
 'use strict';
 
-// VOICES AND FOOTSTEPS: grunts, cries and death rattles of everybody drawn as a figure (bandits, undead, players). Creatures and bosses with sounds of their own are not in here.
+// VOICES AND FOOTSTEPS: grunts, cries and death rattles of everybody drawn as a figure (bandits, undead, players). Creatures only cry out and die here (BEASTS); their attacks sound where they are made.
 //
 // HOW IT WORKS: fighterVoices() runs once a frame (from updateGhostArts()) and only looks: health that fell is a cry, a swing that began is a grunt.
 // So every way of being hurt counts, and online nothing has to be sent. The files are listed in VOICE_SFX (js/audio.js): a voice without files stays silent,
-// and starts to sound by itself once its files are listed there (still to come: hero_hurt, hero_hurt_heavy, hero_death).
+// and starts to sound by itself once its files are listed there (still to come: hero_hurt, hero_death, bat_hurt, spider_hurt, spider_death).
 
 const VOICE = { ouch: 8, hard: 28, gap: 0.26 }; // damage that makes him cry out (burning and bleeding take less), damage that knocks the wind out of him, seconds between two cries
 // When in a swing he grunts, in seconds, and how often
@@ -24,10 +24,10 @@ function listenTo(e, who) {
   const lost = v.maxHp === e.maxHp ? v.hp - e.hp : 0, wasUp = v.hp > 0; v.hp = e.hp; v.maxHp = e.maxHp; // health rescaled for co-op is no wound
   if (v.st !== e.state || t < v.t - 0.15) { v.st = e.state; v.t = -1; }
   const from = v.t; v.t = Math.max(from, t); if (!near(e.x)) return;
-  if (wasUp && e.hp <= 0) { v.cried = fxClock; if (!e.exploded) speak(who, e, 'death'); else speak(who, e, 'hurt_heavy') || speak(who, e, 'hurt'); return; } // blown to pieces: cut short
+  if (wasUp && e.hp <= 0) { v.cried = fxClock; if (!e.exploded || e.kind === 'dread') speak(who, e, 'death'); else speak(who, e, 'hurt_heavy') || speak(who, e, 'hurt'); return; } // blown to pieces: cut short
   if (e.hp <= 0) return;
   if (lost >= VOICE.ouch && fxClock - v.cried > VOICE.gap) { v.cried = fxClock; if (!(lost >= VOICE.hard && speak(who, e, 'hurt_heavy'))) speak(who, e, 'hurt'); return; }
-  const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : mobGrunt(e.state);
+  const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : !e.kind && mobGrunt(e.state);
   if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, 'attack');
 }
 
@@ -49,8 +49,10 @@ function footsteps(e, far) {
 // ---- A click on anything that can be pressed in a menu ----
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .btn'); if (b && !b.disabled && (MENU_IDS.some(id => document.getElementById(id).contains(b)) || b.classList.contains('dialogue-choice'))) AUDIO.playWorld('menu_click'); }, true);
 
+const BEASTS = { bat: 'bat', redwhelp: 'whelp', dread: 'sangrath', spider: 'spider' }; // a cry without files yet stays silent
 function fighterVoices() {
   artBodies().forEach(e => { listenTo(e, 'hero'); if (!drakeOn(e)) footsteps(e, 1200); });
   const mobs = gameMode === 'story' ? roomEnemies : pvpOn() || !enemy.enabled ? [] : [enemy];
+  if (gameMode === 'story') [...roomEnemies, ...regionBosses].forEach(e => { if (BEASTS[e.kind]) listenTo(e, BEASTS[e.kind]); });
   mobs.forEach(e => { if (!e.kind && e.gear) { listenTo(e, e.gear.head === 'undead_skull' ? 'undead' : 'bandit'); if (e.hp > 0) footsteps(e, 420); } });
 }
