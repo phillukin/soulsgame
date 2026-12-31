@@ -73,10 +73,10 @@ def pack_of(name, cave):
     if re.match(r'(sword|helmet)_\d+$|shield_s\d+$', n): return 'character/parts/' + n
     return None
 
-def atlas(sprites):
+def atlas(sprites, wide=2048):
     """Shelf-pack {key: image}; returns the sheet and {key: [x, y, w, h]}"""
     order = sorted(sprites, key=lambda k: (-sprites[k].height, k))
-    limit = max(max(i.width for i in sprites.values()), min(2048, int(sum((i.width + 1) * (i.height + 1) for i in sprites.values()) ** 0.5 * 1.15)))
+    limit = max(max(i.width for i in sprites.values()), min(wide, int(sum((i.width + 1) * (i.height + 1) for i in sprites.values()) ** 0.5 * 1.15)))
     x = y = row = 0; at = {}
     for k in order:
         i = sprites[k]
@@ -120,17 +120,22 @@ def cut_guard():
     return {'effects/parts/guard': {'file': 'effects/parts/guard.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in sorted(at)]}}
 
 # The greatswords' Q moves (js/greatsword-arts.js): 20 effects in 5 x 4 cells, and the dragon form, by the boxes in DRAKE_ART there
-DRAKE_CUT = .88 # 77 big pictures: this much smaller, for the phones' memory
+DRAKE_CUT, DREAD_CUT, SMALL_CUT = 1, 1.4, .88 # cut from the sheet at twice the size (tools/dragon-sharp.py). Sangrath is shown 1.19 times as big as his art, so he needs more of it. SMALL_CUT: both again for phones, in `small`
+def drake_frames():
+    Image.MAX_IMAGE_PIXELS = None
+    im = Image.open(f'{ROOT}/effects/dragon-form-2x.webp').convert('RGBA'); boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
+    return lambda k, skip='-': {n: im.crop(tuple(v * 2 for v in (b[0], b[1], b[0] + b[2], b[1] + b[3]))).convert('RGBa').resize((round(b[2] * k), round(b[3] * k)), Image.LANCZOS).convert('RGBA') for n, b in boxes.items() if not re.match(skip, n)}
 def cut_arts():
     """effects/greatsword-arts.webp -> effects/parts/arts.webp as art_1 to art_20 (whole cells), effects/dragon-form.webp -> effects/parts/drake.webp as drk_<frame>"""
     built = {}
     def save(name, pics, quality=90):
-        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}' # slightly lossy: these came from JPEGs
+        img, at = atlas(pics, 4096); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}' # slightly lossy: these came from JPEGs
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
     im = Image.open(f'{ROOT}/effects/greatsword-arts.webp').convert('RGBA'); c = im.width // 5
     save('arts', {f'art_{i + 1}': im.crop((i % 5 * c, i // 5 * c, i % 5 * c + c, i // 5 * c + c)) for i in range(20)})
-    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA'); boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
-    save('drake', {f'drk_{n}': im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA') for n, b in boxes.items()}, 84)
+    frames = drake_frames()
+    for name, k in (('drake', DRAKE_CUT), ('drake_s', SMALL_CUT)): save(name, {f'drk_{n}': c for n, c in frames(k).items()}, 84)
+    built['effects/parts/drake']['small'] = built.pop('effects/parts/drake_s')
     return built
 
 # The maces' Q moves (js/mace-arts.js): 20 effects in 5 x 4 cells, and the dragonling in 4 x 4. New sheets: cut the blue out with tools/key-blue.py first.
@@ -139,7 +144,7 @@ def cut_mace_arts():
     """effects/mace-arts.webp -> effects/parts/maces.webp as mart_1 to mart_20, effects/dragonling.webp -> effects/parts/whelp.webp as whelp_1 to whelp_16. Whole cells, so nothing jumps"""
     built = {}
     def save(name, pics, quality=90):
-        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        img, at = atlas(pics, 4096); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
     def small(im, side): return im.convert('RGBa').resize((side, side), Image.LANCZOS).convert('RGBA')
     im = Image.open(f'{ROOT}/effects/mace-arts.webp').convert('RGBA'); w, h = im.width / 5, im.height / 4; pics = {}
@@ -167,14 +172,14 @@ def cut_crimson():
         red = np.concatenate([L * (1.30 + .55 * warm) * dark + 9, L * (.42 + .10 * warm) * dark, L * (.40 + .04 * warm) * dark], -1); k = amount * (.50 + .50 * warm) * (1 - glow) # the back stays nearly black, or he is lost in the red mist
         return Image.fromarray(np.concatenate([np.clip(c * (1 - k) + red * k, 0, 255), al], -1).astype('u1'), 'RGBA')
     def save(name, pics):
-        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=84, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        img, at = atlas(pics, 4096); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=84, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
-    boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
-    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA')
-    pics = {f'drd_{n}': bloody(im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA'), .92, .86) for n, b in boxes.items() if not re.match('morph|grab|run', n)}
+    frames = drake_frames(); dead = Image.open(f'{ROOT}/effects/dread-dead.webp').convert('RGBa') # Sangrath lying: the dragonling's pose, laid flat by tools/dragon-sharp.py. 690 wide in art px
+    for name, k in (('dread', DREAD_CUT), ('dread_s', SMALL_CUT)):
+        pics = {f'drd_{n}': bloody(c, .92, .86) for n, c in frames(k, 'morph|grab|run').items()}
+        pics['drd_dead'] = bloody(dead.resize((round(690 * k), round(690 * k * dead.height / dead.width)), Image.LANCZOS).convert('RGBA'), .92, .86); save(name, pics)
+    built['effects/parts/dread']['small'] = built.pop('effects/parts/dread_s')
     im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
-    dead = im.crop((2 * w, 3 * w, 3 * w, 4 * w)); dead = dead.crop(dead.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()).convert('RGBa') # no picture of Sangrath himself lying down: the dragonling's, enlarged
-    pics['drd_dead'] = bloody(dead.resize((690, round(690 * dead.height / dead.width)), Image.LANCZOS).convert('RGBA').filter(ImageFilter.UnsharpMask(2.2, 70, 2)), .92, .86); save('dread', pics)
     save('redwhelp', {f'rwh_{i + 1}': bloody(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)).convert('RGBa').resize((400, 400), Image.LANCZOS).convert('RGBA'), 1.08, .84) for i in range(16)})
     return built
 
@@ -367,6 +372,8 @@ def cut_ways():
     def save(name, pics, q):
         img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=q, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/way_{name}'
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    art = sheet('door-art') # the user's six doors, for every door from now on (ROCK_DOORS in js/crimson.js): a pack for each, at full size
+    for n, box in {'blood': (194, 41, 776, 734), 'gothic': (1080, 40, 1624, 764), 'bars': (1890, 50, 2470, 742), 'tomb': (190, 788, 756, 1482), 'maw': (1072, 789, 1667, 1479), 'moss': (1956, 792, 2526, 1479)}.items(): save('art_' + n, {'d_' + n: art.crop(box)}, 92)
     doors, near = sheet('doors'), sheet('doors_front'); left = [41, 684, 1328, 1971] # where the threshold begins in each of the four
     pics = {f'w_door_{i}': size(doors.crop((x - 41, 60, x + 603, 1050)), WAY_DOOR) for i, x in enumerate(left)}
     front = np.asarray(near.crop((0, 60, 644, 1050))).copy(); front[936:] = 0; front[870:, :289] = 0; front[870:, 352:] = 0 # the lintel and the near post, without the floor

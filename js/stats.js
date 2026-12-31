@@ -181,7 +181,15 @@ function readProgress(c, save) { // characters from before start at level 1 and 
 // =========================================================================
 const manaEl = document.getElementById('manaBar'), manaEl2 = document.getElementById('manaBar2'), cinderEl = document.getElementById('cinderCount'), cinderEl2 = document.getElementById('cinderCount2');
 const fmt = n => Math.round(n).toLocaleString('en-US');
+// The bars grow with what they hold (user's rule): all three at one rate, chosen so that the longest there can ever be still leaves the middle of the screen free
+const barBoxes = [['stamWrap', 'manaWrap'], ['stamWrap2', 'manaWrap2']].map(([s, m]) => { const st = document.getElementById(s); return [st.previousElementSibling, st, document.getElementById(m)]; }), BAR_SHARE = { alone: 0.42, two: 0.36 }, BAR_MOST = 2.57; // 357 health at 99 vitality
+function barLengths(c, boxes) {
+  const { vw } = getLogicalViewport(), rate = clamp((vw * (couch.on ? BAR_SHARE.two : BAR_SHARE.alone) / 240 - 1) / BAR_MOST, 0.1, 1); let end = 0;
+  [c.maxHp, c.maxStamina, c.maxMana].forEach((most, i) => { const g = (1 + Math.max(0, (most || 100) / 100 - 1) * rate).toFixed(3), el = boxes[i]; if (el.dataset.grow !== g) { el.dataset.grow = g; el.style.setProperty('--grow', g); } end = Math.max(end, g * [240, 210, 180][i]); });
+  return end;
+}
 function statsHud() {
+  { const end = `calc(${Math.round(barLengths(bodyOf(0), barBoxes[0])) + 14}px + max(10px, env(safe-area-inset-left)))`, b = document.body; if (b.dataset.bars !== end) { b.dataset.bars = end; b.style.setProperty('--bars-end', end); } if (couch.on) barLengths(bodyOf(1), barBoxes[1]); } // --bars-end: where a boss bar beside them may begin, on phones
   const put = (c, bar, el, id) => {
     const w = `${clamp((c.mana ?? 0) / (c.maxMana || 1) * 100, 0, 100).toFixed(1)}%`; if (bar.dataset.w !== w) { bar.dataset.w = w; bar.style.width = w; }
     const story = gameMode === 'story', fresh = story && fxClock - (c.cinderT ?? -9) < 2.2; el.classList.toggle('hidden', !story); el.classList.toggle('fresh', fresh); if (story) setHudText(id, `Lv ${levelOf(statsOf(c))}  •  Cinder ${fmt(c.cinder || 0)}${fresh ? `  +${fmt(c.cinderGot)}` : ''}`);

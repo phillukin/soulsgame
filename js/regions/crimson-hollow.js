@@ -89,7 +89,7 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     width: 27700,
     height: 2950,
     start: { x: 20360, y: 2500 },
-    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall'], layers: [] },
+    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall', 'way_art_maw'], layers: [] },
     mist: '176,20,24',
     openTop: true,
     crimson: true, // js/crimson.js
@@ -101,7 +101,7 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     ],
     platforms: R.platforms, slopes: R.slopes,
     bonfires: [{ id: 'bf_crimson', x: 20360, y: 2500, h: 160 }],
-    barriers: [{ id: 'sangrath_door', x: 17450, y: 2500, h: 330, boss: 'sangrath', wait: 5.2, flesh: true }], // the only way on lies behind him
+    barriers: [{ id: 'sangrath_door', x: 17450, y: 2500, h: 330, boss: 'sangrath', wait: 5.2, art: 'd_maw' }], // the only way on lies behind him
     seal: { x: 18050, y: 2500 }, // cemented shut. Give it `needs: '<key item id>'` once the place under it is built
     loot: [
       { id: 'loot_dragon_heart', x: 18640, y: 2500, slot: 'key', itemId: 'dragon_heart', label: 'Dragon Heart', after: 'sangrath' },

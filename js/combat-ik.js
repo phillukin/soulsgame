@@ -630,7 +630,7 @@ function compileFlow(a) {
   const fr = a.frames, n = fr.length, T = fr.map(f => f.t), ch = {};
   fr.forEach(f => { if (f.usePolarArm) f.swordAng = f.armAng + f.wristOff; if (typeof f.twist !== 'number') f.twist = 0; if (typeof f.tilt !== 'number') f.tilt = 1; });
   for (const k in fr[0]) {
-    if (k === 't' || k === 'ease' || k === 'hard' || k === 'wristOff' || k === 'smear' || typeof fr[0][k] !== 'number') continue;
+    if (k === 't' || k === 'ease' || k === 'hard' || k === 'whip' || k === 'wristOff' || k === 'smear' || typeof fr[0][k] !== 'number') continue;
     const v = fr.map(f => f[k]), s = [], mi = [], mo = [];
     for (let i = 0; i < n - 1; i++) s.push((v[i + 1] - v[i]) / (T[i + 1] - T[i]));
     for (let i = 0; i < n; i++) {
@@ -640,7 +640,8 @@ function compileFlow(a) {
         m = (w0 + w1) / (w0 / s[i - 1] + w1 / s[i]);
       }
       // `hard` = the blade meets something solid: arrive at full speed, stop dead
-      mi.push(fr[i].hard ? s[i - 1] * 1.6 : m); mo.push(fr[i].hard ? 0 : m);
+      // `whip` = the blade is already flying when this begins: leave at full speed, do not start from rest
+      mi.push(fr[i].hard ? s[i - 1] * 1.6 : m); mo.push(fr[i].hard ? 0 : fr[i].whip ? s[i] : m);
     }
     ch[k] = { v, mi, mo };
   }
@@ -1296,7 +1297,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const drawOffForearm = () => {
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
-    drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
+    // The thumb lies towards the blade (user's rule). The picture has it on its upper edge, which is the wrong one once the arm comes down onto the grip from in front of him
+    const over = wKind === 'greatsword' && twoHand > 0.5 && Math.sin(bgArm.lowerAngle - effSwordAng) < -0.2;
+    drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle - (over ? PART_FIT.forearm_block_palm.rotOff * 2 : 0), 1, over ? -1 : 1);
   } else {
     drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
   }

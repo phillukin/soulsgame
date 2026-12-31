@@ -171,6 +171,7 @@ function drawFilmActors(simDt) {
 }
 
 // ---- The grave itself: rock, shaft and door, each painted once --------------------------------------------------
+const GRAVE_ROCK = { floor: 1086, h: 1420 }; // the picture of the mountain's end: its floor line and its height
 let graveArt = null, graveGust = 0, graveGustX = 0; const graveChunks = [];
 function paintGrave() {
   const rockImg = caveParts.fill_rock_earth; if (!rockImg || !caveParts.ruin_arch_gothic || !caveParts.rock_cluster_low) return null; const q = 0.75;
@@ -186,30 +187,16 @@ function paintGrave() {
     x.lineJoin = 'round'; [[70, 0.16], [40, 0.2], [18, 0.3]].forEach(([lw, a]) => { x.beginPath(); line.forEach(([a1, b1], i) => i ? x.lineTo(a1, b1) : x.moveTo(a1, b1)); x.strokeStyle = `rgba(3,2,7,${a})`; x.lineWidth = lw; x.stroke(); });
     x.beginPath(); line.forEach(([a1, b1], i) => i ? x.lineTo(a1, b1) : x.moveTo(a1, b1)); x.strokeStyle = 'rgba(158,132,196,0.34)'; x.lineWidth = 3; x.stroke(); x.restore(); return c;
   };
-  // The end of the mountain: a face of rock that hangs over, and under it the way into the Bleeding Dark. The rock itself is the door's frame, no masonry (user's rule)
-  const mountain = mass(960, 1100, [[520, 0], [470, 90], [512, 200], [474, 320], [530, 430], [500, 540], [548, 640], [520, 720], [470, 762], [416, 776], [402, 850], [412, 950], [400, 1030], [408, 1100]], 0);
-  { const x = mountain.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, hole = [[420, 768], [372, 756], [322, 764], [288, 786], [272, 840], [280, 910], [268, 980], [276, 1050], [270, 1100], [420, 1100]], line = [];
-    hole.forEach(([a, b], i) => { const n = hole[i + 1]; line.push([a, b]); if (n && i < 8) for (let j = 1; j < 3; j++) line.push([lerp(a, n[0], j / 3) + (rnd() - 0.5) * 12, lerp(b, n[1], j / 3) + (rnd() - 0.5) * 12]); });
-    const path = open => { x.beginPath(); (open ? line.slice(0, -1) : line).forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); if (!open) x.closePath(); }; x.lineJoin = 'round';
-    x.globalCompositeOperation = 'source-atop'; [[64, 0.20], [38, 0.26], [20, 0.4]].forEach(([w, a]) => { path(true); x.strokeStyle = `rgba(3,2,7,${a})`; x.lineWidth = w; x.stroke(); }); // the rock darkens towards the opening
-    x.save(); x.globalCompositeOperation = 'source-atop'; path(); x.clip(); const g = x.createLinearGradient(262, 0, 420, 0); g.addColorStop(0, '#050104'); g.addColorStop(0.55, '#12030a'); g.addColorStop(1, '#1d0710'); x.fillStyle = g; x.fillRect(250, 740, 180, 370); const t = x.createLinearGradient(0, 752, 0, 860); t.addColorStop(0, 'rgba(2,1,4,0.95)'); t.addColorStop(1, 'rgba(2,1,4,0)'); x.fillStyle = t; x.fillRect(250, 740, 180, 130); x.restore();
-    path(true); x.strokeStyle = 'rgba(158,132,196,0.30)'; x.lineWidth = 2.5; x.stroke(); mountain.hole = line; }
+  // The end of the mountain, a cap of solid rock from the roof down past the floor (user's rule). The door is the user's picture (d_blood, drawn by drawSlab() in js/crimson.js):
+  // it brings its own rock, which goes on where this leaves off. So the edge steps back behind it. Canvas: 960 x GRAVE_ROCK.h, the hall's floor at y = GRAVE_ROCK.floor
+  const F = GRAVE_ROCK.floor, mountain = mass(960, GRAVE_ROCK.h, [[520, 0], [470, 90], [512, 200], [474, 320], [530, 430], [506, 540], [544, 620], [520, 690], [420, 716], [370, 800], [380, 1000], [430, 1100], [566, 1180], [520, 1240], [536, 1310], [470, 1420]], 0);
+  { const x = mountain.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); x.globalCompositeOperation = 'source-atop';
+    const under = x.createLinearGradient(0, F + 40, 0, F + 170); under.addColorStop(0, 'rgba(5,6,10,0)'); under.addColorStop(1, '#05060a'); x.fillStyle = under; x.fillRect(0, F + 40, 960, 400);
+    x.globalCompositeOperation = 'source-over'; layFloor(x, 'floor_flagstone_slab', 40, F, 420, F, 290, 28); // the hall's own floor runs on to the door
+    x.globalCompositeOperation = 'source-atop'; const far = x.createLinearGradient(40, 0, 230, 0); far.addColorStop(0, 'rgba(5,4,10,1)'); far.addColorStop(1, 'rgba(5,4,10,0)'); x.fillStyle = far; x.fillRect(0, F - 30, 230, 200); }
   const wall = mass(760, 1300, [[150, 0], [110, 180], [150, 330], [96, 470], [120, 640], [70, 800], [100, 960], [50, 1120], [30, 1300]], 1), plug = mass(420, 1300, [[120, 0], [80, 200], [140, 380], [60, 560], [110, 720], [40, 880], [84, 1040], [10, 1300]], 1);
   const side = mass(520, 1320, [[430, 0], [360, 150], [420, 300], [330, 460], [440, 620], [370, 790], [430, 940], [340, 1120], [430, 1320]], 0, true);
   return { mountain, wall, plug, side };
-}
-// The door from before the user's own art, two iron-bound leaves: only shown while that is missing
-function paintGraveDoor() {
-  const door = makeCanvas(300 * 1.5, 400 * 1.5); { const x = door.getContext('2d'); x.scale(1.5, 1.5); const arch = () => { x.beginPath(); x.moveTo(14, 400); x.lineTo(14, 150); x.quadraticCurveTo(20, 50, 150, 4); x.quadraticCurveTo(280, 50, 286, 150); x.lineTo(286, 400); x.closePath(); };
-    x.save(); arch(); x.clip(); x.fillStyle = '#17121c'; x.fillRect(0, 0, 300, 400);
-    for (let i = 0; i < 10; i++) { const X = 14 + i * 27.2, g = x.createLinearGradient(X, 0, X + 27, 0), tone = [52, 44, 58, 48, 54][i % 5]; g.addColorStop(0, '#0b080f'); g.addColorStop(0.16, `rgb(${tone + 14},${tone + 6},${tone + 12})`); g.addColorStop(0.8, `rgb(${tone + 4},${tone - 3},${tone + 4})`); g.addColorStop(1, '#09070c'); x.fillStyle = g; x.fillRect(X, 0, 27.2, 400); x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1; for (let j = 0; j < 4; j++) { const gx = X + 5 + (i * 7 + j * 5) % 18; x.beginPath(); x.moveTo(gx, 0); x.bezierCurveTo(gx + 3, 130, gx - 3, 270, gx + 1, 400); x.stroke(); } }
-    [112, 226, 340].forEach(Y => { const g = x.createLinearGradient(0, Y - 15, 0, Y + 15); g.addColorStop(0, '#6d6578'); g.addColorStop(0.25, '#433d4d'); g.addColorStop(1, '#1b1722'); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(0, Y - 11, 300, 32); x.fillStyle = g; x.fillRect(0, Y - 14, 300, 28); x.strokeStyle = '#0c0a10'; x.lineWidth = 2; x.strokeRect(-2, Y - 14, 304, 28); for (let i = 0; i < 9; i++) { const X = 30 + i * 30; x.fillStyle = '#0c0a10'; x.beginPath(); x.arc(X, Y + 1, 6, 0, 7); x.fill(); x.fillStyle = '#857c92'; x.beginPath(); x.arc(X - 1, Y - 1, 3.6, 0, 7); x.fill(); } });
-    x.fillStyle = '#050308'; x.fillRect(147, 0, 6, 400);
-    const chain = (x0, y0, x1, y1, sag) => { const n = 17; for (let i = 0; i <= n; i++) { const u = i / n, X = lerp(x0, x1, u), Y = lerp(y0, y1, u) + Math.sin(u * Math.PI) * sag, a = Math.atan2(y1 - y0 + Math.cos(u * Math.PI) * sag * Math.PI, x1 - x0); x.save(); x.translate(X, Y); x.rotate(a); x.lineWidth = 7; x.strokeStyle = '#08060b'; x.beginPath(); x.ellipse(0, 0, 11, i & 1 ? 3 : 7, 0, 0, 7); x.stroke(); x.lineWidth = 3.4; x.strokeStyle = i & 1 ? '#5d5568' : '#8b8199'; x.stroke(); x.restore(); } };
-    chain(10, 150, 290, 330, 16); chain(290, 150, 10, 330, 16);
-    x.fillStyle = '#0a080e'; x.beginPath(); x.arc(150, 250, 47, 0, 7); x.fill(); const lg = x.createRadialGradient(138, 236, 5, 150, 250, 43); lg.addColorStop(0, '#8d839c'); lg.addColorStop(1, '#2d2736'); x.fillStyle = lg; x.beginPath(); x.arc(150, 250, 42, 0, 7); x.fill(); x.strokeStyle = '#120e17'; x.lineWidth = 3; x.beginPath(); x.arc(150, 250, 31, 0, 7); x.stroke(); x.fillStyle = '#08050c'; x.beginPath(); x.arc(150, 243, 8, 0, 7); x.fill(); x.beginPath(); x.moveTo(146, 246); x.lineTo(154, 246); x.lineTo(158, 268); x.lineTo(142, 268); x.fill();
-    const s = x.createLinearGradient(0, 0, 0, 400); s.addColorStop(0, 'rgba(4,2,8,0.55)'); s.addColorStop(0.4, 'rgba(4,2,8,0)'); s.addColorStop(1, 'rgba(4,2,8,0.25)'); x.fillStyle = s; x.fillRect(0, 0, 300, 400); x.restore(); x.save(); arch(); x.clip(); arch(); x.strokeStyle = 'rgba(2,1,4,0.8)'; x.lineWidth = 26; x.stroke(); x.restore(); }
-  return door;
 }
 // fogSprite() in this region's colour
 const tintedFog = {};
@@ -225,8 +212,8 @@ function drawGraveBack(now) {
     ctx.restore();
   }
   if (cameraX < G.ox + 960) {
-    ctx.drawImage(A.mountain, G.ox - 40, G.floor - 1086, 960, 1100);
-    if (cameraX < G.ox + 340) { const g = ctx.createLinearGradient(G.ox - 40, 0, G.ox + 170, 0); g.addColorStop(0, '#05040a'); g.addColorStop(1, 'rgba(5,4,10,0)'); ctx.fillStyle = '#05040a'; ctx.fillRect(cameraX - 60, cameraY - 60, Math.max(0, G.ox - 39 - cameraX + 60), VIRTUAL_H + 120); ctx.fillStyle = g; ctx.fillRect(G.ox - 40, cameraY - 60, 210, VIRTUAL_H + 120); ctx.fillStyle = '#05060a'; ctx.fillRect(cameraX - 60, G.floor + 16, Math.max(0, G.ox + 340 - cameraX + 60), 900); } // the inside of the mountain
+    ctx.drawImage(A.mountain, G.ox - 40, G.floor - GRAVE_ROCK.floor, 960, GRAVE_ROCK.h);
+    if (cameraX < G.ox + 140) { const g = ctx.createLinearGradient(G.ox - 40, 0, G.ox + 110, 0); g.addColorStop(0, '#05040a'); g.addColorStop(1, 'rgba(5,4,10,0)'); ctx.fillStyle = '#05040a'; ctx.fillRect(cameraX - 60, cameraY - 60, Math.max(0, G.ox - 39 - cameraX + 60), VIRTUAL_H + 120); ctx.fillStyle = g; ctx.fillRect(G.ox - 40, cameraY - 60, 150, VIRTUAL_H + 120); } // the inside of the mountain
   }
 }
 // Pieces of a wall that has just come down, here or anywhere else (js/crimson.js)
@@ -253,5 +240,5 @@ function drawGraveMist(now, dt) {
     const mid = x + w / 2 - graveGustX, push = graveGust * 420 * Math.exp(-Math.abs(mid) / 520); x += Math.sign(mid || 1) * push; if (x + w < cameraX || x > cameraX + viewW) continue;
     ctx.globalAlpha = smoothstep((x + w * 0.35 - door) / 260) * (back ? 0.36 : 0.30) * (0.85 + Math.sin(t * 0.7 + i) * 0.15) * (1 - 0.75 * graveGust * Math.exp(-Math.abs(mid) / 420)); ctx.drawImage(mistSprite(i), x, y, w, back ? 270 : 210);
   }
-  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 120, 0, G.floor + 60); g.addColorStop(0, `rgba(${activeRegion.mist},0)`); g.addColorStop(1, `rgba(${activeRegion.mist},0.14)`); ctx.fillStyle = g; ctx.fillRect(Math.max(cameraX - 20, door), G.floor - 120, viewW + 40, 180); ctx.restore();
+  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 120, 0, G.floor + 60); g.addColorStop(0, `rgba(${activeRegion.mist},0)`); g.addColorStop(1, `rgba(${activeRegion.mist},0.14)`); ctx.fillStyle = g; for (let i = 0; i < 10; i++) { ctx.globalAlpha = (i + 0.5) / 10; ctx.fillRect(door + i * 26, G.floor - 120, 26, 180); } ctx.globalAlpha = 1; { const x = Math.max(cameraX - 20, door + 260); ctx.fillRect(x, G.floor - 120, Math.max(0, cameraX + viewW + 20 - x), 180); } ctx.restore();
 }

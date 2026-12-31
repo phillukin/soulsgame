@@ -1022,8 +1022,8 @@ function updateRoomEnemies(sdt) {
         } else if (adx <= reach && re.aiTimer <= 0) {
           re.vx = 0;
           const useHeavy = !spamsLight(re) && Math.random() < (re.title ? 0.45 : 0.36);
-          if (arms) mobAttack(re, useHeavy); else { startAction(re, useHeavy ? 'heavy' : 'light1'); AUDIO.playAttack(useHeavy ? 'heavy' : 'light1'); }
-          re.aiTimer = arms ? arms.rest + Math.random() * 0.9 : re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
+          if (arms && !(useHeavy && Math.random() < (re.def.slam || 0))) mobAttack(re, useHeavy); else { startAction(re, useHeavy ? 'heavy' : 'light1'); AUDIO.playAttack(useHeavy ? 'heavy' : 'light1'); }
+          re.aiTimer = arms ? (re.def.rest || arms.rest) + Math.random() * 0.9 : re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
         } else {
           re.vx *= Math.pow(0.002, sdt);
           re.state = 'idle';

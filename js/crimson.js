@@ -93,11 +93,25 @@ function layOut(x, y, half) {
 }
 // The dark under something that lies there
 function lyingShadow(x, y, w, a = 0.62) { ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.11); const g = ctx.createRadialGradient(0, 0, w * 0.1, 0, 0, w); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.7})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(-w, -w, w * 2, w * 2); ctx.restore(); }
+// ROCK STOPS THEM TOO (user's rule): floors, the slabs above and below, walls and roof. The body is an oval round its middle, CREATURE_LIFT above `y`
+const WHELP_BODY = { rx: 68, up: 60, down: 40 }, OVAL = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
+function airless(x, y) { const P = passageAt(x); return Boolean(P) && (x < P.x0 || x > P.mouth || y < roofOf(P, x) || y > lineAt(P.walk, x) || islesAt(P, x).some(s => { const top = lineAt(s.line, x); return y > top && y < top + s.thick; })) || inRock(x, y); }
+const whelpStuck = (e, x, y) => { const cy = y - CREATURE_LIFT, z = e.size; return airless(x, cy) || OVAL.some(([a, b]) => airless(x + a * WHELP_BODY.rx * z, cy + b * (b < 0 ? WHELP_BODY.up : WHELP_BODY.down) * z)); };
+function whelpMoves(e, dx, dy) { // in short steps, sliding along whatever he meets
+  if (Math.abs(e.x - player.x) > 2400) { e.x += dx; e.y += dy; return; } // nobody there to see it
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 16)); let sx = dx / n, sy = dy / n;
+  if (whelpStuck(e, e.x, e.y)) { // begun inside the rock (a body thrown there, a guest's correction): out by the shortest way
+    for (let r = 15; r <= 420; r += 15) for (const [a, b] of OVAL) if (!whelpStuck(e, e.x + a * r, e.y + b * r)) { const k = Math.min(1, 14 / r); e.x += a * r * k; e.y += b * r * k; return; }
+    return;
+  }
+  for (let i = 0; i < n && (sx || sy); i++) { if (sx) { if (whelpStuck(e, e.x + sx, e.y)) { sx = 0; e.vx = 0; } else e.x += sx; } if (sy) { if (whelpStuck(e, e.x, e.y + sy)) { sy = 0; e.vy = 0; } else e.y += sy; } }
+}
+const whelpSees = e => { const x0 = e.x, y0 = e.y - CREATURE_LIFT, x1 = quarry.x, y1 = quarry.y - 95; for (let i = 1; i < 12; i++) if (airless(lerp(x0, x1, i / 12), lerp(y0, y1, i / 12))) return false; return true; }; // no rock between him and you
 CREATURE_AI.redwhelp = function (e, dt) {
   const g = groundUnder(e.x, e.homeY - 130), floor = g ? g.y : null, z = e.size; e.floorY = floor ?? 1e9;
   if (e.hp <= 0) {
     if (e.landed) { e.vx = 0; const L = e.lies = e.lies || layOut(e.x, e.y, 72 * e.size), q = 1 - Math.exp(-9 * dt); e.x = lerp(e.x, L.x, q); e.y = lerp(e.y, L.y, q); return; }
-    e.vx *= Math.pow(0.3, dt); e.vy = Math.min(1100, Math.max(e.vy, -160) + 1380 * dt); e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y += e.vy * dt; e.tilt = 0;
+    e.vx *= Math.pow(0.3, dt); e.vy = Math.min(1100, Math.max(e.vy, -160) + 1380 * dt); { const nx = clamp(e.x + e.vx * dt, e.minX, e.maxX); if (!airless(nx, e.y - CREATURE_LIFT)) e.x = nx; else e.vx = 0; } const under = groundUnder(e.x, e.y - 60), floor = under ? under.y : null; e.y += e.vy * dt; e.tilt = 0;
     if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; for (const d of [1, -1]) spawnDust(e.x, floor, d, 6, 1.3); AUDIO.playHit('heavy', { dry: true }); shake = Math.max(shake, 4); }
     return;
   }
@@ -107,7 +121,7 @@ CREATURE_AI.redwhelp = function (e, dt) {
   if (e.state.startsWith('hurt')) {
     e.vx *= Math.pow(0.03, dt); e.vy = lerp(e.vy, 0, 1 - Math.exp(-6 * dt)); if (e.stateTime >= hurtTime(e)) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.max(e.aiTimer, 0.4); }
   } else if (m) {
-    if (e.state === 'fire' && !e.stands && e.stateTime > WHELP_FIRE.down - 0.05) { e.stateTime = WHELP_FIRE.down - 0.05; if ((e.lost = (e.lost || 0) + dt) > 1.2) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = 0.6; return; } } // still on his way down
+    if (e.state === 'fire' && !e.stands && e.stateTime > WHELP_FIRE.down - 0.05 && e.stateTime < WHELP_FIRE.to) { e.stateTime = WHELP_FIRE.down - 0.05; if ((e.lost = (e.lost || 0) + dt) > 1.2) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = 0.6; return; } } // still on his way down
     const t = runMove(e, m), f = e.facing, still = creatureMove(e) === m;
     if (still && e.state === 'bite') { if (t < 0.40) { e.facing = dx >= 0 ? 1 : -1; steer(e.x - f * 70, Math.min(quarry.y, low) - 34, 170, 7); } else if (t < 0.66) steer(quarry.x - f * 72 * z, Math.min(quarry.y - 6, low), 900, 14); else steer(e.x - f * 160, e.y - 50, 240); }
     else if (still && e.state === 'fire') { // down to the ground in front of you, plants his feet, breathes, and is up again
@@ -122,7 +136,7 @@ CREATURE_AI.redwhelp = function (e, dt) {
         const w = e.swoop, u = clamp((t - 0.52) / 0.62, 0, 1), nx = lerp(w.x, w.x1, u), ny = w.y + Math.sin(Math.PI * u) * w.dip; e.vx = (nx - e.x) / Math.max(dt, 0.001); e.vy = (ny - e.y) / Math.max(dt, 0.001); if (u >= 1) { e.vx = f * 60; e.vy = -40; } }
     }
   } else {
-    const near = quarry.state !== 'death' && quarry.x > e.minX - 260 && quarry.x < e.maxX + 260 && Math.abs(quarry.y - e.y) < 330;
+    const near = quarry.state !== 'death' && quarry.x > e.minX - 260 && quarry.x < e.maxX + 260 && Math.abs(quarry.y - e.y) < 330 && ((e.sawAt = whelpSees(e) ? e.clock : e.sawAt ?? -9), e.clock - e.sawAt < 1.4);
     if (near && adx < 600) e.awake = true; else if (!near || adx > 950) e.awake = false;
     if (!e.awake) { steer(e.homeX + Math.sin(e.clock * 0.5) * Math.min(130, (e.maxX - e.minX) * 0.3), e.homeY - e.alt + bob, 95); e.state = 'idle'; if (Math.abs(e.vx) > 14) e.facing = Math.sign(e.vx); }
     else {
@@ -133,7 +147,7 @@ CREATURE_AI.redwhelp = function (e, dt) {
   }
   const v = Math.hypot(e.vx, e.vy); if (v > 1500) { e.vx *= 1500 / v; e.vy *= 1500 / v; }
   if (e.state !== 'fire') e.stands = false;
-  e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = clamp(e.y + e.vy * dt, top, Math.max(top, e.state === 'fire' && floor !== null ? floor : low));
+  whelpMoves(e, clamp(e.x + e.vx * dt, e.minX, e.maxX) - e.x, clamp(e.y + e.vy * dt, top, Math.max(top, e.state === 'fire' && floor !== null ? floor : low)) - e.y);
   e.tilt = lerp(e.tilt || 0, e.state === 'dive' && e.stateTime > 0.52 ? 0.12 : clamp(e.vx * e.facing / 1900, -0.12, 0.16) + clamp(e.vy / 1800, -0.12, 0.14), 1 - Math.exp(-10 * dt)); e.onGround = true;
 };
 // Red dragons before a red wall: a dim glow of embers behind them keeps wings, claws and wind-ups readable
@@ -172,7 +186,7 @@ const DREAD_PLAY = {
   hurt: DRAKE_PLAY.hurt,
   death: [[0, 'hurt_0', -4, -14, 0], [0.18, 'hurt_1', -9, -30, 0], [0.70, 'hurt_1', -12, -36, 0], [0.95, 'heavy_4', 4, 8, -6], [1.12, 'heavy_5', 5, 16, 16], [1.34, 'heavy_5', 6, 18, 20], [1.60, 'heavy_5', 6, 18, 24]]
 };
-const DREAD_LIES = { from: 1.30, to: 1.52, w: 690, h: 371, sink: 0.925 }; // drd_dead: stretched out on the floor, claws and tail over its front edge
+const DREAD_LIES = { from: 1.30, to: 1.52, w: 690, h: 262, sink: 0.925 }; // drd_dead: laid flat, belly and hips on the walking line, claws, chin and tail over its front edge
 const DREAD_ASH = [4.2, 6.0]; // seconds after his fall: he burns away, and only the heart is left
 function dreadRig(e) { // how far his feet have come, and the swing of his tail
   const now = performance.now(), R = e.dreadRig && now - e.dreadRig.at < 400 ? e.dreadRig : (e.dreadRig = { at: now, x: e.x, phase: 0.12, low: 0, sway: 0, tailV: 0, go: 0, jaws: [280, -320] }), dt = clamp((now - R.at) / 1000, 0, 0.05), go = e.state === 'walk' && e.onGround ? 0.5 : 0; if (!dt) return R;
@@ -332,28 +346,41 @@ function drawRubble(b, u) {
   ctx.globalAlpha *= 1 - smoothstep(u * 1.6); ctx.drawImage(c, b.x - W / 2, b.y - H + 26 + u * 60, W, H);
   if (b.night) { const g = ctx.createLinearGradient(b.x + 20, 0, b.x + 150, 0); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(1, '#05060a'); ctx.fillStyle = g; ctx.fillRect(b.x + 20, b.y - 700, viewW + 400, 1100); } // nothing to be seen beyond it
 }
-// A great door in the end of a wall of rock (the user's own art, c_door), turned towards whoever stands before it: the far edge is lower than the near one. It runs up into the rock.
-// No frame of its own and no bricks (user's rule): the rock round it is the frame. `dir` 1: it faces right
-const DOOR_TURN = { w: 118, far: 0.90, S: 1.5 };
-function turnedDoor(b) {
-  const im = b.flesh ? caveParts.c_door && dressed('c_door', 'flesh') : caveParts.c_door || barrierArt.leaf || (barrierArt.leaf = paintGraveDoor()); if (!im) return null; const id = 'turned' + b.h + Boolean(b.flesh) + Boolean(caveParts.c_door); if (barrierArt[id]) return barrierArt[id];
-  const { w, far, S } = DOOR_TURN, h = b.h + 14, c = makeCanvas(w * S, h * S), x = c.getContext('2d'), n = c.width; x.imageSmoothingQuality = 'high';
-  for (let i = 0; i < n; i += 2) { const u = i / n, v = Math.pow(u, 0.92), k = lerp(far, 1, u), H = c.height * k; x.drawImage(im, v * (im.width - 3), 0, Math.max(1, im.width / n * 2.1), im.height, i, (c.height - H) * 0.82, 2, H); } // things further off are closer together
-  x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, n, 0); g.addColorStop(0, 'rgba(6,2,8,0.80)'); g.addColorStop(0.45, 'rgba(6,2,8,0.34)'); g.addColorStop(0.9, 'rgba(6,2,8,0.04)'); g.addColorStop(1, 'rgba(255,220,240,0.10)'); x.fillStyle = g; x.fillRect(0, 0, n, c.height);
-  const t = x.createLinearGradient(0, 0, 0, c.height * 0.4); t.addColorStop(0, 'rgba(4,1,6,0.72)'); t.addColorStop(1, 'rgba(4,1,6,0)'); x.fillStyle = t; x.fillRect(0, 0, n, c.height); return (barrierArt[id] = c);
+// DOORS IN THE END OF A WALL OF ROCK: the user's own pictures (background/forest/door-art.webp, packs way_art_<name>), rock, frame and all. He wants these for every door from now on.
+// Six are cut: d_blood, d_gothic, d_bars, d_tomb, d_maw, d_moss. One that is to be used needs its line here, measured in its own picture:
+//   k: size in the world    mid, sill: the point that stands on b.x and on the floor    l, r: outlines of the two leaves, hinges on the outer side    dark: what is seen behind them
+const ROCK_DOORS = {
+  d_blood: { k: 0.70, mid: 262, sill: 600, glow: '255,46,30', tint: 'rgba(58,44,92,0.22)', l: [[172, 604], [170, 320], [171, 250], [186, 206], [220, 160], [248, 140], [264, 138], [264, 590]], r: [[264, 590], [264, 138], [294, 144], [326, 176], [344, 222], [355, 292], [355, 570]] },
+  d_maw: { k: 0.72, mid: 255, sill: 590, glow: '255,40,34', l: [[230, 580], [196, 545], [176, 480], [166, 390], [166, 300], [180, 220], [214, 162], [256, 140], [258, 330], [262, 460], [258, 585]], r: [[258, 585], [262, 460], [258, 330], [256, 140], [292, 160], [322, 214], [338, 300], [344, 390], [340, 480], [318, 548], [288, 580]] }
+};
+const doorPics = {};
+function rockDoor(name) { // the picture with its cut edges melting away, and its two leaves cut out of it
+  const im = caveParts[name], D = ROCK_DOORS[name]; if (!im) return null; if (doorPics[name]) return doorPics[name]; const w = im.width, h = im.height;
+  const trace = (x, p) => { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+  const all = makeCanvas(w, h), x = all.getContext('2d'); x.drawImage(im, 0, 0); if (D.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = D.tint; x.fillRect(0, 0, w, h); } const whole = makeCanvas(w, h); whole.getContext('2d').drawImage(all, 0, 0);
+  x.globalCompositeOperation = 'destination-out'; const wipe = (x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+  wipe(0, 0, 110, 0); wipe(0, 0, 0, 78); wipe(0, D.sill + 44, 0, D.sill + 14); // left, top, and its own floor: here you walk on the hall's
+  const leaf = (p, d) => { const xs = p.map(q => q[0]), x0 = Math.min(...xs), c = makeCanvas(Math.max(...xs) - x0, h), y = c.getContext('2d'); y.translate(-x0, 0); trace(y, p); y.clip(); y.drawImage(whole, 0, 0); return { c, x0, d }; };
+  return (doorPics[name] = { all, w, h, leaves: [leaf(D.l, -1), leaf(D.r, 1)], hole: x2 => { trace(x2, [...D.l.slice(0, -1), ...D.r.slice(1)]); } });
 }
+function paintArtDoor(c2, name, u, now) { // in the picture's own px, at 0, 0
+  const D = ROCK_DOORS[name], P = rockDoor(name); c2.drawImage(P.all, 0, 0); if (u <= 0) return; const a = easeInOutQuad(u) * 1.40, c = Math.cos(a), sn = Math.sin(a), N = 24, beat = 0.55 + 0.12 * Math.sin(now * 0.0016);
+  c2.save(); P.hole(c2); c2.clip(); c2.fillStyle = '#070205'; c2.fillRect(0, 0, P.w, P.h); // the dark behind, red further in
+  const g = c2.createRadialGradient(D.mid, D.sill - 120, 6, D.mid, D.sill - 130, 260); g.addColorStop(0, `rgba(150,26,22,${beat})`); g.addColorStop(0.5, 'rgba(74,10,14,0.42)'); g.addColorStop(1, 'rgba(12,2,6,0)'); c2.fillStyle = g; c2.fillRect(0, 0, P.w, P.h);
+  for (const { c: im, x0, d } of P.leaves) for (let i = 0; i < N; i++) { // swinging in, in strips from the hinge: what is further away is smaller and darker
+    const s = i / N, W = im.width, k = 1 - 0.16 * sn * s, lw = W * c / N, X = d < 0 ? x0 + s * W * c : x0 + W - s * W * c - lw, sx = d < 0 ? s * W : W - (s + 1 / N) * W, y = D.sill * (1 - k) * 0.9; c2.drawImage(im, sx, 0, W / N, P.h, X, y, lw + 0.7, P.h * k);
+    c2.globalCompositeOperation = 'source-atop'; c2.fillStyle = `rgba(6,1,4,${(0.25 + 0.45 * s) * sn})`; c2.fillRect(X, y, lw + 0.2, P.h * k); c2.globalCompositeOperation = 'source-over'; }
+  c2.restore();
+}
+let doorCv = null;
 function drawSlab(b, u) {
-  const c = turnedDoor(b); if (!c) return; const { w } = DOOR_TURN, h = b.h + 14, up = (h + 10) * 0.97 * easeOutCubic(u), x0 = b.x + 46 - w, y0 = b.y - b.h, grave = Boolean(activeRegion.grave) && graveArt && graveArt.mountain.hole;
-  if (!grave && b.flesh) { // in the flesh: a dark hollow in the wall for it to stand in
-    const g = ctx.createLinearGradient(x0 - 34, 0, x0 + w + 26, 0); g.addColorStop(0, 'rgba(8,1,3,0)'); g.addColorStop(0.3, 'rgba(8,1,3,0.92)'); g.addColorStop(0.75, 'rgba(8,1,3,0.92)'); g.addColorStop(1, 'rgba(8,1,3,0)'); ctx.fillStyle = g; ctx.fillRect(x0 - 34, y0 - 16, w + 60, b.h + 20);
-  }
-  ctx.save(); ctx.beginPath();
-  if (grave) grave.forEach(([a, q], i) => { const X = activeRegion.grave.ox - 40 + a, Y = activeRegion.grave.floor - 1086 + q; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); else ctx.rect(x0 - 40, y0 - 16, w + 80, b.h + 34);
-  ctx.clip(); ctx.drawImage(c, x0, y0 - 6 - up, w, h);
-  { const a = (0.12 + 0.05 * Math.sin(performance.now() * 0.0016)) * (1 + 0.9 * u); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x0 + 10, b.y - 90 * u); ctx.scale(1, 0.16 + 1.5 * u); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 150); g.addColorStop(0, `rgba(255,46,30,${a})`); g.addColorStop(1, 'rgba(255,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-150, -150, 300, 300); } ctx.restore(); // red light from further in
-  const hang = caveParts[b.flesh ? 'c_hang_1' : 'c_hang_3']; if (hang) { const W = b.flesh ? 250 : 190, H = W * hang.height / hang.width; ctx.save(); ctx.globalAlpha *= 0.96; ctx.drawImage(softHang(b.flesh ? 'c_hang_1' : 'c_hang_3'), x0 + w / 2 - W / 2 + 6, y0 - H * 0.42, W, H); ctx.restore(); } // what grows out of the rock over it hides its upper edge
+  const name = b.art, D = ROCK_DOORS[name], P = D && rockDoor(name); if (!P) return; const { k } = D, x0 = b.x - D.mid * k, y0 = b.y - D.sill * k - 4, now = performance.now(), passing = u > 0 && u < 1;
+  if (!doorCv || doorCv.of !== name + u || doorCv.width !== P.w) { doorCv = doorCv && doorCv.width === P.w && doorCv.height === P.h ? doorCv : makeCanvas(P.w, P.h); const x = doorCv.getContext('2d'); x.clearRect(0, 0, P.w, P.h); paintArtDoor(x, name, u, now); doorCv.of = name + u; } // painted again only while it moves
+  // Once you are through, its near side gives way, so that it never stands before the place you are in
+  const grave = Boolean(activeRegion.grave), seam = grave ? activeRegion.passage.mouth : b.x + 24, away = grave ? passageShow : smoothstep((b.x + 40 - player.x) / 130) * (u > 0 ? 1 : 0), SOFT = 60, cut = (a, e, o) => { a = Math.max(a, x0); e = Math.min(e, x0 + P.w * k); if (e - a < 0.5 || o <= 0.01) return; ctx.save(); ctx.globalAlpha *= o; ctx.drawImage(doorCv, (a - x0) / k, 0, (e - a) / k, P.h, a, y0, e - a, P.h * k); ctx.restore(); };
+  if (away <= 0.01) cut(-1e9, 1e9, 1); else { cut(-1e9, seam - SOFT, 1 - away); for (let i = 0; i < 12; i++) cut(seam - SOFT + i * SOFT / 12, seam - SOFT + (i + 1) * SOFT / 12, 1 - away * (1 - (i + 0.5) / 12)); cut(seam, 1e9, 1); }
+  { const a = (0.10 + 0.04 * Math.sin(now * 0.0016)) * (1 + 0.8 * u) * (1 - away); if (a > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(b.x, b.y); ctx.scale(1, 0.5); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 170); g.addColorStop(0, `rgba(${D.glow},${a})`); g.addColorStop(1, `rgba(${D.glow},0)`); ctx.fillStyle = g; ctx.fillRect(-170, -170, 340, 180); ctx.restore(); } }
 }
-function softHang(k) { const id = 'over_' + k; if (!softCache[id]) { const im = caveParts[k], c = makeCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(8,4,12,0.85)'); g.addColorStop(1, 'rgba(8,4,12,0.25)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.45, l: 0.14, r: 0.14 }); } return softCache[id]; }
 
 // =========================================================================
 // THE SEALED DOOR IN THE FLOOR. `seal: { x, y }` in a region. Iron, with cement poured over it

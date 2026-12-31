@@ -1,9 +1,9 @@
 'use strict';
 
-// THE HORNED VANGUARD: the mini boss between the Vine-Woven Gallery and the Great Cliff (js/regions/undead-caves.js). User's design: the player's own horned fiend in the
-// starter brigandine with the Orcish Cleaver, only bigger. He is an ordinary champion (a rig enemy with a `title`: brawl() and champSlam() in js/world-story.js give him his cuts
+// THE HORNED VANGUARD: the mini boss between the Vine-Woven Gallery and the Great Cliff (js/regions/undead-caves.js). User's design: the player's own horned fiend, only bigger,
+// in the Lich Champion set (29, legs 19) with the Lich Bone Greatsword (28). He is an ordinary champion (a rig enemy with a `title`: brawl() and champSlam() in js/world-story.js give him his cuts
 // and his ground slam) with `brain: 'vanguard'`, which adds two things:
-//   RED LIGHTNING    the cleaver's own Q move (user's rule): he holds it up, and for a while every blow of his strikes harder
+//   RED LIGHTNING    the Orcish Cleaver's Q move (user's rule; the cleaver is what he drops): he holds it up, and for a while every blow of his strikes harder
 //   IMPALING CHARGE  the greatsword's: he sinks back, blade levelled (`vg_ready`, the warning), and runs. Whom he meets hangs on the blade and is flung off at the end.
 //                    Roll through it, jump over it, block it or parry it. If he meets nobody he stumbles and stands bent double (`vg_skid`): that is the time to hit him
 // While he fights, rocks come down from the roof (user's wish): `rockfalls` with his id as the fourth entry (updateRockfall() in js/world-story.js). They hurt him a little too.
@@ -35,6 +35,7 @@ Object.assign(ANIMS, {
     line(1.00, IDLE_KF, 34, -100, -0.5, {})
   ] }
 });
+for (const k of ['vg_ready', 'vg_fling', 'vg_skid']) ANIMS[k].frames = ANIMS[k].frames.map(f => ({ ...f, twoHand: 1 })); // both hands on the greatsword
 HOLDERS.vg_fling = 0.17; // on the blade until here, then thrown (throwOff() in js/greatsword-arts.js)
 const VANGUARD_STATES = new Set(['q_buff', 'vg_ready', 'ga_charge', 'vg_fling', 'vg_skid']);
 
@@ -56,7 +57,7 @@ function vanguardCues(e, dt) {
 // The levelled blade against `player`
 function vanguardBlow(e) {
   if (e.state !== 'ga_charge' || e.stateTime < 0.10 || e.hitApplied || invading() || player.state === 'death' || player.invuln > 0 || player.skewer || wallBetween(e, player)) return;
-  const f = e.facing, z = e.size, C = VANGUARD.charge, a = e.x + f * 10, b = e.x + f * 150 * z, at = boxTouch(player, Math.min(a, b), e.y - 124 * z, Math.max(a, b), e.y - 58 * z); if (!at) return;
+  const f = e.facing, z = e.size, C = VANGUARD.charge, a = e.x + f * 10, b = e.x + f * 185 * z, at = boxTouch(player, Math.min(a, b), e.y - 124 * z, Math.max(a, b), e.y - 58 * z); if (!at) return;
   e.hitApplied = true; at.dx = f; const facing = player.facing === -f;
   if (isParrying(player) && facing) { parryStun(e, player); return; }
   if (player.state === 'block' && facing) { spendGuard(true); player.vx = f * 420; AUDIO.playAttack('block'); bladeClash(e, player, true); shake = Math.max(shake, 10); e.halted = true; return; }

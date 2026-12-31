@@ -147,8 +147,9 @@ defineRegion({
     { id: 'spider_rim', kind: 'spider', x: 10590, y: 820, minX: 10240, maxX: 10740, hp: 180 },
     // Vine-Woven Gallery
     { id: 'sk3', x: 14640, y: 800, minX: 14480, maxX: 14740, chest: 2, arms: 2, legs: 1, hp: 110, sword: 46 },
-    // The Horned Hall: the mini boss (js/vanguard.js). He wears what the player starts in, and carries the cleaver he drops
-    { id: 'horned_vanguard', x: 15960, y: 860, minX: 15040, maxX: 16560, hp: 480, size: 1.45, power: 1.2, speed: 160, brain: 'vanguard', head: 'tiefling', chest: 1, arms: 1, legs: 1, sword: 2, shield: 's1', weight: 'heavy',
+    // The Horned Hall: the mini boss (js/vanguard.js). He wears the Lich Champion set over the bone greaves (legs 19) and swings the Lich Bone Greatsword (user's choice); the cleaver is what he drops. then, rest, slam: his own cuts in a row, pause and share of ground slams
+    { id: 'horned_vanguard', x: 15960, y: 860, minX: 15040, maxX: 16560, hp: 480, size: 1.45, power: 1.2, speed: 160, brain: 'vanguard', head: 'tiefling', helmet: 29, chest: 29, arms: 29, legs: 19, sword: 28, weight: 'heavy',
+      then: { gs_light1: ['gs_light2', 0.75], gs_light2: ['gs_rise', 0.45] }, rest: 1.1, slam: 0.5,
       title: 'MORDRAK, THE HORNED VANGUARD', felled: 'THE HORNED VANGUARD HAS FALLEN', drop: { id: 'loot_sword_2', slot: 'sword', itemId: 2, label: 'Orcish Cleaver (Sword #2)' } },
     // The Great Cliff
     // The Broken Causeway

@@ -1402,7 +1402,7 @@ async function loadGameArt(fresh = false) {
     try {
       const res = await fetch('data/sprite-packs.json', { cache: 'no-cache' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      artPacks = await res.json();
+      artPacks = await res.json(); if (mobileGfx) Object.values(artPacks).forEach(p => { if (p.small) Object.assign(p, p.small); }); // the same pictures cut smaller, for a phone's memory
     } catch (err) { console.warn('data/sprite-packs.json not loaded, slicing the full sheets:', err.message); }
   }
   if (!artPacks) { autoLoadAll(fresh); return; }

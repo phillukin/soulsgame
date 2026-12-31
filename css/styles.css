@@ -24,7 +24,8 @@ canvas {
   z-index: 10;
 }
 .bar-wrap {
-  width: 240px;
+  --w: 240px; /* at 100 points; --grow: how much longer it is by now (barLengths() in js/stats.js) */
+  width: calc(var(--w) * var(--grow, 1));
   height: 12px;
   background: rgba(12, 12, 16, 0.85);
   border: 1px solid #4a4339;
@@ -32,6 +33,7 @@ canvas {
   position: relative;
   overflow: visible;
 }
+.stam-wrap { --w: 210px; height: 14px; }
 .bar-fill { height: 100%; transition: none; }
 .hp-fill { background: linear-gradient(90deg, #6e1414, #b82525); }
 .stamina-fill { background: linear-gradient(90deg, #1d5c2b, #3da352); }
@@ -1200,7 +1202,7 @@ body.mobile-mode .options-trigger {
 .boss-bar-fill { height: 100%; background: linear-gradient(90deg, #5e0d0d, #a81c1c, #d4422a); width: 100%; }
 /* On phones the bottom of the screen belongs to the controller */
 body.mobile-mode .boss-bar-wrap { bottom: auto; top: 84px; width: min(420px, 46%); }
-body.mobile-mode .boss-bar-wrap.high { top: 8px; left: 57%; width: 38%; } /* a boss whose head is where the bar usually hangs: between the health bars and the buttons */
+body.mobile-mode .boss-bar-wrap.high { top: 8px; left: max(38%, var(--bars-end, 0px)); right: 24%; width: auto; transform: none; } /* a boss whose head is where the bar usually hangs: between the health bars and the buttons */
 body.mobile-mode .interact-prompt { bottom: 45%; }
 .world-toast {
   position: fixed; top: 18%; left: 50%; transform: translateX(-50%);

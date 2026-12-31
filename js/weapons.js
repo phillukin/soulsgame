@@ -175,8 +175,8 @@ Object.assign(ANIMS, {
   ] },
   gs_leap: { dur: 9, frames: [], pose: (ch, t) => leapPose(ch, t) },
   gs_crash: { dur: 0.80, contact: 0.05, sweep: 0.1, frames: [ // down with all of it
-    arc(0.00, CROUCH_KF, -0.50, 69, -0.60, { ...TWO, hipX: 18, hipY: -62, torsoLean: 0.36, twist: 0.6, headPitch: -0.20, fgFootX: -40, fgFootAng: 0.40, bgFootX: 52, hitbox: true }),
-    arc(0.10, CROUCH_KF, 0.82, 69, 0.52, { ...TWO, hard: 1, hipX: 30, hipY: -50, torsoLean: 0.66, twist: 1, headPitch: -0.40, fgFootX: -42, fgFootAng: 0.50, bgFootX: 56, hitbox: true }),
+    arc(0.00, CROUCH_KF, -0.50, 69, -0.60, { ...TWO, whip: 1, hipX: 18, hipY: -62, torsoLean: 0.36, twist: 0.6, headPitch: -0.20, fgFootX: -40, fgFootAng: 0.40, bgFootX: 52, hitbox: true }),
+    arc(0.05, CROUCH_KF, 0.82, 69, 0.52, { ...TWO, hard: 1, hipX: 30, hipY: -50, torsoLean: 0.66, twist: 1, headPitch: -0.40, fgFootX: -42, fgFootAng: 0.50, bgFootX: 56, hitbox: true }),
     arc(0.24, CROUCH_KF, 0.72, 67, 0.38, { ...TWO, hipX: 28, hipY: -54, torsoLean: 0.60, twist: 0.95, headPitch: -0.36, fgFootX: -42, fgFootAng: 0.46, bgFootX: 56 }),
     arc(0.60, CROUCH_KF, 0.78, 66, 0.46, { ...TWO, hipX: 26, hipY: -56, torsoLean: 0.58, twist: 0.9, headPitch: -0.34, fgFootX: -40, fgFootAng: 0.40, bgFootX: 54 }),
     line(1.00, IDLE_KF, 26, -112, -2.00, { ...TWO, hipX: 6, hipY: -92, torsoLean: 0.14 })
@@ -377,12 +377,13 @@ function loosePose(ch, t, aim, base) {
 }
 const bowCarry = base => ({ bgHandX: 48, bgHandY: base.hipY - 8, shieldAng: 0.34, fgHandX: -6, fgHandY: base.hipY + 6, swordAng: 0 });
 // ---- Out of a run ----
-const LEAP_AT = 0.13;
+const LEAP_AT = 0.13, LEAP_SWING = 0.10; // seconds before he lands
 function leapPose(ch, t) {
   if (t < LEAP_AT) return blendPose({ ...IDLE_KF, ...TWO, hipX: 6, hipY: -90, torsoLean: 0.40, fgHandX: 24, fgHandY: -108, swordAng: -2.60 }, { ...CROUCH_KF, ...TWO, hipX: 4, hipY: -62, torsoLean: 0.50, bgFootX: 44, fgHandX: 0, fgHandY: -104, swordAng: -2.85 }, t / LEAP_AT);
-  const fall = smoothstep((ch.vy - 240) / 420), up = smoothstep((t - LEAP_AT) / 0.16); // hangs with the blade far back, and lets it go on the way down
+  // Hangs with the blade far back however long the fall, and swings only as the ground comes up, so that the cut goes through into gs_crash without a stop (user's rule)
+  const g = ch.vy > 0 ? groundUnder(ch.x, ch.y) : null, left = g ? Math.max(0, g.y - ch.y) / (ch.vy + 150) : 1, w = clamp(1 - left / LEAP_SWING, 0, 1), fall = w * w, up = smoothstep((t - LEAP_AT) / 0.16);
   return { ...JUMP_KF, ...TWO, usePolarArm: 1, hipX: lerp(-8, 14, fall), hipY: -106, torsoLean: lerp(lerp(0.3, -0.42, up), 0.30, fall), twist: lerp(-1, 0.4, fall), headPitch: lerp(0.24, -0.16, fall), fgFootX: -36, fgFootY: lerp(-66, -34, fall), fgFootAng: 0.7, bgFootX: lerp(26, 40, fall), bgFootY: lerp(-74, -30, fall), bgFootAng: 0.2,
-    armAng: lerp(lerp(-1.5, -2.24, up), -0.8, fall), armReach: 66, wristOff: lerp(-1.4, 0, fall), hitbox: fall > 0.3 };
+    armAng: lerp(lerp(-1.5, -2.24, up), -0.8, fall), armReach: 66, wristOff: lerp(-1.4, -0.1, fall), hitbox: fall > 0.12 };
 }
 const WHIRL = { from: 0.18, turn: 0.38 }; // two turns, blade nearly level: it passes in front of him, then behind his back
 function whirlPose(t) {
@@ -507,6 +508,7 @@ const MOVES = {
   bow_kick: { cost: 18, dmg: 14, heavy: true, kb: 3.6, area: [10, -135, 118, -40, 0.15, 0.27], near: 70, drive: [0.12, 0.34, 220], snd: 'roll' },
   bow_upper: { cost: 26, dmg: 28, heavy: true, kb: 3, up: 460, area: [14, -225, 124, -40, 0.28, 0.46], drive: [0.30, 0.52, 220], near: 80, snd: 'special' }
 };
+const SWEEP_REST = 4; // seconds before the greatsword's low sweep (gs_low) can knock anybody down again; until then it only cuts (user's rule)
 const BULL = { coil: 0.20, long: 0.62, speed: 640 };
 const DASH = { least: 0.10, more: 0.34, speed: 980, rest: 0.34 };
 Object.keys(MOVES).forEach(k => SWING_STATES.add(k)); SWING_STATES.add('tumble');
@@ -678,6 +680,7 @@ function weaponHits(pose, hasPvpConn) {
     if (fate === 'daze' && c < 0.85) fate = ''; // only a full swing rings the bell
     if (fate === 'skewer' && (big || lifted || dodging(tgt))) fate = '';
     if (fate === 'skewer') lifted = tgt;
+    if (st === 'gs_low' && fate && !big) { if (fxClock < (player.sweepRest || 0) && player.sweepHit !== struck) fate = ''; else { player.sweepRest = fxClock + SWEEP_REST; player.sweepHit = struck; } } // one sweep may take several off their feet
     const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : bash ? 0.3 : last ? 3 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (st === 'gs_light3') opts.hitKind = 'bash'; if (fate === 'drag') opts.vx = drag(tgt);
     strike(tgt, fate === 'skewer' ? 18 : dmg, Boolean(m.heavy), opts);
     if (st === 'mc_bull') { player.shot = true; player.hitAtT = t; AUDIO.playAttack('block'); }

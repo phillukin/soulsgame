@@ -158,7 +158,7 @@ body.cutscene-active .interact-prompt, body.cutscene-active.mobile-mode .mobile-
 body.cutscene-active .hud2 { display: none; }
 body.mobile-mode .hud2.hud2 { top: max(50px, calc(env(safe-area-inset-top) + 44px)); }
 #btnPartyHost, #btnPartyJoin { min-width: 84px; }
-body.mobile-mode .hud2 .bar-wrap { width: 150px !important; }
+body.mobile-mode .hud2 .bar-wrap { --w: 150px; }
 .hud-bottom.hud-pad, body.pad-mode .hud-bottom:not(.hud-pad) { display: none; }
 body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 .pad-focus.pad-focus { outline: 2px solid #ffd166; outline-offset: 2px; box-shadow: 0 0 14px rgba(255, 209, 102, 0.45); }
@@ -172,7 +172,7 @@ body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 @media (max-height: 460px) { .couch-slots { gap: 6px; } }
 
 /* Levels, mana and cinder (js/stats.js) */
-.mana-wrap { width: 180px; height: 9px; }
+.mana-wrap { --w: 180px; height: 9px; }
 .mana-fill { background: linear-gradient(90deg, #1d3f86, #4a8cf0); }
 .hud-cinder { font-size: 13px; font-weight: 600; color: #ffc27a; letter-spacing: 0.4px; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); font-variant-numeric: tabular-nums; }
 .hud-cinder.fresh { color: #ffe2b0; text-shadow: 0 1px 3px #000, 0 0 10px rgba(255, 130, 40, 0.8); }
@@ -208,7 +208,7 @@ body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 .mobile-mode .level-effects { font-size: 12px; gap: 0; }
 .mobile-mode .level-effects > div { padding: 1px 0; }
 .mobile-mode .inv-summary { font-size: 11px; gap: 0 11px; }
-.mobile-mode .mana-wrap { width: 150px; height: 8px; }
+.mobile-mode .mana-wrap { --w: 150px; height: 8px; }
 /* Phones: picture on the left, what it is and gives beside it, so whole cards fit under the tabs */
 .mobile-mode .inv-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
 .mobile-mode button.inv-item { display: grid; grid-template-columns: 50px 1fr; grid-auto-rows: min-content; column-gap: 8px; row-gap: 1px; justify-items: start; align-content: start; padding: 5px 6px; }

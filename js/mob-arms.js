@@ -28,7 +28,7 @@ function mobArmStep(e, dt, adx) {
   if (st === 'mc_charge') { e.vx *= Math.pow(0.002, dt); if (t < 0.5) e.facing = quarry.x >= e.x ? 1 : -1; if (t > 0.62) mobSwing(e, 'mc_smash'); return true; } // held over the shoulder: the warning
   const d = m.drive; if (d && u > d[0] && u < d[1] && adx > near) e.vx = e.facing * d[2] * 0.62; else e.vx *= Math.pow(0.002, dt);
   swingAtHeroes(e, () => mobArmBlow(e)); if (e.state !== st) return true; // parried
-  if (t >= a.dur && e.onGround) { const next = A.then && A.then[st]; if (next && adx < A.reach + 40 && Math.random() < next[1]) mobSwing(e, next[0]); else { e.state = 'idle'; e.stateTime = 0; e.hitApplied = false; } }
+  if (t >= a.dur && e.onGround) { const next = ((e.def && e.def.then) || A.then || {})[st]; if (next && adx < A.reach + 40 && Math.random() < next[1]) mobSwing(e, next[0]); else { e.state = 'idle'; e.stateTime = 0; e.hitApplied = false; } }
   return true;
 }
 // His blow against you. In co-op every game judges it for its own player

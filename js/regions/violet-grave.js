@@ -11,7 +11,7 @@ defineRegion({
   height: 3746,           // floor + 346, which puts the floor at the same place on screen as in the caves
   floorSeat: 0.875,       // how far down a big screen the floor sits: room above for the dragon, hardly any black below
   start: { x: 3180, y: 3400 },
-  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'flesh_hall', 'flesh_growths'], layers: ['caveBg'] }, // flesh: the door of the Bleeding Dark, and what hangs over it
+  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_art_blood'], layers: ['caveBg'] }, // way_art_blood: the door of the Bleeding Dark
   backdrop: 'caveBg',
   haze: 'rgba(15, 5, 30, 0.66)',  // colour laid over the far painting
   gloom: 'rgba(5, 2, 12, 0.36)',  // darkness away from any light
@@ -20,7 +20,7 @@ defineRegion({
   grave: { ox: 2200, floor: 3400, wall: 4450, land: 3180 }, // ox: the left edge of the picture. What js/ledge-scene.js paints is measured from there
   get camMinX() { return barrierOpen(this.barriers[0]) ? 0 : 2200; },
   passages: [],                   // js/regions/crimson-hollow.js puts the tunnel to the Bleeding Dark in here
-  barriers: [{ id: 'wyrm_door', x: 2505, y: 3400, h: 320, boss: 'hollow_wyrm', wait: 5, needs: 'crimson_hollow' }], // js/crimson.js: grinds open once the Wyrm is dead, and you walk on through
+  barriers: [{ id: 'wyrm_door', x: 2505, y: 3400, h: 320, art: 'd_blood', boss: 'hollow_wyrm', wait: 5, needs: 'crimson_hollow' }], // js/crimson.js: grinds open once the Wyrm is dead, and you walk on through
   wyrmGrave: { id: 'hollow_wyrm', x: 4450, y: 3400 }, // where his bones lie once he is beaten
   zones: [{ name: 'The Weeping Stair', of: 'The Bleeding Dark', x0: 0, x1: 2560, y0: 0, y1: 4000, deep: true }, { name: 'Foot of the Great Cliff', x0: 0, x1: 4960, y0: 0, y1: 4000 }],
   slopes: [],
