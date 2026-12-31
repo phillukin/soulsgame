@@ -24,18 +24,19 @@
     boughs.push({ x: x0, y, k: kind, w, side, under }); platforms.push({ x: Math.round(p), y, w: Math.round((b - a) * w), style: 'forest_bough', solid: false, oneWay: true });
   };
   // The user's tree with a house in it: one painting, the tree, its boughs and the room together. x: its trunk, y: the floor. All numbers are pixels of the painting, from its trunk and floor
-  // You climb the three stubs of the trunk to the bough at the doorway. The right wall is solid; the only way in is the door on the left
+  // THE ONLY WAY IN IS THE DOORWAY (user's rule, js/collision.js): `porch`: boards and boughs outside, `step`: he walks up and down them; the floor inside (`room`) is there only for who is in.
+  // in: [the doorway's line, the far wall], sill: how far to the right the threshold still counts as outside
+  const house = (k, x, y, s, line, wall, wallW, wallH) => { const h = { x, y, k, s, in: [x + line * s, x + wall * s] }; houses.push(h); walls.push({ x1: x + wall * s, x2: x + (wall + wallW) * s, y, h: wallH * s, house: h });
+    const at = (x0, x1, dy, style, more) => platforms.push({ x: Math.round(x + x0 * s), y: Math.round(y + dy * s), w: Math.round((x1 - x0) * s), style, solid: false, oneWay: true, porch: h, ...more }); at(line, wall, 0, 'forest_deck', { room: h, step: true }); return at; };
+  // You climb the three stubs of the trunk to the bough at the doorway
   const treeHouse = (x, y) => {
-    const s = 1.1, at = (x0, x1, dy, style) => platforms.push({ x: Math.round(x + x0 * s), y: Math.round(y + dy * s), w: Math.round((x1 - x0) * s), style, solid: false, oneWay: true });
-    houses.push({ x, y, k: 'tree', s });
-    at(-220, 30, 379, 'forest_bough'); at(-554, -226, 235, 'forest_bough'); at(-746, -498, 102, 'forest_bough'); at(-490, 392, 0, 'forest_deck');
-    walls.push({ x1: x + 392 * s, x2: x + 435 * s, y, h: 290 * s });
+    const at = house('tree', x, y, 1.1, -345, 392, 43, 290);
+    at(-220, 30, 379, 'forest_bough'); at(-554, -226, 235, 'forest_bough'); at(-746, -498, 102, 'forest_bough'); at(-490, -305, 0, 'forest_deck', { step: true });
   };
-  // The broken house on stilts, his painting too. x: its middle, y: its floor. Solid at the right end, in at the door on the left
+  // The broken house on stilts, his painting too. x: its middle, y: its floor. Up its three steps, over the boards and in at the door
   const shack = (x, y) => {
-    const s = 0.7; houses.push({ x, y, k: 'shack', s });
-    platforms.push({ x: Math.round(x - 910 * s), y, w: Math.round(1765 * s), style: 'forest_deck', solid: false, oneWay: true });
-    walls.push({ x1: x + 855 * s, x2: x + 940 * s, y, h: 410 * s });
+    const at = house('shack', x, y, 0.7, -655, 855, 85, 410);
+    [[-905, -620, 205], [-860, -580, 155], [-810, -535, 105], [-728, -543, 55]].forEach(([a, b, dy]) => at(a, b, dy, 'forest_deck', { step: true }));
   };
   const ledge = (x, y, w) => platforms.push({ x, y, w, style: 'forest_prop', solid: false, oneWay: true }); // the top of something painted: crates, a beam, a bridge
 
@@ -43,7 +44,7 @@
   const T1 = 4700, T2 = 6500, T3 = 20260, T4 = 22000;
   treeHouse(T1, 1715); treeHouse(T2, 1665); treeHouse(T3, 1675); treeHouse(T4, 1685);
   // The bandits' hideout stands on the ground
-  shack(8560, 2175); ledge(7975, 2262, 170); // the step is its stairs
+  shack(8560, 2175);
   ledge(17600, 2290, 440); ledge(18258, 2290, 444);          // the broken bridge: jump the hole, or look down into it
 
   // The way into the secret cave: a lip under the left cliff, two ledges to climb back out by, then the floor inside
@@ -165,7 +166,7 @@
     gloom: 'rgba(26, 10, 16, 0.10)',
     mist: '226,150,92',
     openTop: true,
-    quiet: true,  // no song yet: wind, and the crackle of the fire (musicScene() in js/main.js)
+    song: 'autumn', // Wind Through Broken Stone (js/audio.js), over the wind and the crackle of the fire (musicScene() in js/main.js)
     zones: [
       { name: 'The Rootway', x0: 900, x1: 4600, y0: 2400, y1: 5000, deep: true }, { name: 'The Weeping Grotto', x0: 4720, x1: 9200, y0: 2400, y1: 5000, deep: true }, { name: 'The Old Mine', x0: 18880, x1: 22960, y0: 2400, y1: 5000, deep: true },
       { name: 'A Hidden Hollow', x0: 14180, x1: 17620, y0: 2400, y1: 3250, deep: true }, { name: 'The Root Tunnel', of: 'The Bleeding Dark', x0: 13000, x1: 17620, y0: 2400, y1: 4300, deep: true },
@@ -299,7 +300,7 @@
       // [picture, x, height, mirrored]: standing on the ground, behind everybody
       decor: [
         ['arch', 560, 470, 0], ['log', 1900, 130, 0], ['graves', 2830, 190, 0], ['column_stub', 3000 - 140, 170, 1],
-        ['log', 5760, 140, 1], ['crates', 7885, 176, 0], ['tent_small', 9200, 250, 0], ['low_wall', 9420, 190, 1],
+        ['log', 5760, 140, 1], ['crates', 7800, 176, 0], ['tent_small', 9200, 250, 0], ['low_wall', 9420, 190, 1],
         ['sign', 10010, 250, 0], ['lantern', 10190, 270, 0], ['tent_small', 10480, 300, 0], ['bedroll', 10760, 84, 0], ['tent', 11080, 420, 0], ['bedroll', 11330, 78, 1], ['bench', 11420, 96, 0], ['pot', 11785, 170, 0], ['lantern', 11915, 270, 0], ['board', 12130, 270, 0],
         ['stall', 12480, 330, 0], ['wagon', 12880, 430, 0], ['crates', 12690, 150, 1], ['crates', 13120, 190, 0], ['lantern', 13015, 270, 0], ['sign', 13230, 250, 1],
         ['arch', 14170, 500, 0], ['column', 13840, 430, 1], ['column', 14400, 450, 0], ['graves', 14700, 170, 0], ['statue', 15300, 420, 0], ['window_wall', 15640, 470, 0], ['low_wall', 15960, 210, 1], ['column_stub', 16260, 190, 0], ['steps', 16480, 260, 0], ['window_wall', 16820, 480, 1], ['rubble', 17120, 180, 0], ['statue', 17350, 400, 1],

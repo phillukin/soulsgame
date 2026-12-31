@@ -652,7 +652,8 @@ function buildBossInstance(b) {
     gear: { shield: 'none', weight: 'heavy', ...b.gear }
   };
 }
-const inArenaBox = b => heroesUp().some(c => c.x > b.def.arena.x0 && c.x < b.def.arena.x1 && c.y < b.def.arena.yMax);
+// The gate's own edge counts too: pressed against it you once stood 1 px outside the arena, and the boss froze (the user found it)
+const inArenaBox = b => { const A = b.def.arena, g = b.def.gate, stop = g ? GATE_STOP - 8 : 0, x0 = g && g.x < A.x0 ? Math.min(A.x0, g.x + stop) : A.x0, x1 = g && g.x > A.x1 ? Math.max(A.x1, g.x - stop) : A.x1; return heroesUp().some(c => c.x > x0 && c.x < x1 && c.y < A.yMax); };
 const inArena = b => !b.def.ambush && (b.kind !== 'dragon' || b.awake) && inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
 function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.filter(b => !b.def.ambush).reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
 
@@ -976,9 +977,9 @@ function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   syncHard(); updateAcid(sdt); updateMobBurns(sdt);
   roomEnemies.forEach(re => {
-    claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
+    claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); houseStep(re); return; } // the host moves them
     if (!sameLevel(re) && !partnerOn(re.deep)) return; // the other level of a passage stands still
-    aimAt(re);
+    houseStep(re); aimAt(re);
     re.stateTime += sdt * mobTempo(re);
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);

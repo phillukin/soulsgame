@@ -2,12 +2,12 @@
 
 // THE DEPTHS BEHIND THE BLEEDING DARK: the user's three paintings, one behind the other, each moving at its own pace (parallax).
 //   far   the living cavern with its heart, hardly moves        (background/parts/blood_far.webp)
-//   mid   pillars of flesh and bone, over and over              (blood_mid.webp)
+//   mid   pillars of flesh and bone, thin and very tall         (blood_pillars.webp: head and one storey, then the last storey and the foot; as many storeys as needed are put between them)
 //   near  fangs and sinew in FRONT of everybody, top and bottom (blood_top.webp, blood_low.webp)
 // The cave's back wall was one closed picture. paintPassage() (js/passages.js) now tears it open with tearWall(); there are great holes in it to look through (the picture's ribs and wounds are only on
 // closed wall now). `depths: [from, to]` on a passage: where, in its own coordinates. Only where its tiles are painted is anything drawn.
 // Sheets: background/flesh/{cavern,pillars,fangs}.webp, cut by `python3 tools/cut-sprites.py flesh`.
-const DEPTHS = { far: 1.20, mid: { h: 1.42, move: 0.34 }, near: { size: 1.02, move: 1.32, small: 0.72 }, veil: 'rgba(52,7,10,0.20)' };
+const DEPTHS = { far: 1.20, mid: { wide: 1240, storeys: 6, move: 0.34, top: 395, end: 649 } /* top, end: MID_TOP and MID_END of tools/cut-sprites.py in the picture's pixels. Never wider: then they are blurry (the user noticed) */, near: { size: 1.02, move: 1.32, small: 0.72 }, veil: 'rgba(52,7,10,0.20)' };
 
 // ---- Tearing the wall ---------------------------------------------------------------------------------------------
 // Rounded lumps of wall left standing along roof, floors and ends: { x, y, r }. Made once per cave, so all tiles agree
@@ -51,7 +51,14 @@ function drawDepths(P, dx, dy, holes) {
     if (hx > -r && hx < vw + r) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.30 + 0.52 * beat; ctx.drawImage(glow, hx - r, hy - r, r * 2, r * 2); ctx.restore(); } } // it still beats
   ctx.fillStyle = DEPTHS.veil; ctx.fillRect(0, 0, vw, vh);
   if (!mobileLowFx()) { const a = ctx.globalAlpha; for (let i = 0; i < 4; i++) { const fw = 1100 + i * 170, span = vw + fw; ctx.globalAlpha = a * 0.30; ctx.drawImage(mistSprite(i, P.mist), (((i * 811 - camX * 0.18 + t * (i % 2 ? 11 : -8)) % span) + span) % span - fw, vh * (0.34 + i * 0.10), fw, fw * 0.36); } ctx.globalAlpha = a; } // mist between the two
-  if (mid) { const mh = vh * DEPTHS.mid.h, mw = mid.width * mh / mid.height, y = -(mh - vh) * down; for (let x = -((((camX * DEPTHS.mid.move) % mw) + mw) % mw); x < vw; x += mw) ctx.drawImage(mid, x, y, mw + 1, mh); }
+  if (mid) {
+    const M = DEPTHS.mid, mw = M.wide, q = mw / mid.width, storey = M.end - M.top, mh = (mid.height + storey * M.storeys) * q, at = camX * M.move, y0 = -(mh - vh) * down;
+    const pieces = [[0, M.end], ...Array(M.storeys).fill([M.top, M.end]), [M.end, mid.height]]; ctx.imageSmoothingQuality = 'high';
+    for (let i = Math.floor(at / mw); i * mw - at < vw; i++) { // every other stretch is mirrored, so the same four do not march past
+      ctx.save(); ctx.translate(i * mw - at, 0); if (i & 1) { ctx.translate(mw, 0); ctx.scale(-1, 1); }
+      let y = y0; for (const [a, b] of pieces) { const h = (b - a) * q; if (y < vh && y + h > 0) ctx.drawImage(mid, 0, a, mid.width, b - a, -0.5, y - 0.5, mw + 1, h + 1); y += h; } ctx.restore();
+    }
+  }
   ctx.restore();
 }
 // From renderStoryForeground(): in front of everybody. It gives way to whoever is up there or down there, and never reaches the ground you fight on

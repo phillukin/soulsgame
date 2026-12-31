@@ -277,14 +277,17 @@ def cut_bridges():
     out.alpha_composite(front)
     x0, y0, x1, y1 = whole.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
     return {'f_bridge': whole.crop((x0, y0, x1, y1)), 'f_bridge_broken': out.crop((x0, y0, 470, y0 + 330))}
-def cut_treehouse():
-    """The user's tree with a house in it, two layers on one canvas: everything (inside open), and the front wall that hides it from outside. Keyed with tools/key-magenta.py"""
+TREE = 1.4 # treehouse-smooth.webp is this much bigger than the painting, SIZE in tools/smooth-house.py
+def cut_treehouse(phone=False):
+    """The user's tree with a house in it, two layers on one canvas: everything (inside open), and the front wall that hides it from outside. Keyed with tools/key-magenta.py, redrawn with clean lines by tools/smooth-house.py.
+    All numbers are pixels of the painting. phone: at the painting's own size"""
     import numpy as np
-    a = np.array(Image.open(f'{ROOT}/background/forest/treehouse.webp').convert('RGBA').crop((50, 0, 2522, 1449))).astype(float)
-    a[..., 3] *= np.clip(np.arange(a.shape[0]) / 110, 0, 1)[:, None]   # the leaves end flat on the top edge: they thin out instead
-    glass = a[515:575, 1415:1465]; hot = (glass[..., 0] > 190) & (glass[..., 1] > 110); glass[hot, :3] = (92, 48, 18)   # the painted flame of the lantern: a live one burns there (js/forest.js)
-    front = Image.open(f'{ROOT}/background/forest/treehouse_front.webp').convert('RGBA').crop((810, 244, 1824, 828))
-    front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 110 else v))   # the glow round it on the magenta sheet
+    def sheet(name, box): im = Image.open(f'{ROOT}/background/forest/{name}-smooth.webp').convert('RGBA').crop([round(v * TREE) for v in box]); return im.convert('RGBa').resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS).convert('RGBA') if phone else im
+    k = 1 if phone else TREE; a = np.array(sheet('treehouse', (50, 0, 2522, 1449))).astype(float)
+    a[..., 3] *= np.clip(np.arange(a.shape[0]) / (110 * k), 0, 1)[:, None]   # the leaves end flat on the top edge: they thin out instead
+    glass = a[round(515 * k):round(575 * k), round(1415 * k):round(1465 * k)]; hot = (glass[..., 0] > 190) & (glass[..., 1] > 110); glass[hot, :3] = (92, 48, 18)   # the painted flame of the lantern: a live one burns there (js/forest.js)
+    front = sheet('treehouse_front', (810, 244, 1824, 828))
+    front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 40 else v))   # the glow round it on the magenta sheet
     return {'f_treehouse': Image.fromarray(a.astype(np.uint8), 'RGBA'), 'f_treehouse_front': front}
 def cut_shack():
     """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py"""
@@ -310,7 +313,7 @@ def cut_forest():
             r, g, b, a = im.crop((1165, 510, 1400, 860)).split(); hot = ImageChops.multiply(r.point(lambda v: max(0, min(255, (v - 185) * 6))), ImageChops.subtract(r, b).point(lambda v: max(0, min(255, (v - 85) * 6)))); hot = ImageChops.multiply(hot, a.point(lambda v: max(0, min(255, (v - 110) * 2))))
             c = Image.merge('RGBA', (r, g, b, hot)); pics['f_flame'] = c.convert('RGBa').resize((round(c.width * .6), round(c.height * .6)), Image.LANCZOS).convert('RGBA')
         save(sheet, pics)
-    save('bridge', cut_bridges()); save('treehouse', cut_treehouse()); save('shack', cut_shack())
+    save('bridge', cut_bridges()); save('treehouse', cut_treehouse()); save('treehouse_s', cut_treehouse(True)); built['background/parts/forest_treehouse']['small'] = built.pop('background/parts/forest_treehouse_s'); save('shack', cut_shack())
     im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
     ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)
@@ -352,8 +355,26 @@ def cut_flesh():
     save('wall', {'c_wall': Image.open(f'{ROOT}/background/flesh/wall.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).convert('RGBA')})
     cut_depths(); return built
 
+# The pillars are shown thin and very tall (user's wish: wide ones looked blurry), so their trunks are repeated: rows MID_TOP to MID_END of the painting are one storey, whose end melts into its own beginning.
+# blood_pillars.webp holds, one under the other: the head and one storey (MID_END rows), then the last storey and the foot, untouched. js/depths.js (DEPTHS.mid) puts as many storeys between them as the cave is high
+MID_TOP, MID_END, MID_SOFT, MID_WIDE = 592, 972, 70, 1720
+def stack_pillars():
+    import numpy as np
+    a = np.asarray(Image.open(f'{ROOT}/background/flesh/pillars.webp').convert('RGBa')).astype(np.float32); h, w = a.shape[:2]; storey = MID_END - MID_TOP; first = a[:MID_END].copy(); xs = np.arange(w, dtype=np.float32)
+    cols = [(150, 520), (640, 1200), (1400, 1960), (2060, 2430)] # one column each: its outline is led over from the one row to the other, so nothing jumps sideways
+    def edges(row, lo, hi): on = np.flatnonzero(row[lo:hi, 3] > 128); runs = np.split(on, np.flatnonzero(np.diff(on) > 6) + 1); big = [r for r in runs if len(r) > 90]; return lo + big[0][0], lo + big[-1][-1]
+    for i in range(MID_SOFT):
+        y = MID_END - MID_SOFT + i; u = (i + 1) / MID_SOFT; u = u * u * (3 - 2 * u); here, there = a[y], a[y - storey]; new = np.zeros_like(here)
+        for lo, hi in cols:
+            (l0, r0), (l1, r1) = edges(here, lo, hi), edges(there, lo, hi); l, r = l0 + (l1 - l0) * u, r0 + (r1 - r0) * u; x = xs[lo:hi]
+            def bent(row, L, R): q = np.where(x < l, x + L - l, np.where(x > r, x + R - r, L + (x - l) * (R - L) / (r - l))); return np.stack([np.interp(q, xs, row[:, c]) for c in range(4)], 1)
+            new[lo:hi] = bent(here, l0, r0) * (1 - u) + bent(there, l1, r1) * u
+        first[y] = new
+    k = MID_WIDE / w; to = lambda q, n: Image.fromarray(np.clip(q + .5, 0, 255).astype(np.uint8), 'RGBa').resize((MID_WIDE, n), Image.LANCZOS).convert('RGBA')
+    top, low = to(first, round(MID_END * k)), to(a[MID_TOP:], round((h - MID_TOP) * k)); im = Image.new('RGBA', (MID_WIDE, top.height + low.height)); im.paste(top, (0, 0)); im.paste(low, (0, top.height)); return im
+
 def cut_depths():
-    """The Bleeding Dark's view (js/depths.js), in three layers: background/flesh/{cavern,pillars,fangs}.webp -> background/parts/blood_{far,mid,top,low}.webp"""
+    """The Bleeding Dark's view (js/depths.js), in three layers: background/flesh/{cavern,pillars,fangs}.webp -> background/parts/blood_{far,pillars,top,low}.webp"""
     import numpy as np
     out = lambda im, name, q: im.save(f'{ROOT}/background/parts/blood_{name}.webp', 'WEBP', quality=q, alpha_quality=92, method=6)
     def lit(im, k, gamma=1): a = np.asarray(im).astype(np.float32).copy(); a[..., :3] = np.clip(255 * (a[..., :3] / 255) ** gamma * k, 0, 255); return Image.fromarray(a.astype(np.uint8), im.mode)
@@ -362,7 +383,7 @@ def cut_depths():
     lake = np.asarray(im.crop((0, 985, w, shore)).transpose(Image.FLIP_TOP_BOTTOM).resize((w, h - shore), Image.BICUBIC).filter(ImageFilter.GaussianBlur(5))).astype(np.float32); u = np.linspace(0, 1, h - shore)[:, None, None]
     a = np.asarray(im).astype(np.float32).copy(); a[shore:] = lake * (1 - u) ** 1.1 * .92 + np.array([14, 4, 5]) * u; n = 14; k = np.linspace(0, 1, n)[:, None, None]; a[shore - n:shore] = a[shore - n:shore] * (1 - k) + a[shore] * k
     out(lit(Image.fromarray(a.astype(np.uint8)), 1.32, .94).resize((2048, 1152), Image.LANCZOS), 'far', 86)
-    out(lit(size(Image.open(f'{ROOT}/background/flesh/pillars.webp').convert('RGBA'), 2048), .80), 'mid', 86)
+    out(lit(stack_pillars(), .80), 'pillars', 88)
     im = lit(size(Image.open(f'{ROOT}/background/flesh/fangs.webp').convert('RGBA'), 2048), .80); out(im.crop((0, 0, 2048, 360)), 'top', 86); out(im.crop((0, 872, 2048, im.height)), 'low', 86)
 
 # The ways you walk through, seen from the side (js/ways.js): a door in four pictures and the mouth of the Undead Caves, each with a layer that passes in front of you.

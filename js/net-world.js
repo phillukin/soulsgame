@@ -415,7 +415,7 @@ const PARTY_LOOK = { host: ['HOST', '229,181,103'], friend: ['PARTNER', '229,181
 const foeGlow = ch => (ch.role === 'foe' || (ch === player && invading()) ? 0.86 + 0.14 * Math.sin(performance.now() * 0.004) : 0);
 function drawParty(dt) {
   partyHere().forEach(a => {
-    if (scene || a.raw.away === 1) return; // in a film everybody sees only himself
+    houseStep(a); if (scene || a.raw.away === 1) return; // in a film everybody sees only himself
     if (a.x < cameraX - 300 || a.x > cameraX + viewW + 300 || (a.deep && passageShow <= 0)) return;
     const [, rgb] = PARTY_LOOK[a.role] || PARTY_LOOK.friend, unseen = a.buffs.invisible > 0;
     if (!unseen && a.hp > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(a.x, a.y - 88, 135, [[0, `rgba(${rgb},${a.role === 'foe' ? 0.5 : 0.17})`], [1, `rgba(${rgb},0)`]]); ctx.restore(); }

@@ -36,14 +36,14 @@ function buildWeb(key) {
     return (W.rock.get(cell(x)) || []).some(r => { if (x <= r.x1 + 2 || x >= r.x2 - 2) return false; const top = lerp(r.y1, r.y2, (x - r.x1) / (r.x2 - r.x1)); return y > top + 8 && y < top + r.h; });
   };
   W.solid = solid;
-  const add = (x, y) => { // a point, unless there is one there already, or no room to stand
-    if (solid(x, y - 70) || solid(x, y - 20)) return; const P = passageOver(x, y - 60); if (P && y - roofOf(P, x) < 130) return; const col = W.at.get(x) || (W.at.set(x, []), W.at.get(x)); if (!col.some(n => Math.abs(n.y - y) < 14)) col.push({ x, y, run: null, hops: null, id: 0 });
+  const add = (x, y, p) => { // a point, unless there is one there already, or no room to stand
+    if (solid(x, y - 70) || solid(x, y - 20)) return; const P = passageOver(x, y - 60); if (P && y - roofOf(P, x) < 130) return; const col = W.at.get(x) || (W.at.set(x, []), W.at.get(x)); if (!col.some(n => Math.abs(n.y - y) < 14)) col.push({ x, y, run: null, hops: null, id: 0, step: Boolean(p && p.step), room: (p && p.room) || null });
   };
-  const sample = (x1, x2, f) => { for (let k = Math.ceil((x1 + 12) / STEP); k * STEP <= x2 - 12; k++) add(k * STEP, f(k * STEP)); };
-  R.platforms.forEach(p => { if (p.style !== 'passage_rock') sample(p.x, p.x + p.w, () => p.y); }); R.slopes.forEach(s => sample(s.x1, s.x2, x => lerp(s.y1, s.y2, (x - s.x1) / (s.x2 - s.x1))));
+  const sample = (x1, x2, f, p) => { const m = p && p.step ? 0 : 12; for (let k = Math.ceil((x1 + m) / STEP); k * STEP <= x2 - m; k++) add(k * STEP, f(k * STEP), p); };
+  R.platforms.forEach(p => { if (p.style !== 'passage_rock') sample(p.x, p.x + p.w, () => p.y, p); }); R.slopes.forEach(s => sample(s.x1, s.x2, x => lerp(s.y1, s.y2, (x - s.x1) / (s.x2 - s.x1))));
   const cut = (a, b) => W.bars.some(q => (a.x - q.x) * (b.x - q.x) <= 0 && a.y > q.y - 260 && a.y < q.y + 60) || W.walls.some(w => (a.x - w.x1) * (b.x - w.x2) <= 0 && a.y > w.y - w.h && a.y - 100 < w.y);
   W.cut = cut; let id = 0;
-  for (const col of W.at.values()) for (const n of col) { n.id = ++id; for (const d of [-1, 1]) { const m = (W.at.get(n.x + d * STEP) || []).filter(q => Math.abs(q.y - n.y) < 46).sort((a, b) => Math.abs(a.y - n.y) - Math.abs(b.y - n.y))[0]; n[d < 0 ? 'l' : 'r'] = m && !cut(n, m) ? m : null; } }
+  for (const col of W.at.values()) for (const n of col) { n.id = ++id; for (const d of [-1, 1]) { const m = (W.at.get(n.x + d * STEP) || []).filter(q => q.step === n.step && Math.abs(q.y - n.y) < (n.step ? 80 : 46)).sort((a, b) => Math.abs(a.y - n.y) - Math.abs(b.y - n.y))[0]; n[d < 0 ? 'l' : 'r'] = m && !cut(n, m) ? m : null; } }
   for (const col of W.at.values()) for (const n of col) if (!n.run) { // runs: floor that hangs together
     const run = { lo: n.x, hi: n.x }, todo = [n]; n.run = run; while (todo.length) { const q = todo.pop(); run.lo = Math.min(run.lo, q.x); run.hi = Math.max(run.hi, q.x); for (const m of [q.l, q.r]) if (m && !m.run) { m.run = run; todo.push(m); } }
   }
@@ -64,7 +64,7 @@ function clearArc(W, a, b, H) {
 }
 function hopsFrom(W, a) {
   if (a.hops) return a.hops; const near = []; for (let d = -9; d <= 9; d++) for (const b of W.at.get(a.x + d * STEP) || []) {
-    const dx = Math.abs(b.x - a.x), up = a.y - b.y; if (b.run === a.run && !(up > 90 || up < -90)) continue; if (dx > HUNT.wide || up > HUNT.up || up < -HUNT.down || dx + Math.max(0, up) * 0.7 > 640) continue; near.push(b);
+    const dx = Math.abs(b.x - a.x), up = a.y - b.y; if (a.room !== b.room || (b.run === a.run && !(up > 90 || up < -90))) continue; /* into a house only on foot, through its door */ if (dx > HUNT.wide || up > HUNT.up || up < -HUNT.down || dx + Math.max(0, up) * 0.7 > 640) continue; near.push(b);
   }
   a.hops = []; near.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)); const seen = new Map();
   for (const b of near) { if ((seen.get(b.run) || 0) >= 2) continue; for (const low of [false, true]) { const H = arcOf(a, b, low); if (clearArc(W, a, b, H)) { a.hops.push({ to: b, H, cost: Math.hypot(b.x - a.x, b.y - a.y) * 1.2 + 130 }); seen.set(b.run, (seen.get(b.run) || 0) + 1); break; } } }

@@ -154,6 +154,7 @@ const AUDIO = (() => {
 
   // ---- Music. The title song is a plain <audio>; the cave song ("The Falling Cathedral") and the dragon's ("Iron Breath and Bone") are cut into
   // parts that switch on the exact moment, through Web Audio because iPhones ignore `volume` on <audio> and leave a gap when it loops.
+  // The two long ones (autumn, pale) are whole songs, looped where one bar is the same as the other.
   // Each file starts on its hit. a, b: the loop, in seconds (none: plays once). It runs on a little past b, so a decoder's padding cannot be heard.
   // next: what may follow, made ready while this plays. fade: how long the part before takes to leave.
   const CAVE_SONG = {
@@ -163,7 +164,9 @@ const AUDIO = (() => {
     portal: { file: 'dragon_portal.mp3', a: 13.95, b: 20.05, next: ['wyrm', 'wonder'], fade: 0.5 },
     wyrm: { file: 'dragon_wyrm.mp3', a: 16.03, b: 64.03, next: ['rage', 'wonder'] },
     rage: { file: 'dragon_rage.mp3', a: 16.03, b: 80.03, next: ['end', 'wonder'] },
-    end: { file: 'dragon_end.mp3', next: ['wonder'], fade: 0.8 }
+    end: { file: 'dragon_end.mp3', next: ['wonder'], fade: 0.8 },
+    autumn: { file: 'Wind_Through_Broken_Stone.mp3', a: 15.94, b: 163.64, next: [], level: 0.66, soft: 1.6 },   // the Emberwood. soft: comes in gently, from its beginning. level: as loud as the others, the file is left as the user made it
+    pale: { file: 'Sovereign_of_the_Pale_Path.mp3', a: 9.24, b: 137.24, next: ['wyrm'], level: 0.72, soft: 1.2 } // the Bleeding Dark
   };
   const songFiles = {}, songBuffers = {}; // files stay (small); decoded sound is big, so only what is needed next is kept
   let actx = null, songGain = null, shareGain = null, share = 1, windShare = 1, scene = 'title', voice = null, titleFade = 0;
@@ -199,7 +202,7 @@ const AUDIO = (() => {
     stopVoice(fadeOut);
     const src = actx.createBufferSource(), gain = actx.createGain(), part = CAVE_SONG[name], t = actx.currentTime;
     src.buffer = buffer; if (part.b) { src.loop = true; src.loopStart = part.a; src.loopEnd = part.b; }
-    if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
+    const level = part.level || 1; if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(level, t + fadeIn); } else gain.gain.value = level;
     src.connect(gain); gain.connect(shareGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
     if (!part.b) src.onended = () => { if (voice && voice.src === src) { voice = null; played = name; } };
   }
@@ -211,7 +214,7 @@ const AUDIO = (() => {
     if (next === 'hush') { // a place without a song: only wind and fire
       if (scene !== 'hush') { scene = 'hush'; hushTitle(); if (actx) stopVoice(1.4); decodePart('dread').catch(() => {}); } windOn(true); return;
     }
-    windOn(next === 'dread' && windShare > 0.32); // on the threshold of a cave you hear both
+    windOn(windShare > 0.32 && (next === 'dread' || next === 'autumn')); // on the threshold of a cave you hear both
     if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
     const before = scene, changed = next !== scene; scene = next;
     if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
@@ -221,7 +224,8 @@ const AUDIO = (() => {
     const inCave = before === 'dread' || before === 'collapse', hit = next !== 'dread' && (next !== 'wonder' || inCave);
     decodePart(next).then(buffer => {
       if (scene !== next || (voice && voice.name === next)) return;
-      if (hit) startVoice(next, buffer, false, 0, CAVE_SONG[next].fade || 0.12); // lands on its drum hit
+      if (CAVE_SONG[next].soft) startVoice(next, buffer, false, CAVE_SONG[next].soft, 1.6);
+      else if (hit) startVoice(next, buffer, false, 0, CAVE_SONG[next].fade || 0.12); // lands on its drum hit
       else startVoice(next, buffer, next !== 'dread', next === 'dread' ? 0.4 : 1.5, 0.8);
       const keep = [next, ...CAVE_SONG[next].next];
       Object.keys(songBuffers).forEach(k => { if (!keep.includes(k)) delete songBuffers[k]; }); keep.forEach(k => decodePart(k).catch(() => {}));

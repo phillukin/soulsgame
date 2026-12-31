@@ -54,11 +54,11 @@ function drawCaveAtmosphere(now) {
 
 // ---- Light and shadow on characters ----------------------------------------------------------------------
 // First ground at or below a height, with its slope
-function groundUnder(x, y) {
+function groundUnder(x, y, not) { // not(platform): what does not count
   if (gameMode !== 'story') return { y: groundY, slope: 0 };
   let best = null;
   activeRegion.slopes.forEach(q => { if (x < q.x1 || x > q.x2) return; const m = (q.y2 - q.y1) / (q.x2 - q.x1), gy = q.y1 + (x - q.x1) * m; if (gy >= y - 14 && (!best || gy < best.y)) best = { y: gy, slope: m }; });
-  activeRegion.platforms.forEach(q => { if (x >= q.x - 14 && x <= q.x + q.w + 14 && q.y >= y - 14 && (!best || q.y < best.y - 0.5)) best = { y: q.y, slope: 0 }; });
+  activeRegion.platforms.forEach(q => { if (x >= q.x - 14 && x <= q.x + q.w + 14 && q.y >= y - 14 && (!best || q.y < best.y - 0.5) && !(not && not(q))) best = { y: q.y, slope: 0 }; });
   return best;
 }
 // Enemies walk, land and fall on the real terrain, slopes included
@@ -69,7 +69,12 @@ function rockTop(x, y) {
   activeRegion.platforms.forEach(q => { if (q.solid && q.fillH > 0 && !q.deep && x > q.x + 2 && x < q.x + q.w - 2) inside(q.y, q.fillH); });
   return top;
 }
-function mobFloor(e) { const t = !e.deep && typeof e.baseY === 'number' ? rockTop(e.x, e.baseY) : null; if (t !== null) { e.baseY = t; if (e.y > t) e.y = t; } const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 32); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
+function mobFloor(e) { const t = !e.deep && typeof e.baseY === 'number' ? rockTop(e.x, e.baseY) : null; if (t !== null) { e.baseY = t; if (e.y > t) e.y = t; } const base = typeof e.baseY === 'number' ? e.baseY : groundY, houses = housesHere().length > 0;
+  // A house's steps carry only who came onto them by a jump, and lead up only towards the door; the rest walk by in front (js/collision.js)
+  const on = houses && activeRegion.platforms.some(q => q.step && e.x >= q.x - 14 && e.x <= q.x + q.w + 14 && Math.abs(q.y - base) < 3), g = groundUnder(e.x, base - 32, houses ? q => (q.step && (!on || (q.y < base - 3 && !(e.vx > 5)))) || !footing(q, e) : null);
+  if (g && Math.abs(g.y - base) < 90) { if (on && Math.abs(g.y - base) > 3) e.lag = { by: base - g.y, at: performance.now() }; e.baseY = g.y; }
+  if (e.lag) { const left = Math.abs(e.lag.by) - (performance.now() - e.lag.at) * 0.32; if (left > 0) return e.baseY + Math.sign(e.lag.by) * left; e.lag = null; } // no jerk from step to step
+  return e.baseY ?? base; }
 const buried = l => !l.deep && (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
 let lightList = null;
 function allLights() {
@@ -93,7 +98,7 @@ const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 // Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
-  if (houseBehind(ch)) { overHouses.push(() => paintCharacter(ch, pose, debugMode, floorY, isSprinting)); return; } // js/forest.js
+  if (houseBehind(ch)) { const T = ctx.getTransform(); overHouses.push(() => { ctx.save(); ctx.setTransform(T); try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); } }); return; } // js/forest.js. T: the bigger ones are scaled
   const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
   if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
   const mid = (w.x1 + w.x2) / 2, right = ch.x > mid; ctx.save(); ctx.beginPath(); ctx.rect(right ? mid : mid - 2000, ch.y - 1200, 2000, 2400); ctx.clip();

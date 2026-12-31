@@ -32,10 +32,11 @@ Object.assign(CREATURE_MOVES, {
     tail: { play: [['', 1.60]], hit: { t0: 0.80, t1: 1.06, box: [-60, -46, 178, 6], dmg: 22, heavy: true, push: 420 }, rest: 0.8 },   // low: jump it
     slam: { play: [['', 2.15]], hit: { t0: 1.12, t1: 1.24, box: [-40, -170, 214, 8], dmg: 38, heavy: true, push: 900 }, also: dreadShock, rest: 1.2 }, // and the ground wave after it: jump
     breath: { play: [['', 2.75]], also: dreadFire, rest: 1.1 },                                                                          // get behind him, or under his chin
+    wildfire: { play: [['', 2.30]], also: dreadWild, rest: 1.0 },                                                                         // flames run along the floor to the end of the hall: roll through, or under his chin
     leap: { play: [['', 2.05]], hit: { t0: 1.38, t1: 1.50, box: [-120, -110, 130, 8], dmg: 32, heavy: true, push: 800 }, also: dreadShock, rest: 1.0 } // over your head and down on the other side
   }
 });
-const DREAD = { half: 0.5, fire: { from: 1.0, to: 2.25, every: 0.24, dmg: 9, reach: 560 }, shock: { slam: 1.14, leap: 1.40, speed: 820, far: { slam: 760, leap: 430 }, dmg: 17 }, air: [0.72, 1.38], high: 250 };
+const DREAD = { half: 0.5, fire: { from: 1.0, to: 2.25, every: 0.24, dmg: 9, reach: 560 }, shock: { slam: 1.14, leap: 1.40, speed: 820, far: { slam: 760, leap: 430 }, dmg: 17 }, wild: { from: 1.06, speed: 880, far: 1050, deep: 58, high: 165, dmg: 24 }, air: [0.72, 1.38], high: 250 };
 
 // =========================================================================
 // SHARED: fire on you, and sounds and dust at set moments of a move
@@ -60,6 +61,7 @@ const cueList = {
     tail: [[0.10, () => AUDIO.playWyrm('rear_up', 1.25, 0.7)], [0.80, e => { AUDIO.playGs('rex_tail'); spawnDust(e.x + e.facing * 150 * e.size, e.y, e.facing, 12, 1.9); shake = Math.max(shake, 7); }]],
     slam: [[0.02, () => AUDIO.playWyrm('rear_up')], [1.14, e => dreadCrash(e, 130, 2.6)]],
     breath: [[0.05, () => AUDIO.playWyrm('fire_charge')], [0.98, () => { AUDIO.playWyrm('fire_breath'); shake = Math.max(shake, 8); }]],
+    wildfire: [[0.05, () => AUDIO.playWyrm('fire_charge', 0.86)], [1.02, e => { AUDIO.playWyrm('fire_breath', 0.9); AUDIO.playWyrm('shockwave', 0.9, 0.7); shake = Math.max(shake, 12); }]],
     leap: [[0.02, () => AUDIO.playWyrm('claw_raise', 0.9)], [0.72, e => { AUDIO.playAttack('whoosh'); for (const d of [1, -1]) spawnDust(e.x, e.floorY ?? e.y, d, 14, 2.2); }], [1.39, e => dreadCrash(e, 20, 2.4)]]
   }
 };
@@ -182,6 +184,7 @@ const DREAD_PLAY = {
   tail: [[0, 'tail_1', 0, 0, 0], [0.30, 'tail_1', -4, -12, 0], [0.62, 'tail_2', -8, -26, 3], [0.76, 'tail_3', -2, -4, 3], [0.82, 'tail_4', 2, 16, 3], [0.93, 'tail_5', 5, 30, 3], [1.16, 'tail_6', 0, 10, 0], [1.34, 'tail_7', 0, 0, 0], [1.6, 'tail_7', 0, 0, 0]],
   slam: [[0, 'heavy_0', 0, 0, 0], [0.24, 'heavy_1', -3, -8, 0], [0.50, 'heavy_2', -5, -14, 0], [0.86, 'heavy_2h', -7, -18, -14], [1.00, 'heavy_3', -7, -10, -36], [1.09, 'heavy_4', 5, 10, -12], [1.14, 'heavy_5', 2, 14, 8], [1.30, 'heavy_5', 1, 14, 2], [1.72, 'heavy_6', 0, 6, 0], [1.94, 'heavy_7', 0, 0, 0], [2.15, 'heavy_7', 0, 0, 0]],
   breath: [[0, 'fire_0', 0, 0, 0], [0.30, 'fire_1', -4, -14, 0], [0.88, 'fire_1', -8, -28, 0], [0.96, 'fire_2', 3, 18, 3], [1.04, 'fire_3', 5, 14, 3], [2.28, 'fire_6', 1, 8, 0], [2.50, 'fire_7', 0, 0, 0], [2.75, 'fire_7', 0, 0, 0]],
+  wildfire: [[0, 'fire_0', 0, 0, 0], [0.26, 'fire_1', -6, -16, 0], [0.90, 'fire_1', -12, -36, -4], [0.98, 'fire_2', 5, 20, 5], [1.06, 'fire_3', 10, 20, 8], [1.80, 'fire_6', 2, 8, 0], [2.05, 'fire_7', 0, 0, 0], [2.30, 'fire_7', 0, 0, 0]],
   leap: [[0, 'heavy_7', 0, 0, 4], [0.34, 'heavy_6', 1, -6, 8], [0.64, 'heavy_5', 2, -10, 10], [0.72, 'leap_1', -10, 0, 0], [0.90, 'leap_2', -4, 0, 0], [1.08, 'leap_4', 4, 0, 0], [1.22, 'leap_5', 9, 0, 0], [1.38, 'heavy_5', 4, 10, 10], [1.52, 'heavy_5', 1, 10, 2], [1.78, 'heavy_6', 0, 3, 0], [1.92, 'heavy_7', 0, 0, 0], [2.05, 'heavy_7', 0, 0, 0]],
   hurt: DRAKE_PLAY.hurt,
   death: [[0, 'hurt_0', -4, -14, 0], [0.18, 'hurt_1', -9, -30, 0], [0.70, 'hurt_1', -12, -36, 0], [0.95, 'heavy_4', 4, 8, -6], [1.12, 'heavy_5', 5, 16, 16], [1.34, 'heavy_5', 6, 18, 20], [1.60, 'heavy_5', 6, 18, 24]]
@@ -196,7 +199,7 @@ function dreadRig(e) { // how far his feet have come, and the swing of his tail
 }
 function drawDread(e) {
   const R = dreadRig(e), t = e.stateTime, st = e.state, clock = performance.now() / 1000, hurt = st.startsWith('hurt') || st === 'frozen', play = DREAD_PLAY[hurt ? 'hurt' : st], T = hurt && e.stagger > 0.7 ? t * 0.6 / e.stagger : t, k = DRAKE.k; let W;
-  if (st === 'breath' && t > 1.1 && t < 2.28) W = { list: [[DRAKE_BLAZE[Math.floor(t * 13) % 4], 1]], turn: 5 + Math.sin(t * 5) * 1.6 + Math.sin(t * 41) * 0.4, dx: 12 + Math.sin(t * 37) * 2, dy: 3 };
+  if ((st === 'breath' && t > 1.1 && t < 2.28) || (st === 'wildfire' && t > 1.1 && t < 1.72)) W = { list: [[DRAKE_BLAZE[Math.floor(t * 13) % 4], 1]], turn: 5 + Math.sin(t * 5) * 1.6 + Math.sin(t * 41) * 0.4, dx: 12 + Math.sin(t * 37) * 2, dy: 3 };
   else if (play) { let i = 0; while (i < play.length - 1 && T >= play[i + 1][0]) i++; const a = play[i], b = play[Math.min(i + 1, play.length - 1)], u = a === b ? 1 : smoothstep((T - a[0]) / (b[0] - a[0])); W = { list: [[a[1], 1]], turn: lerp(a[2], b[2], u), dx: lerp(a[3], b[3], u), dy: lerp(a[4], b[4], u) }; }
   else if (R.go) W = { legs: 'walk' };
   else { const q = (1 - Math.cos(clock * 1.5)) * 4, i = Math.min(7, Math.floor(q)); W = { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], smoothstep((q - i - 0.35) / 0.3)]], turn: 0, dx: 0, dy: 0 }; }
@@ -229,6 +232,21 @@ function dreadShock(e) {
   if (Math.abs(off - d) > 62 || player.y < floor - 34 || player.y > floor + 40) return;
   if (creatureStrikes(null, from, Math.round(DREAD.shock.dmg * e.power), true, true, 380)) player.shockOf = e.cueT0;
 }
+// Wildfire: the fire runs away from him along the floor, right up to the gate. Told from the state's time alone, so nothing has to be sent
+const wildAt = e => { const F = DREAD.wild, d = (e.stateTime - F.from) * F.speed, x = e.x + e.facing * (190 * e.size + d), g = e.gate; return e.state === 'wildfire' && d > 0 && d < F.far && !(g && g.phase !== 'fading' && (x - g.x) * g.dir < 0) && !shutBarriers().some(b => (x - b.x) * (e.x - b.x) < 0) ? { x, d } : null; }; // the gate and the door stop it
+function dreadWild(e) {
+  const F = DREAD.wild, w = wildAt(e), floor = e.floorY ?? e.y; if (!w || player.wildOf === e.cueT0 || invading()) return; const back = e.facing * 0.05 * F.speed, a = Math.min(w.x, w.x - back) - F.deep, b = Math.max(w.x, w.x - back) + F.deep; // back: what it covered since the last frame of a slow phone
+  if (!touchesPlayer(a, floor - F.high, b, floor + 10)) return;
+  if (creatureStrikes(null, w.x - e.facing * 90, Math.round(F.dmg * e.power), true, true, 420)) { player.wildOf = e.cueT0; if (player.state !== 'block') setAlight(player, null, e.facing); }
+}
+function wildFlames(e, floor) {
+  const F = DREAD.wild, t = e.stateTime, f = e.facing, x0 = e.x + f * 190 * e.size, w = wildAt(e);
+  if (t > 0.3 && t < F.from) { const k = (t - 0.3) / (F.from - 0.3); for (let i = 0; i < 3; i++) embers(x0 + f * Math.random() * Math.min(F.far, Math.abs((e.gate && f > 0 ? e.gate.x : e.def.arena.x0) - x0)) * k, floor - 6, '#ff8a3c', 1, 40, 150); } // the floor glows where it is going to run
+  if (t > F.from - 0.06 && t < 1.72) { const m = dreadMouth(e), B = setBlaze(x0 + f * 60, floor + 6); B.hot = Math.max(B.hot, 0.6); for (let i = 0; i < (mobileGfx ? 2 : 4); i++) jet(B, m.x, m.y + (Math.random() - 0.5) * 20, f * (330 + Math.random() * 260), 760 + Math.random() * 300, 15 + Math.random() * 14, 0.3); }
+  if (!w) return; shake = Math.max(shake, 4); const n = Math.min(2, Math.floor(w.d / 440)), B = setBlaze(x0 + f * (200 + n * 440), floor + 6); B.hot = 1;
+  for (let i = 0; i < (mobileGfx ? 4 : 7); i++) jet(B, w.x - f * Math.random() * 90, floor - 6 - Math.random() * 20, f * (120 + Math.random() * 200), -240 - Math.random() * 420, 18 + Math.random() * 20, 0.26 + Math.random() * 0.22);
+  if (Math.random() < 0.8) embers(w.x, floor - 60 - Math.random() * 90, '#ffb347', 3, 90, 240);
+}
 function dreadFire(e) {
   const F = DREAD.fire, t = e.stateTime; if (t < F.from + 0.12 || t > F.to) return; const m = dreadMouth(e), grow = clamp((t - F.from) / 0.35, 0.2, 1), a = e.x + e.facing * 190 * e.size, b = m.x + e.facing * F.reach * grow, floor = e.floorY ?? e.y;
   if (touchesPlayer(Math.min(a, b), floor - 175, Math.max(a, b), floor + 10)) lickedByFire(e, Math.round(F.dmg * e.power), F.every);
@@ -241,6 +259,7 @@ function dreadLive(e) {
     for (const [B, x0, n] of [[near, 0, mobileGfx ? 3 : 5], [far, 300, mobileGfx ? 1 : 5]]) { B.hot = Math.max(B.hot, 0.6); for (let i = 0; i < n; i++) { const v = 900 + Math.random() * 460, a = (x0 ? 0.12 : 0.50) + (Math.random() - 0.5) * 0.34; const far1 = x0 && !mobileGfx, sx = far1 ? e.x + f * (715 + Math.random() * 150) : m.x + f * (x0 + Math.random() * 20); jet(B, sx, x0 ? floor - 30 - Math.random() * Math.random() * 80 : m.y + (Math.random() - 0.5) * 20, f * v * Math.cos(a) * (far1 ? 0.75 : 0.82), v * Math.sin(a) - 30, (far1 ? 9 : 17) + Math.random() * 17, (far1 ? 0.3 : 0.34) + Math.random() * 0.2); /* the second field takes over where the first ends, in rags so no edge shows */ } }
     if (Math.random() < 0.7) embers(m.x + f * Math.random() * DREAD.fire.reach, floor - 40 - Math.random() * 90, '#ff8a3c', 2, 70, 180);
   }
+  if (e.hp > 0 && e.state === 'wildfire') wildFlames(e, floor);
   const d = e.hp > 0 ? shockAt(e) : 0; if (d) for (const s of [1, -1]) { const x = e.x + f * (e.state === 'slam' ? 130 * e.size : 0) + s * d, g = groundUnder(x, floor - 30); if (g && Math.abs(g.y - floor) < 60) { spawnDust(x, floor, s, 2, 1.7); for (let i = 0; i < 2; i++) particles.push({ kind: i ? 'chip' : 'blood', isBlood: !i, x, y: floor - 4, vx: s * (80 + Math.random() * 160), vy: -200 - Math.random() * 260, life: 0.5, maxLife: 0.6, size: 2 + Math.random() * 3.5, color: i ? '#4b2c2a' : '#7c0d0d', floor }); } }
   if (e.raged && e.hp > 0 && Math.random() < 0.35) embers(e.x + (Math.random() - 0.5) * 260, e.y - 120 - Math.random() * 260, '#ff5a34', 1, 40, 120);
   if (e.hp <= 0 && t > DREAD_ASH[0] - 0.6 && t < DREAD_ASH[1]) embers(e.x + (Math.random() - 0.5) * 420, floor - Math.random() * 170, Math.random() < 0.5 ? '#ff5a34' : '#c4141c', 4, 60, 190);
@@ -260,7 +279,7 @@ CREATURE_AI.dread = function (e, dt) {
       else { drag(); if (!e.turned) { e.turned = true; e.facing = dx >= 0 ? 1 : -1; } }
     } else {
       drag(); if (st === 'bite' && t < 0.5) e.facing = dx >= 0 ? 1 : -1; if (st === 'bite' && t > 0.74 && t < 0.92 && adx > 150 * z) e.vx = e.facing * 760;
-      if (st === 'claw' && t > 0.52 && t < 0.70 && adx > 120 * z) e.vx = e.facing * 460; if (st === 'breath' && t < 0.7) e.facing = dx >= 0 ? 1 : -1; if (st === 'slam' && t > 1.0 && t < 1.13) e.vx = e.facing * 420;
+      if (st === 'claw' && t > 0.52 && t < 0.70 && adx > 120 * z) e.vx = e.facing * 460; if ((st === 'breath' || st === 'wildfire') && t < 0.7) e.facing = dx >= 0 ? 1 : -1; if (st === 'slam' && t > 1.0 && t < 1.13) e.vx = e.facing * 420;
     }
     if (st !== 'leap') e.turned = false;
   } else if (quarry.state === 'death') { drag(); e.state = 'idle'; }
@@ -268,7 +287,9 @@ CREATURE_AI.dread = function (e, dt) {
     if (angry && !e.raged) { e.raged = true; go('roar'); }
     else {
       e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow * bossPace() * (e.raged ? 1.5 : 1);
-      if (e.aiTimer <= 0) { const list = adx < 150 * z ? ['claw', 'tail', 'leap', 'slam', 'bite'] : adx < 330 * z ? ['bite', 'slam', 'tail', 'breath', 'bite'] : ['breath', 'leap', 'breath', 'slam'], pick = list.filter(q => q !== e.last); go(adx > 330 * z && Math.random() < 0.35 ? 'leap' : pick[Math.floor(Math.random() * pick.length)]); }
+      // As far as the hall lets him go, and you beyond it: only what reaches you there (nobody is safe at the gate)
+      const stuck = adx > 195 * z && (dx > 0 ? e.x > e.maxX - 6 : e.x < e.minX + 6);
+      if (e.aiTimer <= 0) { const list = stuck ? ['wildfire', 'breath', 'slam'] : adx < 150 * z ? ['claw', 'tail', 'leap', 'slam', 'bite'] : adx < 330 * z ? ['bite', 'slam', 'tail', 'breath', 'bite'] : ['breath', 'leap', 'wildfire', 'slam'], pick = list.filter(q => q !== e.last); go(!stuck && adx > 330 * z && Math.random() < 0.35 ? 'leap' : pick[Math.floor(Math.random() * pick.length)]); }
       else if (adx > 175 * z) { e.state = 'walk'; e.vx = lerp(e.vx, e.facing * (e.raged ? 190 : 145) * slow, 1 - Math.exp(-6 * dt)); } else { drag(); e.state = 'idle'; }
     }
   }
@@ -276,10 +297,10 @@ CREATURE_AI.dread = function (e, dt) {
 };
 const ANGRY_NEXT = { bite: 'claw', claw: 'tail', breath: 'leap' }; // below half health one thing leads to the next
 const theDread = () => regionBosses.find(b => b.kind === 'dread') || null;
-// From musicScene(): dread all through this place, the dragon's own song for the fight
+// From musicScene(): Sovereign of the Pale Path all through this place (user's choice), the dragon's own song for the fight
 function crimsonMusic() {
-  if (!activeRegion.crimson) return null; const e = theDread(); if (!e) return 'dread';
-  if (e.hp <= 0) return e.stateTime < 17 ? 'end' : 'dread'; if (e.gate && e.gate.phase === 'fight') return e.raged ? 'rage' : 'wyrm'; return 'dread';
+  if (!activeRegion.crimson) return null; AUDIO.setShare(1, 0); const e = theDread(); if (!e) return 'pale';
+  if (e.hp <= 0) return e.stateTime < 17 ? 'end' : 'pale'; if (e.gate && e.gate.phase === 'fight') return e.raged ? 'rage' : 'wyrm'; return 'pale';
 }
 
 // =========================================================================

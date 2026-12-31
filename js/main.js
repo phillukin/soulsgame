@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.31-BROKEN-HOUSE';
+const BUILD_VERSION = 'v4.32-THROUGH-THE-DOOR';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -144,8 +144,12 @@ function musicScene() {
     if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
   }
   const red = crimsonMusic(); if (red) return red; // js/crimson.js
-  { const k = introEscaped ? 0 : caveShare(); AUDIO.setShare(activeRegion.quiet ? k : 1, activeRegion.quiet ? 1 - 0.7 * Math.max(passageDeep, k) : 0); if (activeRegion.quiet && k > 0.02) return 'dread'; } // the caves' song comes up as you walk in under the rock
-  if (activeRegion.quiet) { const f = activeRegion.bonfires.find(b => b.fire); AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return 'hush'; } // no song yet: wind and fire (js/audio.js)
+  if (activeRegion.song) { // its own song, with the wind and the camp's fire soft behind it. Walking in under the rock it dies away, and the caves' song comes up
+    const k = introEscaped ? 0 : caveShare(), f = activeRegion.bonfires.find(b => b.fire); AUDIO.setShare(k < 0.5 ? 1 - 2 * k : 2 * k - 1, (1 - 0.7 * Math.max(passageDeep, k)) * 0.5);
+    AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return k < 0.5 ? activeRegion.song : 'dread';
+  }
+  AUDIO.setShare(1, 0);
+  if (activeRegion.quiet) { AUDIO.setShare(0, 1); const f = activeRegion.bonfires.find(b => b.fire); AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return 'hush'; } // no song yet: wind and fire (js/audio.js)
   if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
   return caveIn.on ? 'collapse' : 'dread';
 }
@@ -453,7 +457,7 @@ function pressKey(code) {
   else if (code === 'Space') {
     if (player.onGround && isCrouchingInput() && gameMode === 'story') {
       const room = activeRegion;
-      const onPlat = (room?.platforms || []).some(pl => pl.oneWay && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
+      const onPlat = (room?.platforms || []).some(pl => pl.oneWay && !pl.room && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
       if (onPlat) {
         player.dropThroughTimer = 0.24;
         player.onGround = false;
@@ -607,8 +611,9 @@ function updatePlayer(dt) {
         player.state = isCrouchingInput() ? 'crouch' : 'idle'; player.stateTime = 0;
       }
     };
+    houseStep(player); const stairs = curRoom && onStairs(player, dt, !isModalBlockingInput() && Boolean(keys['KeyW'] || keys['ArrowUp'])); // js/collision.js
     // Slope snapping when walking on a slope. Slopes are solid rock: only ledges can be dropped through
-    const slopeY = curRoom ? getSlopeYAt(curRoom, player.x) : null;
+    const slopeY = curRoom && !stairs ? getSlopeYAt(curRoom, player.x) : null;
     if (slopeY !== null && player.vy >= 0 && Math.abs(player.y - slopeY) < 28) {
       if (!player.onGround) finishLanding(slopeY);
       player.y = slopeY;
@@ -618,11 +623,11 @@ function updatePlayer(dt) {
     }
 
     // Check if player walked off a platform or over a floor gap
-    if (player.onGround && curRoom) {
+    if (player.onGround && curRoom && !stairs) {
       const onSlope = slopeY !== null && Math.abs(player.y - slopeY) < 16;
       if (!onSlope) {
         if (player.y < roomFloor - 4) {
-          const stillSupported = (curRoom.platforms || []).some(pl => player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
+          const stillSupported = (curRoom.platforms || []).some(pl => footing(pl, player) && player.x >= pl.x - 18 && player.x <= pl.x + pl.w + 18 && Math.abs(player.y - pl.y) < 12);
           if (!stillSupported) player.onGround = false;
         } else if (isOverFloorGap(curRoom, player.x)) {
           player.onGround = false;
@@ -642,7 +647,7 @@ function updatePlayer(dt) {
       // Platform landing (solid cliffs ALWAYS catch you; oneWay platforms respect dropThroughTimer)
       if (!player.onGround && curRoom && player.vy >= 0) {
         for (const pl of (curRoom.platforms || [])) {
-          if (pl.oneWay && player.dropThroughTimer > 0) continue;
+          if ((pl.oneWay && !pl.room && player.dropThroughTimer > 0) || !footing(pl, player)) continue;
           if (player.x >= pl.x - 16 && player.x <= pl.x + pl.w + 16 && prevY <= pl.y + (pl.solid && pl.deep ? 26 : 18) && player.y >= pl.y) {
             finishLanding(pl.y);
             break;

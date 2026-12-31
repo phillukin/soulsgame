@@ -1374,7 +1374,7 @@ const bagPacks = o => !o ? [] : [
 
 // Big single pictures that are not cut up
 const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp',
-  bloodFar: 'background/parts/blood_far.webp', bloodMid: 'background/parts/blood_mid.webp', bloodTop: 'background/parts/blood_top.webp', bloodLow: 'background/parts/blood_low.webp' }, layerJobs = {};
+  bloodFar: 'background/parts/blood_far.webp', bloodMid: 'background/parts/blood_pillars.webp', bloodTop: 'background/parts/blood_top.webp', bloodLow: 'background/parts/blood_low.webp' }, layerJobs = {};
 function loadLayer(key) {
   return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }

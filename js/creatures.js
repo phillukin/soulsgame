@@ -201,7 +201,7 @@ function touchesPlayer(x0, y0, x1, y1) {
 }
 // `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
 function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0, split = foeSplit(e)) { // split: what kind of blow (js/stats.js)
-  if (player.state === 'death' || player.invuln > 0 || invading()) return false; // nothing in the caves touches an invader
+  if (player.state === 'death' || player.invuln > 0 || invading() || (e && apart(e, player))) return false; // nothing in the caves touches an invader, or goes through the wall of a house
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
   if (!player.onGround) push *= 0.35; // nothing slows him down in the air
   if (isParrying(player) && facingIt) {
