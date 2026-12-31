@@ -425,7 +425,7 @@ function claimFelled(e) {
   bossFell(e.id); showWorldToast(e.def.felled || `${e.title} FELLED`, 2300);
   const d = e.def.drop, claim = () => { if (!d || lootGone(d.id)) return false; giveLoot(d); return true; }; let got = claim(); if (couch.on) got = asMate(claim) || got; // one each
   if (!got) { saveCurrentProgress(); return; }
-  setTimeout(() => { if (gameMode === 'story') { AUDIO.playAttack('parry_success'); showWorldToast(`Acquired: ${d.label}`, 3600); } }, 2500);
+  setTimeout(() => { if (gameMode === 'story') { AUDIO.playWorld('loot'); showWorldToast(`Acquired: ${d.label}`, 3600); } }, 2500);
 }
 function updateCreature(e, dt) {
   e.clock += dt; if (Math.abs(e.x - quarry.x) > 2200) return; // too far off to matter

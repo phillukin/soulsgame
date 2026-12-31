@@ -217,7 +217,8 @@ function applyWyrm(e, s) {
 }
 const findFoe = id => roomEnemies.find(e => e.id === id) || regionBosses.find(b => b.id === id) || null;
 // Killed in this world: it counts in the world and, for a partner, in his own save as well
-function bossFell(id) { defeatedBosses.add(id); if (couch.on) couch.bosses.add(id); if (party.home) party.home.bosses.add(id); }
+// The dragons' song has an ending of its own, so no gong for them
+function bossFell(id) { if (!['hollow_wyrm', 'sangrath'].includes(id)) AUDIO.playWorld('boss_felled'); defeatedBosses.add(id); if (couch.on) couch.bosses.add(id); if (party.home) party.home.bosses.add(id); }
 
 // ---- What others tell us ----------------------------------------------------------------------------------------
 // Another player's blow must not freeze or shake this screen
@@ -698,7 +699,7 @@ partyModal.addEventListener('click', e => { if (performance.now() - partyOpenedA
 const partyMenuOpen = () => !partyModal.classList.contains('hidden');
 // At a shrine; and anywhere while you are searching or not alone, so there is always a way out
 const canOpenPartyMenu = () => gameMode === 'story' && player.state !== 'death' && !scene && (activeInteractTarget?.kind === 'bonfire' || partyLive() || Boolean(party.seeking));
-function setPartyMenuOpen(open) { if (open === partyMenuOpen()) return; partyModal.classList.toggle('hidden', !open); if (open && mobileGfx) partyOpenedAt = performance.now(); if (open) { for (const k in keys) keys[k] = false; syncPartyUi(); } else partyCodeInput.blur(); syncGameFlow(); }
+function setPartyMenuOpen(open) { if (open === partyMenuOpen()) return; partyModal.classList.toggle('hidden', !open); if (open && mobileGfx) partyOpenedAt = performance.now(); if (open) { AUDIO.playWorld('menu_open'); for (const k in keys) keys[k] = false; syncPartyUi(); } else partyCodeInput.blur(); syncGameFlow(); }
 function partySummary() {
   if (couch.on) return 'Two players are on this screen. Online play is off until player 2 leaves.';
   if (party.down) return 'Connection dropped. Trying to get you back in...';

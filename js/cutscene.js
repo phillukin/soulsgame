@@ -68,6 +68,7 @@ function startDialogue(id, onDone = null) {
   openLine(first, d.nodes, onDone); syncGameFlow(); return true;
 }
 function openLine(node, nodes, onDone) {
+  AUDIO.playWorld('dialogue_next');
   if (node.set) setFlags(node.set);
   const who = dialogueData.speakers[node.speaker] || {};
   talk = { nodes, node, text: String(node.text || ''), shown: 0, choices: (node.choices || []).filter(c => flagsMatch(c.if)), pick: 0, auto: node.auto || 0, onDone };

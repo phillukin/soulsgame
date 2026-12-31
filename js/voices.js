@@ -1,6 +1,6 @@
 'use strict';
 
-// VOICES: grunts, cries and death rattles of everybody drawn as a figure (bandits, undead, players). Creatures and bosses with sounds of their own are not in here.
+// VOICES AND FOOTSTEPS: grunts, cries and death rattles of everybody drawn as a figure (bandits, undead, players). Creatures and bosses with sounds of their own are not in here.
 //
 // HOW IT WORKS: fighterVoices() runs once a frame (from updateGhostArts()) and only looks: health that fell is a cry, a swing that began is a grunt.
 // So every way of being hurt counts, and online nothing has to be sent. The files are listed in VOICE_SFX (js/audio.js): a voice without files stays silent,
@@ -30,8 +30,27 @@ function listenTo(e, who) {
   const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : mobGrunt(e.state);
   if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, 'attack');
 }
+
+// ---- Footsteps and rungs: heard when a foot comes down in the picture. Yours, other players', and enemies close by ----
+const footOf = new WeakMap(); // body -> { p: phase, st, y }. A foot lands at phase 0, the other at 0.5: evalLegWalk(), evalLegRun()
+const WOODEN = new Set(['forest_bough', 'forest_deck', 'forest_prop']), EARTHEN = new Set(['forest']);
+function groundKind(x, y) {
+  const P = inPassage({ x, y }) && passageAt(x); if (P) return flesh(P, x) ? 'flesh' : 'stone'; if (gameMode !== 'story') return 'stone';
+  const f = activeRegion.platforms.find(q => x >= q.x - 14 && x <= q.x + q.w + 14 && Math.abs(q.y - y) < 10); if (f && WOODEN.has(f.style)) return 'wood';
+  return (f ? EARTHEN.has(f.style) : activeRegion.forest) ? 'grass' : 'stone';
+}
+function footsteps(e, far) {
+  const v = footOf.get(e), p = e.gaitPhase || 0; footOf.set(e, { p, st: e.state, y: e.y }); if (!v || Math.abs(e.x - player.x) > far) return;
+  if (v.st !== e.state || (e.state !== 'walk' && e.state !== 'run')) return;
+  if (e.state === 'walk' && gameMode === 'story' && Math.abs(e.y - v.y) > 0.5 && (activeRegion.ladders || []).some(l => Math.abs(e.x - l.x) < 42 && e.y > l.yTop && e.y < l.yBottom)) { if (Math.floor(e.y / 58) !== Math.floor(v.y / 58)) AUDIO.playWorld('ladder', 0.92 + Math.random() * 0.16); return; }
+  if (e.onGround === false || p === v.p) return; const d = (p - v.p + 1) % 1; if (d > 0.5) return; // walking backwards, or a jump of the clock
+  if (Math.floor(v.p * 2) !== Math.floor((v.p + d) * 2)) AUDIO.playWorld(`step_${groundKind(e.x, e.y)}`, (e.state === 'run' ? 1.06 : 0.96) + (Math.random() - 0.5) * 0.14, e.state === 'run' ? 1 : 0.8);
+}
+// ---- A click on anything that can be pressed in a menu ----
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .btn'); if (b && !b.disabled && (MENU_IDS.some(id => document.getElementById(id).contains(b)) || b.classList.contains('dialogue-choice'))) AUDIO.playWorld('menu_click'); }, true);
+
 function fighterVoices() {
-  artBodies().forEach(e => listenTo(e, 'hero'));
+  artBodies().forEach(e => { listenTo(e, 'hero'); if (!drakeOn(e)) footsteps(e, 1200); });
   const mobs = gameMode === 'story' ? roomEnemies : pvpOn() || !enemy.enabled ? [] : [enemy];
-  mobs.forEach(e => { if (!e.kind && e.gear) listenTo(e, e.gear.head === 'undead_skull' ? 'undead' : 'bandit'); });
+  mobs.forEach(e => { if (!e.kind && e.gear) { listenTo(e, e.gear.head === 'undead_skull' ? 'undead' : 'bandit'); if (e.hp > 0) footsteps(e, 420); } });
 }

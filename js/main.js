@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.13-VOICES';
+const BUILD_VERSION = 'v4.14-WORLDSOUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -161,7 +161,7 @@ function killPlayer(explode = false, blastDir = 1) {
   } else {
     AUDIO.playAttack('death'); hitstop = 0.08; shake = 12; spawnParticles(player.x, player.y - 100, '#a81414', 32, 240);
   }
-  if (!couchFell()) deathOverlay.classList.add('show');
+  if (!couchFell()) { deathOverlay.classList.add('show'); AUDIO.playWorld('you_died'); }
   if (pvp.conn?.open) sendPvpPacket(buildStatePacket());
   partyDeath(explode, blastDir);
 }

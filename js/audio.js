@@ -51,8 +51,11 @@ const AUDIO = (() => {
   // Each file is already cut to its attack and balanced against the others, because iPhones ignore `volume`.
   const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
   // Voices of fighters: who and when is in js/voices.js. All are cut to start at 0 and equally loud, because iPhones ignore `volume`.
-  const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 1, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3 }; // how many takes there are
+  const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3 }; // how many takes there are
   Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
+  // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself. step_stone waits for its files
+  const WORLD_SFX = { step_grass: 2, step_wood: 2, step_flesh: 2, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1 };
+  Object.entries(WORLD_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`w_${k}_${i}`] = `sfx_w_${k}_${i}.mp3`; });
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
   const loadWyrm = () => phoneFx() ? WYRM_SFX.forEach(k => decodeFx('wyrm_' + k)) : WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
@@ -67,9 +70,10 @@ const AUDIO = (() => {
   const wyrmVoices = new Set(); // still sounding, so an attack that is broken off can be silenced
   function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
   const lastTake = {};
-  function playVoice(what, rate = 1, volume = 1) { // never the same take twice in a row. False: there is no such voice yet
-    const n = VOICE_SFX[what]; if (!n) return false; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === lastTake[what]) i = i % n + 1; lastTake[what] = i;
-    playMp3(`vo_${what}_${i}`, volume, rate); return true;
+  const playVoice = (what, rate, volume) => playTake('vo_', VOICE_SFX, what, rate, volume), playWorld = (what, rate, volume) => playTake('w_', WORLD_SFX, what, rate, volume);
+  function playTake(group, list, what, rate = 1, volume = 1) { // never the same take twice in a row. False: there is no such sound yet
+    const n = list[what]; if (!n) return false; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === lastTake[what]) i = i % n + 1; lastTake[what] = i;
+    playMp3(`${group}${what}_${i}`, volume, rate); return true;
   }
   function hushWyrm(names = null) { wyrmVoices.forEach(v => { if (!names || names.includes(v.name)) { try { v.n.pause(); } catch (_) {} wyrmVoices.delete(v); } }); }
 
@@ -384,5 +388,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, playVoice, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
+  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, playVoice, playWorld, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();

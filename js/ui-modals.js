@@ -286,6 +286,7 @@ function renderInventoryModal() {
 // Opened by one of the players: in local co-op it shows and changes that one's gear
 function openBag(i) { if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
 function setInventoryOpen(open) {
+  if (open && !inventoryOpen) AUDIO.playWorld('menu_open');
   inventoryOpen = open; document.getElementById('invTitle').textContent = couch.on ? `PLAYER ${couch.cur + 1} EQUIPMENT` : 'EQUIPMENT INVENTORY';
   invModal.classList.toggle('hidden', !open);
   btnInventory.classList.toggle('active', open);
@@ -437,6 +438,7 @@ const btnOptions = document.getElementById('btnOptions');
 const btnCloseOptions = document.getElementById('btnCloseOptions');
 
 function setOptionsOpen(open) {
+  if (open && optionsModal.classList.contains('hidden')) AUDIO.playWorld('menu_open');
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
   if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); } syncAllItems();

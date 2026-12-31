@@ -286,7 +286,7 @@ function updateBarriers(dt) {
     const want = barrierWant(b), was = barrierUp(b); if (fresh && !want) { barrierRise.set(b.id, 0); return; } if (!want) { if (was) barrierRise.set(b.id, 0); return; }
     if (b.needs && !barrierReady.has(b.id)) { if (!artPacks || regionPacks(REGIONS[b.needs]).filter(isPack).every(packSettled)) barrierReady.add(b.id); else { preloadRegion(b.needs); return; } }
     if (fresh) { barrierRise.set(b.id, 1); return; } if (was >= 1) return;
-    const near = Math.abs(player.x - b.x) < 1500; if (!was && near) { AUDIO.playGs('drag', 0.7); if (b.kind !== 'rubble') showWorldToast('THE DOOR GRINDS OPEN'); }
+    const near = Math.abs(player.x - b.x) < 1500; if (!was && near) { if (b.kind === 'rubble') AUDIO.playGs('drag', 0.7); else AUDIO.playWorld(b.flesh ? 'flesh_door' : 'stone_door'); if (b.kind !== 'rubble') showWorldToast('THE DOOR GRINDS OPEN'); }
     const now = Math.min(1, was + dt / (b.kind === 'rubble' ? 0.5 : BARRIER_TIME)); barrierRise.set(b.id, now);
     if (near && b.kind !== 'rubble') { shake = Math.max(shake, 3); if (Math.random() < dt * 26) spawnDust(b.x + (Math.random() - 0.5) * 60, b.y, Math.random() < 0.5 ? 1 : -1, 2, 1.2); if (now >= 1) { AUDIO.playGs('boom', 0.7, 0.6); shake = Math.max(shake, 12); } }
   });
@@ -304,11 +304,11 @@ const canBreak = b => Boolean(b.flag) && (player.x - b.x) * b.side > 0;
 const barrierPrompt = b => b.kind === 'rubble' ? (canBreak(b) ? ' Break Through' : ' Examine the Rubble') : ' Examine the Door';
 function useBarrier(b) {
   const no = canBreak(b) ? (visiting() ? 'ONLY THE HOST CAN BREAK THROUGH' : '') : b.kind === 'rubble' ? 'FALLEN ROCK. IT WILL NOT GIVE FROM THIS SIDE' : 'SEALED. NO LOCK, NO HANDLE';
-  if (no) { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast(no); return; }
+  if (no) { if (b.kind === 'rubble') AUDIO.playAttack('block'); else AUDIO.playWorld('door_locked'); shake = Math.max(shake, 2); showWorldToast(no); return; }
   setFlags({ [b.flag]: true }); tellAll({ k: 'bar', f: b.flag }); breakBarrier(b);
 }
 function breakBarrier(b) { // it comes down in pieces, away from whoever broke it
-  AUDIO.playWyrm('rock_fall', 0.8, 0.9); AUDIO.playAttack('explode'); shake = Math.max(shake, 20); kickCamera(-b.side * 12, 5, 0.02);
+  AUDIO.playWyrm('rock_fall', 0.8, 0.9); AUDIO.playWorld('cave_collapse', 1.1); shake = Math.max(shake, 20); kickCamera(-b.side * 12, 5, 0.02);
   for (let i = 0; i < 15; i++) graveChunks.push({ x: b.x + (Math.random() - 0.5) * b.w, y: b.y - 30 - Math.random() * (b.h - 50), vx: -b.side * (60 + Math.random() * 420), vy: -240 + Math.random() * 260, a: Math.random() * 6, va: (Math.random() - 0.5) * 10, r: 20 + Math.random() * 40, t: 0, k: i % 3 ? 'rock_cluster_low' : 'boulder_cluster', floor: b.y });
   for (let i = 0; i < 5; i++) for (const d of [1, -1]) spawnDust(b.x, b.y - i * 60, d, 6, 2.4);
 }

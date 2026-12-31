@@ -324,7 +324,7 @@ function keepInTunnel() { // rock overhead is solid
 // `by` set it off: you, or in co-op your partner. Whoever is still behind lands beside them (user's rule), or the rocks would have them at once.
 const CAVE_BEHIND = 200;
 function startCaveIn(by) {
-  Object.assign(caveIn, { on: true, x: 2560, v: 250, t: 0, drop: 0.5 }); shake = 26; AUDIO.playAttack('explode');
+  Object.assign(caveIn, { on: true, x: 2560, v: 250, t: 0, drop: 0.5 }); shake = 26; AUDIO.playWorld('cave_collapse');
   if (!visiting()) { checkpointRoom = activeRegion.roomId; checkpointX = 2700; checkpointY = 940; saveCurrentProgress(); }
   showWorldToast('THE CAVE IS COMING DOWN. RUN!', 2600);
   eachHero(() => { if (by !== player && player.state !== 'death' && player.x < by.x - CAVE_BEHIND) standBeside(by.x, by.y); });
@@ -332,7 +332,7 @@ function startCaveIn(by) {
 function sealCaveIn() {
   introEscaped = true; caveIn.x = CAVE_LEN - 170; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
   if (!visiting()) { checkpointRoom = activeRegion.roomId; checkpointX = CAVE_LEN + 340; checkpointY = 820; }
-  shake = 20; AUDIO.playAttack('explode'); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
+  shake = 20; AUDIO.playWorld('cave_collapse', 0.92); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
 }
 function updateCaveIn(dt) {
   if (!caveIn.on && !visiting()) { // a guest hears of it from the host
@@ -347,7 +347,7 @@ function updateCaveIn(dt) {
   const gap = player.x - caveIn.x; shake = Math.max(shake, caveIn.x >= stop ? 0 : clamp(15 - gap * 0.018, 4, 14));
   if (caveIn.x < stop) {
     if (Math.random() < dt * 26) caveDust(caveIn.x + 30, lerp(lineAt(CAVE.ceil, caveIn.x), 900, Math.random()), 2);
-    if ((caveIn.thud -= dt) <= 0) { caveIn.thud = 0.32 + Math.random() * 0.2; AUDIO.playAttack('jump_heavy_land'); }
+    if ((caveIn.thud -= dt) <= 0) { caveIn.thud = 0.32 + Math.random() * 0.2; AUDIO.playWorld('rock_impact', 0.8 + Math.random() * 0.25); }
     if ((caveIn.drop -= dt) <= 0 && player.x < 3990 + LONGER) { caveIn.drop = 0.62 + Math.random() * 0.45; const up = heroesUp(), over = up[Math.floor(Math.random() * up.length)], x = Math.min(4020 + LONGER, over.x + 60 + Math.random() * 430); caveIn.rocks.push({ x, y: lineAt(CAVE.ceil, x) - 20, vy: 0, wait: 0.38, r: 20 + Math.random() * 18, a: Math.random() * 6, va: (Math.random() - 0.5) * 7, k: Math.random() < 0.5 ? 'rock_cluster_low' : 'boulder_cluster', hit: false }); }
   }
   for (let i = caveIn.rocks.length - 1; i >= 0; i--) {
@@ -416,7 +416,7 @@ function updateRockfall(dt) {
     if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
-      spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playAttack('jump_heavy_land'); shake = Math.max(shake, 9);
+      spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playWorld('rock_impact', 0.88 + Math.random() * 0.24); shake = Math.max(shake, 9);
       for (let j = 0; j < 12; j++) particles.push({ kind: 'chip', x: r.x, y: r.g - 8, vx: (Math.random() - 0.5) * 560, vy: -120 - Math.random() * 330, life: 0.8, maxLife: 0.9, size: 3 + Math.random() * 7, color: j % 2 ? '#55585c' : '#3e4146', floor: r.g });
       shatter(r.x, r.g - 12, r.r, 0, 4, r.g); fallers.splice(i, 1);
     }
@@ -436,7 +436,7 @@ function rockImpact(r, y, dir, power) {
 // Returns true when the hit kills
 function rockHitsPlayer(r, dmg, where) {
   const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
-  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playAttack('explode'); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
+  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playWorld('rock_impact', 1.05); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
   if (blocked) { player.vx = away * 340; return false; }
@@ -656,7 +656,7 @@ function enterGate(b) {
   if (b.gate.phase !== 'open') return;
   if (visiting()) { showWorldToast('ONLY THE HOST CAN OPEN THE GATE'); return; }
   Object.assign(b.gate, { phase: 'entering', t: 0 }); player.state = 'idle'; player.stateTime = 0; player.vx = 0; player.facing = b.gate.dir;
-  AUDIO.playAttack('parry_success'); syncGameFlow();
+  AUDIO.playWorld('arcane_gate'); syncGameFlow();
 }
 function lockGate(b) {
   const g = b.gate; Object.assign(g, { phase: b.def.ambush ? 'shut' : 'fight', t: 0, flash: 1 }); player.vx = 0;
@@ -816,7 +816,7 @@ function giveLoot(item) {
 function collectLootItem(item) {
   if (!item || lootGone(item.id)) return;
   giveLoot(item);
-  AUDIO.playAttack('parry_success');
+  AUDIO.playWorld(item.slot === 'key' ? 'key_item' : 'loot');
   showWorldToast(`${couch.on ? `Player ${couch.cur + 1} acquired` : 'Acquired'}: ${item.label}`);
 }
 
