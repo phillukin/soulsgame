@@ -133,7 +133,7 @@ function myState() {
 }
 const cleanGear = g => {
   const n = (v, def) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : def), id = (v, def) => (typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : def); g = g && typeof g === 'object' ? g : {};
-  return { head: id(g.head, 'orc'), helmet: n(g.helmet, null), chest: n(g.chest, 1), arms: n(g.arms, 1), legs: n(g.legs, 1), sword: n(g.sword, 0), alt: n(g.alt, null), shield: id(g.shield, 'none'), weight: ['light', 'medium', 'heavy'].includes(g.weight) ? g.weight : 'medium' };
+  return { head: id(g.head, 'orc'), helmet: n(g.helmet, null), chest: n(g.chest, 1), arms: n(g.arms, 1), legs: n(g.legs, 1), sword: n(g.sword, 0), alt: n(g.alt, null), shield: id(g.shield, 'none'), weight: ['light', 'medium', 'heavy'].includes(g.weight) ? g.weight : 'medium', ...(Number.isFinite(g.rl) ? { rl: clamp(g.rl, 0.3, 1) } : {}) };
 };
 function newFigure(pid, role) {
   return { pid, role, x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, facing: 1, onGround: true, hp: 100, maxHp: 100, state: 'idle', stateTime: 0, gaitPhase: 0, exploded: false, vineTimer: 0, chillTimer: 0,
@@ -267,14 +267,14 @@ function hearHost(m) { // guest
   if (m.k === 'acid') { const a = m.a || {}, big = 60000; if (acidShots.length < 40) acidShots.push({ x: fin(a.x, -big, big), y: fin(a.y, -big, big), vx: fin(a.vx, -900, 900), vy: fin(a.vy, -900, 900), g: fin(a.g, 100, 900, 520), life: 2.4, hide: fin(a.hide, 0, 1), dmg: fin(a.dmg, 0, 60, 11), ...(a.arrow ? { arrow: Math.round(fin(a.arrow, 31, 45, 31)) } : {}) }); if (Math.abs(fin(a.x, -big, big) - player.x) < 1500) a.arrow ? AUDIO.playAttack('bow_loose') : AUDIO.playWorld('spit'); }
   else if (m.k === 'rocks') { const e = theWyrm(); if (e && e.awake && Array.isArray(m.l)) m.l.slice(0, 8).forEach(r => e.rocks.push({ x: fin(r.x, 0, 60000), t: fin(r.t, -4, 0), y: e.y - 1010, vy: 0, a: fin(r.a, 0, 7), r: fin(r.r, 10, 80, 40), k: r.k === 'boulder_cluster' ? 'boulder_cluster' : 'rock_cluster_low' })); }
   else if (m.k === 'felled') {
-    const e = findFoe(m.id); if (!e) return; const up = e.hp > 0; e.hp = 0; e.mine = 0;
+    const e = findFoe(m.id); if (!e) return; const up = e.hp > 0; e.hp = 0; e.mine = 0; if (up || e.state !== 'death') payFor(e);
     if (isWyrm(e)) { fellWyrm(e); return; }
     if (e.state !== 'death') startAction(e, 'death'); if (m.boom) explodeCharacter(e, m.dir < 0 ? -1 : 1); else if (up) mobActed(e, true);
     if (regionBosses.includes(e) && !invading()) { bossFell(e.id); showWorldToast(e.def.felled || `${e.name} FELLED`); saveCurrentProgress(); }
   } else if (m.k === 'rest') {
     roomEnemies = livingEnemies(activeRegion, getRoomFloorY(activeRegion)); roomEnemies._loaded = true;
     if (party.role === 'friend') {
-      if (player.state !== 'death') { player.hp = player.maxHp; player.stamina = player.maxStamina; player.flasks = 5; player.exhausted = player.sprintLocked = false; }
+      if (player.state !== 'death') { player.hp = player.maxHp; player.stamina = player.maxStamina; player.mana = player.maxMana; player.flasks = 5; player.exhausted = player.sprintLocked = false; if (m.by === party.pid) askForLevels(); }
       const b = activeRegion.bonfires.find(q => q.id === m.id); if (b) { markRest(b); if (Math.hypot(b.x - player.x, b.y - player.y) < 900) { lightAltar(b); if (m.by !== party.pid) altar.kneel = 0; } }
       AUDIO.playAttack('rest'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
     }
@@ -349,15 +349,15 @@ function hearRise(m) { // guest
 // A rest at shrine `b`, by either of you: heals and saves for both, brings the monsters back, and whoever had fallen. The host's game does it
 function doRest(b, x, y, guest = null) {
   const back = player.state === 'death'; if (back) { freshBody(player); party.watch = false; standBeside(x, y); player.invuln = 1.5; }
-  Object.assign(player, { hp: player.maxHp, stamina: player.maxStamina, flasks: 5, exhausted: false, sprintLocked: false });
-  if (couch.on) { const two = mateBody(), fell = !upright(two); if (fell) { freshBody(two); asMate(() => { standBeside(x, y); player.invuln = 1.5; }); cameraX = player.x - viewW * 0.5; showWorldToast(`PLAYER ${2 - couch.cur} IS BACK`, 2600); } Object.assign(two, { hp: two.maxHp, stamina: two.maxStamina, flasks: 5, exhausted: false, sprintLocked: false }); }
+  Object.assign(player, { hp: player.maxHp, stamina: player.maxStamina, mana: player.maxMana, flasks: 5, exhausted: false, sprintLocked: false });
+  if (couch.on) { const two = mateBody(), fell = !upright(two); if (fell) { freshBody(two); asMate(() => { standBeside(x, y); player.invuln = 1.5; }); cameraX = player.x - viewW * 0.5; showWorldToast(`PLAYER ${2 - couch.cur} IS BACK`, 2600); } Object.assign(two, { hp: two.maxHp, stamina: two.maxStamina, mana: two.maxMana, flasks: 5, exhausted: false, sprintLocked: false }); }
   checkpointRoom = activeRegion.roomId; checkpointX = x; checkpointY = y;
   if (b) { litAltars.add(b.id); if (couch.on) couch.altars.add(b.id); if (party.seeking === 'host') party.meet = b.id; }
   roomEnemies = livingEnemies(activeRegion, getRoomFloorY(activeRegion)); roomEnemies._loaded = true; leftBehind.clear();
   if (hosting()) { countRise(x, y, false); tellAll({ k: 'rest', id: b ? b.id : '', by: guest ? guest.pid : 'h' }); }
   if (!guest || Math.hypot(player.x - x, player.y - y) < 900) { lightAltar(b); if (guest) altar.kneel = 0; }
   AUDIO.playAttack('rest'); if (guest) showWorldToast(back ? 'YOUR PARTNER BROUGHT YOU BACK' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800); else if (hosting() && countRole('friend')) showWorldToast('SAVED FOR BOTH OF YOU', 2400);
-  syncFallen(); saveCurrentProgress();
+  syncFallen(); saveCurrentProgress(); if (!guest) askForLevels(); // js/stats.js
 }
 // Guest: the shrine is lit in my own save, and I wake up there in my own world (user's choice)
 function markRest(b) {
@@ -445,14 +445,14 @@ function drawPartyMarks() {
 function saveVisit() {
   const saves = loadAllSaves(), cur = saves[activeSaveSlot]; if (!cur || !party.home) return;
   cur.gear = { ...player.gear }; cur.owned = ownedInventory ? JSON.parse(JSON.stringify(ownedInventory)) : cur.owned; cur.collectedLoot = [...collectedLootIds];
-  cur.bosses = [...party.home.bosses]; cur.bossDefeated = party.home.bosses.has('gravewarden'); cur.flags = { ...storyFlags }; cur.altars = [...litAltars];
+  cur.bosses = [...party.home.bosses]; cur.bossDefeated = party.home.bosses.has('gravewarden'); cur.flags = { ...storyFlags }; cur.prog = packProgress(player); cur.altars = [...litAltars];
   if (party.home.rested) { cur.worldV = 3; cur.roomId = party.home.cp[0]; [cur.checkpointRoom, cur.checkpointX, cur.checkpointY] = party.home.cp; cur.introEscaped = party.home.intro; }
   cur.updatedAt = new Date().toLocaleString(); persistAllSaves(saves);
 }
 const playing = () => gameMode === 'story' && activeSaveSlot !== null && !onTitleScreens && mainMenuEl.classList.contains('hidden');
 const canTravel = () => playing() && !couch.on && !partyLive() && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death' && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0) && !regionBosses.some(b => b.gate && b.gate.phase === 'fight');
 const canReceive = () => playing() && !couch.on && !visiting() && activeRegion.bonfires.length > 0 && !scene && !talk && !gateWalk() && !caveIn.on && player.state !== 'death' && player.onGround && !regionBosses.some(b => b.gate && ['entering', 'fight', 'shut'].includes(b.gate.phase));
-function closePlayMenus() { setPartyMenuOpen(false); if (couchPickOpen()) setCouchPickOpen(false); if (couchDraft) closeCouchCreation(); if (inventoryOpen) setInventoryOpen(false); setOptionsOpen(false); syncGameFlow(); }
+function closePlayMenus() { setPartyMenuOpen(false); if (levelsOpen()) closeLevels(); if (couchPickOpen()) setCouchPickOpen(false); if (couchDraft) closeCouchCreation(); if (inventoryOpen) setInventoryOpen(false); setOptionsOpen(false); syncGameFlow(); }
 
 function beginVisit(m, conn, caller) {
   const w = m.world || {}, region = findRegion(w.r); if (!region) { try { conn.close(); } catch (_) {} return false; }
@@ -466,7 +466,7 @@ function beginVisit(m, conn, caller) {
     defeatedBosses.clear(); (Array.isArray(w.bosses) ? w.bosses : []).forEach(id => defeatedBosses.add(String(id))); introEscaped = Boolean(w.out); party.bars = new Set(Array.isArray(w.bars) ? w.bars.map(String) : []);
     [checkpointRoom, checkpointX, checkpointY] = [w.r, -1e6, 0]; // no shrine burns for you here
     const s = m.spawn || {}; enterDungeonRoom(w.r, fin(s.x, 0, 60000, 9000), true, fin(s.y, 0, 9000, 820)); standBeside(player.x, player.y); player.invuln = 1.5;
-    const byId = new Map(roomEnemies.map(e => [e.id, e])); (Array.isArray(w.e) ? w.e : []).forEach(q => { const e = byId.get(q[0]); if (e) applyMob(e, q, true); });
+    const byId = new Map(roomEnemies.map(e => [e.id, e])); (Array.isArray(w.e) ? w.e : []).forEach(q => { const e = byId.get(q[0]); if (e) { applyMob(e, q, true); if (e.hp <= 0) e.paid = true; } }); // fell before I came: not my cinder
     leavePvpMatch(); logNet(`World: joined as ${party.role}`); syncPartyUi(); showWorldToast(invading() ? 'YOU HAVE INVADED ANOTHER WORLD' : 'YOU HAVE JOINED ANOTHER WORLD', 3200);
   });
   return true;

@@ -53,11 +53,9 @@ function triggerUniqueAttack() {
   if (holds(player) === 'greatsword') { swordArt(); return; } // js/greatsword-arts.js
   if (holds(player) === 'mace') { maceArt(); return; } // js/mace-arts.js
   if (holds(player) !== 'sword') return; // bows and spears have no skill yet (user's choice)
-  if (!canSpendStamina(28)) return;
-  const sw = player.gear.sword || 0;
-  player.stamina -= 28;
+  const sw = player.gear.sword || 0; if ((sw === 7 && activeBoomerang) || !payArt(sw)) return; // mana, and a little stamina (js/stats.js)
   if (sw === 8 || sw === 12) AUDIO.playAttack('whoosh'); // theirs come when the ground breaks
-  else if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
+  else castSkillSound(sw);
 
   // Sword 1 (or 0): Thrusting strike with green sparks
   if (sw === 0 || sw === 1) {
@@ -97,7 +95,6 @@ function triggerUniqueAttack() {
   }
   // Sword 7: Throw the sword and then it comes back with gravity
   else if (sw === 7) {
-    if (activeBoomerang) { player.stamina += 28; return; }
     startAction(player, 'q_throw');
     castBoomerang({
       x: player.x + player.facing * 40, y: player.y - 112,

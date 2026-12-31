@@ -139,7 +139,7 @@ function renderInventoryModal() {
     tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
   });
 
-  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons');
+  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons'); bagSummary();
   invGrid.innerHTML = '';
 
   if (activeInvTab === 'weapons') {
@@ -166,7 +166,7 @@ function renderInventoryModal() {
         const c = document.createElement('canvas'); c.width = 72; c.height = 72; drawThumbnailToCanvas(c, thumbOf('sword_' + (w.id || 1)));
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = w.name;
         const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = at || line(w);
-        btn.append(c, name, text); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
+        btn.append(c, name, text, weaponLines(w.id)); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
       });
     };
     if (bagSlot && second !== null && show !== 'shield') {
@@ -206,7 +206,7 @@ function renderInventoryModal() {
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
-      btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+      btn.append(c, name, tag, shieldLines(sh.id));
       btn.addEventListener('click', () => {
         player.gear.shield = sh.id;
         document.getElementById('btnShield').textContent = 'Shield: ' + sh.name;
@@ -268,7 +268,7 @@ function renderInventoryModal() {
 
     const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
     const tag = document.createElement('span'); tag.className = `inv-item-tag ${set.weight}`; tag.textContent = set.weight;
-    btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+    btn.append(c, name, tag, armorLines(activeInvTab, set.id));
 
     btn.addEventListener('click', () => {
       if (activeInvTab === 'helmet') {
@@ -413,7 +413,7 @@ btnConfirmCreate.addEventListener('click', () => {
     activeSaveSlot = pendingNewSaveSlot;
     pendingNewSaveSlot = null;
     ownedInventory = created.owned;
-    player.gear = { ...created.gear };
+    player.gear = { ...created.gear }; readProgress(player, created);
     collectedLootIds.clear();
     restoreBosses(created); restoreFlags(created.flags);
     checkpointRoom = created.checkpointRoom;
@@ -428,7 +428,8 @@ document.getElementById('btnNewCharacter').addEventListener('click', () => {
 });
 
 document.getElementById('btnShield').addEventListener('click', e => { const o = [...SHIELD_ROSTER.map(s => s.id), 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; const sh = SHIELD_ROSTER.find(s => s.id === player.gear.shield); e.target.textContent = 'Shield: ' + (sh ? sh.name : 'None'); });
-document.getElementById('btnWeight').addEventListener('click', e => { const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
+document.getElementById('btnWeight').addEventListener('click', e => { if (gameMode === 'story') { syncWeightButton(); return; } const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
+const syncWeightButton = () => { const g = player.gear, b = document.getElementById('btnWeight'); b.textContent = gameMode === 'story' ? `Load: ${Math.round(loadOf(player) * 100)}% (${loadWord(loadOf(player)).toLowerCase()} roll)` : 'Roll: ' + g.weight[0].toUpperCase() + g.weight.slice(1); }; // in story mode the weight of the gear decides
 const speeds = [1.0, 0.5, 0.25, 0.1];
 document.getElementById('btnSpeed').addEventListener('click', e => { timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length]; e.target.textContent = `Speed: ${timeScale}x`; });
 document.getElementById('btnDebug').addEventListener('click', e => { debugMode = !debugMode; e.target.classList.toggle('active', debugMode); });
@@ -441,7 +442,7 @@ function setOptionsOpen(open) {
   if (open && optionsModal.classList.contains('hidden')) AUDIO.playWorld('menu_open');
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); } syncAllItems();
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); syncWeightButton(); } syncAllItems();
 }
 // ---- Teleport to any shrine of any region, rested at or not. New `bonfires` show up by themselves, named after their zone ----
 const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
@@ -496,6 +497,7 @@ function escapeToOptions(e) {
   if (couchDraft) { e.preventDefault(); btnCancelCreate.click(); return true; }
   if (couchPickOpen()) { e.preventDefault(); setCouchPickOpen(false); return true; }
   if (partyMenuOpen()) { e.preventDefault(); setPartyMenuOpen(false); return true; }
+  if (levelsOpen()) { e.preventDefault(); closeLevels(); return true; }
   const open = !optionsModal.classList.contains('hidden');
   if (!open && (syncGameFlow() === 'menu' || scene)) return false;
   e.preventDefault();
@@ -576,7 +578,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
-    player.gear = { ...s.gear };
+    player.gear = { ...s.gear }; readProgress(player, s); // js/stats.js
     collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
     restoreBosses(s); restoreFlags(s.flags); // older saves have none
     checkpointRoom = region.roomId;

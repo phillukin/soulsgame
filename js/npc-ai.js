@@ -21,7 +21,7 @@
 // =========================================================================
 const NPC_DEFS = [
   { id: 'camp_merchant', name: 'Osric the Merchant', region: 'hub', x: 12480, y: 2290, talk: [{ dialogue: 'camp_merchant' }], gear: { head: 'beard_rugged', chest: 8, arms: 8, legs: 8 } },
-  { id: 'camp_elder', name: 'Old Maren', region: 'hub', x: 11440, y: 2290, facing: 1, talk: [{ dialogue: 'camp_elder' }], gear: { head: 'elder_alt', chest: 10, arms: 10, legs: 10 } },
+  { id: 'camp_elder', name: 'Old Maren', region: 'hub', x: 11440, y: 2290, facing: 1, talk: [{ if: { learned_cinder: true }, dialogue: 'camp_elder' }, { dialogue: 'elder_teaches' }], gear: { head: 'elder_alt', chest: 10, arms: 10, legs: 10 } },
   { id: 'camp_ranger', name: 'Wren', region: 'hub', x: 12130, y: 2290, patrol: { minX: 12030, maxX: 12300, speed: 55, pause: 4 }, talk: [{ dialogue: 'camp_ranger' }], gear: { head: 'woman_braid', chest: 7, arms: 7, legs: 7, sword: 4 } },
   { id: 'camp_guard', name: 'Sergeant Hale', region: 'hub', x: 10080, y: 2290, facing: -1, talk: [{ dialogue: 'camp_guard' }], gear: { head: 'merc_crop', chest: 12, arms: 12, legs: 12, sword: 1 } }
 ];

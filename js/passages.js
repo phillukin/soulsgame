@@ -105,6 +105,7 @@ function paintPassage(P) {
   const opening = x => { x.beginPath(); roof.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); [...P.walk].reverse().forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); };
   const hang = []; for (let x = P.x0 + 90; x < P.mouth - 190; x += 80 + rnd() * 105) hang.push({ x, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_cluster', 'stalactite_crystal'][(rnd() * 4) | 0], h: 0.6 + rnd() * 0.75, f: rnd() < 0.5 });
   (P.isles || []).forEach(s => { const a = Math.max(P.x0 + 60, s.line[0][0]) + 90, b = Math.min(P.mouth - 60, s.line[s.line.length - 1][0]) - 90; for (let x = a; x < b; x += 110 + rnd() * 150) hang.push({ x, y: lineAt(s.line, x) + s.thick, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_crystal'][(rnd() * 3) | 0], h: 0.5 + rnd() * 0.6, f: rnd() < 0.5 }); });
+  const air = pathOf([...roof, ...[...P.walk].reverse()]), floors = slabs.map(pathOf), solid = (x, y) => !pathTest.isPointInPath(air, x, y) || floors.some(p => pathTest.isPointInPath(p, x, y));
   if (F) hang.forEach(o => { o.k = { stalactite_cluster: 'c_hang_1', stalactite_needle: 'c_hang_2', stalactite_crystal: 'c_hang_3' }[o.k]; });
   const props = (P.columns || []).map(([x, w, y]) => { // [x, width, y]: rock behind you that carries the floor above y
     const s = islesAt(P, x).filter(q => lineAt(q.line, x) < y - 60).sort((a, b) => lineAt(b.line, x) - lineAt(a.line, x))[0], y0 = s ? lineAt(s.line, x) + s.thick - 30 : lineAt(P.ceil, x) - 20, y1 = y + 20, L = [], R = [];
@@ -132,7 +133,7 @@ function paintPassage(P) {
     });
     if (F) (P.growths || []).forEach(([k, x, y, h, f]) => { const img = dressed(k, 'wall'); if (!img || !level(y + h / 2, h + 20)) return; const w = h * img.width / img.height; if (!near(x, w)) return; b.save(); b.translate(x, y); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h / 2, w, h); b.restore(); }); // grown out of the back wall
     if (P.gore) goreBack(b, P, near, level); // js/crimson.js
-    P.dressing.forEach(([k, x, h, f, y]) => { const img = dressed(k, F ? 'flesh' : 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
+    P.dressing.forEach(([k, x, h, f, y]) => { if (noBlood && k === 'c_gore') return; const img = dressed(k, F ? 'flesh' : 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
     P.braziers.forEach(q => { const [x, y] = [q].flat(), im = F && caveParts.c_brazier || coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
     b.restore();
@@ -144,9 +145,9 @@ function paintPassage(P) {
     const [hc, o0] = mk(); opening(o0); o0.fill(); if (slabs.length) { o0.globalCompositeOperation = 'destination-out'; isles(o0); o0.fill(); } // everything open, less the floors in it
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-out'; f.drawImage(hc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S); f.globalCompositeOperation = 'source-over';
     hang.forEach(o => {
-      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = o.y || lineAt(P.ceil, o.x), room = passageFloor(P, o.x, roof + 60) - roof; if (!level(roof + 200, 320)) return; const h = clamp(room * 0.28, 62, 170) * o.h, w = h * src.width / src.height, id = 'hang_' + o.k + (P.stone ? P.stone.color : '');
+      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = o.y || lineAt(P.ceil, o.x), room = passageFloor(P, o.x, roof + 60) - roof; if (!level(roof + 200, 320)) return; if (o.seat === undefined) o.seat = seatHang(o.x, roof, clamp(room * 0.28, 62, 170) * o.h, src.width / src.height, solid); if (!o.seat) return; const id = 'hang_' + o.k + (P.stone ? P.stone.color : '');
       if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); [[0, 'rgba(5,6,10,0.92)', 'rgba(10,3,5,0.80)'], [0.55, 'rgba(10,14,20,0.46)', 'rgba(14,4,6,0.30)'], [1, 'rgba(10,14,20,0.30)', 'rgba(14,4,6,0.12)']].forEach(([u, a, q]) => g.addColorStop(u, F ? q : a)); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); if (P.stone && !F) { x.fillStyle = P.stone.color; x.globalAlpha = 0.55; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; } softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
-      f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
+      f.save(); f.translate(o.x, o.seat.y); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -o.seat.w / 2, 0, o.seat.w, o.seat.h); f.restore();
     });
     // walkable stone
     const pieces = [...activeRegion.platforms.filter(p => p.style === 'passage').map(p => [p.x, p.y, p.x + p.w, p.y]), ...activeRegion.slopes.filter(s => s.style === 'passage').map(s => [s.x1, s.y1, s.x2, s.y2])];

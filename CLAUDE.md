@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.21-BEASTS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.22-CINDER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -50,6 +50,7 @@
 - `signs`: something to read. `loot` may have `chest: true` and `after: '<boss id>'`.
 - Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
 - Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
+- The Dragon Form is drawn in front of the houses (`overHouses()`, user's choice), and the houses, their bridges and ladder are drawn `HOUSE_DROP` lower, so that people stand well in on the boards (user's wish).
 - The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
 - `FOREST_HOUSES` fronts outline ONLY wood. Floor or back wall inside an outline cuts holes in people and corpses (the user noticed). Check with a flat color between house and front.
 - Bridges (`f_bridge`, made by `cut_bridges()` in `tools/cut-sprites.py`): posts at the edges of what they join, end planks lying ON those floors, drawn over the houses. Never cut a rope off in mid-air: the broken half has snapped, hanging ends (the user noticed all of this).
@@ -60,6 +61,20 @@
 - The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
 - Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
 - The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
+
+## Levels, Cinder, Mana, Weights (`js/stats.js`)
+- Its header holds the user's rules and how it hooks in; every number to tune is in `TUNE` and the tables below it. Story mode only: the arena and sandbox stay even, but uniques cost mana there too.
+- Cinder comes from kills and is spent at shrines, once Old Maren (`camp_elder`) has explained it (flag `learned_cinder`). Saves already past the cave-in cannot walk back to her: she speaks out of the fire at their next rest. Death drops all of it, with one chance back (user's choice).
+- Pace (user's choice): slow, a game of 30 to 40 hours. Everything built so far, cleared once, gives about level 19. New bosses and enemies pay by their health (`payFor()`); check that this stays true.
+- Every unique, on any weapon, goes through `payArt(id)`; held ones drain with `drainArt()`. Mana returns VERY slowly and is capped, so uniques can never be spammed (user's rule).
+- Every enemy attack passes its kind to `softened()` (`BLOW`), else it counts as an even mix of blunt, piercing and slashing. New enemies get their armor split in `foeSplit`.
+- New weapons and armor need their numbers in `js/stats.js`: later in the list asks for more and gives more; high base damage has low scaling.
+- A weapon you are not fit for still swings, but badly: half damage, no scaling, slow, no unique (user's choice).
+- Saved in the field `prog`, which the live build ignores. Old saves start at level 1 with all their gear.
+- Options > Add Levels (Test) opens the level menu without cost.
+
+## No Blood (`js/no-blood.js`)
+- Options > No Blood, kept per device: all blood becomes black fog and smoke. Bodies still burst apart, and the Bleeding Dark keeps its flesh walls (user's choices). New blood must be a particle `isBloodBit()` knows, a decal through `drawFogDecal()`, or a picture listed in `syncBloodArt()`; ask `noBlood` for anything else.
 
 ## Hidden Passages
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
@@ -152,7 +167,7 @@
 
 ## Greatsword Q Moves (`js/greatsword-arts.js`)
 - One unique move per greatsword (the user's list, in `ART_LIST`, by weapon number 16-30 in sheet order). Numbers to tune are in `ART`. The header explains the design.
-- User's rules: stamina only, no cooldowns, except the holy ward (10 s) and the green blade (15 s), counted from when the effect ends. The ice works on everything but bosses (`canFreeze()`); giants take the damage of the skeleton hand, charge and bite but are not squeezed or carried.
+- User's rules: mana and a little stamina (`payArt()`), no cooldowns, except the holy ward (10 s) and the green blade (15 s), counted from when the effect ends. The ice works on everything but bosses (`canFreeze()`); giants take the damage of the skeleton hand, charge and bite but are not squeezed or carried.
 - What is left in the world is an entry in `ART_KINDS`: only its owner's game does damage, everybody else just draws it (`tellFx('art', ...)`). What is on a fighter is in `buffs` (`ward`, `green`, `roar`, `drake`), sent in the state packets.
 - `dot: true` on a blow (bleeding, lava) hurts without staggering and leaves ice whole. Every wound of the player's goes through `softened()` (the war shout): new enemy attacks must too.
 - Dragon Form (weapon 17; it replaced the allosaurus, which did not fit the theme): while `drakeOn(player)` he keeps his ordinary states; drawing, width, hurtboxes and attacks change. No blocking, healing, ladders or weapon swap.
@@ -169,7 +184,7 @@
 
 ## Mace Q Moves (`js/mace-arts.js`)
 - One unique move per mace (the user's list, weapons 46-60 in sheet order), on the greatswords' engine: same `ART_LIST`, `ART_KINDS`, `castArt()`. Numbers to tune are in `MACE`; the header explains the design.
-- User's rules: stamina only, except the mirror shield (10 s, then rests 30 s). Harpoon: ANYBODY hit is pulled in and stunned (bosses only stumble closer). The dome drains like the shield (`BLOCK_COST`), covers all sides and throws attackers back. The ice freezes solid after 3 s on the same enemy.
+- User's rules: mana and a little stamina, no cooldowns, except the mirror shield (10 s, then rests 30 s). Harpoon: ANYBODY hit is pulled in and stunned (bosses only stumble closer). The dome drains like the shield (`BLOCK_COST`), covers all sides and throws attackers back. The ice freezes solid after 3 s on the same enemy.
 - Blood Harvest: all blood in sight flies to the mace (`drinkBlood()`), which glows redder; full, the next attack of any kind is the blood smash (`goreSmash()`).
 - Earth Pillar: solid for everybody, blows, shots and enemy swings included (`inColumn()`, `columnBetween()`, `keepOut()`). Whoever raised it topples it with his FIRST heavy blow; everybody else, enemies included, needs `MACE.pillar.knocks` (light 1, heavy 2, bosses double), and it shows cracks (`knockStone()`). What it falls on is stunned; toppled by an enemy it falls on the player. Enemies it blocks hack at it (`hackAt()`). Any blade or missile that strikes it bursts rock out of that side and makes it shudder (`columnBlows()`, `rockBurst()`; the user asked for it).
 - The holy beam is thin and at head height (`BEAM`), so crouching goes under it (user's rule); keep crouching hurtboxes below 160. Cursed Skull: one at a time, and rolling through it shakes it off (user's rules).
@@ -237,6 +252,9 @@
 - Gate entry to gameplay with `whenArtReady(packs, layers, go)`. Gear art loads itself through `wantGear()`. A new enemy, boss or loot item must be covered by `regionPacks()` (or `bossPacks()` for a boss with a gate).
 - Load single pictures through `assetUrl()`. Never add timestamps to asset URLs: that makes every play download everything again.
 - Respect `#dungeon-design-rules`: native aspect ratios, no stretched/squished sprites, no floating cages/rocks, bridges only between solid cliffs.
+
+- No stalactite floats (user's rule): `seatHang()` pushes each one up until its whole top is inside the rock. Hang new ones through it.
+- At the end of the chase the rocks fall into place and fill the tunnel (`startFill()`, `js/world-story.js`), then become ONE picture (`settledHeap()`), so they cost nothing afterwards.
 
 ## New Creatures (do this whenever the user sends a creature sheet, without being asked)
 - A creature is a whole-picture enemy (bat, spider), not a skeletal-rig one. All of it lives in `js/creatures.js`; the steps are at the top of that file.

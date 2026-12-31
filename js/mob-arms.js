@@ -40,7 +40,7 @@ function mobArmBlow(e) {
   e.hitApplied = true; const heavy = MOB_HEAVY.has(st), dmg = Math.round(dmg0 * (e.power || 1));
   if (isParrying(player) && player.facing !== f) { parryStun(e, player); return; }
   if (player.state === 'block' && player.facing !== f) { spendGuard(heavy); player.vx = f * (heavy ? 210 : 120); AUDIO.playAttack('block'); bladeClash(e, player, heavy); return; }
-  player.hp = Math.max(0, player.hp - softened(dmg)); AUDIO.playHit(st.startsWith('gs_') ? 'gs' : heavy ? 'heavy' : 'light1', { how: st === 'bow_kick' ? 'blunt' : st.startsWith('mc_') ? 'mace' : '' }); bladeBite(e, player, at, heavy);
+  player.hp = Math.max(0, player.hp - softened(dmg, false, foeSplit(e))); AUDIO.playHit(st.startsWith('gs_') ? 'gs' : heavy ? 'heavy' : 'light1', { how: st === 'bow_kick' ? 'blunt' : st.startsWith('mc_') ? 'mace' : '' }); bladeBite(e, player, at, heavy);
   if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = f * (heavy ? 260 : 130); shake = Math.max(shake, heavy ? 9 : 4); }
 }
 // Archers: hold their distance, kick whoever gets close, step back when there is room. True: he has decided what to do

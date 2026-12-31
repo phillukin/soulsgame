@@ -998,7 +998,7 @@ function getBloodOverlay(key) {
   const x = c.getContext('2d'), w = c.width, h = c.height; let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 46; i++) {
     const px = w * (0.46 + 0.54 * Math.pow(rnd(), 0.7)), py = h * (0.32 + rnd() * 0.36);
-    x.fillStyle = ['rgba(92,7,7,0.85)', 'rgba(58,3,5,0.9)', 'rgba(122,12,10,0.7)'][i % 3];
+    x.fillStyle = (noBlood ? ['rgba(14,13,18,0.7)', 'rgba(8,8,12,0.75)', 'rgba(24,22,30,0.55)'] : ['rgba(92,7,7,0.85)', 'rgba(58,3,5,0.9)', 'rgba(122,12,10,0.7)'])[i % 3];
     x.beginPath(); x.ellipse(px, py, w * (0.008 + rnd() * 0.045), h * (0.02 + rnd() * 0.06), (rnd() - 0.5) * 0.5, 0, Math.PI * 2); x.fill();
   }
   x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0);
@@ -1082,7 +1082,7 @@ function drawHitBursts() {
     const q = b.t / b.life, out = 1 - Math.pow(1 - q, 3), k = b.heavy ? 1.2 : 0.85, col = b.steel ? '205,226,255' : '255,214,176';
     ctx.save(); ctx.translate(b.x, b.y);
     const f = clamp(1 - q * 1.7, 0, 1); // white-hot core, gone first
-    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
+    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : noBlood ? '120,116,130' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, noBlood ? 'rgba(70,68,80,0)' : 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
     const n = b.heavy ? 11 : 8; ctx.fillStyle = `rgba(${col},${0.55 * (1 - q) * (1 - q)})`; ctx.beginPath(); // spikes thrown out in a ring
     for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2 + b.a + Math.sin(i * 7.3 + b.a) * 0.22, long = 0.6 + 0.4 * Math.sin(i * 12.9 + b.a * 3), r0 = (16 + 40 * out) * k, r1 = r0 + (8 + 38 * long * long) * k * (1 - q * 0.7), t = 1.5 * k * (1 - q), c = Math.cos(w), s = Math.sin(w); ctx.moveTo(c * r0 - s * t, s * r0 + c * t); ctx.lineTo(c * r1, s * r1); ctx.lineTo(c * r0 + s * t, s * r0 - c * t); }
     ctx.fill();
@@ -1115,7 +1115,7 @@ function bladeBite(att, tgt, c, heavy) {
 // ---- Guard and parry, the same for everything that can hit you ----
 const BLOCK_COST = { light: 42, heavy: 65, hold: 8 }; // stamina per blow caught, and per second with the guard up
 const PARRY_WINDOW = 0.36; // seconds after the press in which a blow is turned aside
-const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light)); };
+const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light) * guardCost()); }; // a heavier shield takes more of it (js/stats.js)
 const isParrying = ch => ch.state === 'parry' && ch.stateTime < PARRY_WINDOW;
 const isStunned = ch => ch.state === 'parried' || ch.state === 'stun' || Boolean(ch.parried && ch.state.startsWith('hurt'));
 // Strength of the blue glow, 0 to 1: flares on the parry, throbs, dies as the stun runs out
@@ -1164,6 +1164,7 @@ function warmHitArt() {
   warmAt = motionFrame + 60; // all there: look again in a second, for new gear and new enemies
 }
 function drawParticle(pt) {
+  if (noBlood && isBloodBit(pt)) { drawSmokeBit(pt); return; } // js/no-blood.js
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
   if (pt.kind === 'spark' || pt.kind === 'blood') {
     const sp = Math.hypot(pt.vx, pt.vy), l = pt.kind === 'spark' ? Math.min(26, sp * 0.035) : Math.min(13, sp * 0.017);
@@ -1177,6 +1178,7 @@ function drawParticle(pt) {
   } else ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
 }
 function stepParticle(pt, dt) {
+  if (noBlood && isBloodBit(pt)) { stepSmokeBit(pt, dt); return; }
   const soft = pt.kind === 'dust' || pt.kind === 'mist';
   pt.x += pt.vx * dt; pt.y += pt.vy * dt;
   if (soft) { const d = Math.pow(0.05, dt); pt.vx *= d; pt.vy *= d; } else pt.vy += (pt.isBlood ? 1150 : 620) * dt;
@@ -1546,7 +1548,7 @@ function updateGibsAndDecals(dt) {
 function renderBloodDecals() {
   bloodDecals.forEach(d => {
     const fade = clamp(d.life / 1.5, 0, 1);
-    const w = d.w * d.grow, h = d.h * d.grow;
+    const w = d.w * d.grow, h = d.h * d.grow; if (noBlood && d.drop) { drawFogDecal(d, w, fade); return; }
     if (mobileGfx && d.drop) { ctx.globalAlpha = 0.88 * fade; ctx.drawImage(dropStamp(), d.x - w * 0.5, d.y - h * 0.4, w, h * 0.8); ctx.globalAlpha = 1; return; }
     ctx.save();
     ctx.globalAlpha = 0.88 * fade;
@@ -1580,7 +1582,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'block') return makeBlockPose(t);
   if (st === 'crouch') return makeCrouchPose(t);
   if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
-  if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
+  if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
     const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);

@@ -3,12 +3,12 @@
 // GREATSWORD ARTS: the Q move of each of the 15 greatswords (user's list), and the dragon the second one turns you into.
 //
 // HOW IT WORKS
-//   ART_LIST: one line per greatsword, by its number in the sheet: what it costs (share of the whole stamina bar) and the move it starts.
+//   ART_LIST: one line per greatsword, by its number in the sheet: what it costs (mana, as a share of 100) and the move it starts.
 //   The body does an ordinary move (ANIMS + MOVES with `art: true`), stepped by artStep(). What it leaves in the world (blasts, cracks, lava...) is an
 //   entry in `arts`, made with castArt() and described in ART_KINDS: step() moves it and hurts, for its owner only; draw() is all others ever see of it.
 //   What is ON a fighter for a while sits in his `buffs` (ward, green, roar, drake: seconds left) and goes along in the state packets.
 //   What is done to a victim: e.ice and e.grip (seconds held, heldStep()), fates 'freeze' and 'squeeze'; bleeding and lava are blows with `dot`: they hurt, never stagger.
-// LIMITS (user's rules): stamina only, except the holy shield and the green blade, which rest as well. Giants (canToss() says no) take the damage but are
+// LIMITS (user's rules): mana and a little stamina (payArt() in js/stats.js), and the holy shield and the green blade, which rest as well. Giants (canToss() says no) take the damage but are
 //   never carried or squeezed; only bosses and champions cannot be frozen (canFreeze()). No other player is held for more than 1.5 s.
 // Art: effects/greatsword-arts.webp and effects/dragon-form.webp, cut with `python3 tools/cut-sprites.py arts`.
 
@@ -32,13 +32,13 @@ const ART_LIST = {
 // Numbers worth tuning. Damage, seconds, px
 const ART = {
   thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, gold: 34, bleed: { hit: 20, push: 900, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
-  nado: { full: 3, drain: 0.09, dmg: [24, 66] }, charge: { long: 0.72, speed: 760, dmg: 14, burst: 30 }, portal: { range: 720 }, aura: { dmg: 26, r: 240, push: 820 },
+  nado: { full: 3, drain: 5, dmg: [24, 66] }, charge: { long: 0.72, speed: 760, dmg: 14, burst: 30 }, portal: { range: 720 }, aura: { dmg: 26, r: 240, push: 820 },
   quake: { crack: 10, dmg: 46, up: 620, wait: 1.0, side: 4, gap: 150 }, hand: { grab: 12, dmg: 48, hold: 1.5, range: 640 }, meteor: { dmg: 58, r: 165, range: 760, lava: 6, burn: 5 }, slam: [20, 54],
   ice: { dmg: 14, long: 10, shatter: 26 }, drake: 20, held: 1.5 // held: the most a player may be frozen or gripped
 };
 const onHim = (ch, b) => Boolean(ch && ch.buffs && ch.buffs[b] > 0);
 const drakeOn = ch => onHim(ch, 'drake') || Boolean(ch) && (ch.state === 'drk_back' || ch.state === 'drk_morph'), warded = ch => onHim(ch, 'ward') || domed(ch); // domed(): js/mace-arts.js
-const softened = (d, rival = false) => { if (!rival && coopHard()) d = Math.round(d * HARD.blow); return onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d; }; // every wound of the player's goes through this
+const softened = (d, rival = false, split = null) => { if (!rival && coopHard()) d = Math.round(d * HARD.blow); d = armored(d, split); /* split: blunt, piercing, slashing (js/stats.js) */ return onHim(player, 'roar') ? Math.max(1, Math.round(d * ART.roar.soft)) : d; }; // every wound of the player's goes through this
 
 // =========================================================================
 // ANIMATIONS
@@ -453,7 +453,7 @@ function swordArt() { // Q with a greatsword in hand
   if (!player.onGround || !STANDING.includes(player.state)) return;
   const wait = (player.artRest && player.artRest[id]) || 0; if (wait > 0 || (id === 18 && warded(player)) || (id === 20 && onHim(player, 'green'))) { showWorldToast(wait > 0 ? `${A.name.replace(/ \(.*/, '').toUpperCase()}: ${Math.ceil(wait)}s` : 'ALREADY ACTIVE', 900); return; }
   if (id === 17 && !drakeFits()) { showWorldToast('NOT ENOUGH ROOM HERE', 1200); return; }
-  const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost;
+  if (!payArt(id)) return; // mana, and a little stamina (js/stats.js)
   beginMove2(A.go, true); player.artHits = [];
   if (id === 17) AUDIO.loadWyrm();
 }
@@ -516,8 +516,8 @@ function artStep(dt, moveDir, m) {
   } else if (st === 'ga_shout') {
     if (once('yell', a.dur * 0.38)) { player.buffs.roar = ART.roar.long; castArt({ k: 'shout', x: player.x, y: player.y }); if (visiting()) { if (!invading()) tellHost({ k: 'taunt' }); } else if (gameMode === 'story') tauntAround(player); else if (enemy.enabled) enemy.taunt = { by: player, until: fxClock + ART.roar.long }; }
   } else if (st === 'ga_nado') {
-    const n = clamp(t / ART.nado.full, 0, 1); if (moveDir) player.facing = moveDir; player.stamina = Math.max(0, player.stamina - player.maxStamina * ART.nado.drain * dt); if (once('full', ART.nado.full)) chargeFlash(player);
-    if (t > 0.30 && (!keys.KeyQ || player.stamina <= 0.02 || t > ART.nado.full + 6)) { go('ga_loose'); player.charge = n; return; }
+    const n = clamp(t / ART.nado.full, 0, 1); if (moveDir) player.facing = moveDir; drainArt(ART.nado.drain, 4, dt); if (once('full', ART.nado.full)) chargeFlash(player);
+    if (t > 0.30 && (!keys.KeyQ || artSpent() || t > ART.nado.full + 6)) { go('ga_loose'); player.charge = n; return; }
   } else if (st === 'ga_loose') {
     if (once('fly', a.dur * 0.38)) { const n = player.charge || 0; castArt({ k: 'spike', x: player.x + f * (120 + 60 * n), y: player.y - 112, s: n }); shake = Math.max(shake, 5 + 10 * n); kickCamera(-f * (4 + 8 * n), 0, 0.006); player.vx = -f * 160 * n; }
   } else if (st === 'ga_charge') {
@@ -578,15 +578,15 @@ function stuckBlade(a, hilt = false) {
 }
 const redBlade = { img: null, c: null };
 function redSteel(img) { // the same blade running with blood, thickest where it leaves the body
-  if (redBlade.img === img) return redBlade.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'), W2 = c.width, H2 = c.height, g = x.createLinearGradient(W2 * 0.27, 0, W2, 0); g.addColorStop(0, 'rgba(64,4,6,0.70)'); g.addColorStop(0.32, 'rgba(70,4,6,0.72)'); g.addColorStop(0.55, 'rgba(84,6,8,0.28)'); g.addColorStop(0.8, 'rgba(84,6,8,0.05)'); g.addColorStop(1, 'rgba(84,6,8,0)'); x.fillStyle = g; x.fillRect(W2 * 0.27, 0, W2, H2);
-  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { x.fillStyle = ['rgba(52,3,4,0.75)', 'rgba(110,9,10,0.6)', 'rgba(76,5,6,0.75)'][i % 3]; x.beginPath(); x.ellipse(W2 * (0.28 + 0.70 * Math.pow(rnd(), 1.9)), H2 * (0.25 + 0.5 * rnd()), W2 * (0.004 + rnd() * 0.035), H2 * (0.01 + rnd() * 0.035), 0, 0, 7); x.fill(); }
+  if (redBlade.img === img) return redBlade.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'), W2 = c.width, H2 = c.height, g = x.createLinearGradient(W2 * 0.27, 0, W2, 0); g.addColorStop(0, sooty('rgba(64,4,6,0.70)')); g.addColorStop(0.32, sooty('rgba(70,4,6,0.72)')); g.addColorStop(0.55, sooty('rgba(84,6,8,0.28)')); g.addColorStop(0.8, sooty('rgba(84,6,8,0.05)')); g.addColorStop(1, sooty('rgba(84,6,8,0)')); x.fillStyle = g; x.fillRect(W2 * 0.27, 0, W2, H2);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { x.fillStyle = [sooty('rgba(52,3,4,0.75)'), sooty('rgba(110,9,10,0.6)'), sooty('rgba(76,5,6,0.75)')][i % 3]; x.beginPath(); x.ellipse(W2 * (0.28 + 0.70 * Math.pow(rnd(), 1.9)), H2 * (0.25 + 0.5 * rnd()), W2 * (0.004 + rnd() * 0.035), H2 * (0.01 + rnd() * 0.035), 0, 0, 7); x.fill(); }
   x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0); redBlade.img = img; redBlade.c = c; return c;
 }
 const woundStamp = () => stamp('wound', 96, 150, x => { // seen from the side: no hole, only the soaked cloth where the steel goes through, ragged, and what runs down from it
   let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, blot = (px, py, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(px, py, rx, ry, (rnd() - 0.5) * 0.8, 0, 7); x.fill(); };
-  for (let i = 0; i < 26; i++) { const t = rnd() * 7, d = Math.pow(rnd(), 0.8) * 24; blot(48 + Math.cos(t) * d, 40 + Math.sin(t) * d * 0.9, 4 + rnd() * 9, 4 + rnd() * 8, `rgba(${58 + rnd() * 34 | 0},4,6,${0.34 + rnd() * 0.3})`); }
-  blot(48, 40, 15, 13, 'rgba(44,2,4,0.75)');
-  for (const [px, w, h] of [[34, 4, 50], [43, 6, 92], [54, 5, 70], [63, 3, 38]]) { const q = x.createLinearGradient(0, 40, 0, 42 + h); q.addColorStop(0, 'rgba(70,4,6,0.85)'); q.addColorStop(0.8, 'rgba(84,5,7,0.65)'); q.addColorStop(1, 'rgba(84,5,7,0)'); x.fillStyle = q; x.beginPath(); x.ellipse(px, 42 + h / 2, w / 2, h / 2, 0, 0, 7); x.fill(); }
+  for (let i = 0; i < 26; i++) { const t = rnd() * 7, d = Math.pow(rnd(), 0.8) * 24; blot(48 + Math.cos(t) * d, 40 + Math.sin(t) * d * 0.9, 4 + rnd() * 9, 4 + rnd() * 8, sooty(`rgba(${58 + rnd() * 34 | 0},4,6,${0.34 + rnd() * 0.3})`)); }
+  blot(48, 40, 15, 13, sooty('rgba(44,2,4,0.75)'));
+  for (const [px, w, h] of [[34, 4, 50], [43, 6, 92], [54, 5, 70], [63, 3, 38]]) { const q = x.createLinearGradient(0, 40, 0, 42 + h); q.addColorStop(0, sooty('rgba(70,4,6,0.85)')); q.addColorStop(0.8, sooty('rgba(84,5,7,0.65)')); q.addColorStop(1, sooty('rgba(84,5,7,0)')); x.fillStyle = q; x.beginPath(); x.ellipse(px, 42 + h / 2, w / 2, h / 2, 0, 0, 7); x.fill(); }
 });
 // From renderCharacter(), on the figure's own layer: only his body takes the stain. It spreads while he bleeds
 function woundWash(ch, off, M, ox, oy) {

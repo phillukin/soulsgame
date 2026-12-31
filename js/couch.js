@@ -80,7 +80,7 @@ function couchStart(slot, head = '') {
   const who = head ? createSaveObject(head) : old;
   stopSeeking(); const two = couch.p2 || (couch.p2 = makeHero());
   Object.assign(two, makeHero(), { maxHp: player.maxHp, hp: player.maxHp, maxStamina: player.maxStamina, stamina: player.maxStamina });
-  two.gear = cleanGear(who.gear); const owned = who.owned || makeStarterInventory();
+  two.gear = cleanGear(who.gear); readProgress(two, who); freshBody(two); const owned = who.owned || makeStarterInventory();
   couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, owned }];
   Object.assign(couch, { on: true, cur: 0, lead: 0, roam: [0, 0], was: [null, null], apart: 0, pose: null, slot, loot: new Set(who.collectedLoot || []), bosses: new Set(who.bosses || []), altars: new Set(altarsOf(who)) });
   requestPacks(ownedPacks(owned)); input.devices = resolveDevices(readPads()); couchGather(); guardWorld(); syncCouchUi(); syncPartyUi(); saveCurrentProgress();

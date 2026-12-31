@@ -130,16 +130,20 @@ function drawBough(b) {
   const img = caveParts['f_bough_' + b.k]; if (!img || !inSight(b.x + b.side * b.w / 2, b.w / 2)) return; const h = b.w * img.height / img.width;
   drawCaveSprite(img, b.side > 0 ? b.x - 14 : b.x - b.w + 14, b.y - h * BOUGH_TOP[b.k], b.w, h, b.side < 0, false, 1);
 }
+// The pictures lie this much lower than the floor people walk on, so that they stand well in on the boards and not on the front edge (the user's marks)
+const HOUSE_DROP = 38;
 function drawHouse(h, front) {
   const spec = HOUSES[h.k], img = caveParts[`f_${h.k}${front ? '_front' : ''}`]; if (!img || !inSight(h.x, spec.w * h.s / 2)) return;
-  ctx.drawImage(img, h.x - spec.w * h.s / 2, h.y - spec.floor * h.s, spec.w * h.s, spec.h * h.s);
+  ctx.drawImage(img, h.x - spec.w * h.s / 2, h.y + HOUSE_DROP - spec.floor * h.s, spec.w * h.s, spec.h * h.s);
 }
 // The caves' rope bridge with its deck pulled straight (f_bridge). Its posts stand at the edges of what it joins and its end planks lie ON those floors, so it is drawn over them.
 // `half`: only its left or right end is left, the ropes snapped and hanging (f_bridge_broken)
 function drawRopeBridge([x0, x1, y, half]) {
-  const img = caveParts[half ? 'f_bridge_broken' : 'f_bridge']; if (!img || !inSight((x0 + x1) / 2, (x1 - x0) / 2)) return; const s = (x1 - x0) / 779, w = img.width * s;
+  const img = caveParts[half ? 'f_bridge_broken' : 'f_bridge']; if (!img || !inSight((x0 + x1) / 2, (x1 - x0) / 2)) return; const s = (x1 - x0) / 779, w = img.width * s; if (!half) y += HOUSE_DROP; // between two tree houses: down with their floors
   drawCaveSprite(img, half === 'r' ? x1 - w : x0, y - 168 * s, w, img.height * s, half === 'r', false, 1);
 }
+// The Dragon Form is far too big for a tree house: he passes in FRONT of it, whole (user's choice), not cut off at its walls and posts. renderCharacter() leaves him here and drawForestFront() draws him
+const overHouses = [], houseBehind = ch => gameMode === 'story' && Boolean(activeRegion.forest) && drakeOn(ch) && !ch.exploded && arenaLayers.caveReady && passageDeep < 0.5 && !inPassage(ch) && activeRegion.forest.houses.some(h => Math.abs(ch.x - h.x) < HOUSES[h.k].w * h.s / 2 + 330 && ch.y > h.y - 700 && ch.y < h.y + 520);
 function drawForestBack(now) {
   const F = activeRegion.forest; if (!F) return; ctx.save();
   F.trees.forEach(([k, x, h, f]) => drawStanding(k, x, h, f, hazed(k, 'rgba(84,40,32,0.20)', 0.35)));
@@ -156,10 +160,10 @@ function drawForestBack(now) {
   activeRegion.loot.forEach(it => { if (it.chest && !inPassage(it)) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y); });
   ctx.restore();
 }
-function drawRungs([x, foot, h]) { const img = caveParts.f_ladder; if (img && inSight(x, 60)) ctx.drawImage(img, x - h * img.width / img.height / 2, foot - h, h * img.width / img.height, h); }
+function drawRungs([x, foot, h]) { const img = caveParts.f_ladder; if (img && inSight(x, 60)) ctx.drawImage(img, x - h * img.width / img.height / 2, foot - h + HOUSE_DROP * 0.6, h * img.width / img.height, h); }
 function drawForestFront(now) {
   const F = activeRegion.forest; if (!F || passageDeep >= 1 || cameraX > MOUTH_ART.x + 700) return; ctx.save(); ctx.globalAlpha = 1 - passageDeep; if (cameraX + viewW > MOUTH_ART.x + 420) { ctx.beginPath(); ctx.rect(cameraX - 200, cameraY - 200, MOUTH_ART.x + 620 - cameraX, VIRTUAL_H + 400); ctx.clip(); } // no leaves under the rock
-  F.houses.forEach(h => drawHouse(h, true));
+  F.houses.forEach(h => drawHouse(h, true)); overHouses.splice(0).forEach(f => f());
   undergrowth().forEach(g => { if (g.near) drawStanding(g.k, g.x, g.h, g.flip, rooted(g.k), forestFloor(g.x), 26); });
   const t = now * 0.001, n = mobileGfx ? 16 : 30; // leaves come down slowly, turning as they go
   for (let i = 0; i < n; i++) {

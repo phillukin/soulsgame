@@ -200,7 +200,7 @@ function touchesPlayer(x0, y0, x1, y1) {
   return hurtboxes(player).some(h => Math.min(h.a[0], h.b[0]) - h.r * 0.7 < x1 && Math.max(h.a[0], h.b[0]) + h.r * 0.7 > x0 && Math.min(h.a[1], h.b[1]) - h.r * 0.7 < y1 && Math.max(h.a[1], h.b[1]) + h.r * 0.7 > y0);
 }
 // `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
-function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
+function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0, split = foeSplit(e)) { // split: what kind of blow (js/stats.js)
   if (player.state === 'death' || player.invuln > 0 || invading()) return false; // nothing in the caves touches an invader
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
   if (!player.onGround) push *= 0.35; // nothing slows him down in the air
@@ -212,7 +212,7 @@ function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
     if (canTopple(e)) { toppleBear(e); tellStun(e); } // a leaping bear goes down even off a shield (user's choice)
   } else {
-    player.hp = Math.max(0, player.hp - softened(dmg)); AUDIO.playHit(heavy ? 'heavy' : 'light1', { dry: shot && !heavy });
+    player.hp = Math.max(0, player.hp - softened(dmg, false, split)); AUDIO.playHit(heavy ? 'heavy' : 'light1', { dry: shot && !heavy });
     sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
     holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
     if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * Math.max(heavy ? 240 : 120, push); }
@@ -242,7 +242,7 @@ function updateAcid(dt) {
   for (let i = acidShots.length - 1; i >= 0; i--) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
-    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
+    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true, 0, a.arrow ? [0, 1, 0] : null)) spent = true; });
     if (a.arrow && (spent || inRock(a.x, a.y) || floor || (activeRegion.walls || []).some(w => w.h > 120 && a.x > w.x1 && a.x < w.x2 && a.y > w.y - w.h && a.y < w.y))) { arrowLands(a, floor && !spent ? g.y : null); acidShots.splice(i, 1); }
     else if (spent || inColumn(a.x, a.y) || inBarrier(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }

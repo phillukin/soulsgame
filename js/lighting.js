@@ -86,6 +86,7 @@ const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 // Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
+  if (houseBehind(ch)) { overHouses.push(() => paintCharacter(ch, pose, debugMode, floorY, isSprinting)); return; } // js/forest.js
   const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
   if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
   const mid = (w.x1 + w.x2) / 2, right = ch.x > mid; ctx.save(); ctx.beginPath(); ctx.rect(right ? mid : mid - 2000, ch.y - 1200, 2000, 2400); ctx.clip();

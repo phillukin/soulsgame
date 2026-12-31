@@ -78,6 +78,7 @@ const AUDIO = (() => {
   function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
   const lastTake = {};
   const playVoice = (what, rate, volume) => playTake('vo_', VOICE_SFX, what, rate, volume), playWorld = (what, rate, volume) => playTake('w_', WORLD_SFX, what, rate, volume);
+  const bloodSplat = rate => { if (!noBlood) playWorld('blood_splat', rate); }; // js/no-blood.js
   function playTake(group, list, what, rate = 1, volume = 1) { // never the same take twice in a row. False: there is no such sound yet
     const n = list[what]; if (!n) return false; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === lastTake[what]) i = i % n + 1; lastTake[what] = i;
     playMp3(`${group}${what}_${i}`, volume, rate); return true;
@@ -337,7 +338,7 @@ const AUDIO = (() => {
         playMp3('heal', 0.95, 1.0);
         break;
       case 'death':
-        playWorld('blood_gush', 0.94 + Math.random() * 0.12); // the body is heard as it reaches the ground: js/voices.js
+        if (!noBlood) playWorld('blood_gush', 0.94 + Math.random() * 0.12); // the body is heard as it reaches the ground: js/voices.js
         break;
       case 'bow_draw': case 'bow_loose': case 'arrow_hit':
         playMp3(kind, 0.9, 0.96 + Math.random() * 0.08);
@@ -391,12 +392,12 @@ const AUDIO = (() => {
     if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavy) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
     else if (opts.dry) playMp3(heavy ? 'hit_heavy' : 'hit_light', 0.95);
     else if (opts.shell) { playWorld('shell_hit', any()); if (heavy && hitKind !== 'gs') playMp3('hit_heavy', 0.98, 1.0); }
-    else if (opts.bones) { if (hitKind !== 'bash') playWorld(heavy || how === 'mace' ? 'bone_break' : 'bone_hit', any()); if (heavy && Math.random() < 0.5) playWorld('blood_splat', any()); }
+    else if (opts.bones) { if (hitKind !== 'bash') playWorld(heavy || how === 'mace' ? 'bone_break' : 'bone_hit', any()); if (heavy && Math.random() < 0.5) bloodSplat(any()); }
     else if (how === 'blunt') playGs('body_slam', any());
     else if (hitKind !== 'bash') { // flesh
       if (how === 'stab') { playWorld('stab_in', any()); if (opts.pulled && Math.random() < 0.6) setTimeout(() => playWorld('blade_out', any()), 190); }
       else if (hitKind !== 'gs') playWorld(how === 'mace' ? 'crush' : heavy ? 'flesh_heavy' : 'flesh_light', how === 'mace' && !heavy ? any() * 1.1 : any());
-      if (Math.random() < (heavy ? 0.7 : 0.25)) playWorld('blood_splat', any());
+      if (Math.random() < (heavy ? 0.7 : 0.25)) bloodSplat(any());
     }
     if (opts.redLightning) playMp3('q2', 0.55, 1.15);
     if (opts.fire) playMp3('q6', 0.50, 1.12);
