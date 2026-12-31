@@ -413,7 +413,7 @@ function updateRockfall(dt) {
     const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
     let landed = false; eachHero(() => { if (!landed && strikes(player) && player.invuln <= 0 && player.state !== 'death') { landed = true; r.hit.add(player); rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open'); } });
     if (landed) { fallers.splice(i, 1); if (player.state === 'death') return; continue; }
-    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy'); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
+    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
       spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playWorld('rock_impact', 0.88 + Math.random() * 0.24); shake = Math.max(shake, 9);
@@ -436,7 +436,7 @@ function rockImpact(r, y, dir, power) {
 // Returns true when the hit kills
 function rockHitsPlayer(r, dmg, where) {
   const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
-  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy'); AUDIO.playWorld('rock_impact', 1.05); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
+  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy', { how: 'mace' }); AUDIO.playWorld('rock_impact', 1.05); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
   if (blocked) { player.vx = away * 340; return false; }

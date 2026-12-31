@@ -733,7 +733,7 @@ function tossStep(e, dt) {
   if (maceHeld(e, dt)) return true; // on a rope, or rolled up (js/mace-arts.js)
   if (e.skewer) {
     if (holdOnBlade(e, dt)) return true;
-    const by = e.skewer.by; e.skewer = null;
+    const by = e.skewer.by; e.skewer = null; if (near(e.x)) AUDIO.playWorld('blade_out');
     if (visiting() && e !== player) return true; // the host throws him
     if (!throwOff(e, by)) toss(e, 0, 0, { by });
     return true;
@@ -759,7 +759,7 @@ function tossStep(e, dt) {
 }
 function landTossed(e, y) {
   const T = e.toss || { dmg: 0, dir: 1 }; e.toss = null; e.y = y; e.vy = 0; e.onGround = true; e.vx *= 0.45;
-  spawnDust(e.x, y, T.dir, 9, 1.3); spawnDust(e.x, y, -T.dir, 5, 1.1); if (T.dmg) { AUDIO.playHit('heavy'); shake = Math.max(shake, 7); kickCamera(0, 5); sprayBlood({ x: e.x, y: y - 20, dx: T.dir * 0.6, dy: -0.5 }, T.dmg > 20, y); if (T.dmg > 20) groundStrike(e.x, y, T.dir, 0.8); }
+  spawnDust(e.x, y, T.dir, 9, 1.3); spawnDust(e.x, y, -T.dir, 5, 1.1); if (T.dmg) { AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); shake = Math.max(shake, 7); kickCamera(0, 5); sprayBlood({ x: e.x, y: y - 20, dx: T.dir * 0.6, dy: -0.5 }, T.dmg > 20, y); if (T.dmg > 20) groundStrike(e.x, y, T.dir, 0.8); }
   if (T.dmg && !visiting() || e === player) e.hp = Math.max(0, e.hp - T.dmg);
   if (e.hp <= 0) {
     if (e === player) killPlayer(true, T.dir); else if (e === enemy) { startAction(enemy, 'death'); explodeCharacter(enemy, T.dir); } else mobFalls(e, T.dir, true, 1);

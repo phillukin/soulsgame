@@ -35,6 +35,13 @@ function listenTo(e, who) {
   if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, e.kind ? 'cry' : 'attack');
 }
 
+// ---- What a blow sounds like: whom it strikes, and with what. For AUDIO.playHit() ----
+const STABS = /^(q_thrust|gs_heavy|sp_(light1|light2|dash|poke|airpoke|slide))$/, BLUNT = /^(mc_kick|mc_bull|bow_kick|bow_upper|sp_vault)$/;
+function hitFeel(e, by, o = {}) {
+  const st = (o.contact && by && by.state) || '', shot = o.hitKind === 'arrow' || o.hitKind === 'spear';
+  return { shell: e.kind === 'spider', bones: e.kind === 'bat' || Boolean(e.gear && e.gear.head === 'undead_skull'), how: BLUNT.test(st) ? 'blunt' : shot || STABS.test(st) || o.fate === 'skewer' ? 'stab' : o.contact && by && by.gear && holds(by) === 'mace' ? 'mace' : '', pulled: /^(q_|sp_)/.test(st) };
+}
+
 // ---- Footsteps and rungs: heard when a foot comes down in the picture. Yours, other players', and enemies close by ----
 const footOf = new WeakMap(); // body -> { p: phase, st, y }. A foot lands at phase 0, the other at 0.5: evalLegWalk(), evalLegRun()
 const WOODEN = new Set(['forest_bough', 'forest_deck', 'forest_prop']), EARTHEN = new Set(['forest']);

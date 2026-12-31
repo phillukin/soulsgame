@@ -58,7 +58,7 @@ const AUDIO = (() => {
   Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
   // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself.
   const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1,
-    shell_hit: 1, blood_splat: 1, blood_gush: 1, body_burst: 1, body_fall: 1, spit: 1, acid_splash: 1 };
+    shell_hit: 1, blood_splat: 1, blood_gush: 1, body_burst: 1, body_fall: 1, flesh_light: 4, flesh_heavy: 3, stab_in: 1, blade_out: 1, crush: 2, bone_hit: 1, bone_break: 1, spit: 1, acid_splash: 1 };
   Object.entries(WORLD_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`w_${k}_${i}`] = `sfx_w_${k}_${i}.mp3`; });
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
@@ -376,22 +376,26 @@ const AUDIO = (() => {
     if (key) playMp3(key, 0.98, 1.0);
   }
 
-  // opts.shell: a spider's armor. opts.dry: something hits the ground, nobody bleeds
+  // opts, mostly from hitFeel() in js/voices.js: shell: a spider's armor. bones: the undead. bone: the dragon. dry: it hits the ground, nobody bleeds.
+  // how: 'mace', 'stab', 'blunt' (feet, shield, bow), otherwise a cut. pulled: the point comes out again
   function playHit(hitKind = 'light1', opts = {}) {
     if (!sfxOn) return;
     const heavyKinds = new Set([
       'heavy', 'crouch_heavy', 'jump_heavy', 'sprint_heavy',
       'wave', 'quake', 'stalagmite', 'lava', 'laser', 'spear'
     ]);
-    if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
-    else if (hitKind === 'gs' || hitKind === 'bash') playGs(hitKind === 'gs' ? 'hit' : 'body_slam', 0.96 + Math.random() * 0.08); // a greatsword's blow, and his shoulder
-    else if (opts.shell) { playWorld('shell_hit', 0.94 + Math.random() * 0.12); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.98, 1.0); }
-    else if (heavyKinds.has(hitKind)) {
-      playMp3('hit_heavy', 0.98, 1.0);
-    } else {
-      playMp3('hit_light', 0.95, hitKind === 'fury' ? (0.98 + (opts.step || 1) * 0.05) : 1.0);
+    const heavy = hitKind === 'gs' || heavyKinds.has(hitKind), how = opts.how, any = () => 0.93 + Math.random() * 0.14;
+    if (hitKind === 'gs' || hitKind === 'bash') { if (!opts.bone) playGs(hitKind === 'gs' ? 'hit' : 'body_slam', any()); } // a greatsword's blow, and his shoulder
+    if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavy) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
+    else if (opts.dry) playMp3(heavy ? 'hit_heavy' : 'hit_light', 0.95);
+    else if (opts.shell) { playWorld('shell_hit', any()); if (heavy && hitKind !== 'gs') playMp3('hit_heavy', 0.98, 1.0); }
+    else if (opts.bones) { if (hitKind !== 'bash') playWorld(heavy || how === 'mace' ? 'bone_break' : 'bone_hit', any()); if (heavy && Math.random() < 0.5) playWorld('blood_splat', any()); }
+    else if (how === 'blunt') playGs('body_slam', any());
+    else if (hitKind !== 'bash') { // flesh
+      if (how === 'stab') { playWorld('stab_in', any()); if (opts.pulled && Math.random() < 0.6) setTimeout(() => playWorld('blade_out', any()), 190); }
+      else if (hitKind !== 'gs') playWorld(how === 'mace' ? 'crush' : heavy ? 'flesh_heavy' : 'flesh_light', how === 'mace' && !heavy ? any() * 1.1 : any());
+      if (Math.random() < (heavy ? 0.7 : 0.25)) playWorld('blood_splat', any());
     }
-    if (!opts.bone && !opts.dry && !opts.shell && (hitKind === 'gs' || heavyKinds.has(hitKind) || Math.random() < 0.4)) playWorld('blood_splat', 0.9 + Math.random() * 0.24);
     if (opts.redLightning) playMp3('q2', 0.55, 1.15);
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }

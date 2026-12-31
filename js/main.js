@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.18-BLOODSOUND';
+const BUILD_VERSION = 'v4.19-FLESHSOUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -274,7 +274,7 @@ function mobFalls(e, dir, boom = false, kb = 0) {
 function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   if (opts.dot) { dotMob(stTarget, finalDmg, opts, by); return; } // bleeding, burning ground: no stagger
   if (by === player && slipsAway(stTarget)) return; // rolling or darting past you. A guest's blow was judged on his own screen
-  if (stTarget.kind === 'dragon') hitAudioOpts.bone = true; if (stTarget.kind === 'spider') hitAudioOpts.shell = true;
+  if (stTarget.kind === 'dragon') hitAudioOpts.bone = true; hitAudioOpts = { ...hitAudioOpts, ...hitFeel(stTarget, by, opts) };
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
   if (opts.fate !== 'freeze') { const more = breakIce(stTarget); if (!visiting()) finalDmg += more; } // a guest's blow: the host adds it
   const visit = visiting(); if (visit) tellHost({ k: 'mob', id: stTarget.id, d: finalDmg, h: heavy, ...blowPacket(opts) }); // the host takes it off his health
@@ -341,7 +341,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     // Show what the other player is actually doing about it: shield up = clash, rolling or parrying = their call
     if (evading) return;
     if (guarding) { AUDIO.playAttack('block'); if (opts.contact) bladeClash(player, foe, heavy); else { spawnSparks(foe.x + foe.facing * 36, foe.y - 115, foe.facing, -0.4, 14); wardHit(foe); } return; }
-    AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+    AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), { ...hitAudioOpts, ...hitFeel(foe, player, opts) });
     if (opts.contact) { bladeBite(player, foe, opts.contact, heavy); if (hadFire) setAlight(foe, null, player.facing); }
     if (!opts.contact || (opts.color && opts.color !== '#c92a2a')) spawnParticles(foe.x, foe.y - 100, opts.color || '#ffd466', 14, 180);
     if (opts.lifesteal) player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.65)), castParticles(player.x, player.y - 100, '#ff3b5c', 16, 140);
@@ -357,7 +357,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
   if (!enemy.enabled || enemy.state === 'death') return;
   if (opts.dot) { if (opts.fate !== 'frost') drip(enemy, opts.color); if (opts.color === FIRE_RED) setAlight(enemy, null, player.facing); enemy.hp = Math.max(0, enemy.hp - finalDmg); if (enemy.hp <= 0) { startAction(enemy, 'death'); AUDIO.playAttack('death'); } else if (opts.fate) suffer(enemy, opts.fate, player); return; }
   if (opts.fate !== 'freeze') finalDmg += breakIce(enemy);
-  AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
+  AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), { ...hitAudioOpts, ...hitFeel(enemy, player, opts) });
   enemy.hp = Math.max(opts.fate === 'skewer' ? 1 : 0, enemy.hp - finalDmg); // on the blade: the throw finishes him
   if (opts.lifesteal) {
     player.hp = Math.min(player.maxHp, player.hp + Math.round(finalDmg * 0.7));
