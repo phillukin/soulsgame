@@ -100,19 +100,19 @@ function renderInventoryModal() {
           <span class="inv-slot-title">Helmet (Optional)</span>
           ${helmetMeta ? '<button class="inv-unequip-btn" id="btnUnequipHelmet">Unequip</button>' : ''}
         </div>
-        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${helmetMeta.name}` : 'None (Showing Head)'}</div>
+        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${pieceName(helmetMeta, 'helmet')}` : 'None (Showing Head)'}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Chest (Required)</span></div>
-        <div class="inv-slot-val">#${chestMeta.id} ${chestMeta.name}</div>
+        <div class="inv-slot-val">#${chestMeta.id} ${pieceName(chestMeta, 'chest')}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Arms (Required)</span></div>
-        <div class="inv-slot-val">#${armsMeta.id} ${armsMeta.name}</div>
+        <div class="inv-slot-val">#${armsMeta.id} ${pieceName(armsMeta, 'arms')}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Legs (Required)</span></div>
-        <div class="inv-slot-val">#${legsMeta.id} ${legsMeta.name}</div>
+        <div class="inv-slot-val">#${legsMeta.id} ${pieceName(legsMeta, 'legs')}</div>
       </div>
     `;
 
@@ -266,7 +266,7 @@ function renderInventoryModal() {
       drawCompositeThumb(c, thumbOf(`legs_${set.id}_hips`), thumbOf(`legs_${set.id}_shin_fg`));
     }
 
-    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
+    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${pieceName(set, activeInvTab)}`;
     const tag = document.createElement('span'); tag.className = `inv-item-tag ${set.weight}`; tag.textContent = set.weight;
     btn.append(c, name, tag, armorLines(activeInvTab, set.id));
 

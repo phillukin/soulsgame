@@ -71,10 +71,12 @@ const swingPace = c => (unfit(c) && SWING_STATES.has(c.state) && !TOSSED.include
 // ARMOR AND SHIELDS
 // =========================================================================
 const CLOTH = [0.95, 0.75, 0.9], LEATHER = [1.05, 0.85, 1.1], STUDS = [0.95, 1.15, 0.95], FUR = [1.35, 0.85, 0.8], MAIL = [0.75, 0.95, 1.35], SCALES = [0.9, 1.2, 1.0], PLATE = [0.8, 1.05, 1.2];
-const SET_MAKE = [STUDS, LEATHER, CLOTH, STUDS, CLOTH, LEATHER, LEATHER, CLOTH, FUR, CLOTH, MAIL, MAIL, PLATE, MAIL, MAIL, FUR, FUR, SCALES, SCALES, PLATE, PLATE, PLATE, PLATE, FUR, PLATE, PLATE, SCALES, MAIL, PLATE, PLATE]; // sets 1 to 30
-const setWeight = id => { const i = id - 1; return i < 10 ? 7.4 + 0.6 * i : i < 20 ? 16 + 1.0 * (i - 10) : 30 + 1.7 * (i - 20); }; // the whole set
+const SET_MAKE = [STUDS, LEATHER, CLOTH, STUDS, CLOTH, LEATHER, LEATHER, CLOTH, FUR, CLOTH, MAIL, MAIL, PLATE, MAIL, MAIL, FUR, FUR, SCALES, SCALES, PLATE, PLATE, PLATE, PLATE, FUR, PLATE, PLATE, SCALES, MAIL, PLATE, PLATE,
+  PLATE, STUDS, PLATE, FUR, SCALES, PLATE, PLATE, PLATE, FUR, PLATE, SCALES, SCALES]; // sets 1 to 42
+const PIECE_MAKE = { chest_31: STUDS, chest_32: LEATHER, helmet_32: SCALES, helmet_33: PLATE, helmet_34: PLATE, legs_37: CLOTH, legs_38: SCALES, legs_39: LEATHER, legs_40: LEATHER, legs_41: MAIL, legs_42: STUDS }; // pieces that are not made like the rest of their number
+const setWeight = id => { const i = id - 1; return i < 10 ? 7.4 + 0.6 * i : i < 20 ? 16 + 1.0 * (i - 10) : i < 30 ? 30 + 1.7 * (i - 20) : 46.3 + 1.0 * (i - 30); }; // the whole set
 const PIECE = { helmet: 0.14, chest: 0.44, arms: 0.16, legs: 0.26 }, ARMOR_PER_WEIGHT = 1.9;
-const pieceWeight = (slot, id) => (id ? Math.round(setWeight(id) * PIECE[slot] * 10) / 10 : 0), pieceArmor = (slot, id) => { const w = pieceWeight(slot, id), m = SET_MAKE[(id || 1) - 1] || LEATHER; return m.map(k => Math.round(w * ARMOR_PER_WEIGHT * k * 10) / 10); };
+const pieceWeight = (slot, id) => (id ? Math.round(setWeight(id) * PIECE[slot] * 10) / 10 : 0), pieceArmor = (slot, id) => { const w = pieceWeight(slot, id), m = PIECE_MAKE[slot + '_' + id] || SET_MAKE[(id || 1) - 1] || LEATHER; return m.map(k => Math.round(w * ARMOR_PER_WEIGHT * k * 10) / 10); };
 const SHIELD_WT = { s1: 4, s2: 3, s3: 3.5, s4: 1.5, s5: 9, s6: 4.2, s7: 3.2, s8: 5, s9: 6.5, s10: 3.6, s11: 7.5, s12: 5.2, s13: 5.5, s14: 4.6, s15: 2.4 };
 const guardOf = id => 1.16 - (SHIELD_WT[id] || 4) * 0.053; // stamina a caught blow costs with it: a buckler 8% more than the kite shield you start with, a tower shield a third less
 const guardCost = () => (evenField() || twoHanded(player.gear) || !SHIELD_WT[player.gear.shield] ? 1 : guardOf(player.gear.shield));
@@ -93,7 +95,7 @@ const FOE_TAKES = { undead: [1.25, 0.82, 0.97], spider: [1.2, 0.95, 0.95], bat: 
 const foeSplit = e => (!e ? null : BLOW[e.kind] || (e.gear && e.gear.sword !== undefined ? splitOf(e.gear.sword) : null));
 function foeTakes(e, id) { // for a blow with weapon `id`
   if (evenField() || !e) return 1; const sp = splitOf(id); let r = FOE_TAKES[e.kind] || (e.gear && /undead|skull/.test(e.gear.head) ? FOE_TAKES.undead : null);
-  if (!r && e.gear && e.gear.chest) { const m = SET_MAKE[e.gear.chest - 1] || LEATHER, avg = (m[0] + m[1] + m[2]) / 3; r = m.map(k => 1 + (avg - k) * 0.35); } // a bandit's armor is weak where yours would be
+  if (!r && e.gear && e.gear.chest) { const m = PIECE_MAKE['chest_' + e.gear.chest] || SET_MAKE[e.gear.chest - 1] || LEATHER, avg = (m[0] + m[1] + m[2]) / 3; r = m.map(k => 1 + (avg - k) * 0.35); } // a bandit's armor is weak where yours would be
   return r ? sp.reduce((n, k, i) => n + k * r[i], 0) : 1;
 }
 // Damage that gets through to `player`. split: what kind of blow; without it an even mix (fire, acid, magic)

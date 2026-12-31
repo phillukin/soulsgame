@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.26-LIVING-CAVERN`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.27-NEW-ARMOR`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -183,7 +183,7 @@
 - The bag shows one kind of weapon at a time (`bagShelf`), so the new ones are not buried under the swords. The sandbox has everything (`ownedInventory` is null there).
 - Bows and spears have no Q skill yet (user's choice); the greatswords and maces do (below). Each kind has its own sprint light and sprint heavy (`run: true` in `MOVES`).
 - Two-handed ones (greatsword, bow) hide the shield. The greatsword blocks and parries with the blade; the bow can do neither. Arrows are unlimited; every shot and throw is expensive in stamina (user's rule); one that costs more than there is still works and drains the bar to 0 (user's rule, `staminaFor()`: it takes a bar three quarters full to start), a full charge takes about two seconds (user's rule). The bow's kick only leaps back if it lands (user's rule).
-- The greatsword must never cut through his arm or shoulder (the user noticed): he carries it on the NEAR shoulder (user's choice), hilt close to the chest, elbows bent back, blade steep; a big sword may cover part of the face (user's rule). `onShoulder()` places the hands, `swordCarried` draws it in front of chest, head and shoulder (user's choice), under the forearms only. The far arm shows too (user's choice): elbow out in front, forearm down onto the end of the grip (`reach` in `drawFigure`). Look at new poses up close, with a slim and a heavy armor.
+- The greatsword must never cut through his arm or shoulder (the user noticed): he carries it on the NEAR shoulder (user's choice), hilt close to the chest, elbows bent back, blade steep; a big sword may cover part of the face (user's rule). `onShoulder()` places the hands, `swordCarried` draws it in front of chest, head and shoulder (user's choice), under the forearms only. The far arm shows too (user's choice): its upper arm BEHIND the chest in idle, walk, run and crouch (user's rule, `calm` in `drawFigure()`), elbow out in front, forearm down onto the end of the grip (`reach` in `drawFigure`). Look at new poses up close, with a slim and a heavy armor.
 - Carried on the shoulder in idle, walk, run and crouch, ONLY there, the far forearm is the near one's picture mirrored, on the same joints (user's choice). Attacks, block and jump keep the palm picture; he rejected changing those.
 - The far hand on the grip: thumb towards the blade, on top (user's rule); `drawFigure()` turns the picture over where the arm comes down from in front.
 - The running heavy (`gs_leap`): blade held far back for the whole fall, then one fast cut into the ground without a stop, whatever the height (user's rule): `LEAP_SWING`, and `whip` on the first key of `gs_crash`.
@@ -284,6 +284,11 @@
 
 - No stalactite floats (user's rule): `seatHang()` pushes each one up until its whole top is inside the rock. Hang new ones through it.
 - At the end of the chase the rocks fall into place and fill the tunnel (`startFill()`, `js/world-story.js`), then become ONE picture (`settledHeap()`), so they cost nothing afterwards.
+
+## Armor Sets (`ARMOR_SETS`, 42 of them)
+- A set number is what saves and online gear hold: never renumber. Sets 31 to 42 come from the user's sheets `arms6`, `arms7`, `legs6`, `legs7` (his printed numbers), `chest4` (in order) and `helmets2` (put with the set each one looks like, `ARMOR` in `tools/cut-sprites.py`). Pieces that look unlike the rest of their number have their own name (`parts`) and make (`PIECE_MAKE` in `js/stats.js`).
+- New ones: `python3 tools/key-white.py in.jpg character/<sheet>.webp`, a line in `ARMOR`, `python3 tools/cut-sprites.py armor`, then `ARMOR_SETS`, `SET_MAKE`, `setWeight()` and the counts on the bag's tabs. They are not in `SHEET_FILES`.
+- 31 to 42 have no side-on chest (`chest2.webp` ends at 30), so those chests stay in their front view while the body turns. None lies in the world yet: the user places them; the sandbox and Give All Items have them.
 
 ## New Creatures (do this whenever the user sends a creature sheet, without being asked)
 - A creature is a whole-picture enemy (bat, spider), not a skeletal-rig one. All of it lives in `js/creatures.js`; the steps are at the top of that file.

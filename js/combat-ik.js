@@ -1193,7 +1193,7 @@ function stepParticle(pt, dt) {
 }
 
 // =========================================================================
-// 3. SKELETAL RENDERER (MODULAR 30-SET ARMOR)
+// 3. SKELETAL RENDERER (MODULAR 42-SET ARMOR)
 // =========================================================================
 function drawPartWithFit(spriteKey, fitKey, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
   const img = spriteParts[spriteKey], fit = PART_FIT[fitKey];
@@ -1291,13 +1291,15 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
   }
 
+  // Carried on the shoulder in these four, the far upper arm lies BEHIND the chest, only its forearm comes out in front (user's rule)
+  const calm = ['idle', 'walk', 'run', 'crouch'].includes(ch.state);
   const drawOffArm = () => {
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
   };
   const drawOffForearm = () => {
   // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
   const nearArt = resolveArmorKey('arms', armsSet, 'forearm_fg');
-  if (reach >= 0.5 && ['idle', 'walk', 'run', 'crouch'].includes(ch.state) && spriteParts[nearArt]) { drawPartWithFit(nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
+  if (reach >= 0.5 && calm && spriteParts[nearArt]) { drawPartWithFit(nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
     // The thumb lies towards the blade (user's rule). The picture has it on its upper edge, which is the wrong one once the arm comes down onto the grip from in front of him
@@ -1309,7 +1311,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   };
   // Both hands low on the near side: the off arm crosses in front of the body, not behind it
   const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
-  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); }
+  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && calm) drawOffArm();
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
@@ -1326,7 +1328,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.lame > 0) drawBrokenShin(ch, shinFg, fgLeg, bootFg); // js/mace-arts.js
   else { bootFg(); drawPartWithFit(shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
 
-  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5) drawOffArm(); // its forearm follows after the sword, fingers over the grip
+  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && !calm) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
