@@ -49,7 +49,7 @@ function updateSeams() {
   if (leaving || scene || !inPassage()) return;
   for (const s of activeRegion.seams || []) {
     if (Math.abs(player.x - s.x) < 3000 && Math.abs(player.y - s.y) < 1200) preloadRegion(s.to);
-    let over = null; eachHero(() => { if (!over && player.state !== 'death' && Math.abs(player.y - s.y) < 420 && (player.x - s.x) * s.side > 40) over = player; }); if (!over) continue;
+    const up = heroBodies().filter(upright); if (!up.length || !up.every(c => inPassage(c) && Math.abs(c.y - s.y) < 420) || (up.reduce((n, c) => n + c.x, 0) / up.length - s.x) * s.side < 40) continue; // two on one screen: the middle between them decides, or they would go back and forth
     const r = REGIONS[s.to];
     if (visiting()) { const h = party.others.get('h'); if (invading() || !h || h.room !== r.roomId) { player.x = s.x + s.side * 38; player.vx = 0; showWorldToast('ONLY THE HOST CAN LEAD THE WAY'); return; } }
     leaving = true; whenArtReady(regionPacks(r), r.art.layers, () => { leaving = false; if (gameMode === 'story' && activeRegion.seams && activeRegion.seams.includes(s)) crossSeam(s); }); return;
