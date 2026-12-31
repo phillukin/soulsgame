@@ -4,7 +4,7 @@
 //   Whelps       creature kind `redwhelp`: the dragonling's art in blood red. Fly, bite, breathe fire, dive through you to your other side
 //   Sangrath     boss kind `dread`: the Dragon Form's art in blood red, whole-bodied. An ordinary creature (CREATURE_MOVES, CREATURE_AI), but he stands in the
 //                region's `bosses`, behind an arcane gate. His pictures are DRAKE_ART's, under another name: drd_<frame>
-//   Gateways     doors from one region into another: `gateways` in a region
+//   Barriers     doors and rubble in the way: `barriers` in a region
 //   Key items    loot with `slot: 'key'`, kept in the bag under `keys`
 //   Blood        painted into the rock with it (paintGore), and dripping, running and lying in mist over it
 // Both art packs are made by `python3 tools/cut-sprites.py crimson`.
@@ -22,7 +22,7 @@ Object.assign(CREATURES, {
 Object.assign(CREATURE_MOVES, {
   redwhelp: {
     bite: { play: [['', 1.02]], hit: { t0: 0.52, t1: 0.68, box: [-8, -152, 126, -52], dmg: 15 }, rest: 1.2 },
-    fire: { play: [['', 2.0]], also: whelpFire, rest: 1.7 },
+    fire: { play: [['', 2.75]], also: whelpFire, rest: 1.7 }, // on the ground only (user's rule): he comes down first, WHELP_FIRE
     dive: { play: [['', 1.35]], hit: { t0: 0.60, t1: 1.10, box: [-52, -150, 86, -42], dmg: 20, heavy: true, push: 420 }, rest: 1.6 }
   },
   dread: {
@@ -50,7 +50,7 @@ function lickedByFire(e, dmg, every) {
 const cueList = {
   redwhelp: {
     bite: [[0.02, () => AUDIO.playWyrm('bite_windup', 1.9, 0.35)], [0.54, () => AUDIO.playWyrm('bite_snap', 1.7, 0.5)]],
-    fire: [[0.05, () => AUDIO.playWyrm('fire_charge', 1.8, 0.4)], [0.62, () => AUDIO.playWyrm('fire_breath', 1.55, 0.4)]],
+    fire: [[0.92, () => AUDIO.playWyrm('fire_charge', 1.8, 0.4)], [1.44, () => AUDIO.playWyrm('fire_breath', 1.55, 0.4)]],
     dive: [[0.02, () => AUDIO.playWyrm('claw_raise', 1.8, 0.4)], [0.56, () => AUDIO.playAttack('sprint_attack')]]
   },
   dread: {
@@ -68,25 +68,35 @@ function dreadCrash(e, ahead, size) { AUDIO.playWyrm('ground_slam'); AUDIO.playW
 function crimsonCues(e) {
   const list = (cueList[e.kind] || {})[e.state], t = e.stateTime; if (e.cueOf !== e.state || t < e.cueT - 0.2) { e.cueOf = e.state; e.cueN = 0; if (t > 0.5 && list) while (e.cueN < list.length && list[e.cueN][0] < t) e.cueN++; } e.cueT = t;
   if (list && e.hp > 0) while (e.cueN < list.length && t >= list[e.cueN][0]) { if (Math.abs(e.x - player.x) < 1500) list[e.cueN][1](e); e.cueN++; }
-  if (e.kind === 'dread') dreadLive(e); else if (e.state === 'fire' && e.hp > 0 && t > 0.62 && t < 1.68) whelpFlames(e);
+  if (e.kind === 'dread') dreadLive(e); else if (e.state === 'fire' && e.hp > 0 && t > WHELP_FIRE.from && t < WHELP_FIRE.to) whelpFlames(e);
 }
 
 // =========================================================================
 // BLOOD WHELPS. `y` is the point CREATURE_LIFT below the body, as with every flier
 // =========================================================================
-const whelpMouth = e => ({ x: e.x + e.facing * 90 * e.size, y: e.y - (CREATURE_LIFT + 16) * e.size });
+// He never breathes fire in the air (user's rule: it does not look right there). down: he stands by then, and waits for it if the way is longer
+const WHELP_FIRE = { down: 0.90, from: 1.44, to: 2.44 };
+const whelpMouth = e => ({ x: e.x + e.facing * 92 * e.size, y: e.y - (CREATURE_LIFT - 14) * e.size });
 function whelpFire(e) {
-  const t = e.stateTime; if (t < 0.70 || t > 1.68) return; const m = whelpMouth(e), a = e.x + e.facing * 40 * e.size, b = m.x + e.facing * 215 * e.size;
-  if (touchesPlayer(Math.min(a, b), m.y - 34, Math.max(a, b), m.y + 150 * e.size)) lickedByFire(e, Math.round(6 * e.power), 0.24);
+  const t = e.stateTime; if (t < WHELP_FIRE.from + 0.08 || t > WHELP_FIRE.to) return; const m = whelpMouth(e), a = e.x + e.facing * 40 * e.size, b = m.x + e.facing * 215 * e.size;
+  if (touchesPlayer(Math.min(a, b), m.y - 34, Math.max(a, b), e.y + 8)) lickedByFire(e, Math.round(6 * e.power), 0.24);
 }
 function whelpFlames(e) {
-  if (!artInSight(e.x)) return; const m = whelpMouth(e), f = e.facing, B = setBlaze(Math.round((e.x + f * 150) / 90) * 90, Math.round((e.y + 80) / 80) * 80); B.hot = Math.max(B.hot, 0.35);
-  for (let i = 0; i < (mobileGfx ? 2 : 3); i++) { const v = 640 + Math.random() * 300, a = 0.42 + (Math.random() - 0.5) * 0.34; jet(B, m.x, m.y, f * v * Math.cos(a), v * Math.sin(a), 7 + Math.random() * 9, 0.28 + Math.random() * 0.16); }
+  if (!artInSight(e.x)) return; const m = whelpMouth(e), f = e.facing, B = setBlaze(Math.round((e.x + f * 150) / 90) * 90, Math.round((e.y + 6) / 80) * 80); B.hot = Math.max(B.hot, 0.35);
+  for (let i = 0; i < (mobileGfx ? 2 : 3); i++) { const v = 640 + Math.random() * 300, a = 0.10 + (Math.random() - 0.5) * 0.30; jet(B, m.x, m.y, f * v * Math.cos(a), v * Math.sin(a), 7 + Math.random() * 9, 0.28 + Math.random() * 0.16); }
 }
+// Where a body of this half-width lies: on the ground at both ends, not out over an edge, and along the slope
+function layOut(x, y, half) {
+  const at = q => { const g = groundUnder(q, y - 60); return g && Math.abs(g.y - y) < 60 ? g.y : null; };
+  for (let d = 0; d <= 130; d += 10) for (const s of d ? [1, -1] : [1]) { const q = x + s * d, l = at(q - half), r = at(q + half), m = at(q); if (l !== null && r !== null && m !== null) return { x: q, y: m, a: Math.abs(m - (l + r) / 2) < 6 ? Math.atan2(r - l, half * 2) : 0 }; }
+  return { x, y, a: 0 };
+}
+// The dark under something that lies there
+function lyingShadow(x, y, w, a = 0.62) { ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.11); const g = ctx.createRadialGradient(0, 0, w * 0.1, 0, 0, w); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.6, `rgba(0,0,0,${a * 0.7})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(-w, -w, w * 2, w * 2); ctx.restore(); }
 CREATURE_AI.redwhelp = function (e, dt) {
   const g = groundUnder(e.x, e.homeY - 130), floor = g ? g.y : null, z = e.size; e.floorY = floor ?? 1e9;
   if (e.hp <= 0) {
-    if (e.landed) { e.vx = 0; return; }
+    if (e.landed) { e.vx = 0; const L = e.lies = e.lies || layOut(e.x, e.y, 72 * e.size), q = 1 - Math.exp(-9 * dt); e.x = lerp(e.x, L.x, q); e.y = lerp(e.y, L.y, q); return; }
     e.vx *= Math.pow(0.3, dt); e.vy = Math.min(1100, Math.max(e.vy, -160) + 1380 * dt); e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y += e.vy * dt; e.tilt = 0;
     if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; for (const d of [1, -1]) spawnDust(e.x, floor, d, 6, 1.3); AUDIO.playHit('heavy'); shake = Math.max(shake, 4); }
     return;
@@ -97,9 +107,15 @@ CREATURE_AI.redwhelp = function (e, dt) {
   if (e.state.startsWith('hurt')) {
     e.vx *= Math.pow(0.03, dt); e.vy = lerp(e.vy, 0, 1 - Math.exp(-6 * dt)); if (e.stateTime >= hurtTime(e)) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.max(e.aiTimer, 0.4); }
   } else if (m) {
+    if (e.state === 'fire' && !e.stands && e.stateTime > WHELP_FIRE.down - 0.05) { e.stateTime = WHELP_FIRE.down - 0.05; if ((e.lost = (e.lost || 0) + dt) > 1.2) { e.state = 'idle'; e.stateTime = 0; e.aiTimer = 0.6; return; } } // still on his way down
     const t = runMove(e, m), f = e.facing, still = creatureMove(e) === m;
     if (still && e.state === 'bite') { if (t < 0.40) { e.facing = dx >= 0 ? 1 : -1; steer(e.x - f * 70, Math.min(quarry.y, low) - 34, 170, 7); } else if (t < 0.66) steer(quarry.x - f * 72 * z, Math.min(quarry.y - 6, low), 900, 14); else steer(e.x - f * 160, e.y - 50, 240); }
-    else if (still && e.state === 'fire') { if (t < 0.45) e.facing = dx >= 0 ? 1 : -1; steer(quarry.x - f * 185 * z, Math.min(quarry.y, low) - 46 * z, t < 0.5 ? 260 : 90); }
+    else if (still && e.state === 'fire') { // down to the ground in front of you, plants his feet, breathes, and is up again
+      if (floor === null) { e.state = 'idle'; e.stateTime = 0; } else if (t < WHELP_FIRE.to + 0.1) {
+        if (!e.stands) { e.facing = dx >= 0 ? 1 : -1; const vy = clamp((floor + 4 - e.y) * 7, 150, 620) * slow; steer(quarry.x - e.facing * 200 * z, e.y, 300, 6); e.vy = vy; if (e.y + vy * dt >= floor) { e.stands = true; e.vx *= 0.3; spawnDust(e.x, floor, 1, 4, 1); spawnDust(e.x, floor, -1, 4, 1); } }
+        if (e.stands) { e.vx *= Math.pow(0.001, dt); e.vy = 0; e.y = floor; if (t < WHELP_FIRE.from - 0.25) e.facing = dx >= 0 ? 1 : -1; }
+      } else { e.stands = false; steer(e.x - f * 60, floor - 170, 300, 5); }
+    }
     else if (still && e.state === 'dive') { // draws up and back, then comes down through you and out on the other side (user's rule: every mob can)
       if (t < 0.52) { steer(e.x - f * 60, Math.min(quarry.y, low) - 150, 260, 6); e.swoop = null; if (t < 0.4) e.facing = dx >= 0 ? 1 : -1; }
       else { if (!e.swoop) { const x1 = clamp(quarry.x + f * Math.max(180, adx * 0.9), e.minX, e.maxX); e.swoop = { x: e.x, y: e.y, x1, dip: Math.max(0, Math.min(quarry.y + 6, low) - e.y) }; }
@@ -112,11 +128,12 @@ CREATURE_AI.redwhelp = function (e, dt) {
     else {
       e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow; const side = e.x < quarry.x ? -1 : 1;
       steer(quarry.x + side * (195 + (e.homeX % 5) * 24) * z, Math.min(quarry.y, low) - 74 - (e.homeX % 3) * 24 + bob, 270); e.state = Math.hypot(e.vx, e.vy) > 70 ? 'fly' : 'idle';
-      if (!rooted && e.aiTimer <= 0 && adx < 470 && creaturesBusy() < 2) { const r = Math.random(); beginMove(e, adx < 260 * z && r < 0.42 ? 'bite' : r < 0.72 ? 'fire' : 'dive'); }
+      if (!rooted && e.aiTimer <= 0 && adx < 470 && creaturesBusy() < 2) { const r = Math.random(), level = floor !== null && Math.abs(quarry.y - floor) < 150 && adx < 400 * z; e.stands = false; e.lost = 0; beginMove(e, adx < 260 * z && r < 0.42 ? 'bite' : r < 0.72 && level ? 'fire' : 'dive'); }
     }
   }
   const v = Math.hypot(e.vx, e.vy); if (v > 1500) { e.vx *= 1500 / v; e.vy *= 1500 / v; }
-  e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = clamp(e.y + e.vy * dt, top, Math.max(top, low));
+  if (e.state !== 'fire') e.stands = false;
+  e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = clamp(e.y + e.vy * dt, top, Math.max(top, e.state === 'fire' && floor !== null ? floor : low));
   e.tilt = lerp(e.tilt || 0, e.state === 'dive' && e.stateTime > 0.52 ? 0.12 : clamp(e.vx * e.facing / 1900, -0.12, 0.16) + clamp(e.vy / 1800, -0.12, 0.14), 1 - Math.exp(-10 * dt)); e.onGround = true;
 };
 // Red dragons before a red wall: a dim glow of embers behind them keeps wings, claws and wind-ups readable
@@ -127,16 +144,17 @@ function emberGlow(x, y, w, h, a) {
 // And the darkness gives way round them: [x, y, radius, how much] for drawCaveAtmosphere()
 const embered = () => [...regionBosses.filter(e => e.kind === 'dread' && e.hp > 0 && e.awake).map(e => [e.x + e.facing * 60, e.y - 190, 520, 0.80]), ...roomEnemies.filter(e => e.kind === 'redwhelp' && e.hp > 0 && Math.abs(e.x - cameraX - viewW / 2) < viewW).map(e => [e.x, e.y - CREATURE_LIFT, 200, 0.45])];
 function drawRedWhelp(e) {
-  const t = e.stateTime, st = e.state, W = 236; let n = 1, dy = 0, turn = (e.tilt || 0), lie = false;
-  if (st === 'death') { lie = e.landed; n = lie ? 15 : 14; turn = 0; }
+  const t = e.stateTime, st = e.state, W = 236; let n = 1, dy = 0, turn = (e.tilt || 0), lie = false; const down = st === 'fire' && t > WHELP_FIRE.down && t < WHELP_FIRE.to + 0.1, slope = () => { const g = groundUnder(e.x, e.y - 40); return g ? Math.atan(g.slope || 0) : 0; };
+  if (st === 'death') { lie = e.landed; n = lie ? 15 : 14; turn = lie ? (e.lies ? e.lies.a : slope()) * 0.8 * e.facing : 0; }
   else if (st.startsWith('hurt') || isStunned(e)) n = 13;
   else if (st === 'bite') n = t < 0.42 ? 5 : t < 0.54 ? 6 : t < 0.72 ? 7 : 8;
-  else if (st === 'fire') { n = t < 0.62 ? 9 : t < 1.72 ? 10 : 8; if (n === 10) turn = 0.05 + Math.sin(t * 38) * 0.012; }
+  else if (down) { n = t < WHELP_FIRE.down + 0.12 ? 16 : t < WHELP_FIRE.from - 0.02 ? 9 : 10; dy = 5; turn = slope() * e.facing; } // all feet on the ground
   else if (st === 'dive' && t > 0.40) n = t < 0.54 ? 11 : t < 1.10 ? 12 : 2;
   else { const p = (e.clock * (st === 'dive' ? 3 : 2.1)) % 1; n = p < 0.26 ? 1 : p < 0.42 ? 2 : p < 0.72 ? 3 : 4; dy = Math.cos(p * Math.PI * 2) * 7; }
   const img = spriteParts['rwh_' + n]; if (!img) return; if (e.hp > 0) emberGlow(e.x, e.y - CREATURE_LIFT, 330, 270, 0.30);
-  ctx.save(); ctx.translate(e.x + hitShake(e), lie ? e.y : e.y - CREATURE_LIFT + dy); ctx.scale(e.facing, 1); ctx.rotate(turn); ctx.imageSmoothingQuality = 'high';
-  if (lie) ctx.drawImage(img, -W / 2, 4 - W * 0.822, W, W); else ctx.drawImage(img, -W * 0.52, -W * 0.52, W, W); ctx.restore();
+  if (lie) lyingShadow(e.x, e.y + 3, 104); else if (down) lyingShadow(e.x, e.y + 3, 92, 0.5);
+  ctx.save(); ctx.translate(e.x + hitShake(e), lie || down ? e.y : e.y - CREATURE_LIFT + dy); ctx.scale(e.facing, 1); ctx.rotate(turn); ctx.imageSmoothingQuality = 'high';
+  if (lie) ctx.drawImage(img, -W / 2, 10 - W * 0.822, W, W); else if (down) ctx.drawImage(img, -W * 0.52, 5 - W * 0.92 + (n === 10 ? Math.sin(t * 38) * 0.8 : 0), W, W); else ctx.drawImage(img, -W * 0.52, -W * 0.52, W, W); ctx.restore();
 }
 
 // =========================================================================
@@ -152,9 +170,10 @@ const DREAD_PLAY = {
   breath: [[0, 'fire_0', 0, 0, 0], [0.30, 'fire_1', -4, -14, 0], [0.88, 'fire_1', -8, -28, 0], [0.96, 'fire_2', 3, 18, 3], [1.04, 'fire_3', 5, 14, 3], [2.28, 'fire_6', 1, 8, 0], [2.50, 'fire_7', 0, 0, 0], [2.75, 'fire_7', 0, 0, 0]],
   leap: [[0, 'heavy_7', 0, 0, 4], [0.34, 'heavy_6', 1, -6, 8], [0.64, 'heavy_5', 2, -10, 10], [0.72, 'leap_1', -10, 0, 0], [0.90, 'leap_2', -4, 0, 0], [1.08, 'leap_4', 4, 0, 0], [1.22, 'leap_5', 9, 0, 0], [1.38, 'heavy_5', 4, 10, 10], [1.52, 'heavy_5', 1, 10, 2], [1.78, 'heavy_6', 0, 3, 0], [1.92, 'heavy_7', 0, 0, 0], [2.05, 'heavy_7', 0, 0, 0]],
   hurt: DRAKE_PLAY.hurt,
-  death: [[0, 'hurt_0', -4, -14, 0], [0.18, 'hurt_1', -9, -30, 0], [0.70, 'hurt_1', -12, -36, 0], [0.95, 'heavy_4', 4, 8, -6], [1.12, 'heavy_5', 5, 16, 16], [1.40, 'heavy_5', 7, 18, 30], [2.2, 'heavy_5', 8, 18, 38]]
+  death: [[0, 'hurt_0', -4, -14, 0], [0.18, 'hurt_1', -9, -30, 0], [0.70, 'hurt_1', -12, -36, 0], [0.95, 'heavy_4', 4, 8, -6], [1.12, 'heavy_5', 5, 16, 16], [1.34, 'heavy_5', 6, 18, 20], [1.60, 'heavy_5', 6, 18, 24]]
 };
-const DREAD_ASH = [3.6, 5.4]; // seconds after his fall: he burns away, and only the heart is left
+const DREAD_LIES = { from: 1.30, to: 1.52, w: 690, h: 371, sink: 0.925 }; // drd_dead: stretched out on the floor, claws and tail over its front edge
+const DREAD_ASH = [4.2, 6.0]; // seconds after his fall: he burns away, and only the heart is left
 function dreadRig(e) { // how far his feet have come, and the swing of his tail
   const now = performance.now(), R = e.dreadRig && now - e.dreadRig.at < 400 ? e.dreadRig : (e.dreadRig = { at: now, x: e.x, phase: 0.12, low: 0, sway: 0, tailV: 0, go: 0, jaws: [280, -320] }), dt = clamp((now - R.at) / 1000, 0, 0.05), go = e.state === 'walk' && e.onGround ? 0.5 : 0; if (!dt) return R;
   R.at = now; const went = Math.abs(e.x - R.x) > 200 ? 0 : (e.x - R.x) * e.facing; R.x = e.x;
@@ -171,8 +190,10 @@ function drawDread(e) {
   drakeSkin = 'drd_'; ctx.save();
   try {
     ctx.globalAlpha *= ash; ctx.translate(e.x + hitShake(e), e.y); ctx.scale(e.facing * k, k);
+    const lies = st === 'death' && spriteParts.drd_dead ? smoothstep((t - DREAD_LIES.from) / (DREAD_LIES.to - DREAD_LIES.from)) : 0;
+    if (lies > 0) { const L = DREAD_LIES, a = ctx.globalAlpha; ctx.rotate((e.lieA || 0) * e.facing); lyingShadow(0, 6, 380, 0.7 * lies); ctx.globalAlpha = a * lies; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(spriteParts.drd_dead, -L.w * 0.5, 12 - L.h * L.sink - (1 - lies) * 26, L.w, L.h); ctx.globalAlpha = a * (1 - lies); }
     if (W.legs) drakeWalks(R, W.legs);
-    else {
+    else if (lies < 1) {
       const name = W.list[0][0]; ctx.translate(W.dx, W.dy); ctx.translate(-60, 0); ctx.rotate(W.turn * DEG); if (st === 'death') ctx.scale(1, lerp(1, 0.9, smoothstep((t - 1.1) / 0.5))); ctx.translate(60, 0);
       const k2 = W.list[1] ? W.list[1][1] : 0; drakePic(name, 0, 0, 0, 1 - k2); if (k2 > 0) { ctx.globalCompositeOperation = 'lighter'; drakePic(W.list[1][0], 0, 0, 0, k2); ctx.globalCompositeOperation = 'source-over'; }
       const q = DRAKE_JAWS[name] || [270, -340], c = Math.cos(W.turn * DEG), s = Math.sin(W.turn * DEG), jx = q[0] + 60; R.jaws = [W.dx - 60 + jx * c - q[1] * s, W.dy + jx * s + q[1] * c];
@@ -248,42 +269,79 @@ function crimsonMusic() {
 }
 
 // =========================================================================
-// GATEWAYS: doors from one region into another. `gateways: [{ x, y, to, tx, ty, flag, label, shut, boss }]`
-//   flag: once set (kept in the save) the door stands open from both sides. shut: this is the side it cannot be opened from, and what it says. boss: not before this one has fallen
+// BARRIERS: what stands in a passage and has to go before you can walk on. No teleports (user's rule). `barriers: [{ id, x, y, h, ... }]` in a region
+//   boss, wait: a slab of iron, seen from the side. Grinds up by itself `wait` seconds after this boss has fallen, and stays up. flesh: in the Bleeding Dark's own art
+//   needs: region whose art must be here before it opens, because you look into it
+//   kind 'rubble', flag, side: fallen rock. Brought down with [G], from the side it can be (-1: standing left of it), for good: the flag goes into the save
+// Nobody and nothing passes one that is shut: holdAtBarriers(), inBarrier(). In co-op the host's world decides (party.bars).
 // =========================================================================
-const gatewayOpen = g => Boolean(getFlag(g.flag)), doorSwing = new Map(); // how far each door has swung, 0 to 1
-const gatewayBarred = g => !gatewayOpen(g) && (g.boss && !defeatedBosses.has(g.boss) ? 'LOCKED' : g.shut || '');
-const gatewayInReach = () => (player.onGround && player.state !== 'death' ? (activeRegion.gateways || []).find(g => Math.abs(player.x - g.x) < 95 && Math.abs(player.y - g.y) < 70 && !(g.boss && theWyrm() && theWyrm().awake && theWyrm().hp > 0)) : null) || null;
-const gatewayPrompt = g => (gatewayOpen(g) ? ` Go Through to ${g.label}` : ' Open the Door');
-function useGateway(g) {
-  if (visiting()) { showWorldToast('ONLY THE HOST CAN LEAD THE WAY'); return; }
-  const no = gatewayBarred(g); if (no) { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast(no); return; }
-  if (!gatewayOpen(g)) { setFlags({ [g.flag]: true }); saveCurrentProgress(); AUDIO.playGs('drag', 0.7); AUDIO.playGs('boom', 0.7, 0.6); shake = Math.max(shake, 12); for (const d of [1, -1]) spawnDust(g.x + d * 60, g.y, d, 12, 1.8); showWorldToast('THE DOOR GRINDS OPEN'); return; }
-  if (leaving || scene || regionBosses.some(b => b.gate && b.gate.phase === 'fight')) return; const r = REGIONS[g.to]; leaving = true; AUDIO.playAttack('roll');
-  whenArtReady(regionPacks(r), r.art.layers, () => {
-    leaving = false; if (gameMode !== 'story') return; enterDungeonRoom(r.roomId, g.tx, false, g.ty); roomFadeAlpha = 1; if (inPassage()) { passageShow = 1; allLights().forEach(l => { if (l.deep) l.a = l.full; }); }
+const barrierRise = new Map(), barrierReady = new Set(), BARRIER_TIME = 2.6; // how far each one has gone, 0 shut to 1
+const barrierUp = b => b ? barrierRise.get(b.id) ?? 0 : 0;
+const barrierWant = b => b.boss ? defeatedBosses.has(b.boss) && !regionBosses.some(e => e.id === b.boss && (e.hp > 0 || e.stateTime < (b.wait || 0))) : visiting() ? Boolean(party.bars && party.bars.has(b.flag)) : Boolean(getFlag(b.flag));
+const barrierOpen = b => barrierUp(b) > 0.72;
+let barrierOf = null;
+function updateBarriers(dt) {
+  const fresh = barrierOf !== activeRegion; barrierOf = activeRegion;
+  (activeRegion.barriers || []).forEach(b => {
+    const want = barrierWant(b), was = barrierUp(b); if (fresh && !want) { barrierRise.set(b.id, 0); return; } if (!want) { if (was) barrierRise.set(b.id, 0); return; }
+    if (b.needs && !barrierReady.has(b.id)) { if (!artPacks || regionPacks(REGIONS[b.needs]).filter(isPack).every(packSettled)) barrierReady.add(b.id); else { preloadRegion(b.needs); return; } }
+    if (fresh) { barrierRise.set(b.id, 1); return; } if (was >= 1) return;
+    const near = Math.abs(player.x - b.x) < 1500; if (!was && near) { AUDIO.playGs('drag', 0.7); if (b.kind !== 'rubble') showWorldToast('THE DOOR GRINDS OPEN'); }
+    const now = Math.min(1, was + dt / (b.kind === 'rubble' ? 0.5 : BARRIER_TIME)); barrierRise.set(b.id, now);
+    if (near && b.kind !== 'rubble') { shake = Math.max(shake, 3); if (Math.random() < dt * 26) spawnDust(b.x + (Math.random() - 0.5) * 60, b.y, Math.random() < 0.5 ? 1 : -1, 2, 1.2); if (now >= 1) { AUDIO.playGs('boom', 0.7, 0.6); shake = Math.max(shake, 12); } }
   });
 }
-let hollowDoor = null;
-// The Bleeding Dark's own doors: an arch of bone, and two iron leaves behind it. The opening is 0.40 of the picture wide and 0.78 high
-function drawBoneGate(g, now) {
-  const arch = dressed('c_arch', 'flesh'), leaf = dressed('c_door', 'flesh'), h = g.h || 390, w = h * arch.width / arch.height, open = gatewayOpen(g), was = doorSwing.get(g) ?? (open ? 1 : 0), u = clamp(was + (open ? 0.012 : -1), 0, 1), foot = g.y + 14; doorSwing.set(g, u);
-  const hole = () => { ctx.beginPath(); const r = w * 0.215, y = foot - h * 0.80 + r; ctx.moveTo(g.x - r, foot - 12); ctx.lineTo(g.x - r, y); ctx.arc(g.x, y, r, Math.PI, 0); ctx.lineTo(g.x + r, foot - 12); ctx.closePath(); };
-  ctx.save(); hole(); ctx.fillStyle = '#050102'; ctx.fill(); ctx.clip();
-  if (u > 0) { const c = g.to === 'hub' ? '255,150,70' : '150,84,226', q = ctx.createRadialGradient(g.x, g.y - 110, 6, g.x, g.y - 110, 200); q.addColorStop(0, `rgba(${c},${0.6 * u * (0.9 + 0.1 * Math.sin(now * 0.002))})`); q.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = q; ctx.fillRect(g.x - 200, g.y - 320, 400, 340); }
-  const dh = h * 0.80, dw = dh * leaf.width / leaf.height, s = lerp(1, 0.50, easeOutCubic(u)), W2 = leaf.width / 2, top = foot - 12 - dh; // turned back against the pillars
-  ctx.drawImage(leaf, 0, 0, W2, leaf.height, g.x - dw / 2, top, dw / 2 * s, dh); ctx.drawImage(leaf, W2, 0, W2, leaf.height, g.x + dw / 2 - dw / 2 * s, top, dw / 2 * s, dh); ctx.restore();
-  ctx.drawImage(arch, g.x - w / 2, foot - h, w, h);
+const shutBarriers = () => gameMode === 'story' ? (activeRegion.barriers || []).filter(b => !barrierOpen(b)) : [];
+const inBarrier = (x, y) => shutBarriers().some(b => Math.abs(x - b.x) < (b.w || 70) / 2 && y > b.y - b.h - 60 && y < b.y + 30);
+function holdAtBarriers(fromX) {
+  shutBarriers().forEach(b => {
+    if (player.y < b.y - b.h - 60 || player.y > b.y + 60) return; const half = (b.w || 70) / 2 + 24, left = fromX < b.x;
+    if (left ? player.x > b.x - half : player.x < b.x + half) { player.x = b.x + (left ? -half : half); player.vx = 0; }
+  });
 }
-function drawGateway(g, now) {
-  if (g.x < cameraX - 420 || g.x > cameraX + viewW + 420) return; if (activeRegion.crimson && caveParts.c_arch && caveParts.c_door) { drawBoneGate(g, now); return; } const leaf = hollowDoor || (caveParts.fill_rock_earth && (hollowDoor = paintGraveDoor())), arch = dressed('ruin_arch_gothic', 'ruin'); if (!leaf || !arch) return;
-  const h = g.h || 380, w = h * arch.width / arch.height, open = gatewayOpen(g), was = doorSwing.get(g) ?? (open ? 1 : 0), u = clamp(was + (open ? 0.012 : -1), 0, 1); doorSwing.set(g, u); const dw = w * 0.414, dh = h * 0.86, x0 = g.x - w * 0.201, y0 = g.y - h * 0.845;
-  ctx.fillStyle = '#030104'; ctx.beginPath(); ctx.ellipse(g.x + w * 0.004, g.y - h * 0.47, w * 0.2, h * 0.42, 0, 0, 7); ctx.fill(); ctx.fillRect(x0 + dw * 0.06, g.y - h * 0.5, dw * 0.88, h * 0.515);
-  if (u > 0) { // red dark behind it, or the evening of the forest
-    const c = g.to === 'hub' ? '255,150,70' : g.to === 'violet_grave' ? '150,84,226' : '214,24,24', q = ctx.createRadialGradient(g.x, g.y - 110, 6, g.x, g.y - 110, 170); q.addColorStop(0, `rgba(${c},${0.55 * u * (0.9 + 0.1 * Math.sin(now * 0.002))})`); q.addColorStop(1, `rgba(${c},0)`); ctx.save(); ctx.beginPath(); ctx.ellipse(g.x + 1, g.y - h * 0.42, dw * 0.47, h * 0.43, 0, 0, 7); ctx.rect(x0 + dw * 0.05, g.y - h * 0.4, dw * 0.9, h * 0.41); ctx.clip(); ctx.fillStyle = q; ctx.fillRect(g.x - 180, g.y - 300, 360, 320); ctx.restore();
+const barrierInReach = () => (player.onGround && player.state !== 'death' ? shutBarriers().find(b => barrierUp(b) === 0 && Math.abs(player.x - b.x) < (b.w || 70) / 2 + 95 && Math.abs(player.y - b.y) < 70 && !regionBosses.some(e => e.id === b.boss && e.awake)) : null) || null;
+const canBreak = b => Boolean(b.flag) && (player.x - b.x) * b.side > 0;
+const barrierPrompt = b => b.kind === 'rubble' ? (canBreak(b) ? ' Break Through' : ' Examine the Rubble') : ' Examine the Door';
+function useBarrier(b) {
+  const no = canBreak(b) ? (visiting() ? 'ONLY THE HOST CAN BREAK THROUGH' : '') : b.kind === 'rubble' ? 'FALLEN ROCK. IT WILL NOT GIVE FROM THIS SIDE' : 'SEALED. NO LOCK, NO HANDLE';
+  if (no) { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast(no); return; }
+  setFlags({ [b.flag]: true }); tellAll({ k: 'bar', f: b.flag }); breakBarrier(b);
+}
+function breakBarrier(b) { // it comes down in pieces, away from whoever broke it
+  AUDIO.playWyrm('rock_fall', 0.8, 0.9); AUDIO.playAttack('explode'); shake = Math.max(shake, 20); kickCamera(-b.side * 12, 5, 0.02);
+  for (let i = 0; i < 15; i++) graveChunks.push({ x: b.x + (Math.random() - 0.5) * b.w, y: b.y - 30 - Math.random() * (b.h - 50), vx: -b.side * (60 + Math.random() * 420), vy: -240 + Math.random() * 260, a: Math.random() * 6, va: (Math.random() - 0.5) * 10, r: 20 + Math.random() * 40, t: 0, k: i % 3 ? 'rock_cluster_low' : 'boulder_cluster', floor: b.y });
+  for (let i = 0; i < 5; i++) for (const d of [1, -1]) spawnDust(b.x, b.y - i * 60, d, 6, 2.4);
+}
+const barrierArt = {};
+function drawBarriers(now) {
+  if (!arenaLayers.caveReady) return;
+  (activeRegion.barriers || []).forEach(b => { if (b.x < cameraX - 300 || b.x > cameraX + viewW + 300) return; const inside = activeRegion.passages && b.id !== (activeRegion.passage || {}).lip ? passageShow : 1; if (inside <= 0) return; ctx.save(); ctx.globalAlpha = inside; (b.kind === 'rubble' ? drawRubble : drawSlab)(b, barrierUp(b)); ctx.restore(); });
+}
+function drawRubble(b, u) {
+  if (u >= 1) return; let c = barrierArt.rubble; const S = 1.25, W = 330, H = 380;
+  if (!c) { // rocks heaped up to the roof, the biggest at the bottom, and roots that have grown through them
+    if (!caveParts.boulder_cluster || !caveParts.rock_cluster_low || !caveParts.debris_boulders) return; c = barrierArt.rubble = makeCanvas(W * S, H * S); const x = c.getContext('2d'); x.scale(S, S); let sd = 23; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, kinds = ['boulder_cluster', 'rock_cluster_low', 'boulder_cluster', 'debris_boulders'];
+    for (let y = -10; y < H - 60; y += 42) { const k = y / H, wide = lerp(82, 128, k); for (let i = 0; i < 3; i++) { const im = caveParts[kinds[(rnd() * 4) | 0]]; drawOn(x, im, W / 2 + (i - 1) * wide * 0.52 + (rnd() - 0.5) * 24, y + 74 + rnd() * 12, lerp(96, 128, k) * (0.85 + rnd() * 0.3), rnd() < 0.5); } }
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(12,16,23,0.16)'; x.fillRect(0, 0, W, H); const top = x.createLinearGradient(0, 0, 0, 170); top.addColorStop(0, 'rgba(4,6,10,0.9)'); top.addColorStop(1, 'rgba(4,6,10,0)'); x.fillStyle = top; x.fillRect(0, 0, W, 170); x.lineCap = 'round';
+    for (let i = 0; i < 7; i++) { let px = W / 2 + (rnd() - 0.5) * 170, py = 0, d = (rnd() - 0.5) * 0.8; const w = 6 + rnd() * 6; for (let q = 0; q < 14; q++) { const nx = px + Math.sin(d) * 24, ny = py + Math.cos(d) * 24; for (const [col, k, o] of [['#0a0706', 1.6, 0], ['#3b2a1e', 1, 0], ['rgba(150,112,76,0.5)', 0.3, -1.5]]) { x.strokeStyle = col; x.lineWidth = Math.max(0.8, w * k * (1 - q / 16)); x.beginPath(); x.moveTo(px + o, py); x.lineTo(nx + o, ny); x.stroke(); } px = nx; py = ny; d = d * 0.7 + (rnd() - 0.5) * 1.1; } }
   }
-  const s = lerp(1, 0.20, easeOutCubic(u)), W2 = leaf.width / 2; // two leaves, turned back into the wall
-  ctx.drawImage(leaf, 0, 0, W2, leaf.height, x0, y0, dw / 2 * s, dh); ctx.drawImage(leaf, W2, 0, W2, leaf.height, x0 + dw - dw / 2 * s, y0, dw / 2 * s, dh); ctx.drawImage(arch, g.x - w / 2, g.y - h + 14, w, h);
+  ctx.globalAlpha *= 1 - smoothstep(u * 1.6); ctx.drawImage(c, b.x - W / 2, b.y - H + 26 + u * 60, W, H);
+}
+// One leaf of the great door, seen from the side: it runs up into the rock. The frame round it is built once per kind
+function drawSlab(b, u) {
+  const h = b.h, id = b.flesh ? 'flesh' : 'stone', leaf = b.flesh ? caveParts.c_door && dressed('c_door', 'flesh') : barrierArt.leaf || (caveParts.fill_rock_earth && (barrierArt.leaf = paintGraveDoor())); if (!leaf || !caveParts.fill_rock_earth) return;
+  const W = 250, H = h + 120, S = 1.25; let c = barrierArt[id + h];
+  if (!c) {
+    c = barrierArt[id + h] = makeCanvas(W * S, H * S); const x = c.getContext('2d'), tex = caveParts.fill_rock_earth; x.scale(S, S); let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, tint = b.flesh ? '#8a5a58' : '#9a92aa';
+    const block = (bx, by, w, q) => { x.save(); x.beginPath(); const j = () => (rnd() - 0.5) * 5; x.moveTo(bx + 3 + j(), by + 2 + j()); x.lineTo(bx + w - 3 + j(), by + 2 + j()); x.lineTo(bx + w - 2 + j(), by + q - 2 + j()); x.lineTo(bx + 2 + j(), by + q - 2 + j()); x.closePath(); x.fillStyle = '#0a080c'; x.fill(); x.clip(); x.drawImage(tex, rnd() * tex.width * 0.6, rnd() * tex.height * 0.6, tex.width * 0.3, tex.height * 0.3 * q / w, bx, by, w, q); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(bx, by, w, q); x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(0, by, 0, by + q); g.addColorStop(0, 'rgba(255,240,255,0.20)'); g.addColorStop(0.2, 'rgba(255,255,255,0.02)'); g.addColorStop(1, 'rgba(4,2,8,0.55)'); x.fillStyle = g; x.fillRect(bx, by, w, q); x.restore(); };
+    for (const s of [-1, 1]) for (let y = 74, n = 0; y < H - 26; n++) { const q = Math.min(H - 20 - y, 46 + rnd() * 26), w = 40 + rnd() * 10; block(W / 2 + s * 62 - w / 2, y, w, q); y += q; } // the posts
+    for (let i = 0; i < 4; i++) block(W / 2 - 118 + i * 59, 34 + (i % 3 ? 0 : 5), 60, 48); for (let i = 0; i < 3; i++) block(W / 2 - 84 + i * 56, 0 + (i & 1 ? 0 : 6), 57, 40); // the lintel
+  }
+  const slab = (h + 6) * (1 - 0.95 * easeOutCubic(u)), w = b.flesh ? 86 : 78; ctx.drawImage(c, b.x - W / 2, b.y - H + 22, W, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x - w / 2 - 6, b.y - h - 20, w + 12, h + 34); ctx.clip(); const y = b.y + 10 - h - (h + 6 - slab) - 10; ctx.fillStyle = '#050308'; ctx.fillRect(b.x - w / 2 - 3, y - 4, w + 6, h + 18); ctx.drawImage(leaf, 0, leaf.height * 0.16, leaf.width / 2, leaf.height * 0.84, b.x - w / 2, y, w, h + 10);
+  const g = ctx.createLinearGradient(b.x - w / 2, 0, b.x + w / 2, 0); g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(0.35, 'rgba(0,0,0,0.05)'); g.addColorStop(0.7, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.66)'); ctx.fillStyle = g; ctx.fillRect(b.x - w / 2 - 3, y - 4, w + 6, h + 18);
+  const lip = ctx.createLinearGradient(0, b.y - h - 20, 0, b.y - h + 60); lip.addColorStop(0, 'rgba(0,0,0,0.9)'); lip.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = lip; ctx.fillRect(b.x - w / 2 - 6, b.y - h - 20, w + 12, 80); ctx.restore();
 }
 
 // =========================================================================
@@ -348,10 +406,10 @@ const goreMade = new Map();
 function goreOf(P) {
   if (goreMade.has(P)) return goreMade.get(P); let sd = P.gore * 7919; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, G = { runs: [], splats: [], pools: [], drips: [], falls: [] };
   const floors = [P.walk, ...P.isles.map(s => s.line)], roofs = [{ at: x => lineAt(P.ceil, x), a: P.x0 + 60, b: P.mouth - 60 }, ...P.isles.map(s => ({ at: x => lineAt(s.line, x) + s.thick, a: Math.max(P.x0 + 60, s.line[0][0] + 40), b: Math.min(P.mouth - 60, s.line[s.line.length - 1][0] - 40) }))];
-  roofs.forEach(R => { for (let x = R.a; x < R.b; x += 70 + rnd() * 190) { const y = R.at(x), room = passageFloor(P, x, y + 60) - y; if (room < 150) continue; G.runs.push({ x, y: y - 16, w: 16 + rnd() * 54, h: Math.min(room * 0.86, 90 + rnd() * rnd() * 460), s: rnd() }); if (rnd() < 0.5) G.drips.push({ x: x + rnd() * 30, y0: y + 26, y1: y + room, t: 1.5 + rnd() * 3, o: rnd() * 9 }); } });
-  floors.forEach(L => { const a = Math.max(P.x0 + 90, L[0][0] + 50), b = Math.min(P.mouth - 90, L[L.length - 1][0] - 50); for (let x = a + rnd() * 90; x < b; x += 120 + rnd() * 250) { const w = Math.min(90 + rnd() * rnd() * 380, (b - a) * 0.6, (x - a + 45) * 2, (b - x + 45) * 2); if (w < 60) continue; const y = lineAt(L, x), s = (lineAt(L, x + 20) - lineAt(L, x - 20)) / 40; if (Math.abs((lineAt(L, x + w / 2) - lineAt(L, x - w / 2)) / w - s) > 0.02) continue; G.pools.push({ x, y, w, s, f: rnd() < 0.5, over: rnd() }); }
-    for (let x = a; x < b; x += 150 + rnd() * 330) G.splats.push({ x, y: lineAt(L, x) - 50 - rnd() * 230, r: 20 + rnd() * 62, s: rnd(), a: (rnd() - 0.5) * 1.6 }); });
-  G.falls = [[4720, 455, 2250], [6720, 465, 2340], [1820, 1300, 2300], [400, 1385, 2300]].map(([x, y0, y1], i) => ({ x, y0, y1: Math.min(y1, passageFloor(P, x, y0 + 60)), w: 20 + i % 2 * 12, o: i * 1.7 })); // blood that never stops running
+  roofs.forEach(R => { for (let x = R.a; x < R.b; x += 70 + rnd() * 190) { const y = R.at(x), room = passageFloor(P, x, y + 60) - y, w0 = [rnd(), rnd(), rnd()]; if (room < 150 || !flesh(P, x + 90)) continue; G.runs.push({ x, y: y - 16, w: 16 + rnd() * 54, h: Math.min(room * 0.86, 90 + rnd() * rnd() * 460), s: rnd() }); if (w0[0] < 0.5) G.drips.push({ x: x + w0[1] * 30, y0: y + 26, y1: y + room, t: 1.5 + rnd() * 3, o: rnd() * 9 }); } });
+  floors.forEach(L => { const a = Math.max(P.x0 + 90, L[0][0] + 50), b = Math.min(P.mouth - 90, L[L.length - 1][0] - 50); for (let x = a + rnd() * 90; x < b; x += 120 + rnd() * 250) { const w = Math.min(90 + rnd() * rnd() * 380, (b - a) * 0.6, (x - a + 45) * 2, (b - x + 45) * 2); if (w < 60 || !flesh(P, x + w)) continue; const y = lineAt(L, x), s = (lineAt(L, x + 20) - lineAt(L, x - 20)) / 40; if (Math.abs((lineAt(L, x + w / 2) - lineAt(L, x - w / 2)) / w - s) > 0.02) continue; G.pools.push({ x, y, w, s, f: rnd() < 0.5, over: rnd() }); }
+    for (let x = a; x < b; x += 150 + rnd() * 330) if (flesh(P, x + 100)) G.splats.push({ x, y: lineAt(L, x) - 50 - rnd() * 230, r: 20 + rnd() * 62, s: rnd(), a: (rnd() - 0.5) * 1.6 }); });
+  G.falls = (P.falls || []).map(([x, y0, y1], i) => ({ x, y0, y1: Math.min(y1, passageFloor(P, x, y0 + 60)), w: 20 + i % 2 * 12, o: i * 1.7 })); // blood that never stops running
   goreMade.set(P, G); return G;
 }
 const goreInk = ['#3a0508', '#560709', '#6e0a0c', '#7f0e0f'];
@@ -373,21 +431,21 @@ function goreFloor(x, P, near, level) {
     x.globalAlpha = 0.95; x.scale(q.f ? -1 : 1, 1); x.drawImage(im, -q.w / 2, -h * 0.55, q.w, h); x.restore(); });
   x.restore();
 }
-// From renderStoryWorld(), behind everybody: doors, the seal, running blood
+// From renderStoryWorld(), behind everybody: the seal, running blood
 function drawCrimson(now) {
-  const gates = activeRegion.gateways, P = activeRegion.passage; if (!arenaLayers.caveReady || (!gates && !activeRegion.crimson)) return; const deep = activeRegion.passages ? passageShow : 1; if (deep <= 0) return; ctx.save(); ctx.globalAlpha = deep;
-  (gates || []).forEach(g => { if (activeRegion.grave && !gatewayOpen(g)) doorSwing.set(g, 0); /* js/ledge-scene.js draws it shut */ else drawGateway(g, now); }); if (activeRegion.seal) drawSeal(activeRegion.seal, now);
-  if (P && P.gore) { const G = goreOf(P), t = now * 0.001; AUDIO.loadWyrm(); if (blazes.length + coldBlazes.length < BLAZES()) readyBlazes();
-    G.falls.forEach(f => { if (f.x < cameraX - 80 || f.x > cameraX + viewW + 80 || f.y1 < cameraY || f.y0 > cameraY + VIRTUAL_H) return; const strip = stamp('bloodfall', 32, 256, (x, w, h) => { let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = 'rgba(92,7,9,0.92)'; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const l = 30 + rnd() * 110, y = rnd() * h; x.fillStyle = rnd() < 0.45 ? 'rgba(196,34,30,0.5)' : 'rgba(40,2,5,0.55)'; const px = rnd() * w, pw = 1 + rnd() * 3; x.fillRect(px, y, pw, l); if (y + l > h) x.fillRect(px, y - h, pw, l); } x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.25, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const here = activeRegion.passage; if (!arenaLayers.caveReady || !here || !here.gore || passageShow <= 0) return; const deep = passageShow, [P, dx, dy] = asPainted(here), camX = cameraX - dx, camY = cameraY - dy; ctx.save(); ctx.globalAlpha = deep;
+  if (activeRegion.seal) drawSeal(activeRegion.seal, now); ctx.translate(dx, dy);
+  { const G = goreOf(P), t = now * 0.001; AUDIO.loadWyrm(); if (blazes.length + coldBlazes.length < BLAZES()) readyBlazes();
+    G.falls.forEach(f => { if (f.x < camX - 80 || f.x > camX + viewW + 80 || f.y1 < camY || f.y0 > camY + VIRTUAL_H) return; const strip = stamp('bloodfall', 32, 256, (x, w, h) => { let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; x.fillStyle = 'rgba(92,7,9,0.92)'; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const l = 30 + rnd() * 110, y = rnd() * h; x.fillStyle = rnd() < 0.45 ? 'rgba(196,34,30,0.5)' : 'rgba(40,2,5,0.55)'; const px = rnd() * w, pw = 1 + rnd() * 3; x.fillRect(px, y, pw, l); if (y + l > h) x.fillRect(px, y - h, pw, l); } x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.25, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
       const len = f.y1 - f.y0 + 8, off = (t * 420 + f.o * 90) % 256; ctx.save(); ctx.beginPath(); ctx.rect(f.x - f.w, f.y0 - 14, f.w * 2, len + 10); ctx.clip(); for (let y = f.y0 - 14 - 256 + off; y < f.y1; y += 256) ctx.drawImage(strip, f.x - f.w / 2 + Math.sin(t * 2 + f.o) * 1.5, y, f.w, 256.5); ctx.restore();
-      const im = spriteParts.blood_puddle; if (im) ctx.drawImage(im, f.x - 115, f.y1 - 11, 230, 21); if (Math.random() < 0.6) particles.push({ kind: 'blood', isBlood: false, x: f.x + (Math.random() - 0.5) * f.w, y: f.y1 - 4, vx: (Math.random() - 0.5) * 210, vy: -70 - Math.random() * 150, life: 0.45, maxLife: 0.5, size: 1.2 + Math.random() * 2.2, color: '#8f1212', floor: 1e9 }); });
-    G.drips.forEach(d => { if (d.x < cameraX || d.x > cameraX + viewW || d.y1 < cameraY || d.y0 > cameraY + VIRTUAL_H) return; const fall = Math.sqrt((d.y1 - d.y0) / 520), p = (t + d.o) % (d.t + fall), q = p - d.t, r = q < 0 ? 1 + 2.4 * clamp(p / d.t, 0, 1) : 3, y = q < 0 ? d.y0 : d.y0 + 520 * q * q; ctx.fillStyle = '#8f1010'; ctx.beginPath(); ctx.ellipse(d.x, y, r * 0.75, q < 0 ? r : r * 1.9, 0, 0, 7); ctx.fill(); if (p < 0.16 && d.o) { ctx.globalAlpha = deep * (1 - p / 0.16); ctx.strokeStyle = '#a81818'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(d.x, d.y1, 4 + p * 90, 1 + p * 14, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = deep; } });
+      const im = spriteParts.blood_puddle; if (im) ctx.drawImage(im, f.x - 115, f.y1 - 11, 230, 21); if (Math.random() < 0.6) particles.push({ kind: 'blood', isBlood: false, x: f.x + dx + (Math.random() - 0.5) * f.w, y: f.y1 + dy - 4, vx: (Math.random() - 0.5) * 210, vy: -70 - Math.random() * 150, life: 0.45, maxLife: 0.5, size: 1.2 + Math.random() * 2.2, color: '#8f1212', floor: 1e9 }); });
+    G.drips.forEach(d => { if (d.x < camX || d.x > camX + viewW || d.y1 < camY || d.y0 > camY + VIRTUAL_H) return; const fall = Math.sqrt((d.y1 - d.y0) / 520), p = (t + d.o) % (d.t + fall), q = p - d.t, r = q < 0 ? 1 + 2.4 * clamp(p / d.t, 0, 1) : 3, y = q < 0 ? d.y0 : d.y0 + 520 * q * q; ctx.fillStyle = '#8f1010'; ctx.beginPath(); ctx.ellipse(d.x, y, r * 0.75, q < 0 ? r : r * 1.9, 0, 0, 7); ctx.fill(); if (p < 0.16 && d.o) { ctx.globalAlpha = deep * (1 - p / 0.16); ctx.strokeStyle = '#a81818'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(d.x, d.y1, 4 + p * 90, 1 + p * 14, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = deep; } });
   }
   ctx.restore();
 }
 // Red mist over the picture, after the darkness (user's rule: red mist in here instead of the cave's)
 function drawCrimsonMist(now) {
-  const P = activeRegion.passage; if (!activeRegion.crimson || !P || passageShow <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
-  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = cameraY + 190 + (i * 173 % 620) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * passageShow; ctx.drawImage(mistSprite(i), x, y, w, w * 0.40); }
-  ctx.globalAlpha = passageShow; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, VIRTUAL_H + 80); ctx.restore();
+  const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? 1 - smoothstep((cameraX + viewW / 2 - P.turn[0] + 300) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
+  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = cameraY + 190 + (i * 173 % 620) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * red; ctx.drawImage(mistSprite(i, P.mist), x, y, w, w * 0.40); }
+  ctx.globalAlpha = red; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, VIRTUAL_H + 80); ctx.restore();
 }

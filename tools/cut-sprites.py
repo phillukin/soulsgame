@@ -168,8 +168,10 @@ def cut_crimson():
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
     boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
     im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA')
-    save('dread', {f'drd_{n}': bloody(im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA'), .92, .86) for n, b in boxes.items() if not re.match('morph|grab|run', n)})
+    pics = {f'drd_{n}': bloody(im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA'), .92, .86) for n, b in boxes.items() if not re.match('morph|grab|run', n)}
     im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
+    dead = im.crop((2 * w, 3 * w, 3 * w, 4 * w)); dead = dead.crop(dead.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()).convert('RGBa') # no picture of Sangrath himself lying down: the dragonling's, enlarged
+    pics['drd_dead'] = bloody(dead.resize((690, round(690 * dead.height / dead.width)), Image.LANCZOS).convert('RGBA').filter(ImageFilter.UnsharpMask(2.2, 70, 2)), .92, .86); save('dread', pics)
     save('redwhelp', {f'rwh_{i + 1}': bloody(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)).convert('RGBa').resize((400, 400), Image.LANCZOS).convert('RGBA'), 1.08, .84) for i in range(16)})
     return built
 

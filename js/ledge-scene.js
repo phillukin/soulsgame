@@ -143,7 +143,7 @@ function startWyrmIntro(e) {
   const burst = () => {
     e.burst = true; AUDIO.hushWyrm(); AUDIO.playWyrm('burst'); shake = 30; hitstop = 0.08; kickCamera(-18, 6, 0.03); graveGust = 1; graveGustX = X - 60;
     for (let i = 0; i < 15; i++) graveChunks.push({ x: X - 60 + Math.random() * 90, y: e.y - 60 - Math.random() * 640, vx: -160 - Math.random() * 620, vy: -340 + Math.random() * 380, a: Math.random() * 6, va: (Math.random() - 0.5) * 11, r: 22 + Math.random() * 46, t: 0, k: i % 3 ? 'rock_cluster_low' : 'boulder_cluster', floor: e.y });
-    for (let i = 0; i < 5; i++) spawnDust(X - 60, e.y - i * 130, -1, 8, 3.2); if (P.x > 1330) P.x = 1330;
+    for (let i = 0; i < 5; i++) spawnDust(X - 60, e.y - i * 130, -1, 8, 3.2); const near = activeRegion.grave.ox + 1330; if (P.x > near) P.x = near;
   };
   if (!startFilm({
     update(dt) {
@@ -189,9 +189,9 @@ function paintGrave() {
   const mountain = mass(960, 1100, [[330, 0], [372, 110], [452, 210], [500, 330], [560, 420], [600, 560], [676, 660], [716, 790], [800, 900], [850, 1010], [930, 1100]], 0);
   const wall = mass(760, 1300, [[150, 0], [110, 180], [150, 330], [96, 470], [120, 640], [70, 800], [100, 960], [50, 1120], [30, 1300]], 1), plug = mass(420, 1300, [[120, 0], [80, 200], [140, 380], [60, 560], [110, 720], [40, 880], [84, 1040], [10, 1300]], 1);
   const side = mass(520, 1320, [[430, 0], [360, 150], [420, 300], [330, 460], [440, 620], [370, 790], [430, 940], [340, 1120], [430, 1320]], 0, true);
-  return { mountain, wall, plug, side, door: paintGraveDoor() };
+  return { mountain, wall, plug, side };
 }
-// The door: two iron-bound leaves, chained, with a dead rune for a lock. Also in the Bleeding Dark and the Bandit King's cave (js/crimson.js)
+// The door: two iron-bound leaves, chained, with a dead rune for a lock. drawSlab() in js/crimson.js shows one of them from the side
 function paintGraveDoor() {
   const door = makeCanvas(300 * 1.5, 400 * 1.5); { const x = door.getContext('2d'); x.scale(1.5, 1.5); const arch = () => { x.beginPath(); x.moveTo(14, 400); x.lineTo(14, 150); x.quadraticCurveTo(20, 50, 150, 4); x.quadraticCurveTo(280, 50, 286, 150); x.lineTo(286, 400); x.closePath(); };
     x.save(); arch(); x.clip(); x.fillStyle = '#17121c'; x.fillRect(0, 0, 300, 400);
@@ -206,7 +206,7 @@ function paintGraveDoor() {
 }
 // fogSprite() in this region's colour
 const tintedFog = {};
-function mistSprite(i) { const c0 = activeRegion.mist; if (!c0) return fogSprite(i); const id = c0 + i % 3; if (tintedFog[id]) return tintedFog[id]; const src = fogSprite(i), c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = `rgb(${c0})`; x.fillRect(0, 0, c.width, c.height); return (tintedFog[id] = c); }
+function mistSprite(i, c0 = activeRegion.mist) { if (!c0) return fogSprite(i); const id = c0 + i % 3; if (tintedFog[id]) return tintedFog[id]; const src = fogSprite(i), c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = `rgb(${c0})`; x.fillRect(0, 0, c.width, c.height); return (tintedFog[id] = c); }
 
 // Behind everybody: the shaft on the way down, then the mountain and its door
 function drawGraveBack(now) {
@@ -217,34 +217,34 @@ function drawGraveBack(now) {
     ctx.globalAlpha = high * 0.6; for (let i = 0; i < 7; i++) { const s = 0.7 + (i % 3) * 0.25, y = ((i * 310 - cameraY * s) % 1500 + 1500) % 1500 - 260, w = 900 + (i % 3) * 200; ctx.drawImage(mistSprite(i), ((i * 377) % (viewW + 300)) - 420, y, w, w * 0.36); }
     ctx.restore();
   }
-  if (cameraX < 960) {
-    ctx.drawImage(A.mountain, -40, G.floor - 1086, 960, 1100); const D = G.door, arch = dressed('ruin_arch_gothic', 'ruin');
-    const h = 400; if (gatewayOpen(activeRegion.gateways[0])) return; // once it is open drawGateway() draws it
-    const w = arch ? h * arch.width / arch.height : 560; ctx.fillStyle = '#030206'; ctx.beginPath(); ctx.ellipse(D.x + w * 0.004, D.y - h * 0.47, w * 0.2, h * 0.42, 0, 0, 7); ctx.fill();
-    ctx.drawImage(A.door, D.x - w * 0.207 + w * 0.006, D.y - h * 0.845, w * 0.414, h * 0.86); if (arch) ctx.drawImage(arch, D.x - w / 2, D.y - h + 14, w, h);
-    const a = 0.5 + Math.sin(now * 0.0017) * 0.16; ctx.save(); ctx.globalCompositeOperation = 'lighter'; wyrmGlow(D.x + 3, D.y - h * 0.845 + h * 0.86 * 0.625, 74, a); ctx.restore();
+  if (cameraX < G.ox + 960) {
+    ctx.drawImage(A.mountain, G.ox - 40, G.floor - 1086, 960, 1100);
+    if (cameraX < G.ox + 340) { const g = ctx.createLinearGradient(G.ox - 40, 0, G.ox + 170, 0); g.addColorStop(0, '#05040a'); g.addColorStop(1, 'rgba(5,4,10,0)'); ctx.fillStyle = '#05040a'; ctx.fillRect(cameraX - 60, cameraY - 60, Math.max(0, G.ox - 39 - cameraX + 60), VIRTUAL_H + 120); ctx.fillStyle = g; ctx.fillRect(G.ox - 40, cameraY - 60, 210, VIRTUAL_H + 120); ctx.fillStyle = '#05060a'; ctx.fillRect(cameraX - 60, G.floor + 16, Math.max(0, G.ox + 340 - cameraX + 60), 900); } // the inside of the mountain
   }
+}
+// Pieces of a wall that has just come down, here or anywhere else (js/crimson.js)
+function drawGraveChunks(dt) {
+  for (let i = graveChunks.length - 1; i >= 0; i--) { const c = graveChunks[i], img = caveParts[c.k]; c.t += dt; c.vy += 1500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (c.y > c.floor - c.r * 0.5) { c.y = c.floor - c.r * 0.5; c.vy *= -0.32; c.vx *= 0.55; c.va *= 0.5; } if (c.t > 2.2 || !img) { graveChunks.splice(i, 1); continue; } const h = c.r * 2, w = h * img.width / img.height; ctx.save(); ctx.globalAlpha = clamp((2.2 - c.t) / 0.5, 0, 1); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore(); }
 }
 // In front of the dragon's back: the wall he came out of, and pieces of it
 function drawGraveFront(now, dt) {
-  const G = activeRegion.grave; if (!G || !graveArt) return; const A = graveArt, e = theWyrm(), open = !e || e.burst;
+  drawGraveChunks(dt); const G = activeRegion.grave; if (!G || !graveArt) return; const A = graveArt, e = theWyrm(), open = !e || e.burst;
   if (cameraX + viewW > G.wall - 420) {
     if (open) { const g = ctx.createLinearGradient(G.wall - 190, 0, G.wall + 60, 0); g.addColorStop(0, 'rgba(4,2,8,0)'); g.addColorStop(1, 'rgba(4,2,8,0.92)'); ctx.fillStyle = g; ctx.fillRect(G.wall - 190, G.floor - 1300, 260, 1312); }
     if (!open) ctx.drawImage(A.plug, G.wall - 170 + Math.sin(now * 0.09) * Math.min(3, scene ? shake * 0.3 : 0), G.floor - 1286, 420, 1300);
     ctx.drawImage(A.wall, G.wall - 60, G.floor - 1286, 760, 1300);
     [['rock_cluster_low', -6, 150, 0], ['rock_spire_cluster', 120, 270, 1], ['boulder_cluster', 250, 190, 0]].forEach(([k, x, h, f]) => { const img = dressed(k, 'bg'); if (img) { const w = h * img.width / img.height; drawCaveSprite(img, G.wall + x - w / 2 + (open ? 0 : -60), G.floor - h + 34, w, h, Boolean(f), false, 1); } });
   }
-  for (let i = graveChunks.length - 1; i >= 0; i--) { const c = graveChunks[i], img = caveParts[c.k]; c.t += dt; c.vy += 1500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (c.y > c.floor - c.r * 0.5) { c.y = c.floor - c.r * 0.5; c.vy *= -0.32; c.vx *= 0.55; c.va *= 0.5; } if (c.t > 2.2 || !img) { graveChunks.splice(i, 1); continue; } const h = c.r * 2, w = h * img.width / img.height; ctx.save(); ctx.globalAlpha = clamp((2.2 - c.t) / 0.5, 0, 1); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore(); }
 }
 // Purple mist lying over the whole floor, thickest at the ankles. A heavy landing blows a hole in it.
 function drawGraveMist(now, dt) {
   const G = activeRegion.grave; if (!G || cameraY < G.floor - 1700) return; const t = now * 0.001; graveGust = Math.max(0, graveGust - dt * 0.55);
-  const n = mobileLowFx() ? 9 : 15, span = activeRegion.width + 900;
+  const n = mobileLowFx() ? 9 : 15, span = activeRegion.width - G.ox + 900, door = activeRegion.passage ? activeRegion.passage.mouth : -1e9; // it stays in the hall
   ctx.save();
   for (let i = 0; i < n; i++) {
-    const back = i % 3 === 0, w = 700 + (i % 4) * 150, dir = i % 2 ? 1 : -1; let x = ((i * span / n + dir * t * (14 + i % 5 * 5)) % span + span) % span - 700; const y = G.floor - (back ? 205 : 128) + Math.sin(t * 0.45 + i * 1.9) * 14;
+    const back = i % 3 === 0, w = 700 + (i % 4) * 150, dir = i % 2 ? 1 : -1; let x = ((i * span / n + dir * t * (14 + i % 5 * 5)) % span + span) % span - 700 + G.ox; const y = G.floor - (back ? 205 : 128) + Math.sin(t * 0.45 + i * 1.9) * 14;
     const mid = x + w / 2 - graveGustX, push = graveGust * 420 * Math.exp(-Math.abs(mid) / 520); x += Math.sign(mid || 1) * push; if (x + w < cameraX || x > cameraX + viewW) continue;
-    ctx.globalAlpha = (back ? 0.36 : 0.30) * (0.85 + Math.sin(t * 0.7 + i) * 0.15) * (1 - 0.75 * graveGust * Math.exp(-Math.abs(mid) / 420)); ctx.drawImage(mistSprite(i), x, y, w, back ? 270 : 210);
+    ctx.globalAlpha = smoothstep((x + w * 0.35 - door) / 260) * (back ? 0.36 : 0.30) * (0.85 + Math.sin(t * 0.7 + i) * 0.15) * (1 - 0.75 * graveGust * Math.exp(-Math.abs(mid) / 420)); ctx.drawImage(mistSprite(i), x, y, w, back ? 270 : 210);
   }
-  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 120, 0, G.floor + 60); g.addColorStop(0, `rgba(${activeRegion.mist},0)`); g.addColorStop(1, `rgba(${activeRegion.mist},0.14)`); ctx.fillStyle = g; ctx.fillRect(cameraX - 20, G.floor - 120, viewW + 40, 180); ctx.restore();
+  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 120, 0, G.floor + 60); g.addColorStop(0, `rgba(${activeRegion.mist},0)`); g.addColorStop(1, `rgba(${activeRegion.mist},0.14)`); ctx.fillStyle = g; ctx.fillRect(Math.max(cameraX - 20, door), G.floor - 120, viewW + 40, 180); ctx.restore();
 }

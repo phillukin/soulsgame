@@ -581,6 +581,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
     checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
+    if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11): its shrine stands elsewhere now
     freshBody(player);
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);

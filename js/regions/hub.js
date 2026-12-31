@@ -46,10 +46,7 @@
   // The way into the secret cave: a lip under the left cliff, two ledges to climb back out by, then the floor inside
   platforms.push(
     { x: 17220, y: 2730, w: 520, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 700, edgeR: true, deep: true },
-    { x: 17810, y: 2595, w: 190, style: 'grey_ledge', solid: false, oneWay: true }, { x: 18060, y: 2445, w: 190, style: 'crystal_ledge', solid: false, oneWay: true },
-    { x: 16250, y: 2880, w: 520, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true },
-    { x: 14240, y: 2990, w: 1600, style: 'passage', solid: true, oneWay: false, fillH: 700, deep: true });
-  slopes.push({ x1: 16750, y1: 2880, x2: 17240, y2: 2730, style: 'passage', deep: true }, { x1: 15820, y1: 2990, x2: 16270, y2: 2880, style: 'passage', deep: true });
+    { x: 17810, y: 2595, w: 190, style: 'grey_ledge', solid: false, oneWay: true }, { x: 18060, y: 2445, w: 190, style: 'crystal_ledge', solid: false, oneWay: true });  // the floor inside is part of the cave that runs on to the Bleeding Dark: DARK in js/regions/crimson-hollow.js
 
   // Caves you walk into through a mouth on the surface (press G). `walk` is the floor, written once like TRAIL; the ends close themselves
   // `isles` are floors above that one: { line, thick }, thick = how much rock. Their ends must be flat. Run one 60 past the cave's end to root it in the wall.
@@ -162,7 +159,7 @@
     quiet: true,  // no song yet: wind, and the crackle of the fire (musicScene() in js/main.js)
     zones: [
       { name: 'The Rootway', x0: 900, x1: 4600, y0: 2400, y1: 5000, deep: true }, { name: 'The Weeping Grotto', x0: 4720, x1: 9200, y0: 2400, y1: 5000, deep: true }, { name: 'The Old Mine', x0: 18880, x1: 22960, y0: 2400, y1: 5000, deep: true },
-      { name: 'A Hidden Hollow', x0: 14180, x1: 17620, y0: 2400, y1: 3400, deep: true },
+      { name: 'The Root Tunnel', of: 'The Bleeding Dark', x0: 11000, x1: 14180, y0: 2400, y1: 3400, deep: true }, { name: 'A Hidden Hollow', x0: 14180, x1: 17620, y0: 2400, y1: 3400, deep: true },
       { name: 'The Old Road', x0: 0, x1: 3700, y0: -400, y1: 2900 },
       { name: 'The Leaning Oaks', x0: 3700, x1: 7400, y0: -400, y1: 2900 },
       { name: 'Cutthroat Hollow', x0: 7400, x1: 9700, y0: -400, y1: 2900 },
@@ -266,24 +263,9 @@
       { x: 19420, y: 1430, r: 330, c: '255,176,92', a: 0.75, f: 1, g: 1560 }, { x: 19830, y: 1430, r: 300, c: '255,176,92', a: 0.65, f: 1, g: 1560 }, { x: 8700, y: 2050, r: 280, c: '255,150,70', a: 0.6, f: 1, g: 2175 },
       { x: 17480, y: 2650, r: 230, c: '90,215,255', a: 0.55 }, { x: 18130, y: 2420, r: 190, c: '90,215,255', a: 0.4 } // a glow in the ravine, for whoever looks down
     ],
-    passages: [rootway, grotto, mine, {
-      x0: 14240, mouth: 17620, height: 3340, top: 2340,
-      ceil: [[14240, 3050], [14268, 2950], [14250, 2850], [14300, 2740], [14380, 2650], [14530, 2580], [14730, 2552], [15000, 2530], [15250, 2540], [15450, 2572], [15620, 2640], [15780, 2680], [15900, 2660], [16040, 2590], [16200, 2560], [16400, 2542], [16600, 2560], [16760, 2548], [16920, 2530], [17100, 2518], [17300, 2512], [17500, 2506], [17620, 2510]],
-      walk: [[14240, 2990], [15820, 2990], [16270, 2880], [16750, 2880], [17240, 2730], [17900, 2730]],
-      cover: [[14240, 2430], [15000, 2470], [17000, 2450], [17620, 2440]],
-      dressing: [ // [rock, x, height, mirrored]
-        ['rock_cluster_crystal', 17080, 150, 0], ['wood_scaffold', 16820, 200, 1], ['crystal_cluster', 16620, 130, 0], ['rock_stalagmite_group', 16330, 240, 1], ['f_crates', 16130, 150, 0], ['rock_spire_cluster', 15930, 200, 0],
-        ['crystal_cluster', 15700, 150, 1], ['f_crates', 14980, 190, 1], ['rock_cluster_crystal', 14700, 230, 0], ['f_bedroll', 14620, 80, 0], ['crystal_cluster', 14520, 190, 1], ['rock_cluster_low', 14330, 210, 1]
-      ],
-      webs: [[15640, 2650, 190, 1.8, 3.2], [14360, 2670, 240, -0.1, 1.4]],
-      braziers: [16960, 15480, 14850],
-      lights: [
-        { x: 16960, y: 2690, r: 330, c: '255,150,70', a: 0.85, f: 1 }, { x: 16620, y: 2800, r: 270, c: '90,215,255', a: 0.65 }, { x: 16250, y: 2800, r: 240, c: '90,215,255', a: 0.45 }, { x: 15700, y: 2890, r: 280, c: '90,215,255', a: 0.65 },
-        { x: 15480, y: 2880, r: 440, c: '255,150,70', a: 0.9, f: 1 }, { x: 14850, y: 2880, r: 440, c: '255,150,70', a: 0.9, f: 1 }, { x: 14500, y: 2890, r: 330, c: '90,215,255', a: 0.75 }
-      ]
-    }],
+    passages: [rootway, grotto, mine], // and the secret cave, which js/regions/crimson-hollow.js adds: it is one with the Bleeding Dark
     doors: DOORS,
-    gateways: [{ x: 15180, y: 2990, to: 'crimson_hollow', tx: 2900, ty: 1180, flag: 'crimson_door', shut: 'BARRED FROM THE OTHER SIDE', label: 'the Bleeding Dark' }], // at the back of the Bandit King's cave (js/crimson.js)
+    barriers: [{ id: 'hollow_rubble', x: 14150, y: 2990, h: 300, w: 230, flag: 'crimson_door', side: -1, kind: 'rubble' }], // behind the Bandit King: only comes down from the dragons' side (js/crimson.js)
     // Dark shapes between the camera and the action (x in the world, h on screen)
     nearRocks: [
       ['f_fern', 700, 230], ['f_thorn', 1900, 260], ['f_dry_grass', 3300, 220], ['f_fern', 4300, 240], ['f_thorn', 5800, 270], ['f_dry_grass', 7150, 220], ['f_fern', 8050, 250], ['f_thorn', 9350, 260],

@@ -229,7 +229,14 @@ function drawWyrmBones(e, mode) {
   wyrmBone('skull', G.head.x, G.head.y, 345, 835, P.ha, 0.93, mode); drawWyrmArm(G.near, P.pr > 0.5, 1, mode);
 }
 const wyrmSpace = (e, f) => { ctx.save(); ctx.translate(e.ox + hitShake(e), e.y); ctx.scale(-WYRM.scale, WYRM.scale); ctx.translate(0, -WYRM.floor); f(); ctx.restore(); };
-function drawWyrmCorpse(e, alpha = 1) { wyrmSpace(e, () => { ctx.globalAlpha = alpha; wyrmBone('corpse', 0, WYRM.floor - 1366, 0, 0, 0, 1, null); }); }
+// His bones lie on what he tore out of the wall: the ribs of the picture end well above its lowest claw, and would hang in the air
+const WYRM_BED = [['boulder_cluster', 4, 190, 0], ['rock_cluster_low', -150, 150, 1], ['boulder_cluster', -290, 165, 1], ['rock_cluster_low', -420, 135, 0], ['debris_boulders', -560, 105, 0], ['rock_cluster_low', -700, 92, 1], ['debris_boulders', -850, 66, 1]];
+function drawWyrmCorpse(e, alpha = 1) {
+  const x0 = e.ox - 180; e = { ...e, y: e.y + 9 }; ctx.save(); ctx.globalAlpha *= alpha; lyingShadow(x0 - 300, e.y - 2, 560, 0.75); lyingShadow(x0 - 950, e.y - 2, 210, 0.7);
+  WYRM_BED.forEach(([k, x, h, f]) => { const im = dressed(k, 'bg'); if (im) { const w = h * im.width / im.height; drawCaveSprite(im, x0 + x - w / 2, e.y - h + 12, w, h, Boolean(f), false, 1); } }); ctx.restore();
+  wyrmSpace(e, () => { ctx.globalAlpha = alpha; wyrmBone('corpse', 0, WYRM.floor - 1366, 0, 0, 0, 1, null); });
+  [['debris_boulders', -230, 44, 1], ['rock_cluster_low', -480, 46, 0]].forEach(([k, x, h, f]) => { const im = dressed(k, 'bg'); if (im) { const w = h * im.width / im.height; ctx.save(); ctx.globalAlpha *= alpha; drawCaveSprite(im, x0 + x - w / 2, e.y - h + 14, w, h, Boolean(f), false, 1); ctx.restore(); } });
+}
 function drawWyrm(now) {
   const e = theWyrm(); if (!e) { if (activeRegion.wyrmGrave && defeatedBosses.has(activeRegion.wyrmGrave.id)) { const b = activeRegion.wyrmGrave; drawWyrmCorpse({ ox: b.x + WYRM.wall * WYRM.scale, y: b.y }); } return; }
   if (e.hide >= 1400 || wyrmX(e, 3100) > cameraX + viewW + 100) return;

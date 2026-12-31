@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.10-FLESH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.11-ONECAVE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -77,7 +77,7 @@
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
 - `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
-- No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. Its door opens once the Wyrm is dead and leads to the Bleeding Dark.
+- No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. Its door opens once the Wyrm is dead and leads on foot into the Bleeding Dark. Everything there is measured from `grave.ox` (2200): the mountain's inside lies left of it.
 - Films (`startFilm({ update, skip })`) are cutscenes moved by code: `player.puppet` stops the normal player code, and `skip()` must leave the same end state as watching.
 - The fall (user's rule): he is thrown off folded over the boot, falls and lands flat on his BACK, then gets up. Poses `knocked`, `plummet`, `floored`, `getup` in `js/ledge-scene.js`; add new film poses to `FILM_STATES`. The sword stays square to the fist in every pose: in line with the forearm it looks as if it were not in his hand (the user noticed).
 - `floorSeat` in `violet_grave` holds the floor near the bottom of the screen (the user wants hardly any black below it); the camera does not follow jumps there.
@@ -86,12 +86,18 @@
 - His sounds are `sfx/sfx_wyrm_*.mp3`, played with `AUDIO.playWyrm(name)` and fetched by `AUDIO.loadWyrm()` at the gate, not at startup. Balance loudness inside the files (iPhones ignore `volume`), start impacts at 0, and call `AUDIO.hushWyrm()` when an attack is broken off.
 
 ## The Bleeding Dark (region `crimson_hollow`)
-- `js/regions/crimson-hollow.js` is the layout, `js/crimson.js` everything that lives and bleeds there. It joins the Wyrm's door to the back of the Bandit King's cave.
+- `js/regions/crimson-hollow.js` is the layout, `js/crimson.js` everything that lives and bleeds there.
+- User's rule: NO TELEPORTS between maps, they are joined and walked through (interconnected, metroidvania). `DARK` is one cave from the Violet Grave's door to the mouth of the Bandit King's cave, written once; the Violet Grave and the hub hold a moved copy of it (`of`, `dx`, `dy`; last block of the file). At a `seam` `crossSeam()` swaps the region unseen. Keep 1200 px on both sides of a seam free of enemies, loot, shrines and shelves. Change the Bandit King's cave there, not in `hub.js`.
+- User's rule: the way is linear, with one path off it: down from the Wyrm to Sangrath, on behind him, up and out into the Hidden Hollow. Off it: the Quiet Vein with a greatsword.
+- `turn` on a passage: flesh melts into ordinary rock there. `flesh(P, x)` says which it is; `roots` hang from the roof beyond.
+- Both boss doors open by themselves once their boss is dead. The rubble behind the Bandit King only comes down from the dragons' side (flag `crimson_door`) and stays down.
 - User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, a living flesh cave with full gore in his own art (a few forest ruins are left, swallowed by it). The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
 - It is one closed passage, everything `deep: true`. Fields only it uses: `stone` (rock tint), `dark`, `gore` (seed of the painted blood), `passage_rock` platforms (solid rock nobody sees, where the roof line alone would let you walk into the wall).
-- Its art: Gemini sheets on flat blue in `background/flesh/`, boxes in `FLESH` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py flesh`. Pictures are named `c_<name>`, packs `flesh_*`. `flesh: true` on the passage builds walls, floors, floor ends and ceiling of it (`preparePassage()`); `growths` grow out of the back wall, `flesh_ledge` is the shelf, `drawBoneGate()` the doors. `c_seal_open` (the floor door, open) is cut but waits for the key item.
+- Its art: Gemini sheets on flat blue in `background/flesh/`, boxes in `FLESH` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py flesh`. Pictures are named `c_<name>`, packs `flesh_*`. `flesh: true` on the passage builds walls, floors, floor ends and ceiling of it (`preparePassage()`); `growths` grow out of the back wall, `flesh_ledge` is the shelf, `drawSlab()` the doors. `c_seal_open` (the floor door, open) is cut but waits for the key item.
 - Red dragons on a red wall vanish: `emberGlow()` and `embered()` light them, and `c_throne` is darkened. Check that he still stands out after any change to the hall.
-- `gateways` (any region): doors between regions, with `flag`, `boss`, `shut`. In co-op only the host opens and leads.
+- `barriers` (any region): doors and rubble in the way, with `boss` or `flag` and `side`. Solid until open for bodies and shots. In co-op the host's world decides (`party.bars`), and only the host can break one.
+- Blood whelps breathe fire ONLY standing on the ground (user's rule): `WHELP_FIRE`, he lands first. Corpses: `layOut()` finds a place where the whole body has ground under it, along the slope.
+- Sangrath's lying pose `drd_dead` is the dragonling's, enlarged; the Wyrm's bones lie on rubble (`WYRM_BED`) because his ribs end above the floor.
 - Blood whelps (`redwhelp`) and Sangrath (`dread`) reuse the dragonling and Dragon Form art in red: `python3 tools/cut-sprites.py crimson` after either sheet changes. `drakeSkin` switches `drakePic()` to his pictures.
 - Sangrath is a creature standing in `bosses`: moves in `CREATURE_MOVES.dread`, pictures in `DREAD_PLAY`, sounds in `cueList`. Tail and ground waves: jump; bite, wing: parry; fire: get behind him; he leaps to your other side. Angry at half health.
 - Key items: loot with `slot: 'key'`, drawn and described in `KEY_ITEMS`, kept in `owned.keys`, own page in the bag. The Dragon Heart lies where he fell (`after: 'sangrath'`).

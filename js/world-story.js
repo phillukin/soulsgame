@@ -156,7 +156,7 @@ function showZoneToast(area, dur) {
   showWorldToast(area, dur);
   const el = document.getElementById('worldToast'); if (!el) return;
   const box = document.createElement('div'), region = document.createElement('div'), name = document.createElement('div');
-  region.textContent = activeRegion.name; region.style.cssText = 'font-size:0.62em;opacity:0.75;margin-bottom:2px;';
+  region.textContent = (zoneHere(activeRegion) || {}).of || activeRegion.name; // a stretch that belongs to the region next door says so region.style.cssText = 'font-size:0.62em;opacity:0.75;margin-bottom:2px;';
   name.textContent = area; box.append(region, name); el.replaceChildren(box);
 }
 function showWorldToast(text, dur = 2400) {
@@ -306,7 +306,7 @@ function drawTunnel(now) {
 // ---- The cave-in -------------------------------------------------------------------------------------
 function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.push({ kind: 'dust', x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * 40, vx: 40 + Math.random() * 160, vy: -30 + Math.random() * 90, life: 0.5 + Math.random() * 0.6, maxLife: 1.1, size: 22 + Math.random() * 34, color: '#777', floor: 1e9 }); }
 function updateHollow(dt) {
-  updatePassage(dt); let pit = false;
+  updatePassage(dt); updateBarriers(dt); let pit = false;
   eachHero(() => {
     holdInPassage(); if (!activeRegion.tunnel || inPassage()) return;
     keepInTunnel(); if (player.state !== 'death' && fellInPit()) { killPlayer(false, 1); pit = true; }
@@ -829,9 +829,8 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
-  else if (activeInteractTarget.kind === 'locked') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('LOCKED'); }
   else if (activeInteractTarget.kind === 'cave') useDoor(activeInteractTarget.hole);
-  else if (activeInteractTarget.kind === 'gateway') useGateway(activeInteractTarget.way);
+  else if (activeInteractTarget.kind === 'barrier') useBarrier(activeInteractTarget.way);
   else if (activeInteractTarget.kind === 'seal') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('SEALED IN STONE. SOMETHING ELSE MUST BREAK IT', 3200); }
   else if (activeInteractTarget.kind === 'sign') showWorldToast(activeInteractTarget.sign.text, 4200);
 }
@@ -876,15 +875,10 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'gate', boss: gated };
     if (promptEl) { promptEl.textContent = cap('KeyG') + ' Enter the Gate'; promptEl.classList.add('show'); }
   }
-  const way = activeInteractTarget ? null : gatewayInReach();
-  if (way) { activeInteractTarget = { kind: 'gateway', way }; if (promptEl) { promptEl.textContent = cap('KeyG') + gatewayPrompt(way); promptEl.classList.add('show'); } }
+  const way = activeInteractTarget ? null : barrierInReach();
+  if (way) { activeInteractTarget = { kind: 'barrier', way }; if (promptEl) { promptEl.textContent = cap('KeyG') + barrierPrompt(way); promptEl.classList.add('show'); } }
   const shut = activeInteractTarget ? null : sealInReach();
   if (shut) { activeInteractTarget = { kind: 'seal' }; if (promptEl) { promptEl.textContent = cap('KeyG') + ' Examine the Sealed Door'; promptEl.classList.add('show'); } }
-  const door = world.grave && world.grave.door;
-  if (!activeInteractTarget && door && Math.abs(player.x - door.x) < 95 && player.onGround && !(theWyrm() && theWyrm().awake && theWyrm().hp > 0)) {
-    activeInteractTarget = { kind: 'locked' };
-    if (promptEl) { promptEl.textContent = cap('KeyG') + ' Open the Door'; promptEl.classList.add('show'); }
-  }
   const sign = activeInteractTarget ? null : (world.signs || []).find(s => Math.hypot(player.x - s.x, player.y - s.y) < 80);
   if (sign) {
     activeInteractTarget = { kind: 'sign', sign };
@@ -1302,7 +1296,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     });
   }
 
-  drawPassageCover();
+  drawPassageCover(); drawBarriers(now);
 
   // PASS G: Continuous Organic Cave Ceiling Overhang (using under_bridge_arch + stalactites fading to black!)
   if (arenaLayers.caveReady && !world.openTop) {

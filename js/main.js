@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.10-FLESH';
+const BUILD_VERSION = 'v4.11-ONECAVE';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -555,7 +555,7 @@ function updatePlayer(dt) {
         else if (prevPlayerX >= sp.x + sp.w + 16 && player.x < sp.x + sp.w + 20) { player.x = sp.x + sp.w + 20; player.vx = 0; }
       }
     }
-    holdAtWalls(dt); holdAtGate(prevPlayerX);
+    holdAtWalls(dt); holdAtGate(prevPlayerX); holdAtBarriers(prevPlayerX);
   }
   holdAtColumns(); // js/mace-arts.js
   if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
@@ -753,6 +753,7 @@ function tick(now) {
       if (pt.life <= 0) particles.splice(i, 1);
     }
   }
+  if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) updateSeams(); // before anything below measures the region
   const activeRoom = gameMode === 'story' ? activeRegion : null;
   const activeWorldW = activeRoom ? activeRoom.width : WORLD_W;
   const activeWorldH = activeRoom ? (activeRoom.height || VIRTUAL_H) : VIRTUAL_H;
@@ -779,7 +780,7 @@ function tick(now) {
   const maxCamY = Math.max(0, activeWorldH - VIRTUAL_H), camLow = !shot && inPassage() ? activeRegion.passage.height - VIRTUAL_H : maxCamY;
   // `floorSeat`: where on a big screen the region's one floor stays. It holds still when you jump, so waves and rock shadows stay in sight. Phones show less height: 0.68 is their bottom
   const low = !shot && activeRoom && activeRoom.floorSeat && player.y > activeRoom.grave.floor - 700;
-  const targetCamY = low ? activeRoom.grave.floor - VIRTUAL_H * (mobileGfx ? 0.68 : activeRoom.floorSeat) : maxCamY > 0 ? clamp(focusY - VIRTUAL_H * (shot ? 0.68 : storySeat(focusY)), 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
+  const targetCamY = low ? activeRoom.grave.floor - VIRTUAL_H * (mobileGfx ? 0.68 : lerp(0.68, activeRoom.floorSeat, smoothstep((player.x - (activeRoom.passage?.mouth || -1e6) + 40) / 420))) : maxCamY > 0 ? clamp(focusY - VIRTUAL_H * (shot ? 0.68 : storySeat(focusY)), 0, camLow) : (gameMode === 'story' ? 0 : arenaCamY);
   if (shot && scene.film) { // films hold their subject clear of the black bars; a phone shows less height, so it sits higher there
     const seat = mobileGfx ? 0.545 : activeRoom && activeRoom.floorSeat ? 0.77 : 0.68, y = clamp(focusY - VIRTUAL_H * seat, 0, maxCamY + (mobileGfx ? 190 : 0)); cameraY = shot.snap ? y : lerp(cameraY, y, Math.min(1, rawDt * 8));
   } else cameraY = lerp(cameraY, targetCamY, Math.min(1, rawDt * (low ? 4 : 8)));

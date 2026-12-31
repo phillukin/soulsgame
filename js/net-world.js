@@ -276,6 +276,7 @@ function hearHost(m) { // guest
       AUDIO.playAttack('heal'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
     }
   } else if (m.k === 'cave') { if (activeRegion.tunnel && !introEscaped && !caveIn.on) startCaveIn(m.pid === party.pid ? player : { x: fin(m.x, 0, 60000), y: fin(m.y, 0, 5000) }); }
+  else if (m.k === 'bar') { (party.bars = party.bars || new Set()).add(String(m.f)); const b = (activeRegion.barriers || []).find(q => q.flag === m.f); if (b) breakBarrier(b); } // the host has broken through (js/crimson.js)
   else if (m.k === 'escaped') { if (activeRegion.tunnel && !introEscaped) sealCaveIn(); }
   else if (m.k === 'gate') followThroughGate(m);
   else if (m.k === 'wyrm') { const e = theWyrm(); if (e && !e.awake && player.state !== 'death') { closePlayMenus(); party.short = Boolean(m.short); startWyrmIntro(e); party.short = null; } }
@@ -458,7 +459,7 @@ function beginVisit(m, conn, caller) {
     party.home = { room: activeRegion.roomId, x: player.x, y: player.y, bosses: new Set(defeatedBosses), intro: introEscaped, cp: [checkpointRoom, checkpointX, checkpointY], hp: player.hp, flasks: player.flasks };
     Object.assign(party, { role: m.role === 'foe' ? 'foe' : 'friend', pid: String(m.pid), up: conn, caller, key: String(m.key), down: 0, watch: false, fellT: 0, seen: null, rising: false, hard: m.role !== 'foe', over: false, paused: false, apart: 0, lastSend: 0, heardAt: performance.now(), rx: Date.now() });
     party.others.clear(); clearGhosts(); clearMyShots();
-    defeatedBosses.clear(); (Array.isArray(w.bosses) ? w.bosses : []).forEach(id => defeatedBosses.add(String(id))); introEscaped = Boolean(w.out);
+    defeatedBosses.clear(); (Array.isArray(w.bosses) ? w.bosses : []).forEach(id => defeatedBosses.add(String(id))); introEscaped = Boolean(w.out); party.bars = new Set(Array.isArray(w.bars) ? w.bars.map(String) : []);
     [checkpointRoom, checkpointX, checkpointY] = [w.r, -1e6, 0]; // no shrine burns for you here
     const s = m.spawn || {}; enterDungeonRoom(w.r, fin(s.x, 0, 60000, 9000), true, fin(s.y, 0, 9000, 820)); standBeside(player.x, player.y); player.invuln = 1.5;
     const byId = new Map(roomEnemies.map(e => [e.id, e])); (Array.isArray(w.e) ? w.e : []).forEach(q => { const e = byId.get(q[0]); if (e) applyMob(e, q, true); });
@@ -525,7 +526,7 @@ function atDoor(conn, m) {
   const at = tk.role === 'foe' ? invaderShrine(tk.lit) : player; if (!at) { refuse('later'); return; }
   party.links.set(pid, l); party.others.set(pid, l.fig); if (!party.role) { party.role = 'host'; party.pid = 'h'; clearGhosts(); }
   hearFromGuest(l, conn);
-  post(conn, { t: 'welcome', pid, key, role: tk.role, spawn: { x: r1(at.x), y: r1(at.y) }, world: { r: activeRegion.roomId, out: introEscaped, bosses: [...defeatedBosses], e: roomEnemies.map(mobState) } });
+  post(conn, { t: 'welcome', pid, key, role: tk.role, spawn: { x: r1(at.x), y: r1(at.y) }, world: { r: activeRegion.roomId, out: introEscaped, bosses: [...defeatedBosses], bars: Object.values(REGIONS).flatMap(r => r.barriers || []).filter(b => b.flag && getFlag(b.flag)).map(b => b.flag), e: roomEnemies.map(mobState) } });
   if (tk.role === 'friend') { stopSeeking(); showWorldToast('YOUR PARTNER HAS ARRIVED', 3000); } else { shake = Math.max(shake, 8); showWorldToast('AN INVADER HAS ENTERED YOUR WORLD', 3400); if (party.seeking === 'foe') stopSeeking(); }
   AUDIO.playAttack(tk.role === 'foe' ? 'explode' : 'parry_success'); logNet(`World: ${tk.role} ${pid} came in`); syncPartyUi();
 }

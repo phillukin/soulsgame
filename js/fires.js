@@ -95,7 +95,7 @@ function skullFire(x, top, h, now) {
   standingFire(x - w * 0.01, top + h * 0.20, w * 0.60, Math.abs(Math.round(x / 97)), now); ctx.drawImage(front, x - w / 2, top, w, h);
 }
 function drawPassageFires(P, now) {
-  P.braziers.forEach(q => { const [x, y] = [q].flat(); if (x < cameraX - 90 || x > cameraX + viewW + 90) return; const top = passageFloor(P, x, y) - 125 + 10; if (top < cameraY + VIRTUAL_H + 60 && top > cameraY - 220) (P.flesh && caveParts.c_brazier ? skullFire : brazierFire)(x, top, 125, now); });
+  P.braziers.forEach(q => { const [x, y] = [q].flat(); if (x < cameraX - 90 || x > cameraX + viewW + 90) return; const top = passageFloor(P, x, y) - 125 + 10; if (top < cameraY + VIRTUAL_H + 60 && top > cameraY - 220) (flesh(P, x) && caveParts.c_brazier ? skullFire : brazierFire)(x, top, 125, now); });
 }
 // The lamp inside a hanging cage (176 x 447)
 function cageFlame(x, top, h, now) { const s = h / 447; lampFlame(x + s, top + 281 * s, 15 * s, 15 * s, Math.abs(Math.round(x / 61)), now); }
