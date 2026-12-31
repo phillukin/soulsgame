@@ -11,7 +11,7 @@
     [[0, 2300], [1030, 2300], [1034, 1990], [1360, 1990], [1980, 2300], [2200, 2300], [2440, 2180], [2560, 2180], [2720, 2230], [3500, 2230], [3600, 2275], [3640, 2275], [4143, 2020], [4469, 2020], [4473, 2330], [5600, 2330], [5950, 2280], [6790, 2280], [6794, 1970], [7120, 1970], [7860, 2350], [9250, 2350], [9650, 2290], [13350, 2290], [13750, 2230], [14480, 2230], [14640, 2160], [14760, 2160], [15060, 2310], [16150, 2310], [16500, 2290], [17600, 2290]],
     [[18700, 2290], [18990, 2290], [18994, 1980], [19320, 1980], [19940, 2290], [20300, 2290], [20540, 2325], [20600, 2325], [21193, 2040], [21519, 2040], [21523, 2350], [21700, 2350], [22050, 2300], [22470, 2300], [22580, 2240], [22650, 2240], [22760, 2300], [23420, 2300]]
   ];
-  const platforms = [], slopes = [], boughs = [], houses = [];
+  const platforms = [], slopes = [], boughs = [], houses = [], walls = [];
   TRAIL.forEach((line, n) => line.forEach(([x1, y1], i) => {
     const b = line[i + 1]; if (!b || b[0] - x1 < 10) return; const [x2, y2] = b;
     if (y1 === y2) platforms.push({ x: x1, y: y1, w: x2 - x1, style: 'forest', solid: true, oneWay: false, fillH: 700, ...(n === 0 && !line[i + 2] ? { edgeR: true, wallH: 221 } : {}), ...(n === 1 && i === 0 ? { edgeL: true } : {}) });
@@ -23,12 +23,6 @@
     const [a, b, w] = BOUGH[kind], x0 = tx + side * (under ? 0 : 92), p = side > 0 ? x0 + a * w : x0 - b * w;
     boughs.push({ x: x0, y, k: kind, w, side, under }); platforms.push({ x: Math.round(p), y, w: Math.round((b - a) * w), style: 'forest_bough', solid: false, oneWay: true });
   };
-  // A tree house. x: its middle, y: its floor. Everything about its picture is in HOUSES in js/forest.js
-  const HOUSE = { hut: [690, 45, 682, 1.35], manor: [980, 12, 935, 1.35], lookout: [800, 15, 788, 1.3], ruin_hut: [845, 58, 796, 1.35] };
-  // Its walls, seen edge-on: [from, to, height], measured in the levelled picture. Solid from both sides (user's rule: never walk through a wall); the low ones are
-  // railings, to be jumped. No wall where a rope bridge comes in: that end is the way in. Everything else is reached from the boughs below
-  const WALLS = { hut: [[56, 76, 200]], manor: [[17, 30, 34], [386, 416, 210], [657, 683, 200]], lookout: [[745, 768, 60]], ruin_hut: [[772, 792, 190]] }, walls = [];
-  const house = (x, y, k) => { const [w, a, b, s] = HOUSE[k], left = x - w * s / 2; WALLS[k].forEach(([p, q, h]) => walls.push({ x1: left + p * s, x2: left + q * s, y, h: h * s })); houses.push({ x, y, k, s }); platforms.push({ x: Math.round(left + a * s), y, w: Math.round((b - a) * s), style: 'forest_deck', solid: false, oneWay: true }); };
   // The user's tree with a house in it: one painting, the tree, its boughs and the room together. x: its trunk, y: the floor. All numbers are pixels of the painting, from its trunk and floor
   // You climb the three stubs of the trunk to the bough at the doorway. The right wall is solid; the only way in is the door on the left
   const treeHouse = (x, y) => {
@@ -37,13 +31,19 @@
     at(-220, 30, 379, 'forest_bough'); at(-554, -226, 235, 'forest_bough'); at(-746, -498, 102, 'forest_bough'); at(-490, 392, 0, 'forest_deck');
     walls.push({ x1: x + 392 * s, x2: x + 435 * s, y, h: 290 * s });
   };
+  // The broken house on stilts, his painting too. x: its middle, y: its floor. Solid at the right end, in at the door on the left
+  const shack = (x, y) => {
+    const s = 0.7; houses.push({ x, y, k: 'shack', s });
+    platforms.push({ x: Math.round(x - 910 * s), y, w: Math.round(1765 * s), style: 'forest_deck', solid: false, oneWay: true });
+    walls.push({ x1: x + 855 * s, x2: x + 940 * s, y, h: 410 * s });
+  };
   const ledge = (x, y, w) => platforms.push({ x, y, w, style: 'forest_prop', solid: false, oneWay: true }); // the top of something painted: crates, a beam, a bridge
 
   // Four tree houses. The floor is 615 above the ground under it, so that the lowest stub is one double jump up
   const T1 = 4700, T2 = 6500, T3 = 20260, T4 = 22000;
   treeHouse(T1, 1715); treeHouse(T2, 1665); treeHouse(T3, 1675); treeHouse(T4, 1685);
   // The bandits' hideout stands on the ground
-  house(8560, 2175, 'ruin_hut'); ledge(7800, 2262, 170);
+  shack(8560, 2175); ledge(7975, 2262, 170); // the step is its stairs
   ledge(17600, 2290, 440); ledge(18258, 2290, 444);          // the broken bridge: jump the hole, or look down into it
 
   // The way into the secret cave: a lip under the left cliff, two ledges to climb back out by, then the floor inside
@@ -159,7 +159,7 @@
     width: 27000,            // from 23400 on it is the Undead Caves' tunnel: js/regions/threshold.js
     height: 2800,
     start: { x: 300, y: 2300 },
-    art: { packs: ['forest_trees', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_houses', 'forest_treehouse', 'forest_bridge', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_mouth'], layers: ['forestBg', 'forestLine'] },
+    art: { packs: ['forest_trees', 'forest_ground', 'forest_leaves', 'forest_ruins', 'forest_camp', 'forest_merchant', 'forest_treehouse', 'forest_shack', 'forest_bridge', 'cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_mouth'], layers: ['forestBg', 'forestLine'] },
     backdrop: 'forestBg',
     haze: 'rgba(255, 170, 90, 0.05)',
     gloom: 'rgba(26, 10, 16, 0.10)',

@@ -203,15 +203,6 @@ FOREST = {
     'merchant': {'wagon': [65, 105, 830, 645, 1], 'stall': [950, 105, 1630, 640, .8], 'crates': [1820, 195, 2460, 635, .6], 'board': [125, 810, 735, 1395, .6], 'sign': [1085, 800, 1500, 1395, .6],
                  'cave_mouth': [1740, 810, 2535, 1395, 1.25]},
 }
-# The tree houses are drawn from a corner, so their floors run downhill both ways. Each half is slid down, column by column, until its floor is level.
-# box, x of the front corner, drop per px to its left and right; then what passes IN FRONT of somebody inside, as outlines in the levelled picture (saved as <name>_front)
-# Outline only the wood: any floor or back wall inside an outline would cover part of a person.
-box = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-FOREST_HOUSES = {
-    'ruin_hut': [[1465, 755, 2310, 1412], 1755, .32, .218, [
-        [(0, 60), (290, 60), (420, 130), (470, 200), (490, 285), (470, 320), (350, 300), (290, 290), (270, 262), (100, 285), (0, 345)], [(560, 85), (690, 80), (842, 312), (780, 322), (600, 300), (565, 258), (620, 200)],
-        [(66, 275), (290, 250), (290, 360), (228, 362), (228, 318), (126, 332), (126, 356), (66, 356)], box(66, 285, 82, 488), box(132, 330, 143, 482), box(210, 330, 227, 488), box(286, 290, 309, 488), box(653, 405, 675, 488)]],
-}
 def level_house(im, box, corner, left, right):
     import numpy as np
     a = np.asarray(im.crop(box)).astype(float); h, w = a.shape[:2]; x = np.arange(w) + box[0]; a[..., :3] *= a[..., 3:] / 255
@@ -295,6 +286,13 @@ def cut_treehouse():
     front = Image.open(f'{ROOT}/background/forest/treehouse_front.webp').convert('RGBA').crop((810, 244, 1824, 828))
     front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 110 else v))   # the glow round it on the magenta sheet
     return {'f_treehouse': Image.fromarray(a.astype(np.uint8), 'RGBA'), 'f_treehouse_front': front}
+def cut_shack():
+    """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py"""
+    pics = {}
+    for name, file in (('f_shack', 'ruinhouse'), ('f_shack_front', 'ruinhouse_front')):
+        im = Image.open(f'{ROOT}/background/forest/{file}.webp').convert('RGBA').crop((195, 125, 2300, 1405))
+        im.putalpha(im.getchannel('A').point(lambda v: 0 if v < 110 else v)); pics[name] = im
+    return pics
 def cut_forest():
     """background/forest/*.webp -> background/parts/forest_<sheet>.webp, pictures named f_<name>, and the repeating tree line. Slightly lossy: these came from JPEGs, and they load first in a new game"""
     from PIL import ImageDraw, ImageChops
@@ -312,13 +310,7 @@ def cut_forest():
             r, g, b, a = im.crop((1165, 510, 1400, 860)).split(); hot = ImageChops.multiply(r.point(lambda v: max(0, min(255, (v - 185) * 6))), ImageChops.subtract(r, b).point(lambda v: max(0, min(255, (v - 85) * 6)))); hot = ImageChops.multiply(hot, a.point(lambda v: max(0, min(255, (v - 110) * 2))))
             c = Image.merge('RGBA', (r, g, b, hot)); pics['f_flame'] = c.convert('RGBa').resize((round(c.width * .6), round(c.height * .6)), Image.LANCZOS).convert('RGBA')
         save(sheet, pics)
-    im = warm_up(Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA')); pics = {}
-    for n, (box, corner, left, right, fronts) in FOREST_HOUSES.items():
-        whole = level_house(im, box, corner, left, right)
-        mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
-        for f in fronts: d.polygon(f, fill=255)
-        near = whole.copy(); near.putalpha(ImageChops.multiply(whole.getchannel('A'), mask)); pics['f_' + n], pics[f'f_{n}_front'] = whole, near
-    save('houses', pics); save('bridge', cut_bridges()); save('treehouse', cut_treehouse())
+    save('bridge', cut_bridges()); save('treehouse', cut_treehouse()); save('shack', cut_shack())
     im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
     ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)

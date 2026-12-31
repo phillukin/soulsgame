@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.30-TREE-HOMES`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.31-BROKEN-HOUSE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -52,8 +52,8 @@
 - Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
 - The Dragon Form is drawn in front of the houses (`overHouses()`, user's choice), and the houses, their bridges and ladder are drawn `HOUSE_DROP` lower, so that people stand well in on the boards (user's wish).
 - Tree houses (`treeHouse()` in `hub.js`, kind `tree`): the user's painting of tree, boughs and room in one, plus a front wall that fades while you are inside. Cut by `cut_treehouse()`. No rope bridges or separate boughs on them.
-- The hideout's house (`ruin_hut`) is drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
-- `FOREST_HOUSES` fronts outline ONLY wood. Floor or back wall inside an outline cuts holes in people and corpses (the user noticed). Check with a flat color between house and front.
+- The hideout (`shack()`, kind `shack`): the user's broken house on stilts, two layers like the tree house. People on the ground under it are drawn in front of it (`over` in `HOUSES`).
+- Walking through a house's doorway, its near side passes in FRONT of you (user's wish): `door` outlines in `HOUSES` (`drawDoorway()` in `js/forest.js`), in the picture's pixels. Move them when the art changes.
 - Bridges (`f_bridge`, made by `cut_bridges()` in `tools/cut-sprites.py`): posts at the edges of what they join, end planks lying ON those floors, drawn over the houses. Never cut a rope off in mid-air: the broken half has snapped, hanging ends (the user noticed all of this).
 - Things standing on the ground must fit the strip of ground there is (about 50 px deep, 15 px of it in front of the walking line); the camp fire is drawn flat enough for it. Tufts fade at the foot (`rooted()`).
 - Sheets of warm art go through `warm_up()`, which takes out the violet the blue background leaves behind.
@@ -107,6 +107,7 @@
 - User's rule: there must be no terrain an enemy or mini boss will not go to. `minX`/`maxX` in a region file are only where one LIVES; after you it leaves them, follows along the floor and jumps between floors (`WEB`, `findWay()`), and walks home later. Its header explains the design, numbers are in `HUNT`.
 - User's rule: led too far off its ground (`roam` for `tired` seconds) a mob gives up, runs back to the exact spot it was placed at and is reset there (`likeNew()`: full health, asleep). Struck on the way it turns on you again. Whoever loses you goes back to that spot too, fliers included.
 - User's rule, stronger than the first one here: BIG ones (`isBig()`: mini bosses, bears, size over 1.2) jump small gaps only (`HUNT.big`). At a wide, high or deep one they look across (`balk`), go back to their spot, heal, and wait (`going: 'gap'`) until there is a way to you without such a jump.
+- A jump cut short over a bank left an enemy inside it: `rockTop()` in `mobFloor()` (`js/lighting.js`) puts him back on top.
 - User's rule: shrines are safe. `HUNT.ward` px on both sides nobody follows, unless you strike from in there; the camp never. No enemy lives within about 750 of a shrine, and a rise in the ground lies between. Keep both for every new shrine.
 - Who is hurt from where he can never get to backs off and heals.
 - New ground, walls, barriers and gates are in the web by themselves. After adding any, check that an enemy gets to a player standing on every surface near it. Enemies change `deep` when they follow into a cave.
@@ -116,7 +117,7 @@
 - A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
 - PvP: `holdAtRival()`. Each client moves only its own fighter, softly, with no packets of its own; never move `pvp.remote`. Rolls, the dead, an invisible opponent and a dropped link are exempt. Test changes with two clients and 40 to 300 ms of lag.
 
-- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`WALLS` in `js/regions/hub.js`), kept by `holdAtWalls()`; nothing of a body or weapon shows on the wall's other side (`renderCharacter()`); a solid wall must not have an open doorway painted in it (`close_doorway()` in `tools/cut-sprites.py`); blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
+- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`treeHouse()` and `shack()` in `js/regions/hub.js`), kept by `holdAtWalls()`; nothing of a body or weapon shows on the wall's other side (`renderCharacter()`); a solid wall must not have an open doorway painted in it (`close_doorway()` in `tools/cut-sprites.py`); blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
 
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.

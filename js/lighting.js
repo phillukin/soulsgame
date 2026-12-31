@@ -62,7 +62,14 @@ function groundUnder(x, y) {
   return best;
 }
 // Enemies walk, land and fall on the real terrain, slopes included
-function mobFloor(e) { const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 32); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
+// The top of the solid ground these feet are sunk in, or null. A jump cut short over a bank left them there, and groundUnder() only looks downward
+function rockTop(x, y) {
+  if (gameMode !== 'story' || passageOver(x, y - 60)) return null; let top = null; const inside = (t, h) => { if (y > t + 28 && y < t + h && (top === null || t < top)) top = t; };
+  activeRegion.slopes.forEach(q => { if (!q.deep && x > q.x1 + 2 && x < q.x2 - 2) inside(lerp(q.y1, q.y2, (x - q.x1) / (q.x2 - q.x1)), 600); });
+  activeRegion.platforms.forEach(q => { if (q.solid && q.fillH > 0 && !q.deep && x > q.x + 2 && x < q.x + q.w - 2) inside(q.y, q.fillH); });
+  return top;
+}
+function mobFloor(e) { const t = !e.deep && typeof e.baseY === 'number' ? rockTop(e.x, e.baseY) : null; if (t !== null) { e.baseY = t; if (e.y > t) e.y = t; } const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 32); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
 const buried = l => !l.deep && (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
 let lightList = null;
 function allLights() {
