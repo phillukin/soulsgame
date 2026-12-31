@@ -4,6 +4,7 @@
     python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
+    python3 tools/cut-sprites.py flesh        only background/flesh (the Bleeding Dark), using the boxes in FLESH below
     python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
     python3 tools/cut-sprites.py maces        only the maces' Q moves (effects/mace-arts.webp, effects/dragonling.webp)
     python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
@@ -314,6 +315,42 @@ def cut_forest():
     line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)
     return built
 
+# The Bleeding Dark's art, as in FOREST: sheet: { name: [left, top, right, bottom, size] }. Pictures are named c_<name>. Never used so far: the two slopes and the pillar on the floors sheet
+FLESH = {
+    'floors': {'cap_l': [130, 110, 830, 500, .75], 'floor_1': [940, 110, 1640, 510, .75], 'cap_r': [1750, 110, 2445, 500, .75], 'floor_2': [1750, 560, 2450, 955, .75], 'ledge_1': [250, 1070, 710, 1395, .8], 'ledge_2': [930, 1050, 1650, 1410, .6]},
+    'growths': {'hang_1': [80, 45, 860, 485, .7], 'hang_2': [1020, 45, 1555, 512, .7], 'hang_3': [1710, 48, 2490, 482, .7], 'wound': [155, 505, 795, 995, .9], 'ribs': [965, 505, 1605, 995, .9], 'veins': [1780, 500, 2428, 995, .9],
+                'spikes': [80, 1020, 866, 1425, .7], 'gore': [892, 1122, 1684, 1425, .6], 'sac': [1712, 1020, 2500, 1425, .7]},
+    'hall': {'arch': [186, 30, 768, 540, .9], 'door': [1108, 80, 1470, 520, .9], 'seal': [128, 597, 826, 897, .8], 'seal_open': [940, 597, 1638, 900, .8], 'brazier': [1925, 561, 2282, 955, .8], 'throne': [147, 932, 809, 1430, 1], 'pillar': [1155, 932, 1420, 1430, 1], 'knight': [1824, 963, 2370, 1428, .8]},
+}
+def cut_flesh():
+    """background/flesh/*.webp -> background/parts/flesh_<sheet>.webp, plus the wall texture and the Dragon Heart in packs of their own (the bag shows the heart anywhere)"""
+    import numpy as np
+    built = {}
+    def save(sheet, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/flesh_{sheet}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    def sheet_of(name): # the last violet out of it; steel and stone stay grey
+        a = np.asarray(Image.open(f'{ROOT}/background/flesh/{name}.webp').convert('RGBA')).copy(); a[..., 2] = np.minimum(a[..., 2], a[..., 1] * 1.03 + 2); return Image.fromarray(a, 'RGBA')
+    def piece(im, box, k=1):
+        c = im.crop(box); c = c.crop(c.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()); return c if k == 1 else c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
+    def melt(c, deep, where=None): # its outline fades into the wall it grows from. where: only in this part, [left, top, right, bottom]
+        a = c.getchannel('A'); pad = Image.new('L', (c.width + 160, c.height + 160)); pad.paste(a.point(lambda v: 255 if v > 128 else 0), (80, 80)); m = pad.filter(ImageFilter.GaussianBlur(deep)).crop((80, 80, 80 + c.width, 80 + c.height)).point(lambda v: max(0, min(255, round((v - 135) * 2.3))))
+        if where: q = Image.new('L', c.size, 255); q.paste(0, where); q = q.filter(ImageFilter.GaussianBlur(9)); m = ImageChops.lighter(m, q)
+        c.putalpha(ImageChops.multiply(a, m)); return c
+    for name, boxes in FLESH.items():
+        im = sheet_of(name); pics = {}
+        for n, (*box, k) in boxes.items():
+            c = piece(im, box, k)
+            if n in ('wound', 'ribs', 'veins'): c = melt(c, 44)
+            if n == 'knight': # the flesh behind him is as dark as the cave's wall
+                q = np.asarray(c).astype(float).copy(); red = np.clip((q[..., 0] / np.maximum(q[..., 1], 1) - 1.12) / .3, 0, 1); q[..., :3] *= 1 - .52 * red[..., None]; c = Image.fromarray(q.astype(np.uint8), 'RGBA')
+                c = melt(melt(c, 22, (round(c.width * .84), 0, c.width, c.height)), 22, (0, 0, c.width, round(c.height * .20)))
+            pics['c_' + n] = c
+        save(name, pics)
+        if name == 'hall': save('heart', {'c_heart': piece(im, [1934, 48, 2275, 521], .7)})
+    save('wall', {'c_wall': Image.open(f'{ROOT}/background/flesh/wall.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).convert('RGBA')})
+    return built
+
 # New weapon sheets come on flat blue: cut that out first with tools/key-blue.py. 15 equal cells each, read left to right, top to bottom.
 # They are numbered on from the swords (sword_1 to sword_15), so saves, loot and online play need nothing new: see js/weapons.js
 WEAPONS = {'greatswords': (3, 5, 16), 'bows': (5, 3, 31), 'maces': (3, 5, 46), 'spears': (3, 5, 61)} # columns, rows, first number
@@ -350,6 +387,10 @@ def main():
     if 'forest' in sys.argv[1:]:
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('forest_')}
         new = {p.split('/')[-1]: v for p, v in cut_forest().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'flesh' in sys.argv[1:]:
+        old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('flesh_')}
+        new = {p.split('/')[-1]: v for p, v in cut_flesh().items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
     if 'weapons' in sys.argv[1:]:
         new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
@@ -388,7 +429,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_weapons()); built.update(cut_crimson())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_crimson())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

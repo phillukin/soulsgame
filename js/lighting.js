@@ -16,6 +16,7 @@ function drawCaveAtmosphere(now) {
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
     heroBodies().forEach(c => hole(c.x + c.facing * 26, c.y - 95, 285, 0.74));
     partyHere().forEach(a => hole(a.x, a.y - 95, a.role === 'foe' ? 170 : 250, 0.7));
+    if (activeRegion.crimson) embered().forEach(q => hole(...q)); // js/crimson.js
     const offView = l => l.y < topY - l.r * 1.4 || l.y > topY + vh + l.r * 1.4;
     allLights().forEach((l, i) => { if (buried(l) || offView(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
     ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);

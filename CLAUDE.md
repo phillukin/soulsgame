@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.09-BLOOD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.10-FLESH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -87,8 +87,10 @@
 
 ## The Bleeding Dark (region `crimson_hollow`)
 - `js/regions/crimson-hollow.js` is the layout, `js/crimson.js` everything that lives and bleeds there. It joins the Wyrm's door to the back of the Bandit King's cave.
-- User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, art from both the caves and the forest. The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
+- User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, a living flesh cave with full gore in his own art (a few forest ruins are left, swallowed by it). The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
 - It is one closed passage, everything `deep: true`. Fields only it uses: `stone` (rock tint), `dark`, `gore` (seed of the painted blood), `passage_rock` platforms (solid rock nobody sees, where the roof line alone would let you walk into the wall).
+- Its art: Gemini sheets on flat blue in `background/flesh/`, boxes in `FLESH` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py flesh`. Pictures are named `c_<name>`, packs `flesh_*`. `flesh: true` on the passage builds walls, floors, floor ends and ceiling of it (`preparePassage()`); `growths` grow out of the back wall, `flesh_ledge` is the shelf, `drawBoneGate()` the doors. `c_seal_open` (the floor door, open) is cut but waits for the key item.
+- Red dragons on a red wall vanish: `emberGlow()` and `embered()` light them, and `c_throne` is darkened. Check that he still stands out after any change to the hall.
 - `gateways` (any region): doors between regions, with `flag`, `boss`, `shut`. In co-op only the host opens and leads.
 - Blood whelps (`redwhelp`) and Sangrath (`dread`) reuse the dragonling and Dragon Form art in red: `python3 tools/cut-sprites.py crimson` after either sheet changes. `drakeSkin` switches `drakePic()` to his pictures.
 - Sangrath is a creature standing in `bosses`: moves in `CREATURE_MOVES.dread`, pictures in `DREAD_PLAY`, sounds in `cueList`. Tail and ground waves: jump; bite, wing: parry; fire: get behind him; he leaps to your other side. Angry at half health.

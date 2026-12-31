@@ -119,6 +119,13 @@ CREATURE_AI.redwhelp = function (e, dt) {
   e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y = clamp(e.y + e.vy * dt, top, Math.max(top, low));
   e.tilt = lerp(e.tilt || 0, e.state === 'dive' && e.stateTime > 0.52 ? 0.12 : clamp(e.vx * e.facing / 1900, -0.12, 0.16) + clamp(e.vy / 1800, -0.12, 0.14), 1 - Math.exp(-10 * dt)); e.onGround = true;
 };
+// Red dragons before a red wall: a dim glow of embers behind them keeps wings, claws and wind-ups readable
+function emberGlow(x, y, w, h, a) {
+  const im = stamp('emberglow', 128, 128, (q, W) => { const g = q.createRadialGradient(W / 2, W / 2, 2, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,120,58,1)'); g.addColorStop(0.45, 'rgba(226,66,34,0.55)'); g.addColorStop(1, 'rgba(190,30,20,0)'); q.fillStyle = g; q.fillRect(0, 0, W, W); });
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= a; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); ctx.restore();
+}
+// And the darkness gives way round them: [x, y, radius, how much] for drawCaveAtmosphere()
+const embered = () => [...regionBosses.filter(e => e.kind === 'dread' && e.hp > 0 && e.awake).map(e => [e.x + e.facing * 60, e.y - 190, 520, 0.80]), ...roomEnemies.filter(e => e.kind === 'redwhelp' && e.hp > 0 && Math.abs(e.x - cameraX - viewW / 2) < viewW).map(e => [e.x, e.y - CREATURE_LIFT, 200, 0.45])];
 function drawRedWhelp(e) {
   const t = e.stateTime, st = e.state, W = 236; let n = 1, dy = 0, turn = (e.tilt || 0), lie = false;
   if (st === 'death') { lie = e.landed; n = lie ? 15 : 14; turn = 0; }
@@ -127,7 +134,7 @@ function drawRedWhelp(e) {
   else if (st === 'fire') { n = t < 0.62 ? 9 : t < 1.72 ? 10 : 8; if (n === 10) turn = 0.05 + Math.sin(t * 38) * 0.012; }
   else if (st === 'dive' && t > 0.40) n = t < 0.54 ? 11 : t < 1.10 ? 12 : 2;
   else { const p = (e.clock * (st === 'dive' ? 3 : 2.1)) % 1; n = p < 0.26 ? 1 : p < 0.42 ? 2 : p < 0.72 ? 3 : 4; dy = Math.cos(p * Math.PI * 2) * 7; }
-  const img = spriteParts['rwh_' + n]; if (!img) return;
+  const img = spriteParts['rwh_' + n]; if (!img) return; if (e.hp > 0) emberGlow(e.x, e.y - CREATURE_LIFT, 330, 270, 0.30);
   ctx.save(); ctx.translate(e.x + hitShake(e), lie ? e.y : e.y - CREATURE_LIFT + dy); ctx.scale(e.facing, 1); ctx.rotate(turn); ctx.imageSmoothingQuality = 'high';
   if (lie) ctx.drawImage(img, -W / 2, 4 - W * 0.822, W, W); else ctx.drawImage(img, -W * 0.52, -W * 0.52, W, W); ctx.restore();
 }
@@ -160,7 +167,7 @@ function drawDread(e) {
   else if (play) { let i = 0; while (i < play.length - 1 && T >= play[i + 1][0]) i++; const a = play[i], b = play[Math.min(i + 1, play.length - 1)], u = a === b ? 1 : smoothstep((T - a[0]) / (b[0] - a[0])); W = { list: [[a[1], 1]], turn: lerp(a[2], b[2], u), dx: lerp(a[3], b[3], u), dy: lerp(a[4], b[4], u) }; }
   else if (R.go) W = { legs: 'walk' };
   else { const q = (1 - Math.cos(clock * 1.5)) * 4, i = Math.min(7, Math.floor(q)); W = { list: [[DRAKE_IDLE[i], 1], [DRAKE_IDLE[i + 1], smoothstep((q - i - 0.35) / 0.3)]], turn: 0, dx: 0, dy: 0 }; }
-  const ash = st === 'death' ? gone(t, ...DREAD_ASH) : 1; if (ash <= 0) return;
+  const ash = st === 'death' ? gone(t, ...DREAD_ASH) : 1; if (ash <= 0) return; if (e.hp > 0) emberGlow(e.x + e.facing * 40, e.y - 190, 800, 560, 0.42);
   drakeSkin = 'drd_'; ctx.save();
   try {
     ctx.globalAlpha *= ash; ctx.translate(e.x + hitShake(e), e.y); ctx.scale(e.facing * k, k);
@@ -258,8 +265,18 @@ function useGateway(g) {
   });
 }
 let hollowDoor = null;
+// The Bleeding Dark's own doors: an arch of bone, and two iron leaves behind it. The opening is 0.40 of the picture wide and 0.78 high
+function drawBoneGate(g, now) {
+  const arch = dressed('c_arch', 'flesh'), leaf = dressed('c_door', 'flesh'), h = g.h || 390, w = h * arch.width / arch.height, open = gatewayOpen(g), was = doorSwing.get(g) ?? (open ? 1 : 0), u = clamp(was + (open ? 0.012 : -1), 0, 1), foot = g.y + 14; doorSwing.set(g, u);
+  const hole = () => { ctx.beginPath(); const r = w * 0.215, y = foot - h * 0.80 + r; ctx.moveTo(g.x - r, foot - 12); ctx.lineTo(g.x - r, y); ctx.arc(g.x, y, r, Math.PI, 0); ctx.lineTo(g.x + r, foot - 12); ctx.closePath(); };
+  ctx.save(); hole(); ctx.fillStyle = '#050102'; ctx.fill(); ctx.clip();
+  if (u > 0) { const c = g.to === 'hub' ? '255,150,70' : '150,84,226', q = ctx.createRadialGradient(g.x, g.y - 110, 6, g.x, g.y - 110, 200); q.addColorStop(0, `rgba(${c},${0.6 * u * (0.9 + 0.1 * Math.sin(now * 0.002))})`); q.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = q; ctx.fillRect(g.x - 200, g.y - 320, 400, 340); }
+  const dh = h * 0.80, dw = dh * leaf.width / leaf.height, s = lerp(1, 0.50, easeOutCubic(u)), W2 = leaf.width / 2, top = foot - 12 - dh; // turned back against the pillars
+  ctx.drawImage(leaf, 0, 0, W2, leaf.height, g.x - dw / 2, top, dw / 2 * s, dh); ctx.drawImage(leaf, W2, 0, W2, leaf.height, g.x + dw / 2 - dw / 2 * s, top, dw / 2 * s, dh); ctx.restore();
+  ctx.drawImage(arch, g.x - w / 2, foot - h, w, h);
+}
 function drawGateway(g, now) {
-  if (g.x < cameraX - 420 || g.x > cameraX + viewW + 420) return; const leaf = hollowDoor || (caveParts.fill_rock_earth && (hollowDoor = paintGraveDoor())), arch = dressed('ruin_arch_gothic', 'ruin'); if (!leaf || !arch) return;
+  if (g.x < cameraX - 420 || g.x > cameraX + viewW + 420) return; if (activeRegion.crimson && caveParts.c_arch && caveParts.c_door) { drawBoneGate(g, now); return; } const leaf = hollowDoor || (caveParts.fill_rock_earth && (hollowDoor = paintGraveDoor())), arch = dressed('ruin_arch_gothic', 'ruin'); if (!leaf || !arch) return;
   const h = g.h || 380, w = h * arch.width / arch.height, open = gatewayOpen(g), was = doorSwing.get(g) ?? (open ? 1 : 0), u = clamp(was + (open ? 0.012 : -1), 0, 1); doorSwing.set(g, u); const dw = w * 0.414, dh = h * 0.86, x0 = g.x - w * 0.201, y0 = g.y - h * 0.845;
   ctx.fillStyle = '#030104'; ctx.beginPath(); ctx.ellipse(g.x + w * 0.004, g.y - h * 0.47, w * 0.2, h * 0.42, 0, 0, 7); ctx.fill(); ctx.fillRect(x0 + dw * 0.06, g.y - h * 0.5, dw * 0.88, h * 0.515);
   if (u > 0) { // red dark behind it, or the evening of the forest
@@ -290,7 +307,12 @@ function paintSeal() { // seen flat on: a rim of blocks, two iron leaves, and gr
   const im = spriteParts.blood_puddle; if (im) { x.globalAlpha = 0.9; x.drawImage(im, 196, 34, 170, 24); x.drawImage(im, 22, 14, 120, 17); x.globalAlpha = 1; } return c;
 }
 function drawSeal(s, now) {
-  if (s.x < cameraX - 300 || s.x > cameraX + viewW + 300) return; if (!sealArt) { if (!spriteParts.blood_puddle) return; sealArt = paintSeal(); }
+  if (s.x < cameraX - 300 || s.x > cameraX + viewW + 300) return;
+  if (caveParts.c_seal) { // the user's art, laid flatter: the strip of floor it lies in is thin. c_seal_open is there for the day it opens
+    const im = dressed('c_seal', 'flesh'), w = 390, h = 74, a = 0.15 + 0.08 * Math.sin(now * 0.0016); ctx.drawImage(im, s.x - w / 2, s.y - 34, w, h);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(s.x, s.y + 2); ctx.scale(1, 0.17); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 170); g.addColorStop(0, `rgba(255,60,30,${a})`); g.addColorStop(1, 'rgba(255,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-170, -170, 340, 340); ctx.restore(); return;
+  }
+  if (!sealArt) { if (!spriteParts.blood_puddle) return; sealArt = paintSeal(); }
   const x = s.x - SEAL.w / 2, y = s.y - SEAL.over + 8; ctx.drawImage(sealArt, x, y, SEAL.w, SEAL.h); // something down there is still warm
   const a = 0.20 + 0.10 * Math.sin(now * 0.0016); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(s.x, y + 36); ctx.scale(1, 0.17); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 170); g.addColorStop(0, `rgba(255,60,30,${a})`); g.addColorStop(1, 'rgba(255,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-170, -170, 340, 340); ctx.restore();
 }
@@ -300,6 +322,10 @@ function drawSeal(s, now) {
 // =========================================================================
 const KEY_ITEMS = { dragon_heart: { name: 'Dragon Heart', text: "Torn from Sangrath, and still beating. It must open something.", paint: paintHeart } };
 function paintHeart(x, w, h, beat = 0) { // fits a w x h box
+  const im = caveParts.c_heart; if (im) { // the user's art, swelling and lighting up with every beat
+    const k = Math.min(w / im.width, h / im.height) * (0.95 + 0.05 * beat), dw = im.width * k, dh = im.height * k; x.save(); x.imageSmoothingQuality = 'high'; x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    if (beat > 0.02) { x.globalCompositeOperation = 'lighter'; x.globalAlpha *= 0.55 * Math.min(1, beat); x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh); } x.restore(); return;
+  }
   x.save(); x.translate(w / 2, h / 2); const s = Math.min(w, h) / 100 * (1 + 0.05 * beat); x.scale(s, s);
   const tube = (p, r, a, b) => { x.lineCap = 'round'; for (const [c, k] of [['#170305', r + 5], [a, r], [b, r * 0.4]]) { x.strokeStyle = c; x.lineWidth = k; x.beginPath(); x.moveTo(p[0], p[1]); x.quadraticCurveTo(p[2], p[3], p[4], p[5]); x.stroke(); } };
   tube([-6, -16, -14, -34, -24, -38], 10, '#7a1418', '#b23a34'); tube([6, -18, 4, -40, 16, -42], 12, '#8c181b', '#c9493e'); tube([20, -10, 32, -22, 34, -32], 8, '#5d1016', '#93302f');
@@ -309,7 +335,7 @@ function paintHeart(x, w, h, beat = 0) { // fits a w x h box
   x.fillStyle = 'rgba(255,220,200,0.35)'; x.beginPath(); x.ellipse(-16, -12, 6, 3.4, -0.7, 0, 7); x.fill(); x.restore(); x.restore();
 }
 const heartBeat = now => { const t = now * 0.001 % 1.15; return Math.exp(-Math.pow((t - 0.12) / 0.07, 2)) + 0.6 * Math.exp(-Math.pow((t - 0.38) / 0.08, 2)); };
-const keyThumb = {}, keyPicture = id => { if (!keyThumb[id]) { const c = makeCanvas(144, 144); KEY_ITEMS[id].paint(c.getContext('2d'), 144, 144); keyThumb[id] = c; } return keyThumb[id]; };
+const keyThumb = {}, keyPicture = id => { if (id === 'dragon_heart' && !caveParts.c_heart) { requestPacks(['flesh_heart'], true); delete keyThumb[id]; } else if (id === 'dragon_heart' && !keyThumb.own) { keyThumb.own = true; delete keyThumb[id]; } if (!keyThumb[id]) { const c = makeCanvas(144, 144); KEY_ITEMS[id].paint(c.getContext('2d'), 144, 144); keyThumb[id] = c; } return keyThumb[id]; };
 function drawKeyLoot(it, now) { // it hangs in the air over where he fell
   const b = heartBeat(now), y = it.y - 74 + Math.sin(now * 0.002) * 6; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const r = 92 + 34 * b, g = ctx.createRadialGradient(it.x, y, 4, it.x, y, r); g.addColorStop(0, `rgba(255,70,40,${0.5 + 0.3 * b})`); g.addColorStop(1, 'rgba(255,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(it.x - r, y - r, r * 2, r * 2); ctx.restore();
   ctx.save(); ctx.translate(it.x - 38, y - 38); paintHeart(ctx, 76, 76, b); ctx.restore(); if (Math.random() < 0.08) particles.push({ kind: 'blood', isBlood: true, x: it.x + (Math.random() - 0.5) * 16, y: y + 34, vx: 0, vy: 20, life: 0.9, maxLife: 0.9, size: 2.4, color: '#7c0d0d', floor: it.y + 3 });

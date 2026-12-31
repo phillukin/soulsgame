@@ -89,8 +89,13 @@ function drawTunnelFires(now) { // between the back wall and the rock in front
   CAVE_BRAZIERS.forEach(([x, y]) => { if (x > cameraX - 90 && x < cameraX + viewW + 90 && !buried({ x })) brazierFire(x, y - 125 + 8, 125, now); });
   if (330 > cameraX - 90 && !buried({ x: 330 }) && caveParts.hanging_cage) cageFlame(330, 632, 150, now);
 }
+// The Bleeding Dark's: a dragon's skull for a bowl. Its painted coals stay, the fire burns out of them behind the near rim
+function skullFire(x, top, h, now) {
+  const im = caveParts.c_brazier, w = h * im.width / im.height, front = cold(im, img => { const c = makeCanvas(img.width, img.height), q = c.getContext('2d'), W = c.width, H = c.height; q.beginPath(); [[0, .10], [.07, .15], [.15, .20], [.40, .21], [.565, .245], [.67, .215], [.81, .16], [.90, .175], [1, .12], [1, .55], [0, .55]].forEach(([a, b], i) => q[i ? 'lineTo' : 'moveTo'](a * W, b * H)); q.closePath(); q.clip(); q.drawImage(img, 0, 0); return c; });
+  standingFire(x - w * 0.01, top + h * 0.20, w * 0.60, Math.abs(Math.round(x / 97)), now); ctx.drawImage(front, x - w / 2, top, w, h);
+}
 function drawPassageFires(P, now) {
-  P.braziers.forEach(q => { const [x, y] = [q].flat(); if (x < cameraX - 90 || x > cameraX + viewW + 90) return; const top = passageFloor(P, x, y) - 125 + 10; if (top < cameraY + VIRTUAL_H + 60 && top > cameraY - 220) brazierFire(x, top, 125, now); });
+  P.braziers.forEach(q => { const [x, y] = [q].flat(); if (x < cameraX - 90 || x > cameraX + viewW + 90) return; const top = passageFloor(P, x, y) - 125 + 10; if (top < cameraY + VIRTUAL_H + 60 && top > cameraY - 220) (P.flesh && caveParts.c_brazier ? skullFire : brazierFire)(x, top, 125, now); });
 }
 // The lamp inside a hanging cage (176 x 447)
 function cageFlame(x, top, h, now) { const s = h / 447; lampFlame(x + s, top + 281 * s, 15 * s, 15 * s, Math.abs(Math.round(x / 61)), now); }

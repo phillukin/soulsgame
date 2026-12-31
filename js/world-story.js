@@ -1258,6 +1258,9 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
       const dw = pl.w + 22;
       const dh = Math.round(dw * (gImg.height / Math.max(1, gImg.width)));
       ctx.drawImage(gImg, pl.x - 11, pl.y - Math.round(dh * 0.34), dw, dh);
+    } else if (pl.style === 'flesh_ledge' && caveParts.c_ledge_1) {
+      const rib = pl.x % 3 === 1 && caveParts.c_ledge_2, img = rib || caveParts.c_ledge_1, dw = pl.w + (rib ? 34 : 24), dh = dw * img.height / img.width;
+      ctx.drawImage(img, pl.x + pl.w / 2 - dw / 2, pl.y - dh * (rib ? 0.17 : 0.11), dw, dh);
     } else if (pl.style === 'crystal_ledge' && caveParts.cap_under_crystal) {
       const lImg = caveParts.cap_under_crystal;
       const dw = pl.w + 24;

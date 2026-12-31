@@ -18,7 +18,7 @@
   ];
   ground(walk, 700); isles.forEach(s => ground(s.line, s.thick));
   platforms.push({ x: 2330, y: 500, w: 330, style: 'passage_rock', solid: true, oneWay: false, fillH: 1330, deep: true }); // the rock between the floors and Sangrath's hall: the roof line alone does not stop anybody walking
-  const shelf = (x, y, w) => platforms.push({ x, y, w, style: 'grey_ledge', solid: false, oneWay: true, deep: true });
+  const shelf = (x, y, w) => platforms.push({ x, y, w, style: 'flesh_ledge', solid: false, oneWay: true, deep: true });
   [[3930, 1645, 170], [4160, 1490, 170], [3930, 1335, 170], [6530, 1540, 170], [6750, 1375, 180]].forEach(q => shelf(...q)); // top to middle, left and right
   [[4540, 2090, 170], [4750, 1930, 170]].forEach(q => shelf(...q));                                                       // middle to bottom
   const fire = (x, y) => ({ x, y: y - 95, r: 330, c: '255,120,56', a: 0.8, f: 1 }), glow = (x, y, r = 300, a = 0.45) => ({ x, y: y - 90, r, c: '255,38,30', a });
@@ -31,7 +31,7 @@
     width: 7680,
     height: 2690,
     start: { x: 7250, y: 1180 },
-    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'forest_trees', 'forest_leaves'], layers: [] },
+    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall'], layers: [] },
     mist: '176,20,24',
     openTop: true,
     crimson: true, // js/crimson.js
@@ -61,18 +61,25 @@
     passages: [{
       x0: 120, mouth: END, closed: true, top: 0, height: 2690, walk, isles,
       dark: ['rgba(9,1,3,0.68)', 'rgba(9,1,3,0.68)'],                  // hardly any light (user's rule)
-      stone: { color: '#4a2224', back: '#6e4a4a', rock: '#a07c78' }, // the same rock, soaked
+      flesh: true,                                                     // built of its own art, not the caves' (js/passages.js)
+      stone: { color: '#4a2224', back: '#a88a88', rock: '#d6bebc' },   // how dark that art is behind you and around you
       gore: 5,                                                         // painted in blood: js/crimson.js. The number is the seed
       cover: [[0, -400], [END, -400]], webs: [],
       ceil: [[120, 2350], [144, 2240], [126, 2150], [166, 1840], [250, 1540], [430, 1370], [800, 1300], [1300, 1280], [1800, 1310], [2060, 1400], [2230, 1610], [2320, 1830], [2540, 1850], [2600, 1640], [2632, 900], [2700, 640], [2900, 520], [3400, 470], [4200, 500], [4900, 440], [5600, 480], [6300, 450], [6900, 480], [7300, 540], [7460, 660], [7536, 900], [7520, 2200], [END, 2390]],
       columns: [[5000, 280, 1770], [6080, 260, 1770], [4180, 280, 2360], [5320, 300, 2250], [6900, 300, 2340], [3080, 260, 1740]],
-      dressing: [ // [picture, x, height, mirrored, floor]: ruins and dead trees of the forest among the rocks of the caves
-        ['f_column', 7060, 330, 0, 1180], ['ruined_pillar', 7440, 250, 1, 1180], ['f_statue', 6340, 330, 1, 1200], ['f_graves', 6080, 150, 0, 1200], ['gothic_arch', 5560, 400, 0, 1140], ['f_bare_tree', 5080, 470, 0, 1140], ['f_low_wall', 4760, 150, 0, 1140], ['rock_cluster_low', 4470, 130, 1, 1140],
-        ['f_bare_tree', 3700, 430, 1, 1180], ['f_window_wall', 3320, 330, 0, 1180], ['rock_spire_cluster', 2720, 200, 0, 1180], ['f_column_stub', 3100, 150, 0, 1180],
-        ['f_graves', 2840, 150, 1, 1740], ['rock_stalagmite_group', 3180, 230, 0, 1740], ['f_thorn', 3560, 130, 0, 1800], ['ruined_pillar', 3880, 260, 0, 1800], ['rock_cluster_low', 4340, 150, 0, 1800],
-        ['f_column_stub', 5160, 160, 1, 1760], ['f_statue', 5480, 300, 0, 1760], ['rock_spire_cluster', 5800, 210, 1, 1760], ['f_thorn', 6420, 140, 1, 1700], ['f_graves', 6660, 160, 0, 1700], ['gothic_arch', 7180, 330, 0, 1700], ['rock_stalagmite_group', 7420, 240, 1, 1700],
-        ['rock_spire_cluster', 2980, 240, 0, 2360], ['f_low_wall', 3820, 160, 1, 2360], ['f_column', 4080, 300, 0, 2360], ['rock_cluster_low', 4760, 170, 0, 2250], ['f_bare_tree', 5080, 280, 1, 2250], ['f_rubble', 5480, 130, 0, 2250], ['rock_stalagmite_group', 6060, 270, 0, 2340], ['f_statue', 6460, 340, 1, 2340], ['f_arch', 6980, 380, 0, 2340], ['rock_spire_cluster', 7400, 280, 1, 2340],
-        ['rock_spire_cluster', 250, 300, 0, 2300], ['f_column', 480, 460, 0, 2300], ['f_window_wall', 960, 470, 0, 2300], ['f_statue', 1330, 430, 1, 2300], ['f_column', 1640, 450, 1, 2300], ['f_graves', 1880, 170, 0, 2300], ['rock_stalagmite_group', 2140, 290, 1, 2300]
+      growths: [ // [picture, x, y of its middle, height, mirrored]: grown out of the back wall
+        ['c_ribs', 6620, 880, 300, 0], ['c_veins', 5820, 830, 330, 1], ['c_wound', 4640, 830, 300, 0], ['c_veins', 3560, 800, 340, 0], ['c_ribs', 3080, 860, 280, 1],
+        ['c_wound', 2960, 1540, 260, 1], ['c_ribs', 3760, 1550, 270, 0], ['c_veins', 5640, 1500, 290, 0], ['c_wound', 6760, 1500, 270, 0], ['c_ribs', 7300, 1470, 260, 1],
+        ['c_veins', 3720, 2110, 280, 1], ['c_ribs', 5120, 2010, 270, 0], ['c_wound', 6200, 2080, 290, 1], ['c_veins', 7180, 2070, 290, 0],
+        ['c_wound', 520, 1760, 360, 0], ['c_ribs', 900, 1590, 400, 1], ['c_veins', 1500, 1600, 420, 0], ['c_wound', 1960, 1790, 340, 1]
+      ],
+      dressing: [ // [picture, x, height, mirrored, floor]: what grew here (c_, the user's own art) over what is left of the ruins it swallowed (f_)
+        ['c_pillar', 7480, 300, 0, 1180], ['c_gore', 7030, 90, 1, 1180], ['c_knight', 6330, 170, 0, 1200], ['c_spikes', 6060, 150, 0, 1200], ['f_arch', 5560, 380, 0, 1140], ['c_sac', 5120, 170, 1, 1140], ['c_gore', 4800, 100, 0, 1140], ['c_spikes', 4480, 130, 1, 1140],
+        ['c_spikes', 3720, 160, 1, 1180], ['c_knight', 3330, 165, 1, 1180], ['c_pillar', 2690, 290, 0, 1180], ['c_gore', 3130, 85, 0, 1180],
+        ['c_gore', 2840, 95, 1, 1740], ['c_sac', 3170, 190, 0, 1740], ['c_spikes', 3620, 140, 0, 1800], ['c_sac', 3940, 165, 1, 1800], ['c_gore', 4310, 105, 0, 1800],
+        ['c_spikes', 5150, 150, 1, 1760], ['c_sac', 5480, 205, 0, 1760], ['c_gore', 5810, 110, 1, 1760], ['c_sac', 6050, 140, 1, 1760], ['c_spikes', 6430, 140, 1, 1700], ['c_sac', 6780, 185, 0, 1700], ['c_pillar', 7180, 300, 0, 1700], ['c_gore', 7420, 100, 1, 1700],
+        ['c_spikes', 2980, 170, 0, 2360], ['f_low_wall', 3820, 160, 1, 2360], ['c_knight', 4070, 180, 0, 2360], ['c_gore', 4760, 110, 0, 2250], ['f_column', 5060, 300, 1, 2250], ['c_spikes', 5480, 150, 0, 2250], ['c_sac', 6060, 200, 0, 2340], ['c_knight', 6480, 180, 1, 2340], ['f_arch', 6980, 380, 0, 2340], ['c_spikes', 7380, 190, 1, 2340],
+        ['c_spikes', 220, 190, 0, 2300], ['c_pillar', 480, 470, 0, 2300], ['c_pillar', 880, 450, 1, 2300], ['c_throne', 1230, 430, 0, 2300], ['c_pillar', 1580, 450, 0, 2300], ['c_knight', 1850, 200, 1, 2300], ['c_pillar', 2110, 470, 1, 2300]
       ],
       braziers: [[7370, 1180], [2780, 1180], [2700, 2320], [2240, 2300], [330, 2300]],
       lights: [fire(7370, 1180), fire(2780, 1180), fire(2700, 2320), fire(2240, 2300), fire(330, 2300), glow(7250, 1160, 260, 0.5), glow(5560, 1140, 300, 0.35), glow(6200, 1760, 280, 0.35), glow(3400, 1770, 280, 0.35), glow(4750, 2230, 360, 0.45), glow(6600, 2340, 320, 0.4), glow(640, 2290, 420, 0.7), glow(1240, 2200, 520, 0.5), glow(1750, 2260, 420, 0.4)]
