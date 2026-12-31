@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/vfx-special.js` -> `js/lighting.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v3.66-COUCH`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.20-ENDCAPS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -35,31 +35,100 @@
 - Anything new that moves the player by position must call `holdAtGate(fromX)`; anything new that picks targets must skip `gateShields(e)`.
 - `gate.next: 'region_id'` starts loading that region once the fight begins (`preloadRegion()`). The Gravewarden's gate loads the Violet Grave this way.
 
+- Options > Teleport to Shrine (`teleportToShrine()` in `js/ui-modals.js`) lists every region's `bonfires` by itself, named after their zone. It sets the checkpoint, and `introEscaped` to fit the side of the cave-in. Not while online.
+
+- Options > Give All Items (`everything()` in `js/ui-modals.js`), for testing alone in story mode: fills the bag from the rosters, so new gear is in it by itself. The save keeps it. New kinds of item must be added there.
+
+## World Map & Story Plan (the user's)
+- Tutorial -> Hub. Hub -> Jungle Pass, Caves, and Swamp (diagonally down left). Caves -> Undead Castle and Secret Ruins -> Secret Sanctum. Undead Castle gives a key item for Jungle Pass. Jungle Pass -> Mountain Tops (locked, needs that key item) -> Skytop.
+- LATER, do not forget: the cave-in's rubble is destroyed by a key item, an explosive found in the Undead Castle. From the castle the player drops down somewhere and lands back on the platform the Gravewarden kicked him off. Until then the tunnel stays shut both ways once `introEscaped` is true.
+
+## The Hub (region `hub`, The Emberwood)
+- `js/regions/hub.js` says what stands where, `js/forest.js` paints it. New games start at its far left (`newGameRegion()`); `START_REGION` is still the caves, where old saves belong.
+- User's rules: the camp in the middle is safe, bandits outside it wear armor sets 1 to 3, tree houses hold loot, one secret cave with a mini-boss guarding rare loot.
+- The ground line `TRAIL` makes the platforms and slopes. Jumps: a standing double jump reaches about 240 up; put boughs of one climb on the same side of the trunk, across it is too far. After moving any, test every jump both ways.
+- `signs`: something to read. `loot` may have `chest: true` and `after: '<boss id>'`.
+- Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
+- Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
+- The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
+- `FOREST_HOUSES` fronts outline ONLY wood. Floor or back wall inside an outline cuts holes in people and corpses (the user noticed). Check with a flat color between house and front.
+- Bridges (`f_bridge`, made by `cut_bridges()` in `tools/cut-sprites.py`): posts at the edges of what they join, end planks lying ON those floors, drawn over the houses. Never cut a rope off in mid-air: the broken half has snapped, hanging ends (the user noticed all of this).
+- Things standing on the ground must fit the strip of ground there is (about 50 px deep, 15 px of it in front of the walking line); the camp fire is drawn flat enough for it. Tufts fade at the foot (`rooted()`).
+- Sheets of warm art go through `warm_up()`, which takes out the violet the blue background leaves behind.
+- Cave entrances have NO doors in the forest (user's rule): `mouths` in the region, the open end of a bank with turf and rock breaking off over it, like the way into the secret cave. The forest shows into the opening and fades to dark over `LIP_SOFT`: never a straight black line, above or below the road (the user noticed).
+- A new cave: `cavern({ walk, roof, ... })`, one entry in `MOUTHS` per entrance, a bank 310 high in `TRAIL` (two points 4 apart, 325 flat on top), a ramp behind it (rules above `cavern()` in `hub.js`), `cover` along the bank's surface. The stump beside it is the step up onto the bank. Ramps start gently, or you get stuck at the top on the way out.
+- The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
+- Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
+- The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
+
 ## Hidden Passages
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
+- A region may have several: `passages: [...]`, `closed: true` for one that is entered by `mouths` or doors (`js/ways.js`). `activeRegion.passage` is then the one nearest the player; for anybody else ask `passageAt(x)`.
 - Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
 - A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
+
+## Ways between Places (`js/ways.js`)
+- User's rule: no teleport, fade or loading screen anywhere. You walk, the floor goes on, the camera follows. Light, song, wind and camera change by how far in you are (`passageDeep`, `caveShare()`, `AUDIO.setShare()`).
+- The Undead Caves' entrance is the user's art in two layers (`w_mouth`, `w_mouth_front`), and the hub holds a moved copy of the first stretch of their tunnel (`js/regions/threshold.js`); the region changes at a `seam` inside it. After the cave-in rubble stands there (`cave_in_rubble`).
+- Doors: a barrier with `kind: 'door', flag, dir`. Anybody opens it, from either side, for good; the host's world remembers it. None is placed yet: the user's door art (`w_door_0` to `_3`, `w_door_front`) waits for a place that wants doors.
+- Through an open mouth or door you hit and are hit: ask `sameLevel(e)`, never compare `deep` with `inPassage()` alone.
+- Seams: `surface: true` for one in the open. A seam only counts inside its own passage. A partner close behind the host crosses where he stands (`followHost()`).
+- Art on magenta: `python3 tools/key-magenta.py in.jpg background/forest/<sheet>.webp`, then `python3 tools/cut-sprites.py ways`. Both layers of one thing are cut at the same corner and size.
 
 ## Body Collision
 - `js/collision.js`. Story mode: `holdAtBodies()` stops the player at living enemies (swept, like `holdAtGate()`); `spreadBodies()` lets enemies make room. Rolling passes through everybody; jumping goes over. Bats, corpses, cutscenes and the cave-in chase are exempt; the dragon has his own stop.
 - A new ground creature needs a `girth` in `CREATURES`, or it has no width. Keep every enemy's attack distance well above its `girth`.
 - PvP: `holdAtRival()`. Each client moves only its own fighter, softly, with no packets of its own; never move `pvp.remote`. Rolls, the dead, an invisible opponent and a dropped link are exempt. Test changes with two clients and 40 to 300 ms of lag.
 
+- Nobody ever walks through a wall (user's rule). House walls and railings are `walls` in a region (`WALLS` in `js/regions/hub.js`), kept by `holdAtWalls()`; nothing of a body or weapon shows on the wall's other side (`renderCharacter()`); a solid wall must not have an open doorway painted in it (`close_doorway()` in `tools/cut-sprites.py`); blows and shots stop there too. Give every new building its walls, keep enemies' `minX`/`maxX` inside one room, and check that every room can still be reached.
+
 ## The Fall & the Hollow Wyrm
 - The Gravewarden's gate has `ambush: true`: no fight. `startLedgeFall()` (`js/ledge-scene.js`) plays the kick, then swaps to region `violet_grave` mid-fall. With flag `fell_to_grave` set it goes straight to the end of the fall.
 - `gravewarden` stays in `bosses` only for the gate and that scene, even on saves that beat him. The user will build his rematch later: give it a NEW id.
-- No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. The locked door gets opened later, by the user's next area.
+- No checkpoint is ever set in `violet_grave`, so no save starts there and the live build can still load every save. The user chose this: dying sends you to the bonfire above. Its door opens once the Wyrm is dead and leads on foot into the Bleeding Dark. Everything there is measured from `grave.ox` (2200): the mountain's inside lies left of it.
 - Films (`startFilm({ update, skip })`) are cutscenes moved by code: `player.puppet` stops the normal player code, and `skip()` must leave the same end state as watching.
+- The fall (user's rule): he is thrown off folded over the boot, falls and lands flat on his BACK, then gets up. Poses `knocked`, `plummet`, `floored`, `getup` in `js/ledge-scene.js`; add new film poses to `FILM_STATES`. The sword stays square to the fist in every pose: in line with the forearm it looks as if it were not in his hand (the user noticed).
 - `floorSeat` in `violet_grave` holds the floor near the bottom of the screen (the user wants hardly any black below it); the camera does not follow jumps there.
 - Every arcane gate reaches from the ground to the roof (`tall`) with see-through fog behind it (`drawGateFog()`).
 - The dragon (`js/dragon.js`, boss `kind: 'dragon'`) is a puppet of loose bones, not frames: attacks are pose keys in `WYRM_MOVES`, in art pixels. His art goes through the creature cutter (`CREATURES.dragon`, `cutBy` sets the size per part). Every attack needs a long tell and its own answer (roll, parry, stand under the chin, jump).
 - His sounds are `sfx/sfx_wyrm_*.mp3`, played with `AUDIO.playWyrm(name)` and fetched by `AUDIO.loadWyrm()` at the gate, not at startup. Balance loudness inside the files (iPhones ignore `volume`), start impacts at 0, and call `AUDIO.hushWyrm()` when an attack is broken off.
 
+## The Bleeding Dark (region `crimson_hollow`)
+- `js/regions/crimson-hollow.js` is the layout, `js/crimson.js` everything that lives and bleeds there.
+- User's rule: NO TELEPORTS between maps, they are joined and walked through (interconnected, metroidvania). `DARK` is one cave from the Violet Grave's door to the mouth of the Bandit King's cave, written once; the Violet Grave and the hub hold a moved copy of it (`of`, `dx`, `dy`; last block of the file). At a `seam` `crossSeam()` swaps the region unseen. Keep 1200 px on both sides of a seam free of enemies, loot, shrines and shelves. Change the Bandit King's cave there, not in `hub.js`.
+- User's rule: the way is linear, with one path off it, and leads LEFT all the way, back towards the Emberwood: down from the Wyrm to Sangrath, on behind him, through the Root Tunnel UNDER the Bandit King's hall, up behind the rubble and out into the Hidden Hollow, back where it all began. Off it: the Quiet Vein with a greatsword.
+- `turn` on a passage: flesh melts into ordinary rock there. `fleshRight`: the flesh is on the right of it. `flesh(P, x)` says which it is; `roots` hang from the roof beyond.
+- Both boss doors open by themselves once their boss is dead. The rubble behind the Bandit King only comes down from the dragons' side (flag `crimson_door`) and stays down.
+- User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, a living flesh cave with full gore in his own art (a few forest ruins are left, swallowed by it). The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
+- It is one closed passage, everything `deep: true`. Fields only it uses: `stone` (rock tint), `dark`, `gore` (seed of the painted blood), `passage_rock` platforms (solid rock nobody sees, where the roof line alone would let you walk into the wall).
+- Its art: Gemini sheets on flat blue in `background/flesh/`, boxes in `FLESH` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py flesh`. Pictures are named `c_<name>`, packs `flesh_*`. `flesh: true` on the passage builds walls, floors, floor ends and ceiling of it (`preparePassage()`); `growths` grow out of the back wall, `flesh_ledge` is the shelf, `drawSlab()` the doors. `c_seal_open` (the floor door, open) is cut but waits for the key item.
+- Red dragons on a red wall vanish: `emberGlow()` and `embered()` light them, and `c_throne` is darkened. Check that he still stands out after any change to the hall.
+- `barriers` (any region): doors and rubble in the way, with `boss` or `flag` and `side`. Solid until open for bodies and shots. In co-op the host's world decides (`party.bars`), and only the host can break one.
+- Blood whelps breathe fire ONLY standing on the ground (user's rule): `WHELP_FIRE`, he lands first. Corpses: `layOut()` finds a place where the whole body has ground under it, along the slope.
+- Sangrath's lying pose `drd_dead` is the dragonling's, enlarged; the Wyrm's bones lie on rubble (`WYRM_BED`) because his ribs end above the floor.
+- Blood whelps (`redwhelp`) and Sangrath (`dread`) reuse the dragonling and Dragon Form art in red: `python3 tools/cut-sprites.py crimson` after either sheet changes. `drakeSkin` switches `drakePic()` to his pictures.
+- Sangrath is a creature standing in `bosses`: moves in `CREATURE_MOVES.dread`, pictures in `DREAD_PLAY`, sounds in `cueList`. Tail and ground waves: jump; bite, wing: parry; fire: get behind him; he leaps to your other side. Angry at half health.
+- Key items: loot with `slot: 'key'`, drawn and described in `KEY_ITEMS`, kept in `owned.keys`, own page in the bag. The Dragon Heart lies where he fell (`after: 'sangrath'`).
+- LATER, do not forget: the door in his floor (`seal`) is cemented shut until a key item opens it; the user has not decided which one, nor what is below. The Dragon Heart is for later too.
+
+## Enemies with Other Weapons (`js/mob-arms.js`)
+- User's rule: bandits also carry bows, undead also maces, both also greatswords. Give a rig enemy `sword: <weapon number>`; numbers to tune are in `MOB_ARMS` and `MOB_DMG`.
+- Their arrows fly in `acidShots` with `arrow` set, so co-op, shields, parries and the dragonling work as with acid.
+
 ## Music
 - `Siege_of_the_Iron_Saint.mp3` is for the title, loading, save and character screens and the sandbox (user's rule). Story mode plays "The Falling Cathedral", cut into `sfx/cave_dread.mp3`, `cave_collapse.mp3` and `cave_wonder.mp3`.
 - `musicScene()` (`js/main.js`) decides every frame what plays; `AUDIO.setScene()` does the switching. Dread before the cave-in, collapse during the chase, wonder the instant `introEscaped` turns true. It must start on its drum hit there, never fade in.
 - The dragon's song is "Iron Breath and Bone": `sfx/dragon_portal.mp3` starts the frame the portal is entered (user's rule), its boom timed to the kick 10.2 s in (retime it if `startLedgeFall()` changes); `dragon_wyrm` as he breaks out, `dragon_rage` at half health, `dragon_end` once as he dies, then wonder. Dying brings wonder back at the respawn.
+- The Bleeding Dark plays dread, and the dragon's song for Sangrath (`crimsonMusic()`).
 - Regions without a tunnel keep the wonder loop until they get a song of their own.
+
+## Voices, Footsteps & World Sounds
+- World and menu sounds: `sfx/sfx_w_<name>_<n>.mp3`, counted in `WORLD_SFX` (`js/audio.js`), played with `AUDIO.playWorld(name)`; loudness is balanced inside the file (steps, clicks and rungs soft). Footsteps are in `js/voices.js`; `groundKind()` picks wood, grass, flesh or stone. The dragons get no `boss_felled` gong: their song has its own ending.
+- `js/voices.js` (its header explains it): bandits, undead and players cry out, grunt and die, judged from health and state alone, so nothing is sent. Files `sfx/sfx_vo_<who>_<what>_<n>.mp3`, counted in `VOICE_SFX` (`js/audio.js`); raise the count to add a take. Cut to start at 0, all equally loud.
+- Every sound of a blow must start at 0 in its file (`hit_light` and `hit_heavy` used to start 0.3 s late).
+- All 132 sounds the user made in ElevenLabs are in. What a blow sounds like: `hitFeel()` in `js/voices.js` says whom and with what, `playHit()` in `js/audio.js` picks (cut, stab, crush, bones, shell). A new weapon move that stabs or kicks goes into `STABS` or `BLUNT`. Still wanted: a longer warhammer swing.
+- Swings are heard when the blade comes round, not when the button is pressed: `SWING_AT` in `js/audio.js`. A blow that is already moving uses `playAttack('whoosh')`.
+- Sounds that last while something is held (tornado, fire, ice, holy beam, drinking blood) or lies in the world (lava, boulder: `ART_HUMS`): `HUMS` in `js/greatsword-arts.js`. Takes overlap, so the files fade in and out; never loop an mp3, it leaves a gap.
 
 ## Guard & Parry
 - Shield art only exists from the back: the shield always stays in the back hand, behind the body, and the sword keeps its resting hold. Change block and parry through the stance (user's rule). The ward in front of a held block (`drawWard()`) and the gold burst of a parry that lands (`drawParryBursts()`) are the user's art: `effects/guard.webp`, cut with `python3 tools/cut-sprites.py guard`. Anything blocked calls `wardHit(ch)`. Every parry attempt shows an ash swipe from the same sheet, tinted yellow (`drawParrySwipe()`, `SWIPE_TINT`); the big gold burst only when it lands. The user does not want the plain white crescent: it is only a stand-in while the art loads.
@@ -68,10 +137,67 @@
 - One light attack per jump (`player.airCut`).
 - A dive slam (`jump_heavy`) holds its pose until `finishLanding()` runs: anything new that puts the player on the ground must go through it, slopes included.
 
+## Greatswords, Bows, Maces, Spears (`js/weapons.js`)
+- Its header lists every move (the user's list) and how to add one: `ANIMS`, a line in `MOVES`, and where it starts. Swords (ids 0 to 15) stay exactly as they are (user's rule) and never enter that file. One change he asked for: the High-Elf Blade (3) looses the Emerald Edge's blast in gold (`goldblast` in `js/greatsword-arts.js`) instead of a beam.
+- A weapon is a number in `gear.sword`, like a sword: 16-30 greatswords, 31-45 bows, 46-60 maces, 61-75 spears, each in the order of `WEAPON_THEMES`. Bag (`swords`), loot (`slot: 'sword'`), packs (`sword_<id>`) and online gear are the same as for swords. Never renumber: saves hold these.
+- `gear.alt` is the second weapon (user's choice: two carried, swapped with C, R3 or the touch button). An altar in reach keeps R3 for the multiplayer menu.
+- The bag shows one kind of weapon at a time (`bagShelf`), so the new ones are not buried under the swords. The sandbox has everything (`ownedInventory` is null there).
+- Bows and spears have no Q skill yet (user's choice); the greatswords and maces do (below). Each kind has its own sprint light and sprint heavy (`run: true` in `MOVES`).
+- Two-handed ones (greatsword, bow) hide the shield. The greatsword blocks and parries with the blade; the bow can do neither. Arrows are unlimited; every shot and throw is expensive in stamina (user's rule); one that costs more than there is still works and drains the bar to 0 (user's rule, `staminaFor()`: it takes a bar three quarters full to start), a full charge takes about two seconds (user's rule). The bow's kick only leaps back if it lands (user's rule).
+- The greatsword must never cut through his arm or shoulder (the user noticed): he carries it on the NEAR shoulder (user's choice), hilt close to the chest, elbows bent back, blade steep; a big sword may cover part of the face (user's rule). `onShoulder()` places the hands, `swordCarried` draws it in front of chest, head and shoulder (user's choice), under the forearms only. The far arm shows too (user's choice): elbow out in front, forearm down onto the end of the grip (`reach` in `drawFigure`). Look at new poses up close, with a slim and a heavy armor.
+- Holding a button charges: `keys.KeyJ` / `keys.KeyK` stay true while keyboard, mouse, touch or pad hold it. The charge is read from `stateTime`, so others see it without extra packets.
+- What becomes of a body: `suffer(e, fate, by)` with `skewer`, `bounce`, `bowl`, `trip`, `daze`, `drag`. Only what passes `canToss()` (his size or smaller, no boss, no `title`) is lifted or thrown; bigger ones take the damage and a push. Stuns have a rest (`dazeRest`), so nobody is held in one for ever (user was promised this). `tossStep()` owns a body on a blade, in the air or on the floor; no other code may move it then.
+- Shots (`arrow`, `spear`, `gsword`) go through `castShot()` and `stepMissile()`, which moves in 16 px steps and tests `hurtboxes()`, so range and frame rate do not matter.
+- Art: `python3 tools/key-blue.py in.jpg character/<sheet>.webp`, then `python3 tools/cut-sprites.py weapons`. One weapon of each kind lies in the hub (`loot_hub_mace_1`, `_bow_1`, `_greatsword_1`, `_spear_1`); the user places the other 56.
+
+## Greatsword Q Moves (`js/greatsword-arts.js`)
+- One unique move per greatsword (the user's list, in `ART_LIST`, by weapon number 16-30 in sheet order). Numbers to tune are in `ART`. The header explains the design.
+- User's rules: stamina only, no cooldowns, except the holy ward (10 s) and the green blade (15 s), counted from when the effect ends. The ice works on everything but bosses (`canFreeze()`); giants take the damage of the skeleton hand, charge and bite but are not squeezed or carried.
+- What is left in the world is an entry in `ART_KINDS`: only its owner's game does damage, everybody else just draws it (`tellFx('art', ...)`). What is on a fighter is in `buffs` (`ward`, `green`, `roar`, `drake`), sent in the state packets.
+- `dot: true` on a blow (bleeding, lava) hurts without staggering and leaves ice whole. Every wound of the player's goes through `softened()` (the war shout): new enemy attacks must too.
+- Dragon Form (weapon 17; it replaced the allosaurus, which did not fit the theme): while `drakeOn(player)` he keeps his ordinary states; drawing, width, hurtboxes and attacks change. No blocking, healing, ladders or weapon swap.
+- Its buttons (user's choice): light = bite, then wing slash; heavy = grab, shake and throw; heavy HELD = fire breath; crouch + light = tail; crouch + heavy = wing slam; jump held in the air = glide (`drakeGlides()`), attack in the air = dive. Same body size as the allosaurus was (user's choice). Always full size: where he does not fit, the transformation is refused (`drakeFits()`). Shrinking him to fit was tried in v4.00 and the user rejected it.
+- Attacks are the user's frames (`DRAKE_PLAY`: when each frame shows, and how it leans and shifts). Walk, run, crouch and roll are a body picture on jointed legs (`drakeWalks()`), because the run sheet had cut-off tails and half its frames were repeats. Boxes and ground points are in `DRAKE_ART`, which `tools/cut-sprites.py` reads: keep that line valid JSON.
+- Never two of him at once (the user noticed a second head): no afterimages, and blended frames dissolve, the old one out as the new one comes in (`drawDrake()`).
+- Its fire is live (user's choice over his own drawn fire sheet): `drakeFlames()`. A `dot` blow colored `FIRE_RED` also sets alight.
+- A sword left in somebody goes THROUGH him (user's rule): `stuckBlade()` draws it behind his body, only the handle in front, in up to the guard, with blood where it enters and leaves (`woundWash()`: dark stains at the edges of the body, never round holes).
+- The impaling throws him far back (`ART.bleed.push`), and the player gives ground from whoever does not fly: the new sword must never overlap the old one (user's rule). It is made of light by `drawForging()` / `drawForged()`, on every screen by itself, without packets.
+- Sounds of every greatsword move: `sfx/sfx_gs_*.mp3`, played with `AUDIO.playGs(name)`. Swings are cues in `GS_CUES`, timed by the state, so nothing has to be sent; blasts sound from `ART_KINDS`. Impacts start at 0 in the file and loudness is balanced inside it.
+- Fire is never a picture (the user noticed a painted blast does not move): blasts, meteor and lava burn live through `setBlaze()` / `stoke()` / `jet()` in `js/blade-aura.js`. Use them for any new fire.
+- Holding: Q is held for the tornado (`keys.KeyQ`), on keys, touch and pad alike.
+- Art: `effects/greatsword-arts.webp` (5 x 4 cells, transparent), `effects/dragon-form.webp`; `python3 tools/cut-sprites.py arts`. Packs `arts` and `drake` load with the weapon (`artPacksOf()`).
+
+## Mace Q Moves (`js/mace-arts.js`)
+- One unique move per mace (the user's list, weapons 46-60 in sheet order), on the greatswords' engine: same `ART_LIST`, `ART_KINDS`, `castArt()`. Numbers to tune are in `MACE`; the header explains the design.
+- User's rules: stamina only, except the mirror shield (10 s, then rests 30 s). Harpoon: ANYBODY hit is pulled in and stunned (bosses only stumble closer). The dome drains like the shield (`BLOCK_COST`), covers all sides and throws attackers back. The ice freezes solid after 3 s on the same enemy.
+- Blood Harvest: all blood in sight flies to the mace (`drinkBlood()`), which glows redder; full, the next attack of any kind is the blood smash (`goreSmash()`).
+- Earth Pillar: solid for everybody, blows, shots and enemy swings included (`inColumn()`, `columnBetween()`, `keepOut()`). Whoever raised it topples it with his FIRST heavy blow; everybody else, enemies included, needs `MACE.pillar.knocks` (light 1, heavy 2, bosses double), and it shows cracks (`knockStone()`). What it falls on is stunned; toppled by an enemy it falls on the player. Enemies it blocks hack at it (`hackAt()`). Any blade or missile that strikes it bursts rock out of that side and makes it shudder (`columnBlows()`, `rockBurst()`; the user asked for it).
+- The holy beam is thin and at head height (`BEAM`), so crouching goes under it (user's rule); keep crouching hurtboxes below 160. Cursed Skull: one at a time, and rolling through it shakes it off (user's rules).
+- Mirror shield: EVERY flying special of a rival goes back to him (user's rule). A new flying art goes into `BOLTS`, a new stream passes `bolt: 'ray'`; `sendBack()` does the rest.
+- Versus: after any death both fighters are put on opposite sides again, `takeCorners()` (user's rule).
+- Dragonling: one at a time, can be killed, leaves when the weapon is changed (user's rules). `player.pet`, moved by its owner's game, sent in the state packets. Ordinary enemies go for it when it is nearer than its owner (`petPrey()` in `aimAt()`); a new enemy attack must be able to hurt it (`petDanger()`).
+- On a victim: `muck` (acid), `lame` (broken leg), `frost`. `hobble(e)` is the slower walk they give: every new way of walking must multiply its speed by it. The broken leg (`drawBrokenShin()`) splits the shin of ANY armor and lays the user's wound over it.
+- Hauled in or rolled up (`e.reel`, `e.rolled`): `maceHeld()` owns the body then, like `tossStep()`.
+- Fire and the holy beam are live, never pictures. The other effects are the user's art: `effects/mace-arts.webp` (5 x 4 cells), `effects/dragonling.webp` (4 x 4); `python3 tools/cut-sprites.py maces`. Packs `maces` and `whelp` load with the weapon (`artPacksOf()`).
+- Own sounds (`sfx_gs_*`, in `GS_SFX`): all but the earth shift and the dragonling, which still borrow.
+
+## Standing Fires
+- `js/fires.js`: every brazier, campfire, candle and lantern, and the fires inside the big paintings, burn live (user's rule: no still fire anywhere). All share a few small heat fields, so more of them cost next to nothing.
+- The painted flame is taken out in code (`coldBrazier()`, `coldShrine()`, `unpaint()`); the sheets keep it. `prop_brazier`, `braziers`, shrines and `lantern` decor burn by themselves. New art with a fire in it: take its flame out and call `standingFire()`, `candleFlame()` or `lampFlame()`; for a new painting, a list like `CAVE_PAINTED`.
+
+## Weapon Buffs
+- `js/blade-aura.js` draws the fire and red lightning buffs. The user rejected the old ones (flat sprites laid over the blade): the steel must stay visible, flames rise in the world and trail the swing, lightning is struck anew all the time. A new weapon buff belongs there, not in a sprite glued to the sword.
+- Burning (same file, `BURN`): a cut with the fire buff sets the victim alight, 16 damage over 4 s, half on players. The user wants it NOT too powerful: it never stacks, never staggers. The host burns enemies, every player burns himself; `burnTimer` goes along in the enemy packets only to show the flames.
+- An enemy's death, by blow or by fire, goes through `mobFalls()` (`js/main.js`).
+
 ## Multiplayer in the Story World
 - `js/net-world.js` (its header explains the design). Opened with [X] at a shrine. The 1v1 arena in `js/net-p2p.js` is separate: keep its packets as they are.
-- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead guest goes home and the host's death sends everybody home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
-- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Every new `bonfires` entry needs its own unique `id`.
+- The user's rules: 1 partner; 1 invader, or 2 only while a partner is there; a dead invader goes home, and the host's death sends invaders home; loot is personal and never shown or sent to others; boss kills count for host and partner; invaders are ignored by enemies and arrive at a shrine far from the others; whoever is behind when the cave-in starts lands beside the player who set it off.
+- Death in co-op (user's rule): nobody leaves. The fallen one watches his partner (`fallenStep()`: `player` follows him unseen, `party.watch`) until that one RESTS at a shrine. When both are down, both return at the last shrine (`bothRise()`). `party.rise` counts these returns in every world packet, so a dropped line loses none.
+- Both can rest, and it saves for both (`doRest()`, `markRest()`): the guest's own save gets the shrine and the spawn point (user's choice). A new shrine must work from both sides. Violet Grave has none, so whoever falls to the dragon stays down until both do.
+- Co-op is clearly harder than alone, online and local (user's choice): `HARD` in `js/net-world.js`. 1.6 x health, 1.25 x damage, bosses ready 1.4 x as fast and turning on the other player, one more enemy for every three (`extraEnemies()`, ids end in `_co`, the same in every game). Damage goes through `softened()`, boss pauses through `bossPace()`: new bosses must use both.
+- `btnDisconnect` stands next to Options while others are here (user's rule). The first press asks, the second goes.
+- Players only meet over an altar both have rested at (user's rule). `litAltars` holds yours, saved as `altars: [bonfire ids]`. Co-op goes by the altar the host opened his world at (`party.meet`), an invader arrives at a shared one. Pressing Host, Join or Invade at an altar counts as using it (`touchAltar()`), so two players at the same one always share it (user's rule). Every new `bonfires` entry needs its own unique `id`.
 - Invaders burn red (user's rule): `foeGlow()`, on their own screen too.
 - Co-op is Host or Join (user's rule): `hostCoop()` stays and brings the other into his world, `joinCoop()` only ever travels. Never let the game swap the two.
 - Invasions are on by default, and ticked again for every new character (user's rule).
@@ -81,13 +207,14 @@
 - A new enemy attack must also work through `puppetEnemy()` (guests): put its hit in `moveHits()`/a function of its own, and anything random or thrown must be sent with `tellAll()`. A new boss attack that uses chance, the same.
 - A felled boss goes through `bossFell(id)`, never straight into `defeatedBosses`. As a guest that set is the host's, and `saveVisit()` saves only what is the guest's own.
 - Menus do not pause the world while others are in it. Films start together (`tellAll({ k: 'gate' | 'wyrm' })`) and invaders are sent home before a boss.
+- A host who answers but cannot be reached is `blocked`: the menu says the networks are in the way, never "no host". Only a TURN relay in `PEER_CONFIG` gets round that.
 - Players on different builds cannot join each other: the menu tells them to reload.
 - Test with 2 to 4 browser windows and 150 ms of lag, and once alone.
 
 ## Local Co-op & Controllers
 - `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
 - Anything new that hurts, holds or moves `player` must go through `eachHero()`; an enemy's melee swing through `swingAtHeroes(e, f)`; a wave, rock or boss blow through `hitHeroesOnce(o, f)`. Alone these just run `f`.
-- User's rules: whoever dies waits until the other is dead too, then both respawn. Any death refills the flasks and brings back every monster, alone as well.
+- User's rules: whoever dies waits until the other rests at an altar, or is dead too: then both respawn. Any death refills the flasks and brings back every monster, alone as well.
 - Player 2 is a new character or one from any save except player 1's (user's rule), picked in `couchPickModal`. `couch.slot` is his slot. No guests, ever (user's rule): two players are always two save files. `p2` in old saves is a leftover; ignore it.
 - World, checkpoint and story belong to player 1. An altar rested at together is lit in both saves (user's rule; `couch.altars`), without moving player 2's own checkpoint. Gear, bag, loot and boss kills are each one's own and go into each one's save. Loot is personal, as online (user's rule): each picks up his own copy. Check `lootGone(id)` for `player`, `lootGoneForAll(id)` for drawing, never `collectedLootIds`. `ownedInventory` is lent like `player`: the save must use `bodyOf(i)` and `bagOf(i)`.
 - `js/input.js`: the first key or button pressed decides player 1's device (user's rule). A gamepad calls `pressKey(code)` like the keyboard does: put new actions there, and new menus in `PAD_MENUS`. Prompts use `cap('KeyG')`.
@@ -96,10 +223,13 @@
 ## Input & Canvas Invariants
 - Gate movement/combat through `gameFlowMode` (`gameplay | dialogue | cutscene | menu`) and `isModalBlockingInput()`, clearing held keys on mode changes.
 - Esc opens the options and must not end fullscreen (user's rule): `escapeToOptions()`, `lockGameKeys()`. Browser shortcuts are blocked while playing, never in menus or text boxes; F11 and F12 always work.
+- The user plays with the phone upright (portrait lock), the page turned by `force-landscape-rotate`: there `vh` and `vw` are swapped. Size new windows in %, or add them to that block in `css/styles.css`, and test at 375 x 812 as well as 812 x 375.
 - Keep `ctx` swaps inside `renderCharacter()` strictly inside `try/finally`.
 - Reuse `bodyCv`, `castCv`, `rimCv`, and `darkCv` (resize on `resize()`, never per frame).
 - Springs and other physics must stay stable at 20 fps (`rawDt` is capped at 0.05); split long steps as `updateKick()` does.
+- Resolution steps down by itself while play stays slow (`watchSpeed()` in `js/main.js`), on phones and, since a friend's 1440p PC lagged, on desktop: full monitor resolution, then 1080, 900, 720 lines. It must stay at full resolution on any computer that keeps up.
 - Keep `renderLighting()` toggleable and watch mobile fill-rate/particle counts.
+- Phones hitch on anything started or built in mid-fight. Sound effects go through `playMp3()`, which on phones plays decoded buffers, never a fresh `<audio>`. Effects drawn many times a frame use `stamp()` pictures there, not gradients, and art a first hit needs is made ahead in `warmHitArt()`.
 
 ## Cave & Art Rules
 - Game art ships as lossless WebP at the same pixel size. Convert new PNG sheets (`head.png` -> `head.webp`) and commit only the WebP. `#dungeon-design-rules` still says `2-1.png` etc.; those are now `2-1.webp`.
@@ -121,6 +251,7 @@
 - Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.
 - ANY move that smashes the ground (slam, dive slam, heavy blade into the floor, heavy landing; creatures, bosses, players) must show the Earthquake Slam effect (Q8) at the point of impact. `groundStrike(x, y, dir, size)` does it together with dust, chips and shake; `groundSmash()` is the crater alone. Scale it to the attacker.
 - Every foot must reach the floor, rear legs included: the floor strip is thin, so feet drawn higher up for depth look like floating. Lengthen the legs in the sheet and set the anchor slightly above the lowest foot. Check it on the Broodmother, where a gap is biggest.
+- A heavy or skill blow that kills a bat or blood whelp blows it to pieces, like skeletons (user's rule): outlines in `CREATURE_CHUNKS`. A new small creature gets its own entry.
 - A corpse must rest on the ground line, not stand above it: put its anchor just under the heap, with the front bones over the floor's edge.
 - Before pushing, look at every animation in the running game and check fights at 60 and 20 fps.
 

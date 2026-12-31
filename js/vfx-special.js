@@ -8,14 +8,12 @@ let allies = [];
 let quakeWaves = [];
 const activeVfx = [];
 let activeBoomerang = null;
-let activeLaser = null;
 
 // ---- Shared effects: whatever one player casts is replayed on the other player's screen ----------------
 // cast*() does the thing locally and tells the opponent. Replayed copies are visual only: damage is always
 // decided by the caster and arrives separately, so nothing can hit twice.
-const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
-const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; };
-const liveLasers = () => [activeLaser, otherCasts().laser, ghosts.laser].filter(Boolean);
+const ghosts = { shots: [], quakes: [], allies: [], boomerang: null };
+const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.boomerang = null; clearArts(); };
 const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
 function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
@@ -23,9 +21,9 @@ const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
 const castShot = o => { projectiles.push(o); tellFx('shot', o); };
 const castQuake = o => { quakeWaves.push(o); tellFx('quake', o); };
 const castAlly = o => { allies.push(o); tellFx('ally', o); };
-const castLaser = o => { activeLaser = o; tellFx('laser', o); };
 const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
 const castSkillSound = sw => { AUDIO.playUnique(sw); tellFx('snd', sw); };
+const castGs = name => { AUDIO.playGs(name); tellFx('snd', 100 + AUDIO.gsNumber(name)); }; // one of the greatswords' own
 
 function receiveFx(t, d, who = pvp.remote) {
   const N = (v, lo, hi, def = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : def, big = 20000, col = c => /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#ffffff';
@@ -36,14 +34,14 @@ function receiveFx(t, d, who = pvp.remote) {
     spawnVfx(N(d[0], 1, 15, 1), N(d[1], -big, big), N(d[2], -big, big), d[3] < 0 ? -1 : 1, N(d[4], 0.05, 3, 0.5), N(d[5], 10, 600, 150), N(d[6], 10, 600, 150), Boolean(d[7]), N(d[8], -400, 400), N(d[9], -400, 400), N(d[10], 0, 6), Number.isFinite(d[11]) ? N(d[11], 0, 6) : null);
     activeVfx[activeVfx.length - 1].owner = who;
   } else if (t === 'bits' && Array.isArray(d)) spawnParticles(N(d[0], -big, big), N(d[1], -big, big), col(d[2]), N(d[3], 0, 60), N(d[4], 0, 600, 180));
-  else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice'].includes(d.kind)) {
-    const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color) };
+  else if (t === 'shot' && ghosts.shots.length < 40 && ['wave', 'stalagmite', 'vine', 'lava', 'ice', ...MISSILES].includes(d.kind)) {
+    const o = { ...base(d), kind: d.kind, life: N(d.life, 0, 4), maxLife: N(d.maxLife, 0.05, 4, 1), delay: N(d.delay, 0, 3), gravity: N(d.gravity, 0, 3000), r: N(d.r, 1, 120, 20), color: col(d.color), ...(isMissile(d) ? cleanMissile(d, N) : {}) };
     if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
-  } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playAttack('quake_slam_land'); }
+  } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playUnique('quake_slam'); }
   else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
-  else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
   else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
-  else if (t === 'snd') AUDIO.playUnique(N(d, 0, 15));
+  else if (t === 'art') receiveArt(d, who, N);
+  else if (t === 'snd') { if (d >= 100) AUDIO.playGs(Math.round(N(d, 100, 200)) - 100); else AUDIO.playUnique(N(d, 0, 15)); }
 }
 
 function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer = false, ox = 0, oy = 0, fStart = 0, fEnd = null) {
@@ -52,10 +50,14 @@ function spawnVfx(qNum, x, y, facing, dur = 0.52, w = 150, h = 150, followPlayer
 
 function triggerUniqueAttack() {
   if (player.state === 'death' || !player.onGround || !['idle', 'walk', 'run', 'crouch', 'block'].includes(player.state)) return;
+  if (holds(player) === 'greatsword') { swordArt(); return; } // js/greatsword-arts.js
+  if (holds(player) === 'mace') { maceArt(); return; } // js/mace-arts.js
+  if (holds(player) !== 'sword') return; // bows and spears have no skill yet (user's choice)
   if (!canSpendStamina(28)) return;
   const sw = player.gear.sword || 0;
   player.stamina -= 28;
-  if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
+  if (sw === 8 || sw === 12) AUDIO.playAttack('whoosh'); // theirs come when the ground breaks
+  else if (!(sw === 7 && activeBoomerang)) castSkillSound(sw);
 
   // Sword 1 (or 0): Thrusting strike with green sparks
   if (sw === 0 || sw === 1) {
@@ -69,17 +71,12 @@ function triggerUniqueAttack() {
   else if (sw === 2) {
     player.buffs.redLightning = 30;
     startAction(player, 'q_buff');
-    castVfx(2, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
     shake = 6;
-    castParticles(player.x + player.facing * 25, player.y - 110, '#ff2424', 30, 260);
   }
-  // Sword 3: Shoot yellow holy laser
+  // Sword 3: the Emerald Edge's energy blast, in gold (`goldblast` in js/greatsword-arts.js)
   else if (sw === 3) {
     startAction(player, 'q_laser');
-    const sx = player.x + player.facing * 52, sy = player.y - 108;
-    castLaser({ x: sx, y: sy, dir: player.facing, life: 0.42, maxLife: 0.42, hit: false });
-    shake = 8;
-    castParticles(sx, sy, '#ffe066', 22, 220);
+    player.goldReady = true;
   }
   // Sword 4: 5-slice fury combo
   else if (sw === 4) {
@@ -96,9 +93,7 @@ function triggerUniqueAttack() {
   else if (sw === 6) {
     player.buffs.fire = 30;
     startAction(player, 'q_buff');
-    castVfx(6, player.x + player.facing * 35, player.y - 110, player.facing, 0.55, 150, 150, true, 35, -110);
     shake = 5;
-    castParticles(player.x + player.facing * 25, player.y - 110, '#ff7b00', 30, 240);
   }
   // Sword 7: Throw the sword and then it comes back with gravity
   else if (sw === 7) {
@@ -191,6 +186,7 @@ function triggerUniqueAttack() {
 
 // What `player` has cast, and what is on him
 function updateCasts(dt, hasPvpConn) {
+  updateArts(dt);
   if (player.vineTimer > 0) player.vineTimer -= dt;
   if (player.chillTimer > 0) player.chillTimer -= dt;
   if (player.buffs.redLightning > 0) player.buffs.redLightning = Math.max(0, player.buffs.redLightning - dt);
@@ -199,17 +195,9 @@ function updateCasts(dt, hasPvpConn) {
 
   const target = getOpponentTarget(hasPvpConn);
 
-  if (activeLaser) {
-    activeLaser.life -= dt;
-    if (!activeLaser.hit && target && target.hp > 0) {
-      const ahead = Math.sign(target.x - activeLaser.x) === activeLaser.dir;
-      if (ahead && Math.abs(target.y - 95 - activeLaser.y) < 95) {
-        activeLaser.hit = true;
-        applyDamageToOpponent(34, true, hasPvpConn, { color: '#ffe066', special: true, hitKind: 'laser' });
-      }
-    }
-    if (activeLaser.life <= 0) activeLaser = null;
-  }
+  // Sword 3: the blast leaves the blade as the thrust reaches out
+  if (player.goldReady && player.state !== 'q_laser') player.goldReady = false;
+  if (player.goldReady && player.stateTime >= ANIMS.q_laser.dur * 0.34) { player.goldReady = false; castArt({ k: 'goldblast', x: player.x + player.facing * 130, y: player.y - 112 }); shake = Math.max(shake, 7); }
 
   if (activeBoomerang) {
     const b = activeBoomerang;
@@ -242,6 +230,7 @@ function updateCasts(dt, hasPvpConn) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.delay && p.delay > 0) { p.delay -= dt; continue; }
+    if (isMissile(p)) { if (stepMissile(p, dt, true)) projectiles.splice(projectiles.indexOf(p), 1); continue; }
     p.life -= dt;
     if (p.gravity) p.vy += p.gravity * dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -314,7 +303,8 @@ function updateCasts(dt, hasPvpConn) {
 }
 // Once a frame, whoever cast it
 function updateSharedFx(dt) {
-  updateGhosts(dt);
+  updateOtherBurns(dt);
+  updateGhosts(dt); updateGhostArts(dt);
   if (enemy.vineTimer > 0) enemy.vineTimer = Math.max(0, enemy.vineTimer - dt);
   if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
   for (let i = activeVfx.length - 1; i >= 0; i--) {
@@ -355,34 +345,6 @@ function renderSpecialEntities() {
     ctx.restore();
   });
 
-  // Q3: Yellow Holy Laser
-  for (const activeLaser of liveLasers()) {
-    const a = clamp(activeLaser.life / activeLaser.maxLife, 0, 1);
-    const endX = activeLaser.dir > 0 ? getActiveWorldW() : 0;
-    const frames = vfxFrames[3];
-    if (frames && frames.length) {
-      const fi = Math.min(frames.length - 1, Math.floor((1 - a) * frames.length));
-      const len = Math.abs(endX - activeLaser.x);
-      ctx.save();
-      ctx.translate(activeLaser.x, activeLaser.y);
-      ctx.scale(activeLaser.dir, 1);
-      ctx.drawImage(frames[fi], -20, -64, Math.max(220, len), 128);
-      ctx.restore();
-    } else {
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = '#ffd43b';
-      ctx.shadowColor = '#ffe066';
-      ctx.shadowBlur = 22;
-      ctx.lineWidth = 22 * a;
-      ctx.beginPath(); ctx.moveTo(activeLaser.x, activeLaser.y); ctx.lineTo(endX, activeLaser.y); ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 8 * a;
-      ctx.beginPath(); ctx.moveTo(activeLaser.x, activeLaser.y); ctx.lineTo(endX, activeLaser.y); ctx.stroke();
-      ctx.restore();
-    }
-  }
-
   // Q7: Boomerang Sword Throw
   for (const activeBoomerang of liveBoomerangs()) {
     const frames = vfxFrames[7];
@@ -401,7 +363,8 @@ function renderSpecialEntities() {
     if (p.delay && p.delay > 0) return;
     ctx.save();
     const d = Math.sign(p.vx || player.facing || 1);
-    if (p.kind === 'stalagmite') {
+    if (isMissile(p)) drawMissile(p);
+    else if (p.kind === 'stalagmite') {
       const frames = vfxFrames[11];
       if (frames && frames.length) {
         const fi = Math.min(frames.length - 1, Math.floor((1 - clamp(p.life / p.maxLife, 0, 1)) * frames.length));
@@ -501,4 +464,5 @@ function renderSpecialEntities() {
     }
     ctx.restore();
   });
+  drawArts();
 }

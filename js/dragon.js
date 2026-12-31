@@ -65,7 +65,7 @@ const isWyrm = e => Boolean(e) && e.kind === 'dragon';
 const theWyrm = () => regionBosses.find(isWyrm) || null;
 
 // While he is awake the camera leans towards him, so a phone shows both of you
-const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && player.state !== 'death' ? clamp((e.def.x - 420 - player.x) * 0.5, -60, 420) * (e.state === 'fall' ? 0.6 : 1) : 0; };
+const wyrmCamera = () => { const e = theWyrm(); return e && e.awake && (player.state !== 'death' || party.watch) ? clamp((e.def.x - 420 - player.x) * 0.5, -60, 420) * (e.state === 'fall' ? 0.6 : 1) : 0; };
 
 // ---- Posing ----------------------------------------------------------------------------------------------------
 const WYRM_EASE = { in: q => q * q * q, out: q => 1 - Math.pow(1 - q, 3), io: q => smoothstep(q) };
@@ -129,6 +129,7 @@ function fellWyrm(e) {
 // ---- The fight ---------------------------------------------------------------------------------------------------
 // Once per swing. Returns 'parry' when it was turned aside.
 function wyrmHits(e, x0, y0, x1, y1, dmg, heavy = true) {
+  if (player.state !== 'death' && domed(player) && !(fxClock - (player.wyrmRang || -9) < 0.4) && touchesPlayer(x0, y0, x1, y1)) { player.wyrmRang = fxClock; wardFlash(player.x + 90, player.y - 110, heavy); }
   if (player.state === 'death' || player.invuln > 0 || !touchesPlayer(x0, y0, x1, y1)) return null;
   const from = Math.max(player.x + 40, e.x), parry = isParrying(player) && player.facing === 1; // blows always come from his side
   return creatureStrikes(e, from, dmg, heavy, true) ? (parry ? 'parry' : 'hit') : null;
@@ -158,7 +159,7 @@ function updateWyrm(e, dt) {
   poseWyrm(e, dt); const G = e.geo;
   if (e.state === 'idle') {
     if (puppet) { /* waits for the host */ } else if (quarry.state === 'death') e.rest = 1; else if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; wyrmGo(e, 'roar'); }
-    else if ((e.rest -= dt) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
+    else if ((e.rest -= dt * bossPace()) <= 0) { wyrmGo(e, wyrmChoose(e)); wyrmCry(e); }
   } else if (e.state === 'claw') {
     if (hit(0.91)) { AUDIO.playWyrm('claw_slam'); groundStrike(G.palm.x, e.y, -1, 2.3); shake = Math.max(shake, 15); }
     if (t > 0.85 && t < 1.0) hitHeroesOnce(e, () => { const r = e.state === 'claw' && wyrmHits(e, G.palm.x - 128, e.y - 150, G.palm.x + 110, e.y + 8, 34); if (r === 'parry') stunWyrm(e); return r; });
@@ -228,7 +229,14 @@ function drawWyrmBones(e, mode) {
   wyrmBone('skull', G.head.x, G.head.y, 345, 835, P.ha, 0.93, mode); drawWyrmArm(G.near, P.pr > 0.5, 1, mode);
 }
 const wyrmSpace = (e, f) => { ctx.save(); ctx.translate(e.ox + hitShake(e), e.y); ctx.scale(-WYRM.scale, WYRM.scale); ctx.translate(0, -WYRM.floor); f(); ctx.restore(); };
-function drawWyrmCorpse(e, alpha = 1) { wyrmSpace(e, () => { ctx.globalAlpha = alpha; wyrmBone('corpse', 0, WYRM.floor - 1366, 0, 0, 0, 1, null); }); }
+// His bones lie on what he tore out of the wall: the ribs of the picture end well above its lowest claw, and would hang in the air
+const WYRM_BED = [['boulder_cluster', 4, 190, 0], ['rock_cluster_low', -150, 150, 1], ['boulder_cluster', -290, 165, 1], ['rock_cluster_low', -420, 135, 0], ['debris_boulders', -560, 105, 0], ['rock_cluster_low', -700, 92, 1], ['debris_boulders', -850, 66, 1]];
+function drawWyrmCorpse(e, alpha = 1) {
+  const x0 = e.ox - 180; e = { ...e, y: e.y + 9 }; ctx.save(); ctx.globalAlpha *= alpha; lyingShadow(x0 - 300, e.y - 2, 560, 0.75); lyingShadow(x0 - 950, e.y - 2, 210, 0.7);
+  WYRM_BED.forEach(([k, x, h, f]) => { const im = dressed(k, 'bg'); if (im) { const w = h * im.width / im.height; drawCaveSprite(im, x0 + x - w / 2, e.y - h + 12, w, h, Boolean(f), false, 1); } }); ctx.restore();
+  wyrmSpace(e, () => { ctx.globalAlpha = alpha; wyrmBone('corpse', 0, WYRM.floor - 1366, 0, 0, 0, 1, null); });
+  [['debris_boulders', -230, 44, 1], ['rock_cluster_low', -480, 46, 0]].forEach(([k, x, h, f]) => { const im = dressed(k, 'bg'); if (im) { const w = h * im.width / im.height; ctx.save(); ctx.globalAlpha *= alpha; drawCaveSprite(im, x0 + x - w / 2, e.y - h + 14, w, h, Boolean(f), false, 1); ctx.restore(); } });
+}
 function drawWyrm(now) {
   const e = theWyrm(); if (!e) { if (activeRegion.wyrmGrave && defeatedBosses.has(activeRegion.wyrmGrave.id)) { const b = activeRegion.wyrmGrave; drawWyrmCorpse({ ox: b.x + WYRM.wall * WYRM.scale, y: b.y }); } return; }
   if (e.hide >= 1400 || wyrmX(e, 3100) > cameraX + viewW + 100) return;

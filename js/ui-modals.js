@@ -67,13 +67,15 @@ function drawCompositeThumb(c, imgA, imgB) {
   }
 }
 
+let bagShelf = ''; // which kind of weapon the bag shows; empty: the kind in the chosen slot
+let bagSlot = 0; // which of the two weapons the bag is choosing
 const thumbOf = key => spriteParts[key] || thumbParts[key];
 function renderInventoryModal() {
   const helmetMeta = player.gear.helmet ? getArmorSetMeta(player.gear.helmet) : null;
   const chestMeta = getArmorSetMeta(player.gear.chest);
   const armsMeta = getArmorSetMeta(player.gear.arms);
   const legsMeta = getArmorSetMeta(player.gear.legs);
-  const swordMeta = SWORD_ROSTER.find(s => s.id === player.gear.sword) || SWORD_ROSTER[0];
+  const second = Number.isInteger(player.gear.alt) ? player.gear.alt : null; if (activeInvTab !== 'weapons') bagSlot = 0;
   const shieldMeta = player.gear.shield && player.gear.shield !== 'none'
     ? (SHIELD_ROSTER.find(s => s.id === player.gear.shield) || SHIELD_ROSTER[0])
     : null;
@@ -81,9 +83,10 @@ function renderInventoryModal() {
   invEquippedBar.innerHTML = `
       <div class="inv-slot-card">
         <div class="inv-slot-top">
-          <span class="inv-slot-title">Sword (Q Skill)</span>
+          <span class="inv-slot-title">Weapons ${cap('KeyC')}</span>
+          ${second !== null ? '<button class="inv-unequip-btn" id="btnUnequipSecond">Unequip 2nd</button>' : ''}
         </div>
-        <div class="inv-slot-val">#${swordMeta.id} ${swordMeta.name}</div>
+        <div class="inv-slot-val">${weaponName(player.gear.sword)}${second !== null ? ' + ' + weaponName(second) : ''}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top">
@@ -121,6 +124,7 @@ function renderInventoryModal() {
       rebuildSliceGrid();
     });
   }
+  document.getElementById('btnUnequipSecond')?.addEventListener('click', () => { player.gear.alt = null; syncSwapButton(); renderInventoryModal(); });
   const unequipShieldBtn = document.getElementById('btnUnequipShield');
   if (unequipShieldBtn) {
     unequipShieldBtn.addEventListener('click', () => {
@@ -135,36 +139,42 @@ function renderInventoryModal() {
     tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
   });
 
+  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons');
   invGrid.innerHTML = '';
 
   if (activeInvTab === 'weapons') {
-    const swHeader = document.createElement('div');
-    swHeader.className = 'inv-section-header';
-    swHeader.textContent = 'Swords (16) — Press [Q] in Arena for Unique Attack';
-    invGrid.appendChild(swHeader);
-
-    SWORD_ROSTER.filter(sw => !ownedInventory || ownedInventory.swords.includes(sw.id)).forEach(sw => {
-      const isEquipped = player.gear.sword === sw.id;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'inv-item' + (isEquipped ? ' equipped' : '');
-      const c = document.createElement('canvas'); c.width = 72; c.height = 72;
-      const src = thumbOf('sword_' + (sw.id || 1));
-      drawThumbnailToCanvas(c, src);
-      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `Sword ${sw.id}: ${sw.name}`;
-      const skill = document.createElement('span'); skill.className = 'inv-item-skill'; skill.textContent = `Q: ${sw.skill}`;
-      btn.appendChild(c); btn.appendChild(name); btn.appendChild(skill);
-      btn.addEventListener('click', () => {
-        if (player.gear.sword !== sw.id) {
-          player.buffs.redLightning = 0;
-          player.buffs.fire = 0;
-        }
-        player.gear.sword = sw.id;
-        renderInventoryModal();
-        rebuildSliceGrid();
-      });
-      invGrid.appendChild(btn);
+    // Two slots: choose which one to fill, then the weapon
+    const pick = document.createElement('div'); pick.className = 'inv-slots';
+    [['In hand', player.gear.sword], ['Second weapon', second]].forEach(([label, id], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn inv-slot-pick' + (bagSlot === i ? ' active' : ''); b.setAttribute('aria-pressed', bagSlot === i);
+      b.textContent = `${label}: ${id === null ? 'none' : weaponName(id)}`; b.addEventListener('click', () => { bagSlot = i; bagShelf = ''; renderInventoryModal(); }); pick.appendChild(b);
     });
+    invGrid.appendChild(pick);
+    const owned = id => !ownedInventory || ownedInventory.swords.includes(id);
+    // One button per kind, so nobody has to scroll past the swords to find a bow
+    const kinds = [['sword', 'Swords'], ...Object.entries(WEAPON_KINDS).map(([k, w]) => [k, w.title]), ['shield', 'Shields']].filter(([k]) => k === 'shield' || (k === 'sword' ? SWORD_ROSTER : WEAPON_ROSTER.filter(w => w.kind === k)).some(w => owned(w.id)));
+    const inSlot = bagSlot ? second : player.gear.sword, want = bagShelf || (inSlot === null ? kinds[0][0] : kindOf(inSlot)), show = kinds.some(([k]) => k === want) ? want : kinds[0][0];
+    const chips = document.createElement('div'); chips.className = 'inv-kinds';
+    kinds.forEach(([k, label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'inv-tab' + (k === show ? ' active' : ''); b.textContent = label; b.setAttribute('aria-pressed', k === show); b.addEventListener('click', () => { bagShelf = k; renderInventoryModal(); invGrid.scrollTop = 0; }); chips.appendChild(b); });
+    invGrid.appendChild(chips);
+    const shelf = (title, list, line) => {
+      const mine = list.filter(w => owned(w.id)); if (!mine.length) return;
+      const head = document.createElement('div'); head.className = 'inv-section-header'; head.textContent = title; invGrid.appendChild(head);
+      mine.forEach(w => {
+        const at = player.gear.sword === w.id ? 'In hand' : second === w.id ? 'Second' : '', btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'inv-item' + ((bagSlot ? second : player.gear.sword) === w.id ? ' equipped' : '');
+        const c = document.createElement('canvas'); c.width = 72; c.height = 72; drawThumbnailToCanvas(c, thumbOf('sword_' + (w.id || 1)));
+        const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = w.name;
+        const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = at || line(w);
+        btn.append(c, name, text); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
+      });
+    };
+    if (bagSlot && second !== null && show !== 'shield') {
+      const none = document.createElement('button'); none.type = 'button'; none.className = 'btn inv-none'; none.textContent = `Put away ${weaponName(second)}`; none.addEventListener('click', () => { player.gear.alt = null; syncSwapButton(); renderInventoryModal(); }); chips.appendChild(none);
+    }
+    if (show === 'sword') shelf('Swords (Q: skill)', SWORD_ROSTER, w => `Q: ${w.skill}`);
+    Object.entries(WEAPON_KINDS).forEach(([kind, k]) => show === kind && shelf(`${k.title} (${k.tag})`, WEAPON_ROSTER.filter(w => w.kind === kind), w => ART_LIST[w.id] ? `Q: ${ART_LIST[w.id].name}` : k.name));
+    if (show !== 'shield') return;
 
     const shHeader = document.createElement('div');
     shHeader.className = 'inv-section-header';
@@ -204,6 +214,16 @@ function renderInventoryModal() {
         rebuildSliceGrid();
       });
       invGrid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (activeInvTab === 'keys') { // things to open doors with: nothing to put on
+    const mine = ((ownedInventory && ownedInventory.keys) || []).filter(id => KEY_ITEMS[id]);
+    if (!mine.length) { const p = document.createElement('p'); p.className = 'inv-empty'; p.textContent = 'You have not found any key items yet.'; invGrid.appendChild(p); return; }
+    mine.forEach(id => {
+      const box = document.createElement('div'); box.className = 'inv-item inv-key'; const c = document.createElement('canvas'); c.width = c.height = 144; c.getContext('2d').drawImage(keyPicture(id), 0, 0);
+      const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = KEY_ITEMS[id].name; const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = KEY_ITEMS[id].text; box.append(c, name, text); invGrid.appendChild(box);
     });
     return;
   }
@@ -266,6 +286,7 @@ function renderInventoryModal() {
 // Opened by one of the players: in local co-op it shows and changes that one's gear
 function openBag(i) { if (i < 0 || !upright(bodyOf(i)) && couch.on) return; if (couch.on) { couch.lead = i; become(i); } setInventoryOpen(true); }
 function setInventoryOpen(open) {
+  if (open && !inventoryOpen) AUDIO.playWorld('menu_open');
   inventoryOpen = open; document.getElementById('invTitle').textContent = couch.on ? `PLAYER ${couch.cur + 1} EQUIPMENT` : 'EQUIPMENT INVENTORY';
   invModal.classList.toggle('hidden', !open);
   btnInventory.classList.toggle('active', open);
@@ -288,7 +309,7 @@ const INSPECT_LIST = [
   ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'], ['parried', 'Parried (Stunned)'],
   ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
   ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ['roll', 'Dodge Roll'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Golden Blast (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('drk_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
   ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
 ];
 const animButtonsEl = document.getElementById('animButtons');
@@ -382,7 +403,7 @@ document.getElementById('btnSfx').addEventListener('click', e => {
 btnConfirmCreate.addEventListener('click', () => {
   if (couchDraft) { const { slot, head } = couchDraft; closeCouchCreation(); couchStart(slot, head); return; }
   document.getElementById('charCreateModal').classList.add('hidden'); setInvasions(chkCreateInvasions.checked);
-  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], START_REGION.art.layers, () => {
+  if (pendingNewSaveSlot !== null) whenArtReady([...regionPacks(), ...gearPacks({ head: player.gear.head, shield: 's1' })], newGameRegion().art.layers, () => {
     leaveParty();
     const saves = loadAllSaves();
     const created = createSaveObject(player.gear.head);
@@ -417,10 +438,57 @@ const btnOptions = document.getElementById('btnOptions');
 const btnCloseOptions = document.getElementById('btnCloseOptions');
 
 function setOptionsOpen(open) {
+  if (open && optionsModal.classList.contains('hidden')) AUDIO.playWorld('menu_open');
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); }
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); } syncAllItems();
 }
+// ---- Teleport to any shrine of any region, rested at or not. New `bonfires` show up by themselves, named after their zone ----
+const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
+const shrineName = (r, b) => { const z = r.zones.find(q => !q.deep && b.x >= q.x0 && b.x <= q.x1 && b.y >= q.y0 && b.y <= q.y1); return z ? z.name : b.id; };
+function showShrineList(on) {
+  shrineListEl.classList.toggle('hidden', !on); [btnTeleport.parentElement, document.getElementById('mobileFsNote')].forEach(el => el.classList.toggle('hidden', on)); if (!on) return; // a page of its own: on a phone both would not fit
+  shrineListEl.replaceChildren(...Object.values(REGIONS).filter(r => r.bonfires.length).flatMap(r => {
+    const title = document.createElement('h3'), grid = document.createElement('div'); title.textContent = r.name; grid.className = 'options-grid';
+    r.bonfires.forEach(b => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn'; el.textContent = shrineName(r, b); el.addEventListener('click', () => teleportToShrine(r, b)); grid.append(el); });
+    return [title, grid];
+  }));
+  const back = document.createElement('button'); back.type = 'button'; back.className = 'btn'; back.textContent = 'Back'; back.addEventListener('click', () => showShrineList(false)); shrineListEl.lastChild.append(back);
+  optionsModal.firstElementChild.scrollTop = 0;
+}
+const teleportBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : player.state === 'death' ? 'NOT WHILE YOU ARE DEAD' : scene || leaving ? 'NOT RIGHT NOW' : '';
+let teleportNote = 0;
+function saidNoTeleport() { // said on the button itself: the options cover the toasts
+  const no = teleportBlocked(); if (!no) return false; showShrineList(false);
+  btnTeleport.textContent = no; clearTimeout(teleportNote); teleportNote = setTimeout(() => { btnTeleport.textContent = 'Teleport to Shrine'; }, 1800); return true;
+}
+function teleportToShrine(r, b) {
+  if (saidNoTeleport()) return;
+  setOptionsOpen(false);
+  whenArtReady(regionPacks(r), r.art.layers, () => {
+    if (teleportBlocked()) return;
+    if (r.tunnel) introEscaped = b.x > r.openFrom; // the shrine behind the cave-in opens the tunnel again; any other cave shrine lies beyond it
+    checkpointRoom = r.roomId; checkpointX = b.x; checkpointY = b.y; // dying brings you back here, never to a place the tunnel now cuts off
+    heroBodies().forEach(c => { if (c.state !== 'death') { startAction(c, 'idle'); c.invuln = Math.max(c.invuln, 1.5); } }); // a moment to look round
+    enterDungeonRoom(r.roomId, b.x, false, b.y); roomFadeAlpha = 1;
+  });
+}
+btnTeleport.addEventListener('click', () => { if (saidNoTeleport()) return; showShrineList(shrineListEl.classList.contains('hidden')); });
+// ---- Every weapon, shield and piece of armor, for testing. Alone in story mode only; the save keeps them, so the first press asks ----
+const btnAllItems = document.getElementById('btnAllItems'), ids = list => list.map(q => q.id);
+const everything = () => ({ swords: ids([...SWORD_ROSTER, ...WEAPON_ROSTER]), shields: ids(SHIELD_ROSTER), helmets: ids(ARMOR_SETS), chests: ids(ARMOR_SETS), arms: ids(ARMOR_SETS), legs: ids(ARMOR_SETS), keys: Object.keys(KEY_ITEMS) });
+const hasEverything = () => gameMode === 'story' && Boolean(ownedInventory) && Object.entries(everything()).every(([k, l]) => l.every(id => (ownedInventory[k] || []).includes(id)));
+const allItemsBlocked = () => gameMode !== 'story' ? 'START A STORY GAME FIRST' : partyLive() || party.seeking ? 'NOT WHILE PLAYING ONLINE' : couch.on ? 'NOT IN LOCAL CO-OP' : '';
+let allItemsTimer = 0, allItemsSure = false;
+function syncAllItems(text = '', sure = false) { // what it says for a moment, then its ordinary name again
+  clearTimeout(allItemsTimer); allItemsSure = sure; btnAllItems.textContent = text || (hasEverything() ? 'All Items: Owned' : 'Give All Items'); btnAllItems.classList.toggle('active', sure);
+  if (text) allItemsTimer = setTimeout(() => syncAllItems(), sure ? 4000 : 1800);
+}
+btnAllItems.addEventListener('click', () => {
+  const no = allItemsBlocked(); if (no) { syncAllItems(no); return; } if (hasEverything()) { syncAllItems(); return; }
+  if (!allItemsSure) { syncAllItems('Sure? This save keeps them', true); return; }
+  ownedInventory = { ...ownedInventory, ...everything() }; saveCurrentProgress(); AUDIO.playAttack('parry_success'); syncAllItems('All items are in your bag');
+});
 btnOptions.addEventListener('click', () => { AUDIO.unlock(); setOptionsOpen(optionsModal.classList.contains('hidden')); });
 btnCloseOptions.addEventListener('click', () => setOptionsOpen(false));
 // Esc opens and closes the options. The bag and film skipping keep their own Esc. Returns true when the key is used up.
@@ -515,6 +583,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
     checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
+    if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11, v4.20): its shrine stands elsewhere now
     freshBody(player);
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);
@@ -797,6 +866,7 @@ document.querySelector('.mobile-right-pad').addEventListener('pointerdown', e =>
 
 let shownFlasks = null;
 function syncTouchHud() {
+  syncSwapButton();
   const left = bodyOf(Math.max(0, keysOwner())).flasks; if (left === shownFlasks) return;
   shownFlasks = left;
   document.getElementById('mFlaskCount').textContent = shownFlasks;
@@ -804,26 +874,27 @@ function syncTouchHud() {
 }
 document.body.classList.add('controls-off'); // the game opens on a menu; syncGameFlow() takes over from here
 
-bindTapButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerLightAttack(); });
-bindTapButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeavyAttack(); });
+bindHoldButton('mBtnLight', () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyJ = true; triggerLightAttack(); } }, () => { keys.KeyJ = false; });
+bindHoldButton('mBtnHeavy', () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyK = true; triggerHeavyAttack(); } }, () => { keys.KeyK = false; });
+bindTapButton('mBtnSwap', () => { if (!isModalBlockingInput()) swapWeapon(); });
 bindTapButton('mBtnRoll',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerRoll(); });
-bindTapButton('mBtnQ',     () => { if (!isModalBlockingInput() && player.state !== 'death') triggerUniqueAttack(); });
+bindHoldButton('mBtnQ',    () => { if (!isModalBlockingInput() && player.state !== 'death') { keys.KeyQ = true; triggerUniqueAttack(); } }, () => { keys.KeyQ = false; });
 bindTapButton('mBtnParry', () => { if (!isModalBlockingInput() && player.state !== 'death') triggerParry(); });
 bindTapButton('mBtnHeal',  () => { if (!isModalBlockingInput() && player.state !== 'death') triggerHeal(); });
 bindTapButton('mBtnParty', () => { if (!isModalBlockingInput() && canOpenPartyMenu()) setPartyMenuOpen(true); });
 bindTapButton('mBtnInteract', () => { if (!isModalBlockingInput() && player.state !== 'death') useHere(); });
-bindTapButton('mBtnJump',  () => {
-  if (isModalBlockingInput() || player.state === 'death') return;
+bindHoldButton('mBtnJump',  () => {
+  if (isModalBlockingInput() || player.state === 'death') return; keys.Space = true; // held: the dragon glides
   if (player.onGround && isCrouchingInput() && gameMode === 'story') {
     player.dropThroughTimer = 0.24; player.onGround = false; player.y += 8; player.vy = 80; player.state = 'jump'; return;
   }
   if (player.onGround && ['idle', 'walk', 'run', 'crouch'].includes(player.state)) {
     player.vy = -610; player.onGround = false; player.jumpsRemaining = 1; player.state = 'jump'; AUDIO.playAttack('jump');
-  } else if (!player.onGround && player.jumpsRemaining > 0 && !['hurt_heavy', 'parried', 'death', 'jump_heavy'].includes(player.state)) {
+  } else if (!player.onGround && player.jumpsRemaining > 0 && !noAirJump()) {
     player.vy = -580; player.jumpsRemaining--; player.state = 'jump'; AUDIO.playAttack('jump');
     castParticles(player.x, player.y - 8, '#cfc3b0', 12, 160);
   }
-});
+}, () => { keys.Space = false; });
 
 let autoFsAttempted = false;
 const tryAutoFullscreenOnce = () => {

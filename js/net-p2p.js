@@ -203,10 +203,10 @@ function adoptLink(conn, role, hello, label, gen) {
   conn.on('close', () => linkLost(conn, gen, 'closed')); conn.on('error', () => linkLost(conn, gen, 'error'));
   if (!resumed) {
     pvp.remoteId = hello.sender; pvp.lastRemoteSeq = 0; pvp.remoteSeenAt = 0; pvp.rxCount = 0; pvp.outbox = []; pvp.remoteHidden = false; pvp.label = label;
-    player.x = Math.round(W * (role === 'p2' ? 0.58 : 0.42)); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.exploded = false; player.state = 'idle'; player.stateTime = 0;
+    player.x = cornerOf(role); player.y = groundY; player.vx = 0; player.vy = 0; player.onGround = true; player.facing = role === 'p2' ? -1 : 1; player.hp = player.maxHp; player.exploded = false; player.state = 'idle'; player.stateTime = 0;
     deathOverlay.classList.remove('show');
     const r = pvp.remote; if (hello.state) applyRemoteState(hello.state, true);
-    r.x = r.tx = Math.round(W * (role === 'p2' ? 0.42 : 0.58)); r.y = r.ty = groundY; r.facing = role === 'p2' ? 1 : -1; r.hp = player.maxHp; r.state = 'idle'; r.stateTime = 0; r.exploded = false;
+    r.x = r.tx = cornerOf(otherRole(role)); r.y = r.ty = groundY; r.facing = role === 'p2' ? 1 : -1; r.hp = player.maxHp; r.state = 'idle'; r.stateTime = 0; r.exploded = false;
     if (hello.build !== BUILD_VERSION) logNet(`Different game versions: you ${BUILD_VERSION}, them ${hello.build || 'older'}. Both should update.`);
     startHeartbeat(gen);
   }
@@ -321,7 +321,8 @@ function buildStatePacket() {
       nx: clamp((player.x - 70) / Math.max(1, W - 140), 0, 1), gy: Math.min(0, player.y - groundY),
       vx: player.vx, vy: player.vy, onGround: player.onGround, facing: player.facing,
       hp: player.hp, state: player.state, stateTime: player.stateTime, gaitPhase: player.gaitPhase, gear: player.gear,
-      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer].map(v => Math.max(0, Math.round((v || 0) * 10) / 10))
+      fx: [player.buffs.redLightning, player.buffs.fire, player.buffs.invisible, player.vineTimer, player.chillTimer, player.buffs.ward, player.buffs.green, player.buffs.roar, player.buffs.drake, player.ice, ...MACE_FX(player)].map(v => Math.max(0, Math.round((v || 0) * 10) / 10)),
+      pet: petPacket(player), px: Math.round(player.x), py: Math.round(player.y)
     }
   };
 }
@@ -336,7 +337,8 @@ function applyRemoteState(s, snapNow = false) {
   if (typeof s.facing === 'number') r.facing = s.facing;
   r.onGround = s.onGround !== false;
   if (typeof s.hp === 'number') r.hp = s.hp;
-  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2) }; r.vineTimer = v(3); r.chillTimer = v(4); }
+  if (Array.isArray(s.fx)) { const v = i => Math.max(0, Number(s.fx[i]) || 0); r.buffs = { redLightning: v(0), fire: v(1), invisible: v(2), ward: v(5), green: v(6), roar: v(7), drake: v(8) }; r.vineTimer = v(3); r.chillTimer = v(4); r.ice = v(9); readMaceFx(r, v); }
+  readPet(r, s.pet, mappedX - (Number(s.px) || 0), mappedY - (Number(s.py) || 0)); // his arena may be wider than mine
   if (typeof s.state === 'string' && typeof s.stateTime === 'number') {
     const began = s.state !== r.state || s.stateTime < r.stateTime - 0.2;
     if (began && !snapNow) remoteActed(s.state, r.vy);
@@ -350,22 +352,27 @@ function applyRemoteState(s, snapNow = false) {
 
 // Another player says his blow reached you; what becomes of it is decided here. `reply` tells him. Used by the arena and by invasions.
 function takeRivalBlow(ev, foe, reply) {
+  if (mirrored(player) && player.hp > 0 && isFlying(ev)) { sendBack(ev, foe); return; } // js/mace-arts.js
+  if (ev.dot) { dotPlayer(typeof ev.dmg === 'number' ? ev.dmg : 5, /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : undefined, foe); if (ev.fate === 'frost' && !(player.invuln > 0) && player.hp > 0) suffer(player, 'frost', foe); return; } // bleeding, burning ground, icy breath
   ghostImpact(ev.hitKind);
+  if (warded(player)) { const dome = domed(player); wardFlash(player.x - foe.facing * 90, player.y - 110, Boolean(ev.heavy)); if (dome && ev.melee) { const f = player.facing; player.facing = -foe.facing; strike(foe, 1, true, { target: foe, special: true, hitKind: 'bash', vx: -foe.facing * 700, kbUp: 200 }); player.facing = f; } return; }
   if (player.invuln > 0) return;
-  const dmg = typeof ev.dmg === 'number' ? ev.dmg : 18;
+  const dmg = (ev.fate === 'freeze' ? 0 : breakIce(player)) + (typeof ev.dmg === 'number' ? ev.dmg : 18);
   const wasBlockingRecently = localHistory.some(h => (performance.now() - h.t) < 220 && h.state === 'block');
   if (player.state === 'parry') {
     parryFx(player);
-    reply({ kind: 'parried' });
+    if (!ev.shot) reply({ kind: 'parried' }); // an arrow is only knocked away: nobody near to stun
   } else if ((player.state === 'block' || wasBlockingRecently) && player.facing !== foe.facing) {
     player.stamina = Math.max(0, player.stamina - Math.round(dmg * 1.8)); player.vx = foe.facing * 120;
-    AUDIO.playAttack('block'); bladeClash(foe, player, Boolean(ev.heavy));
+    AUDIO.playAttack('block');
+    if (ev.shot) { wardHit(player); spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, 14); jolt(player, foe.facing, 0.7, player.y - 112); } else bladeClash(foe, player, Boolean(ev.heavy));
   } else {
-    player.hp = Math.max(0, player.hp - dmg);
+    player.hp = Math.max(0, player.hp - softened(dmg, true));
     if (player.hp <= 0) { const exp = Boolean(ev.heavy || ev.special); killPlayer(exp, foe.facing); if (exp) reply({ kind: 'exploded', dir: foe.facing }); }
-    else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1')); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
+    else { AUDIO.playHit(ev.hitKind || (ev.heavy ? 'heavy' : 'light1'), hitFeel(player, foe, { contact: ev.melee, hitKind: ev.hitKind, fate: ev.fate })); startAction(player, ev.heavy ? 'hurt_heavy' : 'hurt_light'); const km = typeof ev.kbMult === 'number' ? ev.kbMult : 1; player.vx = foe.facing * (ev.heavy ? 240 : 120) * km; if (ev.kbUp) { player.vy = -ev.kbUp; player.onGround = false; } if (Number.isFinite(ev.push) && ev.push) player.vx = clamp(ev.push, -900, 900); if (ev.vine) player.vineTimer = 1.2; if (ev.chill) player.chillTimer = 1.5;
       const tint = /^#[0-9a-f]{3,8}$/i.test(ev.color) ? ev.color : '#c92a2a'; if (!ev.melee || tint !== '#c92a2a') spawnParticles(player.x, player.y - 100, tint, 14, 180);
-      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); } }
+      if (ev.melee) bladeBite(foe, player, { x: player.x - foe.facing * 6, y: player.y - 104, dx: foe.facing * 0.9, dy: 0.2 }, Boolean(ev.heavy)), foe.buffs && foe.buffs.fire > 0 && setAlight(player, null, foe.facing); else { hitstop = ev.heavy ? 0.065 : 0.035; shake = ev.heavy ? 10 : 5; jolt(player, foe.facing, ev.heavy ? 1.4 : 0.8); }
+      if (ev.fate) suffer(player, ev.fate, foe); }
   }
 }
 
@@ -387,7 +394,7 @@ function handlePvpPacket(msg) {
     } else if (ev.kind === 'exploded') {
       explodeCharacter(pvp.remote, ev.dir || player.facing);
     } else if (ev.kind === 'respawn') {
-      pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0; pvp.remote.y = pvp.remote.ty = groundY; pvp.remote.exploded = false;
+      pvp.remote.hp = player.maxHp; pvp.remote.state = 'idle'; pvp.remote.stateTime = 0; pvp.remote.y = pvp.remote.ty = groundY; pvp.remote.exploded = false; takeCorners(); sendPvpPacket(buildStatePacket());
     }
   }
 }
@@ -402,7 +409,6 @@ btnDummy.addEventListener('click', () => { enemy.enabled = !enemy.enabled; syncD
 
 function updateGhosts(dt) {
   const me = player;
-  if (ghosts.laser && (ghosts.laser.life -= dt) <= 0) ghosts.laser = null;
   const b = ghosts.boomerang;
   if (b) {
     const r = b.owner || pvp.remote;
@@ -418,6 +424,7 @@ function updateGhosts(dt) {
   }
   for (let i = ghosts.shots.length - 1; i >= 0; i--) {
     const p = ghosts.shots[i]; if (p.delay > 0) { p.delay -= dt; continue; }
+    if (isMissile(p)) { if (stepMissile(p, dt, false)) ghosts.shots.splice(i, 1); continue; }
     p.life -= dt; p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.kind === 'lava' && p.y >= getFloorYAt(p.x, p.y)) {
       const f = getFloorYAt(p.x, p.y); shake = Math.max(shake, 8); AUDIO.playAttack('lava_explode'); spawnVfx(14, p.x, f - 62, Math.sign(p.vx) || 1, 0.45, 165, 155, false, 0, 0, 4, 6); spawnParticles(p.x, f - 6, '#ff5500', 26, 250); p.life = 0;
@@ -434,13 +441,14 @@ function updateGhosts(dt) {
 }
 // The caster says a shot connected: take that one out of the air here too
 function ghostImpact(kind) {
-  if (!['wave', 'vine', 'ice'].includes(kind)) return;
+  if (!['wave', 'vine', 'ice', 'arrow', 'spear'].includes(kind)) return;
   let best = -1, bd = 420; ghosts.shots.forEach((p, i) => { const d = Math.abs(p.x - player.x); if (p.kind === kind && d < bd) { bd = d; best = i; } });
   if (best >= 0) ghosts.shots.splice(best, 1);
 }
 // Hear and see the opponent's ordinary actions as they start
 function remoteActed(st, vy, r = pvp.remote) {
   if (['light1', 'light2', 'light3', 'heavy', 'crouch_light', 'crouch_heavy', 'jump_light', 'jump_heavy', 'sprint_attack', 'sprint_heavy', 'roll', 'parry', 'heal'].includes(st)) AUDIO.playAttack(st);
+  else if (MOVES[st]) { if (MOVES[st].snd) AUDIO.playAttack(MOVES[st].snd); if (/^bow_.*loose/.test(st)) AUDIO.playAttack('bow_loose'); }
   else if (st === 'jump') { if (vy < -350) AUDIO.playAttack('jump'); }
   else if (st === 'death') setTimeout(() => { if (r.state === 'death' && !r.exploded) { AUDIO.playAttack('death'); spawnParticles(r.x, r.y - 100, '#a81414', 32, 240); shake = Math.max(shake, 8); } }, 90);
 }

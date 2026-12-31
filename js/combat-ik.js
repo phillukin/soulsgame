@@ -239,7 +239,7 @@ const ANIMS = {
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
     ]
   },
-  // Q3: 2H Braced Holy Laser Beam Thrust
+  // Q3: 2H braced thrust that looses a golden energy blast
   q_laser: {
     dur: 0.64,
     frames: [
@@ -687,7 +687,7 @@ function solveSwordArm(p, grounded) {
   // A swing plane is tilted in depth: when the blade passes low it foreshortens instead of cutting through the floor
   const phi = ang, k = typeof p.tilt === 'number' ? p.tilt : 1; let len = 1;
   if (k < 0.999) { const vx = Math.cos(phi), vy = Math.sin(phi) * k; ang = phi + wrapPi(Math.atan2(vy, vx) - phi); len = Math.max(0.3, Math.hypot(vx, vy)); }
-  const drop = BLADE_TIP * len * Math.sin(ang), room = 7 - fistY;
+  const drop = (p.tip || BLADE_TIP) * len * Math.sin(ang), room = 7 - fistY;
   if (grounded && drop > room && Math.abs(p.bodyRoll || 0) < 0.02) len *= clamp(room / drop, 0.34, 1);
   return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
 }
@@ -707,6 +707,11 @@ function canonicalPose(p) {
   return o;
 }
 
+// A move that turns the whole body over (`wheel`) takes the blade's path round with it, about the same point drawFigure() uses
+function turnWithBody(g, m, a) {
+  const ox = m.hipX, oy = m.hipY - 12, c = Math.cos(a), s = Math.sin(a), turn = (kx, ky) => { const x = g[kx] - ox, y = g[ky] - oy; g[kx] = ox + x * c - y * s; g[ky] = oy + x * s + y * c; };
+  turn('fistX', 'fistY'); turn('fgShX', 'fgShY'); g.ang += a;
+}
 let motionFrame = 0;
 const newRig = () => ({ out: null, vel: {}, off: {}, ov: {}, st: '', t: 0, hl: 0.06, frame: -9, prev: null, px: 0, py: 0, facing: 1, trail: [], ghosts: [], segs: [], tipVx: 0, tipVy: 0, tipSpeed: 0, step: {}, imp: { lean: 0, leanV: 0, head: 0, headV: 0, hip: 0, hipV: 0, arm: 0, armV: 0, guard: 0, guardV: 0 }, struck: 0, lag: 0 });
 const rigOf = ch => ch.rig || (ch.rig = newRig());
@@ -802,6 +807,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (r.struck > 0) r.struck -= dt;
   pose.usePolarArm = 1; pose.wristOff = pose.swordAng - pose.armAng;
   const palm = palmOf(ch.gear.arms || 1); pose.gripA = palm.a; pose.gripL = palm.l;
+  const wf = WEAPON_FIT[holds(ch)], big = maceSize(ch), TIP = pose.tip = wf ? wf.tip * big : BLADE_TIP, BASE = wf ? wf.base * big : BLADE_BASE, wheel = ANIMS[st]?.wheel; r.pad = wf ? wf.pad * big : 0; // a grown mace reaches further (js/mace-arts.js)
 
   // Sample the blade between last frame and this one so a fast cut is a continuous sweep, not a jump
   const sc = ch.renderScale || 1, grounded = ch.onGround !== false;
@@ -810,14 +816,14 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (mdt > 0.00001) {
     const swinging = SWING_STATES.has(st);
     if (r.prev && r.facing === ch.facing) {
-      const A = r.prev, dA = wrapPi(pose.swordAng - A.swordAng), dR = wrapPi(pose.armAng - A.armAng);
-      const N = clamp(Math.ceil(Math.max(Math.abs(dA) / 0.07, Math.abs(dR) / 0.09, Math.hypot(ch.x - r.px, pose.hipX - A.hipX) / 14)), 1, 44);
+      const A = r.prev, dA = wrapPi(pose.swordAng - A.swordAng), dR = wrapPi(pose.armAng - A.armAng), dW = wheel ? wrapPi(pose.bodyRoll - A.bodyRoll) : 0;
+      const N = clamp(Math.ceil(Math.max(Math.abs(dA) / 0.07, Math.abs(dR) / 0.09, Math.abs(dW) / 0.09, Math.hypot(ch.x - r.px, pose.hipX - A.hipX) / 14)), 1, 44);
       for (let i = 0; i <= N; i++) {
-        const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL };
+        const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL, tip: TIP };
         m.armAng = A.armAng + dR * q; m.wristOff = A.swordAng + dA * q - m.armAng;
-        const g = solveSwordArm(m, grounded), cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
-        r.segs.push({ sx: ox + ch.facing * g.fgShX, sy: oy + g.fgShY, bx: ox + ch.facing * (g.fistX + cx * BLADE_BASE), by: oy + g.fistY + sy * BLADE_BASE, tx: ox + ch.facing * (g.fistX + cx * BLADE_TIP), ty: oy + g.fistY + sy * BLADE_TIP });
-        if (i < N && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
+        const g = solveSwordArm(m, grounded); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
+        r.segs.push({ sx: ox + ch.facing * g.fgShX, sy: oy + g.fgShY, bx: ox + ch.facing * (g.fistX + cx * BASE), by: oy + g.fistY + sy * BASE, tx: ox + ch.facing * (g.fistX + cx * TIP), ty: oy + g.fistY + sy * TIP });
+        if (i < N && !wheel && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
       }
       let travel = 0; for (let i = 1; i <= N; i++) travel += Math.hypot(r.segs[i].tx - r.segs[i - 1].tx, r.segs[i].ty - r.segs[i - 1].ty);
       r.tipSpeed = travel / mdt; r.tipVx = (r.segs[N].tx - r.segs[0].tx) / mdt; r.tipVy = (r.segs[N].ty - r.segs[0].ty) / mdt;
@@ -845,8 +851,8 @@ const STRIKE_PAD = 13;      // blade thickness plus a little generosity for the 
 const ENEMY_STRIKE_PAD = 5; // enemies have to connect for real
 // Head/torso and legs, in world space. They crouch, lean, tuck and jump with the body.
 function hurtboxes(ch) {
-  if (ch.kind === 'dragon') return wyrmBoxes(ch);
-  if (ch.kind) return creatureBoxes(ch);
+  if (ch.isPet) return petBoxes(ch); if (ch.kind === 'dragon') return wyrmBoxes(ch);
+  if (ch.kind) return creatureBoxes(ch); if (drakeOn(ch)) return drakeBoxes(ch);
   const k = ch.renderScale || 1, p = (ch.rig && ch.rig.out && motionFrame - ch.rig.frame < 4) ? ch.rig.out : IDLE_KF, W = (x, y) => [ch.x + ch.facing * x * k, ch.y + y * k];
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), hx = p.hipX, hy = p.hipY, fx = (p.fgFootX + p.bgFootX) / 2, fy = Math.max(p.fgFootY, p.bgFootY);
   return [
@@ -863,7 +869,7 @@ function segDist(ax, ay, bx, by, cx, cy, dx, dy) { // closest approach of two se
 }
 function bladeTouch(att, tgt) {
   const r = att.rig; if (!r || !r.segs.length) return null;
-  const k = att.renderScale || 1, pad = att === player ? STRIKE_PAD : ENEMY_STRIKE_PAD, X = x => att.x + (x - att.x) * k, Y = y => att.y + (y - att.y) * k, boxes = hurtboxes(tgt);
+  const k = att.renderScale || 1, pad = (att === player ? STRIKE_PAD : ENEMY_STRIKE_PAD) + (r.pad || 0), X = x => att.x + (x - att.x) * k, Y = y => att.y + (y - att.y) * k, boxes = hurtboxes(tgt);
   let arm = null;
   for (const g of r.segs) for (const h of boxes) {
     const m = segDist(X(g.bx), Y(g.by), X(g.tx), Y(g.ty), h.a[0], h.a[1], h.b[0], h.b[1]);
@@ -897,7 +903,7 @@ function drawHitDebug(ch) {
 
 function drawBladeTrail(ch) {
   const tr = ch.rig && ch.rig.trail; if (!tr || tr.length < 2) return;
-  const b = ch.buffs || {}, col = b.fire > 0 ? '255,150,70' : b.redLightning > 0 ? '255,80,80' : '206,214,224';
+  const b = ch.buffs || {}, col = b.fire > 0 ? '255,150,70' : b.redLightning > 0 ? '255,56,36' : '206,214,224';
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (b.invisible > 0) ctx.globalAlpha = 0.3;
   for (let i = 1; i < tr.length; i++) {
@@ -977,6 +983,7 @@ function drawTorso(set, x, y, rot, twist, solid) {
   }
 }
 function drawHeldSword(img, key, x, y, ang, len, alpha) {
+  if (img && fitOf(key)) { drawBigWeapon(img, key, x, y, ang, len, alpha); return; }
   if (!img) return; const f = PART_FIT.sword;
   ctx.save(); if (alpha < 1) ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len, 1);
   ctx.drawImage(img, -f.w * hiltOf(key), -f.h * f.py, f.w, f.h); ctx.restore();
@@ -1025,7 +1032,7 @@ function groundStrike(x, y, dir, sc = 1) {
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
 }
 function sprayBlood(c, heavy, floor) {
-  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = heavy ? 64 : 34;
+  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1));
   for (let i = 0; i < n; i++) {
     const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9);
     particles.push({ kind: 'blood', isBlood: true, x: c.x, y: c.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: 0.7 + Math.random() * 0.6, maxLife: 0.9, size: 0.7 + Math.pow(Math.random(), 2.2) * (jet ? 3.6 : 2.8), color: cols[(Math.random() * 4) | 0], floor: floor + 1 + Math.random() * 9 });
@@ -1082,10 +1089,10 @@ function drawHitBursts() {
   ctx.restore();
 }
 // Lunges close to blade distance and stop there, so steel lands on the body instead of running past it
-function lungeRoom(ch) {
+function lungeRoom(ch, near = 98) { // near: how far from him it stops
   let gap = 1e9; const look = o => { const d = (o.x - ch.x) * ch.facing - (o.girth || 0); if (o.hp > 0 && d > -10 && d < gap && Math.abs(o.y - ch.y) < 120) gap = d; };
   if (pvp.mode === 'matched') look(pvp.remote); else if (gameMode === 'story') { rivalsHere().forEach(look); if (!invading()) { roomEnemies.forEach(look); if (dungeonBoss) look(dungeonBoss); } } else if (enemy.enabled) look(enemy);
-  return clamp((gap - 98) / 34, 0, 1);
+  return clamp((gap - near) / 34, 0, 1);
 }
 // Knock a body around from a blow travelling in world direction `dir`
 function jolt(ch, dir, power, contactY) {
@@ -1095,6 +1102,7 @@ function jolt(ch, dir, power, contactY) {
 }
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
+  auraBite(att, c.x, c.y);
   sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
@@ -1136,12 +1144,29 @@ function bladeClash(att, tgt, heavy) {
   if (!spriteParts.guard_3_3) hitBurst(x, y, -tgt.facing, 0, heavy, true); // the ward has its own flash
   holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4); kickCamera(att.facing * (heavy ? 7 : 3), 0);
 }
+// Phones stamp ready-made pictures: building a gradient or a path for every puff and drop, every frame, is slow there
+const stampCv = {};
+function stamp(id, w, h, paint) { if (!stampCv[id]) { const c = makeCanvas(w, h); paint(c.getContext('2d'), w, h); stampCv[id] = c; } return stampCv[id]; }
+const puffStamp = kind => stamp(kind, 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32), rgb = kind === 'mist' ? '120,12,12' : '150,136,122'; g.addColorStop(0, `rgba(${rgb},${kind === 'mist' ? 0.30 : 0.26})`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const dropStamp = () => stamp('drop', 32, 16, x => { x.fillStyle = '#6e0808'; x.beginPath(); x.ellipse(16, 8, 16, 8, 0, 0, Math.PI * 2); x.fill(); });
+// Phones make what a first hit needs before it happens, one piece a frame. Called every frame by tick()
+let warmAt = 0;
+function warmHitArt() {
+  if (motionFrame < warmAt) return; warmAt = motionFrame + 1;
+  if (!stampCv.mist) { puffStamp('mist'); return; } if (!stampCv.dust) { puffStamp('dust'); return; } if (!stampCv.drop) { dropStamp(); return; }
+  if (gameMode === 'story' && warmRocks()) return;
+  if (gameMode === 'story') for (const e of roomEnemies) if (CREATURE_CHUNKS[e.kind] && !chunkArt[e.kind] && chunksOf(e.kind)) return;
+  for (const c of [player, ...(gameMode === 'story' ? roomEnemies : [enemy])]) { const k = c.gear && 'sword_' + c.gear.sword; if (k && spriteParts[k] && !(bloodyBlades[k] && bloodyBlades[k].src === spriteParts[k])) { getBloodOverlay(k); return; } }
+  warmAt = motionFrame + 60; // all there: look again in a second, for new gear and new enemies
+}
 function drawParticle(pt) {
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
   if (pt.kind === 'spark' || pt.kind === 'blood') {
     const sp = Math.hypot(pt.vx, pt.vy), l = pt.kind === 'spark' ? Math.min(26, sp * 0.035) : Math.min(13, sp * 0.017);
     if (pt.kind === 'blood') ctx.globalAlpha = Math.min(1, a * 1.6);
     ctx.strokeStyle = pt.color; ctx.lineWidth = pt.size; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - pt.vx / (sp || 1) * l, pt.y - pt.vy / (sp || 1) * l); ctx.stroke();
+  } else if (mobileGfx && (pt.kind === 'dust' || pt.kind === 'mist')) {
+    const rad = pt.size * (2.2 - a * 0.9); ctx.drawImage(puffStamp(pt.kind), pt.x - rad, pt.y - rad, rad * 2, rad * 2);
   } else if (pt.kind === 'dust' || pt.kind === 'mist') {
     const rad = pt.size * (2.2 - a * 0.9), g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rad), rgb = pt.kind === 'mist' ? '120,12,12' : '150,136,122';
     g.addColorStop(0, `rgba(${rgb},${pt.kind === 'mist' ? 0.30 : 0.26})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
@@ -1154,7 +1179,7 @@ function stepParticle(pt, dt) {
   const fl = typeof pt.floor === 'number' ? pt.floor : groundY;
   if (!soft && pt.y >= fl && (pt.isBlood || pt.kind === 'chip')) {
     pt.y = fl;
-    if (pt.kind === 'blood') { if (bloodDecals.length < 160) bloodDecals.push({ drop: true, x: pt.x, y: fl, w: pt.size * (2.5 + Math.random() * 4), h: pt.size * 1.3, life: 6, maxLife: 6, grow: 0.6 }); pt.life = 0; }
+    if (pt.kind === 'blood') { if (bloodDecals.length < (mobileGfx ? 90 : 160)) bloodDecals.push({ drop: true, x: pt.x, y: fl, w: pt.size * (2.5 + Math.random() * 4), h: pt.size * 1.3, life: 6, maxLife: 6, grow: 0.6 }); pt.life = 0; }
     else { pt.vx *= 0.4; pt.vy = pt.kind === 'chip' ? -Math.abs(pt.vy) * 0.3 : 0; }
   }
   pt.life -= dt;
@@ -1183,7 +1208,7 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.kind) { drawCreature(ch); return; }
-  wantGear(ch.gear); // fetches art the first time a piece is worn
+  wantGear(ch.gear); if (drakeOn(ch)) { drawDrake(ch); return; } // fetches art the first time a piece is worn
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
   const legsSet = ch.gear.legs || 1;
@@ -1210,32 +1235,44 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const { fgShX, fgShY, bgShX, bgShY, fistX, fistY } = upper;
   const fgArm = upper.arm, effSwordAng = upper.ang, bladeLen = upper.len;
   // Off-hand 2H grip sits right below the main hand on the pommel
-  const hiltGripX = fistX + Math.cos(effSwordAng) * (-11);
-  const hiltGripY = fistY + Math.sin(effSwordAng) * (-11);
+  const wKind = holds(ch), gripGap = wKind === 'sword' ? 11 : WEAPON_FIT[wKind].gap, bow = wKind === 'bow', slung = twoHanded(ch.gear);
+  // Carried on the shoulder, the off arm comes out in front of the chest and down onto the end of the grip (user's choice) instead of folding away behind the body. 0..1, follows the blade so that it never snaps
+  const reach = wKind === 'greatsword' && !(twoHand > 0.5 && Math.sin(pose.armAng) < 0.2) ? twoHand * smoothstep((-Math.cos(effSwordAng) - 0.05) / 0.4) * smoothstep((-Math.sin(effSwordAng) - 0.2) / 0.3) : 0;
+  const offGap = lerp(gripGap, 25, reach), offShX = bgShX + 4 * reach;
+  const hiltGripX = fistX + Math.cos(effSwordAng) * (-offGap);
+  const hiltGripY = fistY + Math.sin(effSwordAng) * (-offGap);
   // When the body turns through a cut the shield arm tucks to the chest instead of trailing out behind the back
-  const tuckX = lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
+  const tuckX = bow ? pose.bgHandX : lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
   const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
   const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
-  const bgArm = solve2BoneIK(bgShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, -1);
+  const bgArm = solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
 
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
   const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
-  const drawSword = () => {
-    if (swordThrown) return;
+  const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
+  const drawSword = () => { weaponScale = maceSize(ch); try { drawHeld(); } finally { weaponScale = 1; } };
+  const drawHeld = () => {
+    if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
+    if (swordLeft(ch)) { if (!isInvis) drawForging(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); return; } // js/greatsword-arts.js
+    if (swordThrown || weaponAway(ch)) return;
     const pw = rig.power || 0;
     // Real motion blur: the blade drawn along the path it covered this frame
     if (pw > 0.05) rig.ghosts.forEach(g => drawHeldSword(spriteParts[swordKey], swordKey, g.x, g.y, g.ang, g.len, (0.02 + 0.085 * g.q) * pw * (isInvis ? 0.2 : 1)));
-    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1);
+    drawHeldSword(spriteParts[swordKey], swordKey, fistX, fistY, effSwordAng, bladeLen, 1); if (!isInvis) { drawGreenBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawForged(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); drawBloodMace(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); }
     if (ch.bladeBlood > 0.03 && !isInvis) {
       drawHeldSword(getBloodOverlay(swordKey), swordKey, fistX, fistY, effSwordAng, bladeLen, Math.min(0.75, ch.bladeBlood));
     }
+    if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
-  const swordBehind = twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
+  const swordBehind = !bow && twoHand > 0.5 && Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2;
+  // A greatsword carried on the near shoulder (user's choice): in front of chest, head and shoulder plate alike (user's choice), only the forearm and hand over it, so nothing can cut through it
+  const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
 
-  if (ch.gear.shield && ch.gear.shield !== 'none') {
+  if (bowParts) drawBowStave(bowParts);
+  if (ch.gear.shield && ch.gear.shield !== 'none' && !slung) {
     const shId = ch.gear.shield;
     const shMeta = SHIELD_ROSTER.find(s => s.id === shId);
     const isRound = shMeta ? shMeta.round : (shId === 'buckler');
@@ -1248,7 +1285,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
 
   const drawOffArm = () => {
-  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', bgShX, bgShY, bgArm.upperAngle);
+  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
+  };
+  const drawOffForearm = () => {
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
     drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
@@ -1257,8 +1296,8 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
   };
   // Both hands low on the near side: the off arm crosses in front of the body, not behind it
-  const offArmFront = twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
-  if (!offArmFront) drawOffArm();
+  const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
+  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); }
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
@@ -1271,10 +1310,11 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   }
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_fg'), 'thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_fg'), 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle);
+  const bootFg = () => drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng), shinFg = resolveArmorKey('legs', legsSet, 'shin_fg');
+  if (ch.lame > 0) drawBrokenShin(ch, shinFg, fgLeg, bootFg); // js/mace-arts.js
+  else { bootFg(); drawPartWithFit(shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
 
-  if (offArmFront) drawOffArm();
+  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
@@ -1295,66 +1335,10 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     drawPartWithFit(headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   }
 
-  if (!swordThrown) {
-    const hasRedSprite = Boolean(ch.buffs && ch.buffs.redLightning > 0 && vfxFrames[2] && vfxFrames[2].length >= 6);
-    const hasFireSprite = Boolean(ch.buffs && ch.buffs.fire > 0 && vfxFrames[6] && vfxFrames[6].length >= 6);
-    const nowSec = performance.now() * 0.001;
-
-    if (!swordBehind) drawSword();
-
-    if (ch.buffs && (ch.buffs.redLightning > 0 || ch.buffs.fire > 0)) {
-      ctx.save();
-      ctx.translate(fistX, fistY);
-      ctx.rotate(effSwordAng);
-      const buffSize = 158;
-      if (hasRedSprite) {
-        const redSeq = [1, 2, 3, 4, 3, 2];
-        const fr = vfxFrames[2][redSeq[Math.floor(nowSec * 10) % redSeq.length]];
-        ctx.save();
-        ctx.translate(28, 0);
-        ctx.scale(1, 0.55);
-        ctx.rotate(Math.PI * 0.25);
-        ctx.drawImage(fr, -buffSize * 0.27, -buffSize * 0.73, buffSize, buffSize);
-        ctx.restore();
-      } else if (ch.buffs.redLightning > 0) {
-        ctx.strokeStyle = '#ff2a2a';
-        ctx.shadowColor = '#ff1a1a';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(28, 0);
-        for (let s = 1; s <= 6; s++) {
-          const bx = 28 + s * 15;
-          const by = Math.sin(nowSec * 38 + s * 2.1) * 4.5;
-          ctx.lineTo(bx, by);
-        }
-        ctx.stroke();
-      }
-      if (hasFireSprite) {
-        // Use only steady mid-flame frames in a gentle ping-pong at 7 FPS so the fire stays locked to the blade
-        const fireSeq = [2, 3, 4, 3];
-        const fr = vfxFrames[6][fireSeq[Math.floor(nowSec * 7) % fireSeq.length]];
-        ctx.save();
-        ctx.translate(28, 0);
-        ctx.rotate(Math.PI * 0.25);
-        ctx.drawImage(fr, -buffSize * 0.27, -buffSize * 0.73, buffSize, buffSize);
-        ctx.restore();
-      } else if (ch.buffs.fire > 0) {
-        for (let s = 0; s < 5; s++) {
-          const fx = 20 + s * 21 + Math.sin(nowSec * 16 + s) * 3;
-          const fy = Math.cos(nowSec * 22 + s * 1.7) * 6;
-          const grd = ctx.createRadialGradient(fx, fy, 2, fx, fy, 18);
-          grd.addColorStop(0, 'rgba(255, 240, 140, 0.95)');
-          grd.addColorStop(0.5, 'rgba(255, 110, 20, 0.72)');
-          grd.addColorStop(1, 'rgba(255, 40, 0, 0)');
-          ctx.fillStyle = grd;
-          ctx.beginPath(); ctx.arc(fx, fy, 18, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-  }
+  if (!swordBehind && !swordCarried) drawSword();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
+  if (swordCarried) drawSword();
+  if (reach >= 0.5) drawOffForearm();
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
   if (ch.vineTimer > 0 && vfxFrames[12] && vfxFrames[12].length) {
@@ -1460,7 +1444,7 @@ function explodeCharacter(ch, dir = 1) {
     { key: resolveArmorKey('legs', legsSet, 'thigh_bg'), fit: 'thigh_bg', ox: 12, oy: 26 },
     { key: resolveArmorKey('legs', legsSet, 'shin_bg'), fit: 'shin_bg', ox: 14, oy: 56 },
     { key: resolveArmorKey('legs', legsSet, 'boot_bg'), fit: 'boot_bg', ox: 16, oy: 80 },
-    { key: swordKey, fit: 'sword', ox: 26, oy: -12 }
+    { key: swordKey, fit: fitOf(swordKey) ? (holds(ch) === 'bow' ? 'big_bow' : 'big_weapon') : 'sword', ox: 26, oy: -12 }
   ];
 
   if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
@@ -1495,7 +1479,7 @@ function explodeCharacter(ch, dir = 1) {
     });
   });
 
-  AUDIO.playAttack('explode');
+  AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1);
   spawnBloodBurst(cx, cy, dir, 120);
   hitstop = Math.max(hitstop, 0.11);
   shake = Math.max(shake, 22);
@@ -1559,6 +1543,7 @@ function renderBloodDecals() {
   bloodDecals.forEach(d => {
     const fade = clamp(d.life / 1.5, 0, 1);
     const w = d.w * d.grow, h = d.h * d.grow;
+    if (mobileGfx && d.drop) { ctx.globalAlpha = 0.88 * fade; ctx.drawImage(dropStamp(), d.x - w * 0.5, d.y - h * 0.4, w, h * 0.8); ctx.globalAlpha = 1; return; }
     ctx.save();
     ctx.globalAlpha = 0.88 * fade;
     if (!d.drop && spriteParts[d.spriteKey]) {
@@ -1576,12 +1561,15 @@ function renderBloodDecals() {
 function renderGibs() {
   gibs.forEach(g => {
     const fade = clamp(g.life / 1.2, 0, 1);
+    if (g.img) { ctx.save(); ctx.globalAlpha = fade; ctx.translate(g.x, g.y); ctx.rotate(g.rot); ctx.scale(g.scaleX, 1); ctx.drawImage(g.img, -g.w / 2, -g.h / 2, g.w, g.h); ctx.restore(); return; } // a piece of a creature (chunksOf() in js/creatures.js)
     drawPartWithFit(g.spriteKey, g.fitKey, g.x, g.y, g.rot, g.scaleX, 1, fade);
   });
 }
 const getRollDuration = w => w === 'light' ? 0.44 : (w === 'heavy' ? 0.68 : 0.54);
 
-function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
+function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) { return carryWeapon(ch, forcedAnim || ch.state, forcedAnim ? forcedTime : ch.stateTime, basePose(ch, dt, forcedAnim, forcedTime)); }
+const AIR_CUTS = new Set(['jump_light', 'mc_bonk', 'sp_airpoke', 'sp_airthrow']);
+function basePose(ch, dt, forcedAnim, forcedTime) {
   const st = forcedAnim || ch.state, t = forcedAnim ? forcedTime : ch.stateTime;
   if (st === 'walk') return makeWalkPose(forcedAnim ? t * 1.59 : ch.gaitPhase);
   if (st === 'run') return makeRunPose(forcedAnim ? t * 2.22 : ch.gaitPhase);
@@ -1589,9 +1577,10 @@ function computePoseForCharacter(ch, dt, forcedAnim = null, forcedTime = 0) {
   if (st === 'crouch') return makeCrouchPose(t);
   if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
   if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
+  if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
     const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);
-    if (st === 'jump_light' && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
+    if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);
     }

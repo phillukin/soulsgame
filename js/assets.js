@@ -88,7 +88,7 @@ const SWORD_ROSTER = [
   { id: 0,  name: 'Starter Longsword',  skill: 'Green Spark Thrust' },
   { id: 1,  name: 'Knight Longsword',   skill: 'Green Spark Thrust' },
   { id: 2,  name: 'Orcish Cleaver',     skill: 'Red Lightning (30s)' },
-  { id: 3,  name: 'High-Elf Blade',     skill: 'Yellow Holy Laser' },
+  { id: 3,  name: 'High-Elf Blade',     skill: 'Golden Energy Blast' },
   { id: 4,  name: 'Assassin Falchion',  skill: '5-Slice Fury Combo' },
   { id: 5,  name: 'Brass Broadsword',   skill: 'Shockwave Cleave' },
   { id: 6,  name: 'Templar Crusader',   skill: 'Fire Blade (30s)' },
@@ -1195,11 +1195,11 @@ function floorTile(key, flip) {
   if (flip) { x.translate(w, 0); x.scale(-1, 1); } x.drawImage(img, -x0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
   return (softCache[id] = { c: fadeEdges(c, { l: 0.24 }), raw: 0.74, step: 0.76 });
 }
-// Lay tiles along any straight run of ground. `segW` is the drawn width of the full, uncropped slab.
+// Lay tiles along any straight run of ground. `segW` is the drawn width of the full, uncropped slab. `key` may be a list of slabs to take in turn
 function layFloor(ctx2, key, x1, y1, x2, y2, segW, topOff, canFlip = true) {
-  const img = caveParts[key]; if (!img) return; const dist = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1), tw = segW * 0.74, th = segW * img.height / img.width;
+  const keys = [key].flat(), img = caveParts[keys[0]]; if (!img) return; const dist = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1), tw = segW * 0.74, th = segW * img.height / img.width;
   ctx2.save(); ctx2.translate(x1, y1); ctx2.rotate(ang);
-  for (let d = -tw * 0.3, i = 0; d < dist; d += tw * 0.76, i++) { const t = floorTile(key, canFlip && i % 2 === 1); ctx2.drawImage(t.c, d, -topOff, tw, th); }
+  for (let d = -tw * 0.3, i = 0; d < dist; d += tw * 0.76, i++) { const k = keys[i % keys.length], t = floorTile(k, canFlip && (keys.length > 1 ? i * 7 % 5 % 2 : i % 2) === 1); ctx2.drawImage(t.c, d, -topOff, tw, keys.length > 1 ? segW * caveParts[k].height / caveParts[k].width : th); }
   ctx2.restore();
 }
 // Cliff end piece: same scale as the floor, its inner side melts into the floor and its underside into shadow
@@ -1217,12 +1217,17 @@ function dressed(key, mode) {
   const c = makeCanvas(src.width, src.height), x = c.getContext('2d'), w = c.width, h = c.height; x.drawImage(src, 0, 0, w, h);
   x.globalCompositeOperation = 'source-atop';
   if (near) { x.fillStyle = 'rgba(5,7,11,0.90)'; x.fillRect(0, 0, w, h); }
+  else if (mode === 'wall') { x.fillStyle = 'rgba(15,4,6,0.50)'; x.fillRect(0, 0, w, h); } // grown into the wall behind you, and as dark as that
+  else if (mode === 'flesh') { // the Bleeding Dark's own art is dark and red already: only its foot sinks into the gloom
+    if (key.startsWith('f_')) { x.globalCompositeOperation = 'color'; x.fillStyle = 'rgba(96,58,54,0.75)'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0, w, h); x.globalCompositeOperation = 'source-atop'; } // the ruins it swallowed are soaked
+    x.fillStyle = `rgba(16,4,6,${key === 'c_throne' ? 0.52 : key === 'c_pillar' ? 0.36 : 0.24})`; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, h * 0.45, 0, h); g.addColorStop(0, 'rgba(12,2,4,0)'); g.addColorStop(1, 'rgba(12,2,4,0.55)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }
   else {
     x.fillStyle = mode === 'ruin' ? 'rgba(20,27,38,0.34)' : 'rgba(17,26,37,0.46)'; x.fillRect(0, 0, w, h);
     const g = x.createLinearGradient(0, h * 0.35, 0, h); g.addColorStop(0, 'rgba(8,11,17,0)'); g.addColorStop(1, 'rgba(8,11,17,0.72)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   }
   x.globalCompositeOperation = 'source-over';
-  if (!near) fadeEdges(c, { b: 0.05 });
+  if (!near && mode !== 'wall') fadeEdges(c, { b: 0.05 });
   return (softCache[id] = c);
 }
 // Wispy fog, painted once from hundreds of faint strokes so no single round blob is ever visible
@@ -1270,7 +1275,7 @@ async function fetchImageRetry(url) {
   }
 }
 function unpackArt(name, img) {
-  const thumbs = name === 'thumbs', cave = name.startsWith('cave_');
+  const thumbs = name.startsWith('thumbs'), cave = /^(cave|forest|flesh|way)_/.test(name);
   artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
@@ -1289,7 +1294,7 @@ function pumpPacks() {
     packsActive++; packState[name] = 'loading';
     fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
       .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
-      .then(() => { packsActive--; if (name !== 'thumbs') scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
+      .then(() => { packsActive--; if (!name.startsWith('thumbs')) scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
   }
 }
 // `urgent` jumps the queue. Failed packs are tried again only when `retry` is set, so drawing never hammers a dead link.
@@ -1305,20 +1310,24 @@ function requestPacks(names, urgent = false, retry = false) {
   pumpPacks();
 }
 
+const artPacksOf = g => { // the greatswords' and maces' Q moves (js/greatsword-arts.js, js/mace-arts.js)
+  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (g.plain || (!has(16, 30) && !has(46, 60) && !has(3))) return []; // `plain`: an enemy, who has no Q move to load
+  return [...(has(16, 30) || has(60) || has(3) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : [])]; // 60 borrows the block of ice, the High-Elf Blade (3) the energy blast
+};
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),
-  'sword_' + (g.sword || 1), 'shield_' + g.shield // sword 0 is the same art as sword 1
+  'sword_' + (g.sword || 1), 'sword_' + g.alt, 'shield_' + g.shield, ...artPacksOf(g) // `alt`: the second weapon, ready to be swapped to. Sword 0 is the same art as sword 1
 ].filter(isPack);
 // Called for every figure drawn, so it only does work when the gear object holds something new
 function wantGear(g) {
   if (!artPacks || !g) return;
   const missing = n => isPack(n) && !packState[n];
   if (missing('head_' + g.head) || missing('helmet_' + g.helmet) || missing('chest_' + g.chest) || missing('arms_' + g.arms)
-    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('shield_' + g.shield)) requestPacks(gearPacks(g), true);
+    || missing('legs_' + g.legs) || missing('sword_' + g.sword) || missing('sword_' + g.alt) || missing('shield_' + g.shield) || artPacksOf(g).some(missing)) requestPacks(gearPacks(g), true);
 }
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_') || n === 'guard');
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
-const basePacks = () => ['thumbs', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+const basePacks = () => ['thumbs', 'thumbs_weapons', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
 const bossPacks = b => b.kind ? creaturePacks(b.kind).filter(isPack) : [...gearPacks({ shield: 'none', ...b.gear }), ...(b.ambush ? regionPacks(REGIONS[b.gate.next]).filter(isPack) : [])]; // an ambush carries you straight into the next region, so that must be in too
 // How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
 const bossArtIn = new Set();
@@ -1333,22 +1342,25 @@ function preloadRegion(id) {
   const r = REGIONS[id]; if (!r) return;
   requestPacks(regionPacks(r), false, true); r.art.layers.forEach(loadLayer);
 }
-function regionPacks(r = START_REGION) { // everything that can appear in a region
+function regionPacks(r = newGameRegion()) { // everything that can appear in a region
   const item = { sword: 'sword_', shield: 'shield_', helmet: 'helmet_', chest: 'chest_', arms: 'arms_', legs: 'legs_' };
   return [
     ...r.art.packs, ...vfxPacks(),
     ...r.enemies.flatMap(e => e.kind ? creaturePacks(e.kind) : gearPacks(buildEnemyInstance(e, 0).gear)), ...r.bosses.filter(b => !b.gate).flatMap(bossPacks), // a gated boss loads as you approach
     ...NPC_DEFS.filter(d => inRegion(d, r)).flatMap(d => gearPacks({ ...NPC_GEAR, ...d.gear })),
-    ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].map(l => item[l.slot] + l.itemId)
+    ...[...r.loot, ...r.enemies.flatMap(e => e.drop || [])].filter(l => item[l.slot]).map(l => item[l.slot] + l.itemId)
   ];
 }
-const ownedPacks = o => !o ? [] : [
+const PRELOAD_BAG = 60; // a bag fuller than this (Give All Items) is not fetched ahead: the bag shows its small pictures, and gear loads as it is put on
+const ownedPacks = o => { const l = bagPacks(o); return l.length > PRELOAD_BAG ? [] : l; };
+const bagPacks = o => !o ? [] : [
+  ...((o.keys || []).includes('dragon_heart') ? ['flesh_heart'] : []),
   ...(o.swords || []).map(i => 'sword_' + (i || 1)), ...(o.shields || []).map(i => 'shield_' + i), ...(o.helmets || []).map(i => 'helmet_' + i),
   ...(o.chests || []).map(i => 'chest_' + i), ...(o.arms || []).map(i => 'arms_' + i), ...(o.legs || []).map(i => 'legs_' + i)
 ];
 
 // Big single pictures that are not cut up
-const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg' }, layerJobs = {};
+const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp' }, layerJobs = {};
 function loadLayer(key) {
   return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }
@@ -1397,7 +1409,7 @@ async function loadGameArt(fresh = false) {
   artFresh = fresh;
   whenArtReady(basePacks(), ['bg', 'fg'], () => {
     initialLoadDone = true; mainMenuEl.classList.remove('hidden'); renderCharacterCreationGrid();
-    requestPacks(regionPacks()); START_REGION.art.layers.forEach(loadLayer);
+    requestPacks(regionPacks()); newGameRegion().art.layers.forEach(loadLayer);
   });
 }
 // Inspector "Reload": fetch again whatever is loaded now

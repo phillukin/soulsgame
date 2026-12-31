@@ -26,7 +26,14 @@
 // A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).
 //   x0, mouth: its two ends. height: how deep the camera may go. ceil, walk: outline of the rock, left to right.
 //   Mark its platforms, slopes and enemies `deep: true` (inside floors use style 'passage'). The cliff above the mouth needs a short `wallH`.
+// Several: `passages: [...]` instead, which must not overlap in x. `closed: true`: no open end; you get in and out by `mouths` in the region:
+//   { id, x, y, dir }   where you step in and which way (js/ways.js). Two to one passage make a way through.
 // A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
+//
+//   In a passage: `dark`, `stone`, `flesh`, `growths`, `gore` change its darkness, rock colour and blood (see crimson-hollow.js).
+// `barriers: [{ id, x, y, h, boss | flag, ... }]`: doors and rubble in the way (js/crimson.js). `seal: { x, y }`: the cemented door in the floor.
+// `seams: [{ x, y, side, to, dx, dy }]`: where one region goes over into the next in the middle of a passage or tunnel they share, unseen (js/passages.js; crimson-hollow.js and threshold.js in js/regions/). `minX`: how far left of 0 one may walk.
+// loot with `slot: 'key'` is a key item (KEY_ITEMS in js/crimson.js).
 //
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
 // Boss, loot, bonfire and enemy ids must be unique across the whole game: saves remember them by id alone.
@@ -37,6 +44,7 @@ function defineRegion(r) {
   claim('region', r.id); [r.roomId, ...(r.oldRoomIds || [])].forEach(id => claim('room', id));
   ['zones', 'platforms', 'slopes', 'floorGaps', 'ladders', 'bonfires', 'waterfalls', 'fogBands', 'loot', 'enemies', 'bosses', 'props', 'ceilingStalactites', 'nearRocks', 'rockfalls'].forEach(k => { r[k] = r[k] || []; });
   r.art = { packs: [], layers: [], ...r.art };
+  if (r.passages) Object.defineProperty(r, 'passage', { get: () => passageAt(player.x, r) }); // the one you are in, or nearest to (js/passages.js)
   r.bosses.forEach(b => claim('boss', b.id)); r.loot.forEach(l => claim('loot', l.id)); r.bonfires.forEach(b => claim('bonfire', b.id)); r.enemies.forEach(e => claim('enemy', e.id));
   REGIONS[r.id] = r;
 }

@@ -9,32 +9,38 @@ function drawCaveAtmosphere(now) {
   {
     const q = 0.25, W2 = Math.ceil(vw * q), H2 = Math.ceil(vh * q); if (!darkCv || darkCv.width !== W2 || darkCv.height !== H2) darkCv = makeCanvas(W2, H2);
     const d = darkCv.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W2, H2); d.setTransform(q, 0, 0, q, -left * q, -topY * q);
-    if (activeRegion.tunnel) { const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; } else d.fillStyle = activeRegion.gloom || 'rgba(2,3,8,0.27)'; d.globalAlpha = 1 - passageShow * 0.999; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
-    if (passageShow > 0) { const m = activeRegion.passage.mouth, g = d.createLinearGradient(m - 500, 0, m + 60, 0); g.addColorStop(0, 'rgba(2,3,6,0.80)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.globalAlpha = passageShow; d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20); } d.globalAlpha = 1;
+    if (activeRegion.tunnel) { const g = d.createLinearGradient(3350 + LONGER, 0, 4330 + LONGER, 0); g.addColorStop(0, 'rgba(2,3,6,0.90)'); g.addColorStop(0.45, 'rgba(2,3,6,0.62)'); g.addColorStop(0.8, 'rgba(2,3,6,0.32)'); g.addColorStop(1, 'rgba(2,3,8,0.27)'); d.fillStyle = g; } else if (activeRegion.tunnelCopy && left + vw > 22900 && passageShow <= 0) { const g = d.createLinearGradient(23050, 0, 24480, 0); g.addColorStop(0, activeRegion.gloom); g.addColorStop(0.35, 'rgba(12,8,10,0.38)'); g.addColorStop(0.7, 'rgba(5,5,8,0.70)'); g.addColorStop(1, 'rgba(2,3,6,0.90)'); d.fillStyle = g; } else d.fillStyle = activeRegion.gloom || 'rgba(2,3,8,0.27)'; d.globalAlpha = 1 - passageDeep * 0.999; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
+    if (passageShow > 0) {
+      const P = activeRegion.passage, end = P.closed ? P.mouth + 1e5 : P.mouth, rock = P.rockDark || ['rgba(2,3,6,0.80)', 'rgba(2,3,8,0.27)'], T = P.turn && end > P.turn[1] ? P.turn : null; // T: flesh to the right of it, rock to the left (js/regions/crimson-hollow.js)
+      const x0 = T ? T[0] : end - 500, x1 = T ? T[1] : end + 60, [a, b] = T ? [rock[0], P.dark[0]] : !P.turn && P.dark || rock, g = d.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, a); g.addColorStop(1, b); d.globalAlpha = passageDeep; d.fillStyle = g; d.fillRect(left - 10, topY - 10, vw + 20, vh + 20);
+    } d.globalAlpha = 1;
     d.globalCompositeOperation = 'destination-out';
     const flick = (l, i) => l.f ? 0.90 + Math.sin(t * 11 + i * 3) * 0.05 + Math.sin(t * 23.7 + i) * 0.05 : 0.95 + Math.sin(t * 1.3 + i * 2) * 0.05;
     const hole = (x, y, r, a) => { const h = d.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, `rgba(0,0,0,${a})`); h.addColorStop(0.4, `rgba(0,0,0,${a * 0.68})`); h.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = h; d.fillRect(x - r, y - r, r * 2, r * 2); };
     heroBodies().forEach(c => hole(c.x + c.facing * 26, c.y - 95, 285, 0.74));
     partyHere().forEach(a => hole(a.x, a.y - 95, a.role === 'foe' ? 170 : 250, 0.7));
-    allLights().forEach((l, i) => { if (buried(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
+    if (activeRegion.crimson) embered().forEach(q => hole(...q)); // js/crimson.js
+    const offView = l => l.y < topY - l.r * 1.4 || l.y > topY + vh + l.r * 1.4;
+    allLights().forEach((l, i) => { if (buried(l) || offView(l)) return; const k = flick(l, i); if (l.x > left - l.r && l.x < left + vw + l.r) hole(l.x, l.y, l.r * 1.25 * k, l.a); });
     ctx.imageSmoothingEnabled = true; ctx.drawImage(darkCv, left, topY, W2 / q, H2 / q);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     // Glows and beams are soft, so phones add them up on a small layer and lay it over the picture once. Desktop draws straight to the screen.
     let L = ctx;
     if (mobileGfx) { if (!caveGlowCv || caveGlowCv.width !== W2 || caveGlowCv.height !== H2) caveGlowCv = makeCanvas(W2, H2); L = caveGlowCv.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W2, H2); L.globalCompositeOperation = 'lighter'; L.setTransform(q, 0, 0, q, -left * q, -topY * q); }
-    allLights().forEach((l, i) => { if (buried(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = L.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = h; L.fillRect(l.x - r, l.y - r, r * 2, r * 2);
-      if (l.g) { L.save(); L.translate(l.x, l.g - 6); L.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = L.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = e; L.beginPath(); L.arc(0, 0, q, 0, 7); L.fill(); L.restore(); } });
-    if (activeRegion.tunnel && left < CAVE_LEN + 700 && passageShow < 0.5) {
+    allLights().forEach((l, i) => { if (buried(l) || offView(l) || l.x < left - l.r || l.x > left + vw + l.r) return; const r = l.r * 0.8 * flick(l, i), h = L.createRadialGradient(l.x, l.y, 0, l.x, l.y, r); h.addColorStop(0, `rgba(${l.c},${0.20 * l.a})`); h.addColorStop(0.5, `rgba(${l.c},${0.06 * l.a})`); h.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = h; L.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+      if (l.g) { L.save(); if (l.ends) { L.beginPath(); L.rect(l.ends[0], l.g - 90, l.ends[1] - l.ends[0], 180); L.clip(); } L.translate(l.x, l.g - 6); L.scale(1, 0.12); const q = l.r * 0.78 * flick(l, i), e = L.createRadialGradient(0, 0, 0, 0, 0, q); e.addColorStop(0, `rgba(${l.c},${0.34 * l.a})`); e.addColorStop(0.45, `rgba(${l.c},${0.13 * l.a})`); e.addColorStop(1, `rgba(${l.c},0)`); L.fillStyle = e; L.beginPath(); L.arc(0, 0, q, 0, 7); L.fill(); L.restore(); } });
+    const T = passageShow < 0.5 && tunnelHere(), airOf = f => T && inTunnel(T, () => { if (L !== ctx) { L.save(); L.translate(T.dx, T.dy); } try { f(cameraX); } finally { if (L !== ctx) L.restore(); } }); // in the tunnel's own coordinates, in the caves and in the hub's copy of it alike
+    airOf(left => { if (left > TUNNEL_LEN + 700) return;
     // cold daylight pouring in through the mouth
     for (let i = 0; i < 4; i++) { const a = 0.016 + Math.sin(t * 0.6 + i * 1.9) * 0.005, x = 4290 + LONGER + i * 30, len = 560 + i * 70, y = 330 + i * 70; for (let q = 1; q <= 5; q++) { const e = q * 13, h = L.createLinearGradient(x, y, x - len, y + len * 0.62); h.addColorStop(0, 'rgba(150,196,222,0)'); h.addColorStop(0.2, `rgba(150,196,222,${a})`); h.addColorStop(1, 'rgba(150,196,222,0)'); L.fillStyle = h; L.beginPath(); L.moveTo(x, y - e * 0.5); L.lineTo(x, y + e * 0.5); L.lineTo(x - len, y + len * 0.62 + e * 1.3); L.lineTo(x - len, y + len * 0.62 - e * 1.3); L.closePath(); L.fill(); } }
     // motes and drips
-    for (let i = 0; i < 34; i++) { const mx = left + (((i * 197.3 + t * (6 + i % 5) - left * 0.9) % vw) + vw) % vw; if (mx > CAVE_LEN + 100) continue; const c = lineAt(CAVE.ceil, mx), f = Math.min(1040, lineAt(CAVE.walk, mx)), my = lerp(c + 20, f - 10, (Math.sin(i * 7.7 + t * 0.21) + 1) / 2); ctx.fillStyle = `rgba(170,200,215,${0.10 + 0.10 * Math.sin(t * 1.7 + i)})`; ctx.fillRect(mx, my, 2, 2); }
+    for (let i = 0; i < 34; i++) { const mx = left + (((i * 197.3 + t * (6 + i % 5) - left * 0.9) % vw) + vw) % vw; if (mx > TUNNEL_LEN + 100) continue; const c = lineAt(CAVE.ceil, mx), f = Math.min(1040, lineAt(CAVE.walk, mx)), my = lerp(c + 20, f - 10, (Math.sin(i * 7.7 + t * 0.21) + 1) / 2); ctx.fillStyle = `rgba(170,200,215,${0.10 + 0.10 * Math.sin(t * 1.7 + i)})`; ctx.fillRect(mx, my, 2, 2); }
     [620, 1350, 1700, 2230, 2470, 3080].forEach((x, i) => { if (x < left || x > left + vw) return; const p = (t * 0.55 + i * 0.37) % 1, c = lineAt(CAVE.ceil, x) + 34, f = caveFloor(x), y = p < 0.55 ? c : c + (f - c) * Math.pow((p - 0.55) / 0.45, 2); ctx.fillStyle = 'rgba(170,215,235,0.55)'; ctx.fillRect(x, y, 1.6, p < 0.55 ? 3 : 9); });
-    }
+    });
     if (mobileGfx) ctx.drawImage(caveGlowCv, left, topY, W2 / q, H2 / q);
     ctx.restore();
     // ground fog rolling along the tunnel
-    for (let i = 0; activeRegion.tunnel && passageShow < 0.5 && i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (CAVE_LEN + 700) / 17 + t * 17) % (CAVE_LEN + 700)) - 300; if (x + w < left || x > left + vw) continue; const room = smoothstep((x - 20) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1;
+    airOf(left => { for (let i = 0; i < 17; i++) { const w = 560 + (i % 3) * 130, x = ((i * (TUNNEL_LEN + 1700) / 17 + t * 17) % (TUNNEL_LEN + 1700)) - 1300; if (x + w < left || x > left + vw) continue; if (introEscaped && T !== NO_SHIFT && x + w > -300) continue; const room = smoothstep((x + 1060) / 260); if (room <= 0) continue; const f = Math.min(1040, lineAt(CAVE.walk, x + w / 2)); ctx.globalAlpha = (0.46 + Math.sin(t * 0.5 + i) * 0.14) * (PITS.some(p => p[2] > x - 40 && p[0] < x + w + 40) ? 0.22 : 1) * room; ctx.drawImage(fogSprite(i), x, f - 118 + Math.sin(t * 0.4 + i * 2) * 10, w, 190); } ctx.globalAlpha = 1; });
     drawPassageFog(t);
   }
   // Large dark rocks between the camera and the action, moving faster than the world for depth
@@ -61,7 +67,7 @@ const buried = l => !l.deep && (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 
 let lightList = null;
 function allLights() {
   if (!lightList) {
-    lightList = (activeRegion.tunnel ? CAVE.lights : []).map(l => ({ ...l, g: l.f && l.y > 740 ? lineAt(CAVE.walk, l.x) : 0 }));
+    { const T = tunnelHere(); lightList = (!T ? [] : T === NO_SHIFT ? CAVE.lights : CAVE.lights.filter(l => l.x < (introEscaped ? -600 : 2600))).map(l => ({ ...l, x: l.x + T.dx, y: l.y + T.dy, g: l.f && l.y > 740 ? lineAt(CAVE.walk, l.x) + T.dy : 0 })); }
     activeRegion.props.forEach(p => { if (p.k === 'prop_brazier') lightList.push({ x: p.x, y: p.bottomY - 100, r: 360, c: '255,150,70', a: 0.85, f: 1, g: p.bottomY - 10 }); if (p.k === 'prop_cage_hang') lightList.push({ x: p.x, y: p.y + 95, r: 250, c: '255,170,90', a: 0.5, f: 1 }); });
     lightList.push(...passageLights(), altar.light);
     activeRegion.bonfires.forEach(b => { if (b.x > CAVE_LEN) lightList.push({ x: b.x, y: b.y - 75, r: 380, c: '255,185,95', a: 0.9, f: 1, g: b.y }); });
@@ -75,10 +81,18 @@ function lightsOn(ch) {
   return allLights().map(l => { const d = Math.hypot(l.x - ch.x, (l.y - (ch.y - 85)) * 1.2); return { l, d, k: l.a * Math.pow(clamp(1 - d / (l.r * 1.35), 0, 1), 0.8) }; }).filter(o => o.k > 0.04 && !buried(o.l)).sort((a, b) => b.k - a.k).slice(0, 2);
 }
 const bodyCv = document.createElement('canvas'), rimCv = document.createElement('canvas'), castCv = document.createElement('canvas');
-const BOX = { l: 290, r: 290, t: 310, b: 80 };
-function sized(c, w, h) { if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
+const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350, t: 410, b: 90 }; let BOX = BOX_SWORD; // the long weapons reach further out
+// Every blow and rock zooms the camera a touch, so these layers grow a little. Phones take some room to spare: a new size in mid-fight is a hitch there
+function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
+// Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
-  if (ch.exploded) return;
+  const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
+  if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
+  const mid = (w.x1 + w.x2) / 2, right = ch.x > mid; ctx.save(); ctx.beginPath(); ctx.rect(right ? mid : mid - 2000, ch.y - 1200, 2000, 2400); ctx.clip();
+  try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
+}
+function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
+  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;
@@ -92,6 +106,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   if (ch.spin) { off.translate(ch.x, ch.y - 92); off.rotate(ch.spin); off.translate(-ch.x, 92 - ch.y); } // tumbling through the air
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
+  const aura = auraWanted(ch); if (aura) auraWash(ch, off, S); burnWash(ch, off, W2, H2);
   const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
   const lit = mobileLowFx() ? lightsOn(ch).slice(0, 1) : lightsOn(ch), t = performance.now() * 0.001; if (dead > 0) lit.forEach(o => { o.k *= 1 - 0.62 * dead; });
   // 2) Shadows on the ground, thrown away from each light
@@ -107,7 +122,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
     let own = 0;
     lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
     if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
-    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' ? 150 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
+    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' ? 150 : ch.kind === 'dread' ? 130 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
     ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
   }
   if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) { ctx.save(); ctx.translate(ch.x, ch.y); if (g) ctx.rotate(Math.atan(g.slope)); ctx.scale(ch.facing, 1); drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2)); ctx.restore(); }
@@ -126,13 +141,16 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   }
   const stun = stunGlow(ch); // parried: blue through the body and a halo round it
   if (stun > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(58,140,255,${0.40 * stun})`; off.fillRect(0, 0, W2, H2); }
+  ailWash(ch, off, M, ox, oy); woundWash(ch, off, M, ox, oy); const run = stuckIn(ch); // a sword through him (js/greatsword-arts.js)
   const foe = unseen === 1 ? foeGlow(ch) * (1 - dead) : 0; // an invader: red on his body and burning round his outline (user's rule)
   if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
+  if (aura) { updateAura(ch, M, ox, oy, dead); drawAura(ch, false, unseen); }
+  if (run) stuckBlade(run);
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
   if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
-  main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore();
-  drawGuardGlow(ch); drawBladeTrail(ch); if (debugMode) drawHitDebug(ch);
+  main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); main.restore(); if (run) stuckBlade(run, true);
+  drawGuardGlow(ch); drawBladeTrail(ch); if (aura) drawAura(ch, true, unseen); if (debugMode) drawHitDebug(ch);
 }
 
 
@@ -148,8 +166,8 @@ function altarSound() {
     [110, 164.8, 220].forEach(f => tone(f, 0.15, 3.0, 0.10, 'triangle')); // low choir underneath
   } catch (_) {}
 }
-function lightAltar() {
-  const b = activeRegion.bonfires.reduce((m, q) => Math.hypot(q.x - player.x, q.y - player.y) < Math.hypot(m.x - player.x, m.y - player.y) ? q : m);
+function lightAltar(at = null) {
+  const b = at || activeRegion.bonfires.reduce((m, q) => Math.hypot(q.x - player.x, q.y - player.y) < Math.hypot(m.x - player.x, m.y - player.y) ? q : m);
   Object.assign(altar, { t: 0, kneel: 1.25, x: b.x, y: b.y, k: (b.h || 186) / 186 }); if (Math.abs(b.x - player.x) > 6) player.facing = b.x > player.x ? 1 : -1; player.vx = 0;
   altarSound(); shake = Math.max(shake, 7); kick.z = Math.max(kick.z, 0.035);
   for (let i = 0; i < 26; i++) particles.push({ kind: 'spark', x: b.x + (Math.random() - 0.5) * 60, y: b.y - 60 * altar.k, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 420, life: 0.6 + Math.random() * 0.7, maxLife: 1.3, size: 2 + Math.random() * 2, color: Math.random() < 0.5 ? '#ffd98a' : '#ff9a3c', floor: b.y });

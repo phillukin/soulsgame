@@ -16,7 +16,8 @@ const AUDIO = (() => {
 
   const SFX_FILES = {
     block: 'sfx_block.mp3',
-    explode: 'sfx_explode.mp3',
+    block2: 'sfx_block2.mp3', land: 'sfx_land.mp3', hard_landing: 'sfx_hard_landing.mp3', parry_try: 'sfx_parry_try.mp3', charge_ready: 'sfx_charge_ready.mp3',
+    explode: 'sfx_explode.mp3', flask: 'sfx_flask.mp3', swap: 'sfx_swap.mp3',
     heal: 'sfx_heal.mp3',
     heavy: 'sfx_heavy.mp3',
     hit_heavy: 'sfx_hit_heavy.mp3',
@@ -27,6 +28,9 @@ const AUDIO = (() => {
     light3: 'sfx_light3.mp3',
     parry_success: 'sfx_parry_success.mp3',
     roll: 'sfx_roll.mp3',
+    bow_draw: 'sfx_bow_draw.mp3',
+    bow_loose: 'sfx_bow_loose.mp3',
+    arrow_hit: 'sfx_arrow_hit.mp3',
     q1: 'sfx_q1_green_thrust.mp3',
     q2: 'sfx_q2_red_lightning.mp3',
     q3: 'sfx_q3_holy_laser.mp3',
@@ -41,17 +45,43 @@ const AUDIO = (() => {
     q12: 'sfx_q12_blood_slash.mp3',
     q13: 'sfx_q13_thunder_strike.mp3',
     q14: 'sfx_q14_astral_nova.mp3',
-    q15: 'sfx_q13_thunder_strike.mp3' // no Q15 file; shares thunder strike
+    ice_shard: 'sfx_q_ice_shard.mp3', stalagmite: 'sfx_q_stalagmite.mp3', vine_snare: 'sfx_q_vine_snare.mp3', raise_skeleton: 'sfx_q_raise_skeleton.mp3', shadow_veil: 'sfx_q_shadow_veil.mp3', quake_slam: 'sfx_q_quake_slam.mp3'
   };
 
   // The dragon's own sounds. Not fetched with the rest at the start: loadWyrm() gets them as the player reaches the gate before him.
   // Each file is already cut to its attack and balanced against the others, because iPhones ignore `volume`.
   const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
+  // Voices of fighters: who and when is in js/voices.js. All are cut to start at 0 and equally loud, because iPhones ignore `volume`.
+  const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3,
+    bat_death: 1, whelp_bite: 1, whelp_hurt: 1, whelp_death: 1, whelp_call: 1, sangrath_roar: 1, sangrath_death: 1,
+    hero_hurt: 3, hero_death: 1, spider_cry: 1, spider_hurt: 1, spider_death: 1, bat_cry: 1, bat_hurt: 1, king_cry: 1, gravewarden_attack: 1, gravewarden_hurt: 1, gravewarden_death: 1 }; // how many takes there are
+  Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
+  // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself.
+  const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1,
+    shell_hit: 1, blood_splat: 1, blood_gush: 1, body_burst: 1, body_fall: 1, flesh_light: 4, flesh_heavy: 3, stab_in: 1, blade_out: 1, crush: 2, bone_hit: 1, bone_break: 1, spit: 1, acid_splash: 1 };
+  Object.entries(WORLD_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`w_${k}_${i}`] = `sfx_w_${k}_${i}.mp3`; });
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
-  const loadWyrm = () => WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
+  const loadWyrm = () => phoneFx() ? WYRM_SFX.forEach(k => decodeFx('wyrm_' + k)) : WYRM_SFX.forEach(k => { const el = getTemplate('wyrm_' + k); if (el.readyState === 0 && el.networkState !== 2) el.load(); });
+  // The greatswords' own sounds, fetched as soon as somebody holds one (gsSounds() in js/greatsword-arts.js). Cut and balanced like the dragon's.
+  // Three of his are lent to them. Online a sound goes by its number in this list: add new ones at the end.
+  const GS_SFX = ['swing', 'thrust', 'body_slam', 'drag', 'ground_stab', 'wrench_out', 'holy_ward', 'sword_appear', 'war_shout', 'tornado_hold', 'tornado_launch', 'charge_rush', 'hand_rise', 'hand_squeeze', 'meteor_fall', 'ice_throw', 'ice_freeze', 'rex_morph', 'rex_claw', 'rex_tail', 'hit', 'boom', 'erupt', 'slam', 'rumble', 'wave',
+    'dome_up', 'dome_hit', 'blood_drink', 'blood_smash', 'mirror_up', 'pillar_rise', 'pillar_fall', 'skull', 'flame', 'frost',
+    'impale', 'wind_thrust', 'green_enchant', 'bleed_tick', 'lava', 'dragon_roar', 'dragon_step', 'portal_step', 'ice_shatter', 'acid_swing', 'leg_break', 'holy_beam', 'harpoon_throw', 'harpoon_hit', 'titan_grow', 'boulder_roll'];
+    // flame, frost, holy_beam, blood_drink, lava, boulder_roll: held, see HUMS in js/greatsword-arts.js
+  const GS_LENT = { slam: 'wyrm_ground_slam', rumble: 'wyrm_rumble', wave: 'wyrm_shockwave' };
+  GS_SFX.forEach(k => { SFX_FILES['gs_' + k] = `sfx_${GS_LENT[k] || 'gs_' + k}.mp3`; });
+  const loadGs = () => { if (mobileGfx && !fxCtx) return; GS_SFX.forEach(k => { if (mobileGfx) decodeFx('gs_' + k); else getTemplate('gs_' + k); }); };
+  const playGs = (name, rate = 1, volume = 1) => playMp3('gs_' + (typeof name === 'number' ? GS_SFX[name] : name), volume, rate);
+  const gsNumber = name => GS_SFX.indexOf(name);
   const wyrmVoices = new Set(); // still sounding, so an attack that is broken off can be silenced
   function playWyrm(name, rate = 1, volume = 1) { const n = playMp3('wyrm_' + name, volume, rate); if (!n) return; const v = { name, n }; wyrmVoices.add(v); n.addEventListener('ended', () => wyrmVoices.delete(v), { once: true }); }
+  const lastTake = {};
+  const playVoice = (what, rate, volume) => playTake('vo_', VOICE_SFX, what, rate, volume), playWorld = (what, rate, volume) => playTake('w_', WORLD_SFX, what, rate, volume);
+  function playTake(group, list, what, rate = 1, volume = 1) { // never the same take twice in a row. False: there is no such sound yet
+    const n = list[what]; if (!n) return false; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === lastTake[what]) i = i % n + 1; lastTake[what] = i;
+    playMp3(`${group}${what}_${i}`, volume, rate); return true;
+  }
   function hushWyrm(names = null) { wyrmVoices.forEach(v => { if (!names || names.includes(v.name)) { try { v.n.pause(); } catch (_) {} wyrmVoices.delete(v); } }); }
 
   function getTemplate(key) {
@@ -65,8 +95,40 @@ const AUDIO = (() => {
     return sfxPool[key];
   }
 
+  // ---- Phones only: sound effects through Web Audio ----
+  // Starting an <audio> element holds up an iPhone's whole game for several frames, and every blow and falling rock starts one or more.
+  // So each file is decoded once, ahead of time. Until it is ready, and wherever this fails, playMp3() falls back to <audio>.
+  // Its own context: songContext() is suspended while the music is off.
+  let fxCtx = null, fxFixedLoud = false; const fxBuffers = {}, fxAsked = {}; let fxQueue = Promise.resolve();
+  function phoneFx() {
+    if (!mobileGfx) return null;
+    if (!fxCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+      try { fxCtx = new AC(); } catch (_) { return null; }
+      const probe = new Audio(); probe.volume = 0.5; fxFixedLoud = probe.volume === 1; // iPhones ignore `volume`: keep the balance they always had
+    }
+    if (fxCtx.state !== 'running') fxCtx.resume().catch(() => {});
+    return fxCtx;
+  }
+  function decodeFx(key) { // one after another, so loading them never makes a hitch of its own
+    if (fxAsked[key] || !SFX_FILES[key]) return; fxAsked[key] = true;
+    fxQueue = fxQueue.then(() => fetch(SFX_BASE + SFX_FILES[key])).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(raw => new Promise((yes, no) => { fxCtx.decodeAudioData(raw, yes, no); })).then(b => { fxBuffers[key] = b; })
+      .catch(() => { setTimeout(() => { fxAsked[key] = false; }, 5000); });
+  }
+  function playPhoneFx(key, volume, rate) {
+    const c = phoneFx(); if (!c) return null;
+    if (!fxBuffers[key]) { decodeFx(key); return null; }
+    if (c.state !== 'running') return null;
+    const src = c.createBufferSource(), gain = c.createGain(); src.buffer = fxBuffers[key]; src.playbackRate.value = rate;
+    gain.gain.value = fxFixedLoud ? 1 : Math.max(0, Math.min(1, volume)); src.connect(gain); gain.connect(c.destination); src.start();
+    src.pause = () => src.stop(); return src; // hushWyrm() treats it like an <audio>
+  }
+
   function playMp3(key, volume = 0.9, rate = 1.0) {
     if (!sfxOn) return;
+    const quick = playPhoneFx(key, volume, rate); if (quick) return quick;
     const tpl = getTemplate(key);
     if (!tpl) return;
     try {
@@ -103,7 +165,7 @@ const AUDIO = (() => {
     end: { file: 'dragon_end.mp3', next: ['wonder'], fade: 0.8 }
   };
   const songFiles = {}, songBuffers = {}; // files stay (small); decoded sound is big, so only what is needed next is kept
-  let actx = null, songGain = null, scene = 'title', voice = null, titleFade = 0;
+  let actx = null, songGain = null, shareGain = null, share = 1, windShare = 1, scene = 'title', voice = null, titleFade = 0;
 
   function songContext() {
     if (actx) return actx;
@@ -111,7 +173,7 @@ const AUDIO = (() => {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {} // iPhone: the ring switch must not mute it
     actx = new AC(); songGain = actx.createGain();
     songGain.gain.value = ensureBgmAudio().volume; // as loud as the title song (an iPhone reports 1, since it ignores the 0.45)
-    songGain.connect(actx.destination);
+    songGain.connect(actx.destination); shareGain = actx.createGain(); shareGain.gain.value = share; shareGain.connect(songGain);
     if (!musicOn) actx.suspend().catch(() => {});
     return actx;
   }
@@ -137,7 +199,7 @@ const AUDIO = (() => {
     const src = actx.createBufferSource(), gain = actx.createGain(), part = CAVE_SONG[name], t = actx.currentTime;
     src.buffer = buffer; if (part.b) { src.loop = true; src.loopStart = part.a; src.loopEnd = part.b; }
     if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
-    src.connect(gain); gain.connect(songGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
+    src.connect(gain); gain.connect(shareGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
     if (!part.b) src.onended = () => { if (voice && voice.src === src) { voice = null; played = name; } };
   }
 
@@ -145,6 +207,10 @@ const AUDIO = (() => {
   let retryAt = 0, played = ''; // played: a part without a loop that has run out
   function setScene(next) {
     if (next === played) next = 'wonder'; else if (next !== 'wonder') played = '';
+    if (next === 'hush') { // a place without a song: only wind and fire
+      if (scene !== 'hush') { scene = 'hush'; hushTitle(); if (actx) stopVoice(1.4); decodePart('dread').catch(() => {}); } windOn(true); return;
+    }
+    windOn(next === 'dread' && windShare > 0.32); // on the threshold of a cave you hear both
     if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
     const before = scene, changed = next !== scene; scene = next;
     if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
@@ -161,6 +227,26 @@ const AUDIO = (() => {
     }).catch(() => {});
   }
 
+  // Wind in the leaves and a crackling fire, made on the spot. `nearFire`: 0 to 1, how close the campfire is
+  let wind = null, nearFire = 0;
+  function windOn(on) {
+    if (!on) { if (wind) { const w = wind, t = actx.currentTime; wind = null; w.out.gain.setTargetAtTime(0, t, 0.35); setTimeout(() => { try { w.src.stop(); w.sway.stop(); w.out.disconnect(); } catch (_) {} }, 2200); } return; }
+    const c = songContext(); if (!c) return; const t = c.currentTime;
+    if (!wind) {
+      const len = c.sampleRate * 5, buf = c.createBuffer(2, len, c.sampleRate); // brown noise, its end faded over its start so the loop has no seam
+      for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch), n = new Float32Array(len + 9000); let v = 0; for (let i = 0; i < n.length; i++) { v = (v + (Math.random() * 2 - 1) * 0.06) * 0.985; n[i] = v; } for (let i = 0; i < len; i++) d[i] = i < 9000 ? n[i] * (i / 9000) + n[len + i] * (1 - i / 9000) : n[i]; }
+      const src = c.createBufferSource(), low = c.createBiquadFilter(), gust = c.createGain(), sway = c.createOscillator(), depth = c.createGain(), out = c.createGain();
+      src.buffer = buf; src.loop = true; low.type = 'bandpass'; low.frequency.value = 520; low.Q.value = 0.5; gust.gain.value = 0.7; sway.frequency.value = 0.085; depth.gain.value = 0.32; out.gain.value = 0;
+      src.connect(low); low.connect(gust); gust.connect(out); out.connect(c.destination); sway.connect(depth); depth.connect(gust.gain); src.start(); sway.start(); wind = { src, sway, out, pop: 0 };
+    }
+    wind.out.gain.setTargetAtTime(sfxOn ? 0.34 * windShare : 0, t, 0.8);
+    if (sfxOn && nearFire > 0.03 && t > wind.pop && c.state === 'running') { // a crackle: a tiny burst of noise
+      wind.pop = t + 0.03 + Math.random() * Math.random() * 0.5; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = wind.src.buffer; f.type = 'highpass'; f.frequency.value = 1400 + Math.random() * 2600;
+      g.gain.setValueAtTime(nearFire * (0.8 + Math.random() * 2.4), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.02 + Math.random() * 0.05); s.connect(f); f.connect(g); g.connect(wind.out); s.start(t, Math.random() * 4); s.stop(t + 0.1);
+    }
+  }
+  // Between two places: how much of the song and of the wind is heard, 0 to 1 (musicScene() in js/main.js, every frame)
+  function setShare(song, air) { windShare = air; if (Math.abs(song - share) < 0.004) return; share = song; if (shareGain) shareGain.gain.setTargetAtTime(share, actx.currentTime, 0.25); }
   function playTitle(fromTop) {
     const a = ensureBgmAudio(); clearInterval(titleFade); titleFade = 0; a.volume = TITLE_VOLUME;
     if (!musicOn) return;
@@ -179,7 +265,7 @@ const AUDIO = (() => {
   }
 
   function unlock() {
-    CORE_SFX.forEach(k => getTemplate(k));
+    if (phoneFx()) CORE_SFX.forEach(decodeFx); else CORE_SFX.forEach(k => getTemplate(k));
     if (musicOn) startBgm();
   }
 
@@ -195,32 +281,27 @@ const AUDIO = (() => {
     return sfxOn;
   }
 
+  // playAttack() is called as a swing begins. The files start at 0, so the rush of air waits until the blade really comes round, in seconds. 'whoosh', 'dash': at once
+  const SWING_AT = { light1: 0.12, light2: 0.14, light3: 0.13, sprint_attack: 0.12, crouch_light: 0.10, jump_light: 0.10, heavy: 0.34, crouch_heavy: 0.28, jump_heavy: 0.14, sprint_heavy: 0.32, special: 0.2, enemy_swing: 0.08 };
+  function swing(kind, file, rate = 1) { const go = () => playMp3(file, 0.95, rate * (0.96 + Math.random() * 0.08)), at = SWING_AT[kind]; if (!at) { go(); return; } const n = setTimeout(go, at * 1000); if (kind === 'jump_heavy') diving = n; }
+  let diving = 0; // a dive that is down already has no swing left to be heard
   function playAttack(kind) {
     if (!sfxOn) return;
     switch (kind) {
-      case 'light1':
-        playMp3('light1', 0.92, 1.0);
+      case 'light1': case 'light2':
+        swing(kind, kind);
         break;
-      case 'light2':
-        playMp3('light2', 0.92, 1.0);
+      case 'light3': case 'sprint_attack': case 'crouch_light': case 'jump_light': case 'dash':
+        swing(kind, 'light3', kind === 'sprint_attack' ? 1.08 : 1);
         break;
-      case 'light3':
-      case 'sprint_attack':
-      case 'crouch_light':
-      case 'jump_light':
-        playMp3('light3', 0.95, kind === 'sprint_attack' ? 1.08 : 1.0);
+      case 'heavy': case 'crouch_heavy': case 'jump_heavy': case 'sprint_heavy': case 'special': case 'enemy_swing': case 'whoosh':
+        swing(kind, 'heavy', kind === 'sprint_heavy' ? 1.06 : 1);
         break;
-      case 'heavy':
-      case 'crouch_heavy':
-      case 'jump_heavy':
-      case 'sprint_heavy':
-      case 'special':
-      case 'enemy_swing':
-        playMp3('heavy', 0.96, kind === 'sprint_heavy' ? 1.06 : 1.0);
+      case 'jump_heavy_land': case 'quake_slam_land':
+        clearTimeout(diving); playMp3('hard_landing', 0.95, 0.96 + Math.random() * 0.08);
         break;
-      case 'jump_heavy_land':
-      case 'quake_slam_land':
-        playMp3('hit_heavy', 0.95, 0.92);
+      case 'land':
+        playMp3('land', 0.9, 0.94 + Math.random() * 0.12);
         break;
       case 'lava_explode':
         playMp3('q10', 0.90, 0.94);
@@ -241,19 +322,31 @@ const AUDIO = (() => {
         playMp3('jump', 0.92, 0.98 + Math.random() * 0.04);
         break;
       case 'parry':
-        playMp3('block', 0.85, 1.22);
+        playMp3('parry_try', 0.85, 0.97 + Math.random() * 0.06);
         break;
       case 'parry_success':
         playMp3('parry_success', 1.0, 1.0);
         break;
       case 'block':
-        playMp3('block', 0.95, 1.0);
+        playMp3(Math.random() < 0.5 ? 'block' : 'block2', 0.95, 0.96 + Math.random() * 0.08);
         break;
       case 'heal':
+        playMp3('flask', 0.95, 1.0);
+        break;
+      case 'rest': // at a shrine
         playMp3('heal', 0.95, 1.0);
         break;
       case 'death':
-        playMp3('hit_heavy', 0.95, 0.78);
+        playWorld('blood_gush', 0.94 + Math.random() * 0.12); // the body is heard as it reaches the ground: js/voices.js
+        break;
+      case 'bow_draw': case 'bow_loose': case 'arrow_hit':
+        playMp3(kind, 0.9, 0.96 + Math.random() * 0.08);
+        break;
+      case 'charged': // a held blow has reached its full strength
+        playMp3('charge_ready', 0.9, 1);
+        break;
+      case 'swap':
+        playMp3('swap', 0.9, 0.97 + Math.random() * 0.06);
         break;
       case 'explode':
         playMp3('explode', 1.0, 1.0);
@@ -261,7 +354,7 @@ const AUDIO = (() => {
     }
   }
 
-  function playUnique(sw) {
+  function playUnique(sw) { // the sword's number, or a sound by name
     if (!sfxOn) return;
     const map = {
       0: 'q1',
@@ -274,32 +367,40 @@ const AUDIO = (() => {
       7: 'q7',
       8: 'q8',
       9: 'q12',
-      10: 'q9',
-      11: 'q11',
-      12: 'q10',
-      13: 'q14',
+      10: 'shadow_veil',
+      11: 'stalagmite',
+      12: 'vine_snare',
+      13: 'raise_skeleton',
       14: 'q6',
-      15: 'q13'
+      15: 'ice_shard'
     };
-    const key = map[sw];
+    const key = typeof sw === 'string' ? sw : map[sw];
     if (key) playMp3(key, 0.98, 1.0);
   }
 
+  // opts, mostly from hitFeel() in js/voices.js: shell: a spider's armor. bones: the undead. bone: the dragon. dry: it hits the ground, nobody bleeds.
+  // how: 'mace', 'stab', 'blunt' (feet, shield, bow), otherwise a cut. pulled: the point comes out again
   function playHit(hitKind = 'light1', opts = {}) {
     if (!sfxOn) return;
     const heavyKinds = new Set([
       'heavy', 'crouch_heavy', 'jump_heavy', 'sprint_heavy',
-      'wave', 'quake', 'stalagmite', 'lava', 'laser'
+      'wave', 'quake', 'stalagmite', 'lava', 'laser', 'spear'
     ]);
-    if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
-    else if (heavyKinds.has(hitKind)) {
-      playMp3('hit_heavy', 0.98, 1.0);
-    } else {
-      playMp3('hit_light', 0.95, hitKind === 'fury' ? (0.98 + (opts.step || 1) * 0.05) : 1.0);
+    const heavy = hitKind === 'gs' || heavyKinds.has(hitKind), how = opts.how, any = () => 0.93 + Math.random() * 0.14;
+    if (hitKind === 'gs' || hitKind === 'bash') { if (!opts.bone) playGs(hitKind === 'gs' ? 'hit' : 'body_slam', any()); } // a greatsword's blow, and his shoulder
+    if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavy) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
+    else if (opts.dry) playMp3(heavy ? 'hit_heavy' : 'hit_light', 0.95);
+    else if (opts.shell) { playWorld('shell_hit', any()); if (heavy && hitKind !== 'gs') playMp3('hit_heavy', 0.98, 1.0); }
+    else if (opts.bones) { if (hitKind !== 'bash') playWorld(heavy || how === 'mace' ? 'bone_break' : 'bone_hit', any()); if (heavy && Math.random() < 0.5) playWorld('blood_splat', any()); }
+    else if (how === 'blunt') playGs('body_slam', any());
+    else if (hitKind !== 'bash') { // flesh
+      if (how === 'stab') { playWorld('stab_in', any()); if (opts.pulled && Math.random() < 0.6) setTimeout(() => playWorld('blade_out', any()), 190); }
+      else if (hitKind !== 'gs') playWorld(how === 'mace' ? 'crush' : heavy ? 'flesh_heavy' : 'flesh_light', how === 'mace' && !heavy ? any() * 1.1 : any());
+      if (Math.random() < (heavy ? 0.7 : 0.25)) playWorld('blood_splat', any());
     }
     if (opts.redLightning) playMp3('q2', 0.55, 1.15);
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { loadWyrm, playWyrm, hushWyrm, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
+  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, playVoice, playWorld, unlock, startBgm, setMusic, setScene, setShare, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();

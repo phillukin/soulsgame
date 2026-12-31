@@ -1,6 +1,60 @@
 {
   "version": 1,
-  "speakers": {},
-  "dialogues": {},
+  "speakers": {
+    "camp_merchant": {
+      "name": "Osric the Merchant",
+      "color": "#e8cfa6"
+    },
+    "camp_elder": {
+      "name": "Old Maren",
+      "color": "#e8cfa6"
+    },
+    "camp_ranger": {
+      "name": "Wren",
+      "color": "#e8cfa6"
+    },
+    "camp_guard": {
+      "name": "Sergeant Hale",
+      "color": "#e8cfa6"
+    }
+  },
+  "dialogues": {
+    "camp_merchant": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_merchant",
+          "text": "Pots, blades, bottles. I'm still unpacking, so come back when the shelves are full."
+        }
+      }
+    },
+    "camp_elder": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_elder",
+          "text": "Sit by the fire while you can. It is the last warm thing before the caves."
+        }
+      }
+    },
+    "camp_ranger": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_ranger",
+          "text": "Look up, not just ahead. The bandits hide what they steal in the old tree houses."
+        }
+      }
+    },
+    "camp_guard": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_guard",
+          "text": "Nothing gets past me into this camp. Beyond the lanterns, you are on your own."
+        }
+      }
+    }
+  },
   "cutscenes": {}
 }

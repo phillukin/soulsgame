@@ -26,7 +26,7 @@ function noteDevice(dev) {
   if (input.last !== kind) { input.last = kind; syncPadMode(); }
 }
 const usesPad = (i = couch.cur) => (soloAuto() ? input.last === 'pad' : String(deviceOf(i)).startsWith('pad'));
-const PAD_CAPS = { KeyG: 'Y', KeyX: 'R3', KeyR: 'A' };
+const PAD_CAPS = { KeyG: 'Y', KeyX: 'R3', KeyR: 'A', KeyC: 'R3', KeyI: 'Select' };
 const cap = code => `[${usesPad() ? PAD_CAPS[code] : code.slice(3)}]`;
 // Runs f for whoever has the keyboard, mouse and touch controls
 function asKeys(f, always = false) { const i = keysOwner(); if (i >= 0) asHero(i, f); else if (always) f(); }
@@ -44,10 +44,12 @@ function playPad(p, s, hit, ax, ay) {
   padHold(s, 'KeyA', ax < -side); padHold(s, 'KeyD', ax > side); padHold(s, 'KeyW', steep && ay < 0); padHold(s, 'KeyS', steep && ay > 0);
   if (hit(PAD.L3)) s.sprint = !s.sprint; if (!(s.held.KeyA || s.held.KeyD) || player.exhausted) s.sprint = false; // one click, and you run until you let go of the stick
   padHold(s, 'ShiftLeft', s.sprint); padHold(s, 'KeyF', Boolean(s.down[PAD.LB]));
+  padHold(s, 'KeyJ', Boolean(s.down[PAD.RB])); padHold(s, 'KeyK', Boolean(s.down[PAD.RT])); if (!s.down[PAD.A]) padHold(s, 'Space', false); // held: some weapons charge (js/weapons.js)
   if (hit(PAD.SELECT)) { openBag(couch.cur); return; }
   if (hit(PAD.START)) { setLead(couch.cur); setOptionsOpen(true); return; }
-  if (hit(PAD.Y)) { if (lookAround()) { pressKey('KeyG'); return; } pressKey('KeyQ'); keys.KeyQ = false; } // use what is in reach, else the sword's skill
-  for (const b in PAD_TAPS) if (hit(Number(b)) && gameFlowMode === 'gameplay') { pressKey(PAD_TAPS[b]); keys[PAD_TAPS[b]] = false; }
+  if (hit(PAD.Y)) { if (lookAround()) { pressKey('KeyG'); return; } pressKey('KeyQ'); s.held.KeyQ = true; } // use what is in reach, else the weapon's skill, which some hold
+  if (!s.down[PAD.Y]) padHold(s, 'KeyQ', false);
+  for (const b in PAD_TAPS) if (hit(Number(b)) && gameFlowMode === 'gameplay') { const code = PAD_TAPS[b] === 'KeyX' && !canOpenPartyMenu() ? 'KeyC' : PAD_TAPS[b]; pressKey(code); if (code === 'Space') s.held.Space = true; else if (code !== 'KeyJ' && code !== 'KeyK') keys[code] = false; } // R3 swaps weapons, except where it opens the multiplayer menu
 }
 function pollPads(now) {
   const pads = readPads(), seen = new Set();

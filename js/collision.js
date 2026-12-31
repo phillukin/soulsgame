@@ -6,7 +6,7 @@
 const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
 const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
 const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
-const isSolidBody = e => e.hp > 0 && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
+const isSolidBody = e => e.hp > 0 && !e.skewer && !e.toss && !e.rolled && !e.reel && e.state !== 'flat' && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && sameLevel(e);
 // Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
 const bodiesCollide = () => gameMode === 'story' && !invading() && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
 const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;
@@ -16,13 +16,29 @@ function holdAtBodies(fromX, dt) {
   if (!bodiesCollide()) return;
   const stop = e => {
     if (!isSolidBody(e) || !inTheWay(e)) return;
-    const room = bodyHalf(e) + BODY.player, side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
+    const room = bodyHalf(e) + (drakeOn(player) ? DRAKE.half : BODY.player), side = fromX === e.x ? -player.facing : Math.sign(fromX - e.x), gap = Math.abs(fromX - e.x);
     // Already inside (a roll that ended there, a landing on top): slide out, never snap
     const least = Math.min(room, gap + BODY.ease * dt);
     if ((player.x - e.x) * side >= least) return;
     player.x = e.x + side * least; if (player.vx * side < 0) player.vx = 0;
   };
   roomEnemies.forEach(stop); regionBosses.forEach(b => { if (inArena(b)) stop(b); });
+}
+
+// ---- Walls of houses: `walls: [{ x1, x2, y, h }]` in a region, y: the floor they stand on, h: how high. A low one (a railing) can be jumped.
+// Nobody walks, rolls or is thrown through one (user's rule), and nothing on the other side is hit. Enemies stay on their side by their minX and maxX.
+const wallsNear = (x, reach) => (gameMode === 'story' && activeRegion.walls || []).filter(w => x > w.x1 - reach && x < w.x2 + reach);
+const inWall = (x, y) => wallsNear(x, 0).some(w => w.h > 120 && y > w.y - w.h && y < w.y);
+const wallBetween = (a, b) => columnBetween(a, b) || shutBarriers().some(q => (a.x - q.x) * (b.x - q.x) < 0 && Math.abs(a.y - q.y) < 200 && Math.abs(b.y - q.y) < 200) || gameMode === 'story' && !inPassage() && (activeRegion.walls || []).some(w => w.h > 120 && (a.x - (w.x1 + w.x2) / 2) * (b.x - (w.x1 + w.x2) / 2) < 0 && Math.min(a.y, b.y) - 60 < w.y && Math.max(a.y, b.y) > w.y - w.h && Math.abs(a.y - b.y) < 170);
+// Goes by where he was at the end of the last frame, so whatever moved him since is covered. A longer way than any step is a teleport
+function holdAtWalls(dt) {
+  const was = player.wallAt, from = was && was.r === activeRegion && Math.abs(player.x - was.x) < 170 && Math.abs(player.y - was.y) < 170 ? was.x : player.x, half = drakeOn(player) ? 150 : 42; // room for the weapon in his hand too
+  if (gameMode === 'story' && !inPassage()) wallsNear(player.x, 260).forEach(w => {
+    if (player.y <= w.y - w.h || player.y - BODY.tall >= w.y) return;
+    const side = from < (w.x1 + w.x2) / 2 ? -1 : 1, face = side < 0 ? w.x1 : w.x2, least = Math.min(half, (from - face) * side + BODY.ease * dt); // came up through the floor right beside it: slides out, never snaps
+    if ((player.x - face) * side < least) { player.x = face + side * least; if (player.vx * side < 0) player.vx = 0; }
+  });
+  player.wallAt = { x: player.x, y: player.y, r: activeRegion };
 }
 
 // After the enemies' step: they make room for you and for each other, softly, and never leave their own ground.
@@ -51,11 +67,11 @@ function spreadBodies(dt) {
 // Which side of him you are on is remembered: at a sprint, lag can show him behind you before he was ever seen to touch you.
 const RIVAL = { slack: 8, ease: 130, patience: 0.4 };
 const newRival = () => ({ side: 0, sure: false, over: 0 }), pvpRival = newRival(); // over: how long you have been inside each other
-const slipsBy = c => c.state === 'roll' || c.state === 'death' || c.hp <= 0 || c.exploded;
+const slipsBy = c => ['roll', ...TOSSED].includes(c.state) || c.state === 'death' || c.hp <= 0 || c.exploded;
 function holdAtRival(fromX, dt, r = pvp.remote, rival = pvpRival, live = pvp.mode === 'matched' && !pvp.linkDown, first = pvp.role === 'p1') {
   const room = BODY.player * 2;
   // An invisible opponent is not solid: bumping into him would give him away
-  if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r)) { rival.side = 0; rival.over = 0; return; }
+  if (!live || slipsBy(player) || slipsBy(r) || (r.buffs && r.buffs.invisible > 0) || !inTheWay(r) || r.state === 'ga_portal' || player.state === 'ga_portal') { rival.side = 0; /* stepping through a portal changes sides: remembering the old one would push him back in front */ rival.over = 0; return; }
   if (!rival.side) { rival.side = Math.sign(fromX - r.tx) || -player.facing; rival.sure = Math.abs(fromX - r.tx) >= room - RIVAL.slack; }
   const gap = (fromX - r.x) * rival.side; // below 0: past each other
   if (gap >= room - RIVAL.slack) {

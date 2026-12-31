@@ -8,7 +8,7 @@
 //   Between such calls `player` is the LEAD: whoever last used something (altar, gate, bag), and always somebody alive if anybody is.
 //   eachHero(f) runs f once for every living player. Anything that can hurt, hold or move "the player" must go through it.
 //   Alone, both simply run f, so nothing changes.
-// DEATH (user's rule): the one who falls waits. When both are down, both come back at the last altar.
+// DEATH (user's rule): the one who falls waits until the other rests at an altar. When both are down, both come back at the last one.
 // CHARACTERS (user's rule): player 2 is a new character or one from any save except player 1's. `couch.slot` is his save slot.
 //   The world, checkpoint and story are player 1's. Gear, bag, loot and boss kills are each one's own, as online: each picks up his own copy.
 //   An altar rested at together is lit for both (user's rule), but player 2 still wakes up in his own world where he left it.
@@ -20,13 +20,13 @@ const makeHero = () => ({
   gear: { head: 'orc', helmet: null, chest: 1, arms: 1, legs: 1, sword: 0, shield: 's1', weight: 'light' }
 });
 const couch = { on: false, cur: 0, lead: 0, sets: [null, null], p2: null, pose: null, roam: [0, 0], was: [null, null], apart: 0, slot: null, loot: new Set(), bosses: new Set(), altars: new Set() };
-const NO_CASTS = { projectiles: [], allies: [], quakes: [], boomerang: null, laser: null };
+const NO_CASTS = { projectiles: [], allies: [], quakes: [], boomerang: null };
 
-const swapOut = () => ({ body: player, keys, projectiles, allies, quakes: quakeWaves, boomerang: activeBoomerang, laser: activeLaser, owned: ownedInventory });
+const swapOut = () => ({ body: player, keys, projectiles, allies, quakes: quakeWaves, boomerang: activeBoomerang, owned: ownedInventory });
 function become(i) {
   if (i === couch.cur) return;
   couch.sets[couch.cur] = swapOut(); const s = couch.sets[i]; couch.cur = i;
-  player = s.body; keys = s.keys; projectiles = s.projectiles; allies = s.allies; quakeWaves = s.quakes; activeBoomerang = s.boomerang; activeLaser = s.laser; ownedInventory = s.owned;
+  player = s.body; keys = s.keys; projectiles = s.projectiles; allies = s.allies; quakeWaves = s.quakes; activeBoomerang = s.boomerang; ownedInventory = s.owned;
 }
 function asHero(i, f) {
   if (!couch.on || i === couch.cur) return f();
@@ -81,7 +81,7 @@ function couchStart(slot, head = '') {
   stopSeeking(); const two = couch.p2 || (couch.p2 = makeHero());
   Object.assign(two, makeHero(), { maxHp: player.maxHp, hp: player.maxHp, maxStamina: player.maxStamina, stamina: player.maxStamina });
   two.gear = cleanGear(who.gear); const owned = who.owned || makeStarterInventory();
-  couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, laser: null, owned }];
+  couch.sets = [null, { body: two, keys: {}, projectiles: [], allies: [], quakes: [], boomerang: null, owned }];
   Object.assign(couch, { on: true, cur: 0, lead: 0, roam: [0, 0], was: [null, null], apart: 0, pose: null, slot, loot: new Set(who.collectedLoot || []), bosses: new Set(who.bosses || []), altars: new Set(altarsOf(who)) });
   requestPacks(ownedPacks(owned)); input.devices = resolveDevices(readPads()); couchGather(); guardWorld(); syncCouchUi(); syncPartyUi(); saveCurrentProgress();
   showWorldToast(deviceOf(1) ? 'PLAYER 2 HAS JOINED' : 'PLAYER 2: PRESS ANY BUTTON ON A CONTROLLER', 3600); return true;

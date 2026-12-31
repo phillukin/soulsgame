@@ -3,6 +3,11 @@
 
     python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
+    python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
+    python3 tools/cut-sprites.py flesh        only background/flesh (the Bleeding Dark), using the boxes in FLESH below
+    python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
+    python3 tools/cut-sprites.py maces        only the maces' Q moves (effects/mace-arts.webp, effects/dragonling.webp)
+    python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
@@ -11,7 +16,7 @@ It opens the game with the packs blocked, so the game slices the original sheets
 """
 import base64, functools, hashlib, http.server, io, json, os, re, shutil, sys, threading
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -111,6 +116,293 @@ def cut_guard():
     open(f'{ROOT}/effects/parts/guard.webp', 'wb').write(data)
     return {'effects/parts/guard': {'file': 'effects/parts/guard.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in sorted(at)]}}
 
+# The greatswords' Q moves (js/greatsword-arts.js): 20 effects in 5 x 4 cells, and the dragon form, by the boxes in DRAKE_ART there
+DRAKE_CUT = .88 # 77 big pictures: this much smaller, for the phones' memory
+def cut_arts():
+    """effects/greatsword-arts.webp -> effects/parts/arts.webp as art_1 to art_20 (whole cells), effects/dragon-form.webp -> effects/parts/drake.webp as drk_<frame>"""
+    built = {}
+    def save(name, pics, quality=90):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}' # slightly lossy: these came from JPEGs
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    im = Image.open(f'{ROOT}/effects/greatsword-arts.webp').convert('RGBA'); c = im.width // 5
+    save('arts', {f'art_{i + 1}': im.crop((i % 5 * c, i // 5 * c, i % 5 * c + c, i // 5 * c + c)) for i in range(20)})
+    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA'); boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
+    save('drake', {f'drk_{n}': im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA') for n, b in boxes.items()}, 84)
+    return built
+
+# The maces' Q moves (js/mace-arts.js): 20 effects in 5 x 4 cells, and the dragonling in 4 x 4. New sheets: cut the blue out with tools/key-blue.py first.
+LEG_CUT = [(385, 415), (470, 372), (530, 338), (640, 358), (655, 420), (745, 420), (712, 478), (748, 585), (738, 655), (690, 690), (585, 652), (565, 765), (450, 755), (436, 610), (380, 560)] # in 900ths of its cell: only the wound, so it fits any armor
+def cut_mace_arts():
+    """effects/mace-arts.webp -> effects/parts/maces.webp as mart_1 to mart_20, effects/dragonling.webp -> effects/parts/whelp.webp as whelp_1 to whelp_16. Whole cells, so nothing jumps"""
+    built = {}
+    def save(name, pics, quality=90):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    def small(im, side): return im.convert('RGBa').resize((side, side), Image.LANCZOS).convert('RGBA')
+    im = Image.open(f'{ROOT}/effects/mace-arts.webp').convert('RGBA'); w, h = im.width / 5, im.height / 4; pics = {}
+    for i in range(20):
+        c = im.crop((round(i % 5 * w), round(i // 5 * h), round(i % 5 * w + w), round(i // 5 * h + h))); n = i + 1; r, g, b, a = c.split()
+        if n in (1, 2, 3): b = ImageChops.darker(b, g.point(lambda v: round(v * .62)))                    # acid: no blue left from the background
+        elif n not in (16, 19, 20): b = ImageChops.darker(b, ImageChops.lighter(g.point(lambda v: round(v * .95)), r.point(lambda v: round(v * .20)))) # warm art: no violet in glows and dust
+        c = Image.merge('RGBA', (r, g, b, a))
+        if n == 4: mask = Image.new('L', c.size); ImageDraw.Draw(mask).polygon([(x * c.width / 900, y * c.height / 900) for x, y in LEG_CUT], fill=255); c.putalpha(ImageChops.multiply(c.getchannel('A'), mask.filter(ImageFilter.GaussianBlur(3))))
+        pics[f'mart_{n}'] = small(c, 420)
+    save('maces', pics)
+    im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
+    r, g, b, a = im.split(); im = Image.merge('RGBA', (r, ImageChops.darker(g, r.point(lambda v: round(v * 1.05))), ImageChops.darker(b, r.point(lambda v: round(v * 1.06))), a)) # charcoal, not blue
+    save('whelp', {f'whelp_{i + 1}': small(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)), 400) for i in range(16)})
+    return built
+
+# The Bleeding Dark (js/crimson.js): the dragon form and the dragonling again, in blood red. No art of their own: `python3 tools/cut-sprites.py crimson` after either sheet changes
+def cut_crimson():
+    """effects/dragon-form.webp -> effects/parts/dread.webp as drd_<frame> (Sangrath), effects/dragonling.webp -> effects/parts/redwhelp.webp as rwh_1 to rwh_16"""
+    import numpy as np
+    built = {}
+    def bloody(im, dark, amount): # hide and wings to the colour of old blood, whatever glows stays as it was
+        a = np.asarray(im.convert('RGBA')).astype('f4'); c, al = a[..., :3], a[..., 3:]; hi, lo = c.max(-1, keepdims=True), c.min(-1, keepdims=True); L = (c * [.3, .59, .11]).sum(-1, keepdims=True)
+        glow = np.clip((hi - 170) / 50, 0, 1) * np.clip((hi - lo - 90) / 50, 0, 1); warm = np.clip((c[..., :1] - c[..., 2:3]) / 70, 0, 1) # wings and belly take more of it than the back
+        red = np.concatenate([L * (1.30 + .55 * warm) * dark + 9, L * (.42 + .10 * warm) * dark, L * (.40 + .04 * warm) * dark], -1); k = amount * (.50 + .50 * warm) * (1 - glow) # the back stays nearly black, or he is lost in the red mist
+        return Image.fromarray(np.concatenate([np.clip(c * (1 - k) + red * k, 0, 255), al], -1).astype('u1'), 'RGBA')
+    def save(name, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=84, alpha_quality=95, method=6); data = buf.getvalue(); path = f'effects/parts/{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    boxes = json.loads(re.search(r'^const DRAKE_ART = (.*);$', open(f'{ROOT}/js/greatsword-arts.js').read(), re.M).group(1))
+    im = Image.open(f'{ROOT}/effects/dragon-form.webp').convert('RGBA')
+    pics = {f'drd_{n}': bloody(im.crop((b[0], b[1], b[0] + b[2], b[1] + b[3])).convert('RGBa').resize((round(b[2] * DRAKE_CUT), round(b[3] * DRAKE_CUT)), Image.LANCZOS).convert('RGBA'), .92, .86) for n, b in boxes.items() if not re.match('morph|grab|run', n)}
+    im = Image.open(f'{ROOT}/effects/dragonling.webp').convert('RGBA'); w = im.width // 4
+    dead = im.crop((2 * w, 3 * w, 3 * w, 4 * w)); dead = dead.crop(dead.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()).convert('RGBa') # no picture of Sangrath himself lying down: the dragonling's, enlarged
+    pics['drd_dead'] = bloody(dead.resize((690, round(690 * dead.height / dead.width)), Image.LANCZOS).convert('RGBA').filter(ImageFilter.UnsharpMask(2.2, 70, 2)), .92, .86); save('dread', pics)
+    save('redwhelp', {f'rwh_{i + 1}': bloody(im.crop((i % 4 * w, i // 4 * w, i % 4 * w + w, i // 4 * w + w)).convert('RGBa').resize((400, 400), Image.LANCZOS).convert('RGBA'), 1.08, .84) for i in range(16)})
+    return built
+
+# The hub's art. New sheets come on flat blue: cut that out first with tools/key-blue.py.
+# sheet: { name: [left, top, right, bottom, size] }. Rough boxes: empty margins are trimmed off. `size` shrinks what is only ever shown small.
+FOREST = {
+    'trees': {'oak': [40, 240, 1040, 1270, 1], 'maple': [1045, 240, 1758, 1270, 1], 'bare_tree': [1762, 240, 2530, 1270, 1]},
+    'giant': {'giant_base': [20, 130, 1072, 1400, 1], 'giant_crown': [1488, 110, 2560, 1320, 1]},
+    'boughs': {'bough_long': [40, 70, 820, 450, .85], 'bough_mid': [975, 110, 1610, 400, .85], 'bough_short': [1915, 110, 2390, 420, .85], 'bough_moss': [920, 560, 1660, 945, .85],
+               'bough_dead': [1800, 560, 2480, 900, .85], 'bough_full': [40, 1050, 820, 1385, .85], 'bough_plank': [990, 1030, 1600, 1415, .85], 'clump': [1910, 1040, 2390, 1390, .85]},
+    'ground': {'ground_l': [90, 150, 770, 436, .7], 'ground_mid': [950, 150, 1625, 436, .7], 'ground_r': [1805, 150, 2485, 436, .7], 'ground_flag': [1805, 665, 2485, 920, .7],
+               'ground_ledge': [1020, 1065, 1550, 1400, .7], 'mound': [1755, 1175, 2540, 1405, .7]},
+    'leaves': {'leaf_0': [100, 80, 540, 430, .12], 'leaf_1': [750, 60, 1190, 445, .12], 'leaf_2': [1385, 90, 1840, 415, .12], 'leaf_3': [2050, 80, 2460, 420, .12],
+               'leaf_pile': [40, 620, 610, 925, .55], 'litter': [680, 710, 1260, 905, .5], 'fern': [1335, 560, 1890, 920, .55], 'thorn': [1960, 570, 2520, 910, .6],
+               'dry_grass': [40, 1030, 612, 1375, .5], 'mushrooms': [695, 1160, 1240, 1385, .5], 'log': [1325, 1095, 1900, 1390, .6], 'stump': [1970, 1080, 2530, 1395, .5]},
+    'ruins': {'arch': [110, 25, 755, 470, 1], 'column': [1110, 30, 1465, 475, 1], 'column_stub': [1940, 170, 2350, 475, .7], 'window_wall': [110, 505, 745, 950, 1], 'low_wall': [920, 655, 1655, 950, .8],
+              'steps': [1860, 570, 2430, 950, .8], 'statue': [255, 995, 605, 1420, 1], 'graves': [955, 1085, 1625, 1415, .7], 'rubble': [1800, 1115, 2480, 1415, .7]},
+    'camp': {'tent': [60, 25, 805, 465, .9], 'tent_small': [970, 85, 1610, 455, .8], 'bedroll': [1870, 140, 2420, 435, .4], 'fire_pit': [170, 690, 675, 930, .6], 'campfire': [1030, 510, 1535, 930, .6],
+             'bench': [1850, 590, 2445, 930, .5], 'pot': [215, 985, 640, 1415, .5], 'lantern': [1165, 990, 1460, 1425, .7], 'chest': [1910, 1050, 2385, 1415, .35]},
+    'merchant': {'wagon': [65, 105, 830, 645, 1], 'stall': [950, 105, 1630, 640, .8], 'crates': [1820, 195, 2460, 635, .6], 'board': [125, 810, 735, 1395, .6], 'sign': [1085, 800, 1500, 1395, .6],
+                 'cave_mouth': [1740, 810, 2535, 1395, 1.25]},
+}
+# The tree houses are drawn from a corner, so their floors run downhill both ways. Each half is slid down, column by column, until its floor is level.
+# box, x of the front corner, drop per px to its left and right; then what passes IN FRONT of somebody inside, as outlines in the levelled picture (saved as <name>_front)
+# Outline only the wood: any floor or back wall inside an outline would cover part of a person.
+box = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+FOREST_HOUSES = {
+    'hut': [[320, 90, 1010, 715], 640, .237, .17, [
+        [(0, 20), (330, 0), (500, 20), (640, 250), (600, 257), (575, 237), (340, 238), (310, 250), (60, 262), (0, 290)], box(56, 250, 141, 415), box(143, 341, 166, 414), box(166, 368, 189, 414), box(302, 230, 336, 411),
+        box(428, 384, 445, 470), box(510, 374, 526, 470), box(595, 398, 607, 470), box(645, 404, 656, 470)]],
+    'manor': [[1335, 50, 2315, 755], 1735, .28, .18, [
+        [(100, 20), (850, 20), (980, 312), (900, 296), (790, 296), (600, 272), (440, 262), (400, 268), (170, 285), (100, 312)], box(383, 250, 420, 455), box(657, 270, 683, 456), box(908, 290, 928, 456),
+        box(17, 428, 35, 470), box(256, 414, 276, 470), [(35, 443), (256, 436), (256, 450), (35, 456)], [(276, 424), (396, 377), (396, 390), (276, 435)]]],
+    'lookout': [[262, 752, 1062, 1412], 835, .10, .46, [
+        [(0, 60), (130, 30), (400, 18), (505, 130), (470, 137), (450, 120), (345, 165), (300, 205), (0, 210)], box(46, 200, 74, 388), box(278, 195, 303, 383), [(28, 323), (548, 303), (548, 316), (28, 335)], box(548, 272, 578, 373),
+        [(578, 299), (776, 324), (776, 339), (578, 312)], box(123, 306, 135, 386), box(203, 302, 215, 385), box(361, 297, 374, 382), box(463, 291, 477, 377), box(630, 289, 641, 379), box(695, 299, 707, 384), box(736, 288, 762, 386)]],
+    'ruin_hut': [[1465, 755, 2310, 1412], 1755, .32, .218, [
+        [(0, 60), (290, 60), (420, 130), (470, 200), (490, 285), (470, 320), (350, 300), (290, 290), (270, 262), (100, 285), (0, 345)], [(560, 85), (690, 80), (842, 312), (780, 322), (600, 300), (565, 258), (620, 200)],
+        [(66, 275), (290, 250), (290, 360), (228, 362), (228, 318), (126, 332), (126, 356), (66, 356)], box(66, 285, 82, 488), box(132, 330, 143, 482), box(210, 330, 227, 488), box(286, 290, 309, 488), box(653, 405, 675, 488)]],
+}
+def level_house(im, box, corner, left, right):
+    import numpy as np
+    a = np.asarray(im.crop(box)).astype(float); h, w = a.shape[:2]; x = np.arange(w) + box[0]; a[..., :3] *= a[..., 3:] / 255
+    drop = np.where(x < corner, (corner - x) * left, (x - corner) * right); out = np.zeros((h + int(drop.max()) + 2, w, 4))
+    for i, d in enumerate(drop):
+        n, t = int(d), d - int(d); out[n:n + h, i] += a[:, i] * (1 - t); out[n + 1:n + 1 + h, i] += a[:, i] * t
+    out[..., :3] = np.where(out[..., 3:] > 0, out[..., :3] * 255 / np.maximum(out[..., 3:], 1e-3), 0)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+def close_doorway(im):
+    """The manor's inside wall has an open doorway painted in it, yet the wall is solid: planks like the wall's own fill it, held by two boards nailed across"""
+    import numpy as np
+    from PIL import ImageDraw
+    a = np.asarray(im).copy(); x0, x1 = 548, 588; X0, X1 = 606, 652 # the doorway, and the piece of wall beside it that is copied
+    top = lambda x: 280 + (x - 540) * .30; foot = lambda x: 403 + (x - 540) * .43; TOP = lambda x: 284 + (x - 597) * .02; FOOT = lambda x: 420 + (x - 597) * .43
+    src = np.asarray(im).astype(float)
+    for x in range(x0, x1):
+        X = X0 + (x - x0) / (x1 - x0) * (X1 - X0); i = int(X); t0, f0 = top(x), foot(x)
+        for y in range(int(t0), int(f0) + 1):
+            Y = TOP(X) + 6 + (y - t0) / (f0 - t0) * (FOOT(X) - TOP(X) - 10); c = src[int(Y), i, :3] * (.66 + .16 * (x - x0) / (x1 - x0)); a[y, x, :3] = np.clip(c, 0, 255); a[y, x, 3] = 255
+    out = Image.fromarray(a, 'RGBA'); K = 4; big = Image.new('RGBA', (120 * K, 160 * K)); d = ImageDraw.Draw(big); ox, oy = 520, 280
+    def board(p, q, w, tone):
+        import math
+        an = math.atan2(q[1] - p[1], q[0] - p[0]); nx, ny = -math.sin(an) * w / 2, math.cos(an) * w / 2; P = lambda x, y: ((x - ox) * K, (y - oy) * K)
+        d.polygon([P(p[0] - nx, p[1] - ny), P(q[0] - nx, q[1] - ny), P(q[0] + nx, q[1] + ny), P(p[0] + nx, p[1] + ny)], fill=tone + (255,), outline=(26, 18, 13, 255), width=6)
+        for s, k in ((-.22, .82), (.16, .86), (.3, 1.13)): d.line([P(p[0] + nx * s * 2 + 3, p[1] + ny * s * 2), P(q[0] + nx * s * 2 - 3, q[1] + ny * s * 2)], fill=tuple(min(255, int(c * k)) for c in tone) + (255,), width=3)
+        for e, f in ((p, 6), (q, -6)):
+            cx, cy = e[0] + math.cos(an) * f, e[1] + math.sin(an) * f; d.ellipse([*P(cx - 1.3, cy - 1.3), *P(cx + 1.3, cy + 1.3)], fill=(20, 16, 15, 255))
+    board((541, 318), (597, 334), 11, (104, 80, 58)); board((541, 377), (597, 366), 11, (96, 73, 53))
+    out.alpha_composite(big.resize((120, 160), Image.LANCZOS), (ox, oy)); return out
+def cut_ladder(hut):
+    """The ladder off the hermit's hut, to stand by itself: only its two rails and the rungs"""
+    from PIL import ImageDraw
+    x0, y0, x1, y1 = 588, 395, 678, 645; m = Image.new('L', (x1 - x0, y1 - y0)); d = ImageDraw.Draw(m); P = lambda pts: [(x - x0, y - y0) for x, y in pts]
+    d.polygon(P([(594, 396), (607, 396), (609, 643), (593, 643)]), fill=255); d.polygon(P([(644, 402), (657, 402), (660, 633), (645, 633)]), fill=255)
+    for l, r in ((480, 473), (524, 514), (565, 554), (607, 598)): d.polygon(P([(589, l - 8), (612, l - 9), (642, r - 8), (674, r - 8), (674, r + 8), (642, r + 9), (612, l + 9), (589, l + 9)]), fill=255)
+    c = hut.crop((x0, y0, x1, y1)); from PIL import ImageChops; c.putalpha(ImageChops.multiply(c.getchannel('A'), m)); return c
+def warm_up(im):
+    """Take the last blue and violet out of a sheet whose art is all warm: thin edges, and the hazy parts that let the blue background through"""
+    import numpy as np
+    a = np.asarray(im).astype(float).copy(); r, g, b = a[..., 0], a[..., 1], a[..., 2]; cold = b > g * .86
+    a[..., 0] = np.where(cold, np.maximum(r, g * 1.12), r); a[..., 2] = np.where(cold, g * .80, b); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+def cut_bridges():
+    """The caves' rope bridge (background/2-3.webp) for the hub: its deck pulled straight, so it meets the floors at both ends, and a broken half with its ropes snapped and hanging"""
+    import numpy as np, math
+    from PIL import ImageDraw
+    MID, HALF, SAG = 449, 269, 32
+    lift = lambda x: SAG * max(0, 1 - ((x - MID) / HALF) ** 2)
+    src = Image.open(f'{ROOT}/background/2-3.webp').convert('RGBA').crop((0, 100, 896, 504)); Y = 100
+    def straight(im):
+        a = np.asarray(im).astype(float); a[..., :3] *= a[..., 3:] / 255; o = np.zeros_like(a); h = a.shape[0]
+        for x in range(a.shape[1]):
+            d = lift(x); n, t = int(d), d - int(d); o[:h - n, x] += a[n:, x] * (1 - t); o[:h - n - 1, x] += a[n + 1:, x] * t
+        o[..., :3] = np.where(o[..., 3:] > 0, o[..., :3] * 255 / np.maximum(o[..., 3:], 1e-3), 0); return Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), 'RGBA')
+    whole = straight(src); half = src.copy(); clear = Image.new('RGBA', half.size)
+    for x0, x1, y0, y1 in ((357, 363, 236, 298), (379, 449, 142, 298)): half.paste(clear.crop((0, 0, x1 - x0, y1 - y0)), (x0, y0 - Y))
+    half.paste(half.crop((363, 270 - Y, 379, 290 - Y)), (363, 246 - Y)); half = straight(half); half.paste(clear.crop((0, 0, 460, 404)), (449, 0))
+    K = 4; big = Image.new('RGBA', (half.width * K, 520 * K)); d = ImageDraw.Draw(big)
+    def rope(pts, w, pale):
+        p = []; (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pts
+        for i in range(90): t = i / 89; u = 1 - t; p.append((u**3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t**3 * x3, u**3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t**3 * y3))
+        dark, mid, lit = ((44, 34, 26, 235), (128, 118, 104, 235), (160, 150, 134, 235)) if pale else ((30, 22, 15, 255), (150, 120, 78, 255), (196, 164, 112, 255))
+        for col, ww in ((dark, w + 3), (mid, w)):
+            for x, y in p: d.ellipse([(x - ww / 2) * K, (y - Y - ww / 2) * K, (x + ww / 2) * K, (y - Y + ww / 2) * K], fill=col)
+        for i in range(2, 88, 5): # the twist
+            (ax, ay), (bx, by) = p[i], p[i + 1]; a = math.atan2(by - ay, bx - ax) + .9; c, s = math.cos(a) * w * .5, math.sin(a) * w * .5; d.line([((ax - c) * K, (ay - s - Y) * K), ((ax + c) * K, (ay + s - Y) * K)], fill=dark, width=5); d.line([((ax - c + 1.2) * K, (ay - s - Y) * K), ((ax + c + 1.2) * K, (ay + s - Y) * K)], fill=lit, width=4)
+        ex, ey = p[-1]; a = math.atan2(ey - p[-6][1], ex - p[-6][0])
+        for k in (-.6, -.25, .1, .45): d.line([(ex * K, (ey - Y) * K), ((ex + math.cos(a + k) * 13) * K, (ey - Y + math.sin(a + k) * 13) * K)], fill=mid, width=6) # frayed
+    rope([(371, 197), (392, 214), (398, 262), (391, 292)], 5, True)
+    ropes_back = big.resize((half.width, 520), Image.LANCZOS); big.paste((0, 0, 0, 0), (0, 0, *big.size))
+    rope([(347, 229), (372, 246), (394, 300), (386, 356)], 6.5, False); rope([(440, 318), (452, 330), (455, 352), (449, 384)], 4.5, False); front = big.resize((half.width, 520), Image.LANCZOS)
+    out = Image.new('RGBA', (half.width, 520)); out.alpha_composite(ropes_back); out.alpha_composite(half)
+    out.alpha_composite(front)
+    x0, y0, x1, y1 = whole.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+    return {'f_bridge': whole.crop((x0, y0, x1, y1)), 'f_bridge_broken': out.crop((x0, y0, 470, y0 + 330))}
+def cut_forest():
+    """background/forest/*.webp -> background/parts/forest_<sheet>.webp, pictures named f_<name>, and the repeating tree line. Slightly lossy: these came from JPEGs, and they load first in a new game"""
+    from PIL import ImageDraw, ImageChops
+    built = {}
+    def save(sheet, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/forest_{sheet}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    for sheet, boxes in FOREST.items():
+        im = Image.open(f'{ROOT}/background/forest/{sheet}.webp').convert('RGBA'); pics = {}
+        if sheet in ('trees', 'giant', 'boughs', 'leaves'): im = warm_up(im)
+        for n, (*box, k) in boxes.items():
+            c = im.crop(box); c = c.crop(c.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox())
+            pics['f_' + n] = c if k == 1 else c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
+        if sheet == 'camp': # the flame alone, which the game moves over the unlit fire
+            r, g, b, a = im.crop((1165, 510, 1400, 860)).split(); hot = ImageChops.multiply(r.point(lambda v: max(0, min(255, (v - 185) * 6))), ImageChops.subtract(r, b).point(lambda v: max(0, min(255, (v - 85) * 6)))); hot = ImageChops.multiply(hot, a.point(lambda v: max(0, min(255, (v - 110) * 2))))
+            c = Image.merge('RGBA', (r, g, b, hot)); pics['f_flame'] = c.convert('RGBa').resize((round(c.width * .6), round(c.height * .6)), Image.LANCZOS).convert('RGBA')
+        save(sheet, pics)
+    im = warm_up(Image.open(f'{ROOT}/background/forest/houses.webp').convert('RGBA')); pics = {}
+    for n, (box, corner, left, right, fronts) in FOREST_HOUSES.items():
+        whole = level_house(im, box, corner, left, right)
+        if n == 'manor': whole = close_doorway(whole)
+        if n == 'hut': pics['f_ladder'] = cut_ladder(whole)
+        mask = Image.new('L', whole.size); d = ImageDraw.Draw(mask)
+        for f in fronts: d.polygon(f, fill=255)
+        near = whole.copy(); near.putalpha(ImageChops.multiply(whole.getchannel('A'), mask)); pics['f_' + n], pics[f'f_{n}_front'] = whole, near
+    save('houses', pics); save('bridge', cut_bridges())
+    im = warm_up(Image.open(f'{ROOT}/background/forest/treeline.webp').convert('RGBA')); w, soft = 2520, 56; line = im.crop((0, 440, w, im.height)) # its two ends melt into each other
+    ramp = Image.new('L', (soft, line.height)); [ramp.paste(255 - round(255 * i / soft), (i, 0, i + 1, line.height)) for i in range(soft)]
+    line.paste(Image.composite(im.crop((w, 440, w + soft, im.height)), line.crop((0, 0, soft, line.height)), ramp), (0, 0)); line.convert('RGBa').resize((1890, round(line.height * .75)), Image.LANCZOS).convert('RGBA').save(f'{ROOT}/background/parts/forest_line.webp', 'WEBP', quality=88, method=6)
+    return built
+
+# The Bleeding Dark's art, as in FOREST: sheet: { name: [left, top, right, bottom, size] }. Pictures are named c_<name>. Never used so far: the two slopes and the pillar on the floors sheet
+FLESH = {
+    'floors': {'cap_l': [130, 110, 830, 500, .75], 'floor_1': [940, 110, 1640, 510, .75], 'cap_r': [1750, 110, 2445, 500, .75], 'floor_2': [1750, 560, 2450, 955, .75], 'ledge_1': [250, 1070, 710, 1395, .8], 'ledge_2': [930, 1050, 1650, 1410, .6]},
+    'growths': {'hang_1': [80, 45, 860, 485, .7], 'hang_2': [1020, 45, 1555, 512, .7], 'hang_3': [1710, 48, 2490, 482, .7], 'wound': [155, 505, 795, 995, .9], 'ribs': [965, 505, 1605, 995, .9], 'veins': [1780, 500, 2428, 995, .9],
+                'spikes': [80, 1020, 866, 1425, .7], 'gore': [892, 1122, 1684, 1425, .6], 'sac': [1712, 1020, 2500, 1425, .7]},
+    'hall': {'arch': [186, 30, 768, 540, .9], 'door': [1108, 80, 1470, 520, .9], 'seal': [128, 597, 826, 897, .8], 'seal_open': [940, 597, 1638, 900, .8], 'brazier': [1925, 561, 2282, 955, .8], 'throne': [147, 932, 809, 1430, 1], 'pillar': [1155, 932, 1420, 1430, 1], 'knight': [1824, 963, 2370, 1428, .8]},
+}
+def cut_flesh():
+    """background/flesh/*.webp -> background/parts/flesh_<sheet>.webp, plus the wall texture and the Dragon Heart in packs of their own (the bag shows the heart anywhere)"""
+    import numpy as np
+    built = {}
+    def save(sheet, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=90, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/flesh_{sheet}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    def sheet_of(name): # the last violet out of it; steel and stone stay grey
+        a = np.asarray(Image.open(f'{ROOT}/background/flesh/{name}.webp').convert('RGBA')).copy(); a[..., 2] = np.minimum(a[..., 2], a[..., 1] * 1.03 + 2); return Image.fromarray(a, 'RGBA')
+    def piece(im, box, k=1):
+        c = im.crop(box); c = c.crop(c.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()); return c if k == 1 else c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
+    def melt(c, deep, where=None): # its outline fades into the wall it grows from. where: only in this part, [left, top, right, bottom]
+        a = c.getchannel('A'); pad = Image.new('L', (c.width + 160, c.height + 160)); pad.paste(a.point(lambda v: 255 if v > 128 else 0), (80, 80)); m = pad.filter(ImageFilter.GaussianBlur(deep)).crop((80, 80, 80 + c.width, 80 + c.height)).point(lambda v: max(0, min(255, round((v - 135) * 2.3))))
+        if where: q = Image.new('L', c.size, 255); q.paste(0, where); q = q.filter(ImageFilter.GaussianBlur(9)); m = ImageChops.lighter(m, q)
+        c.putalpha(ImageChops.multiply(a, m)); return c
+    for name, boxes in FLESH.items():
+        im = sheet_of(name); pics = {}
+        for n, (*box, k) in boxes.items():
+            c = piece(im, box, k)
+            if n in ('wound', 'ribs', 'veins'): c = melt(c, 44)
+            if n == 'knight': # the flesh behind him is as dark as the cave's wall
+                q = np.asarray(c).astype(float).copy(); red = np.clip((q[..., 0] / np.maximum(q[..., 1], 1) - 1.12) / .3, 0, 1); q[..., :3] *= 1 - .52 * red[..., None]; c = Image.fromarray(q.astype(np.uint8), 'RGBA')
+                c = melt(melt(c, 22, (round(c.width * .84), 0, c.width, c.height)), 22, (0, 0, c.width, round(c.height * .20)))
+            pics['c_' + n] = c
+        save(name, pics)
+        if name == 'hall': save('heart', {'c_heart': piece(im, [1934, 48, 2275, 521], .7)})
+    save('wall', {'c_wall': Image.open(f'{ROOT}/background/flesh/wall.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).convert('RGBA')})
+    return built
+
+# The ways you walk through, seen from the side (js/ways.js): a door in four pictures and the mouth of the Undead Caves, each with a layer that passes in front of you.
+# Both layers of one thing are cut at the same corner and size, so they fall on each other exactly. Cut out first with tools/key-magenta.py
+WAY_DOOR, WAY_MOUTH = .64, .8 # size of the pictures; the door is drawn at half of it
+def cut_ways():
+    """background/forest/{doors,doors_front,mouth,mouth_front}.webp -> background/parts/way_{door,mouth}.webp"""
+    import numpy as np
+    from scipy import ndimage
+    built = {}; sheet = lambda n: Image.open(f'{ROOT}/background/forest/{n}.webp').convert('RGBA'); size = lambda c, k: c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
+    def save(name, pics, q):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=q, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/way_{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    doors, near = sheet('doors'), sheet('doors_front'); left = [41, 684, 1328, 1971] # where the threshold begins in each of the four
+    pics = {f'w_door_{i}': size(doors.crop((x - 41, 60, x + 603, 1050)), WAY_DOOR) for i, x in enumerate(left)}
+    front = np.asarray(near.crop((0, 60, 644, 1050))).copy(); front[936:] = 0; front[870:, :289] = 0; front[870:, 352:] = 0 # the lintel and the near post, without the floor
+    lintel = front.copy(); lintel[216:] = 0; lintel[150:, 284:356] = 0 # while the door is shut there is no post: its edge stands there
+    pics['w_door_front'], pics['w_door_lintel'] = size(Image.fromarray(front), WAY_DOOR), size(Image.fromarray(lintel), WAY_DOOR)
+    save('door', pics, 92)
+    def sunk(a): # the earth under the path goes to the black that lies under all the ground
+        y = np.clip((np.arange(a.shape[0]) - 1190) / 200, 0, 1)[:, None, None]; y = y * y * (3 - 2 * y); a[..., :3] = a[..., :3] * (1 - y) + np.array([5, 6, 10]) * y; return a
+    back = sunk(np.asarray(sheet('mouth')).astype(np.float32).copy()); h, w = back.shape[:2]; x, y = np.arange(w), np.arange(h)[:, None]
+    soft = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1)); ground = soft((y - 900) / 60); back[..., 3] *= 1 - ground * (1 - soft(x / 330)); back[..., 3] *= 1 - soft((x - 2150) / 390)
+    front = sunk(np.asarray(sheet('mouth_front')).astype(np.float32).copy()); label, n = ndimage.label(front[..., 3] > 40); boxes = ndimage.find_objects(label)
+    for i, b in enumerate(boxes): # the tree and the boulder stand BEHIND the path: in front of you they would leave your feet showing under them
+        y0, y1, x0, x1 = b[0].start, b[0].stop, b[1].start, b[1].stop
+        if y1 < 1150 and y0 > 400: front[ndimage.binary_dilation(label[b] == i + 1, iterations=1).nonzero()[0] + y0, ndimage.binary_dilation(label[b] == i + 1, iterations=1).nonzero()[1] + x0, 3] = 0
+    front[(label == 0) & (y < 1150) & (y > 800), 3] = 0; front[..., 3] *= 1 - soft((y - 1150) / 60) * (1 - soft(x / 330))
+    pic = lambda a: size(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA'), WAY_MOUTH); f = pic(front); cut = f.crop((0, 0, round(1900 * WAY_MOUTH), f.height))
+    save('mouth', {'w_mouth': pic(back), 'w_mouth_front': cut}, 88); return built
+
+# New weapon sheets come on flat blue: cut that out first with tools/key-blue.py. 15 equal cells each, read left to right, top to bottom.
+# They are numbered on from the swords (sword_1 to sword_15), so saves, loot and online play need nothing new: see js/weapons.js
+WEAPONS = {'greatswords': (3, 5, 16), 'bows': (5, 3, 31), 'maces': (3, 5, 46), 'spears': (3, 5, 61)} # columns, rows, first number
+def cut_weapons():
+    """character/<kind>.webp -> character/parts/sword_<n>.webp, and small pictures of all of them for the bag"""
+    built = {}; small = {}
+    def save(name, pics):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=92, alpha_quality=100, method=6); data = buf.getvalue(); path = f'character/parts/{name}' # slightly lossy: these came from JPEGs
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    for sheet, (cols, rows, first) in WEAPONS.items():
+        im = Image.open(f'{ROOT}/character/{sheet}.webp').convert('RGBA'); w, h = im.width / cols, im.height / rows; solid = im.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+        def gap(c, r): # a spike may reach past the middle between two rows: cut through the empty strip nearest to it
+            y = round(r * h); x0, x1 = round(c * w), round(c * w + w)
+            return y if r in (0, rows) else min((q for q in range(y - round(h * .3), y + round(h * .3)) if not solid.crop((x0, q, x1, q + 1)).getbbox()), key=lambda q: abs(q - y))
+        for i in range(cols * rows):
+            c, r = i % cols, i // cols; cell = im.crop((round(c * w), gap(c, r), round(c * w + w), gap(c, r + 1))); box = cell.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+            assert box and box[0] > 0 and box[2] < cell.width, f'{sheet}: weapon {i + 1} leaves its cell'
+            pic = cell.crop(box); save(f'sword_{first + i}', {f'sword_{first + i}': pic}); t = pic.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); small[f'sword_{first + i}'] = t
+    save('thumbs_weapons', small)
+    return built
+
 def write_manifest(manifest):
     with open(f'{ROOT}/data/sprite-packs.json', 'w') as f:
         f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(manifest.items(), key=lambda kv: kv[1]['file'][:-5])) + '\n}\n')
@@ -120,8 +412,29 @@ def main():
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('creature_')}
         new = {p.split('/')[-1]: v for p, v in cut_creatures().items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])} frames, {v['bytes'] / 1e6:.1f} MB" for k, v in new.items())); return
+    if 'crimson' in sys.argv[1:]:
+        old = json.load(open(f'{ROOT}/data/sprite-packs.json')); new = {p.split('/')[-1]: v for p, v in cut_crimson().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'forest' in sys.argv[1:]:
+        old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('forest_')}
+        new = {p.split('/')[-1]: v for p, v in cut_forest().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'flesh' in sys.argv[1:]:
+        old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('flesh_')}
+        new = {p.split('/')[-1]: v for p, v in cut_flesh().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'ways' in sys.argv[1:]:
+        new = {p.split('/')[-1]: v for p, v in cut_ways().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'weapons' in sys.argv[1:]:
+        new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
+        print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
+    if 'maces' in sys.argv[1:]:
+        write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_mace_arts().items()}}); return
+    if 'arts' in sys.argv[1:]:
+        write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **{p.split('/')[-1]: v for p, v in cut_arts().items()}}); return
     r = grab(); names, px, cave = r['names'], r['pixels'], r['cave']
     home = {}                                   # picture -> the pack that owns it
     for n, i in sorted(names.items()):
@@ -150,7 +463,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_crimson())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)
