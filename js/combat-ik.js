@@ -1295,6 +1295,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
   };
   const drawOffForearm = () => {
+  // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
+  const nearArt = resolveArmorKey('arms', armsSet, 'forearm_fg');
+  if (reach >= 0.5 && ['idle', 'walk', 'run', 'crouch'].includes(ch.state) && spriteParts[nearArt]) { drawPartWithFit(nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
     // The thumb lies towards the blade (user's rule). The picture has it on its upper edge, which is the wrong one once the arm comes down onto the grip from in front of him

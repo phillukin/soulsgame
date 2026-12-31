@@ -62,7 +62,7 @@ function groundUnder(x, y) {
   return best;
 }
 // Enemies walk, land and fall on the real terrain, slopes included
-function mobFloor(e) { const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 70); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
+function mobFloor(e) { const base = typeof e.baseY === 'number' ? e.baseY : groundY, g = groundUnder(e.x, base - 32); if (g && Math.abs(g.y - base) < 90) e.baseY = g.y; return e.baseY ?? base; }
 const buried = l => !l.deep && (caveIn.on || caveIn.sealed) && l.x < caveIn.x + 120;
 let lightList = null;
 function allLights() {

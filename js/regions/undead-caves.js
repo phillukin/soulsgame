@@ -8,6 +8,7 @@ defineRegion({
   roomId: 'cave_mouth', // what saves have always stored for this region
   oldRoomIds: ['sunken_chasm', 'crystal_spire', 'weeping_falls', 'abyssal_descent', 'cathedral_nave', 'boss_chamber'],
   name: 'Undead Caves',
+  cinder: 1.1,
   width: 23420,
   height: 1500,
   start: { x: 260, y: 1000 },
@@ -54,7 +55,8 @@ defineRegion({
     { x: 8095, y: 850, w: 125, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
     { x: 8300, y: 820, w: 120, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
     // Cavern Trail — The Rim
-    { x: 8400, y: 820, w: 780, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720 },
+    // Shrines lie in hollows (user's rule): a rise in the ground between each and what hunts beyond it. Steeper than about 0.55 you cannot walk up onto a slab's edge
+    { x: 8400, y: 820, w: 600, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720 }, { x: 9100, y: 760, w: 70, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 780 },
     { x: 9520, y: 960, w: 440, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 580 },
     { x: 10280, y: 820, w: 540, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 720, edgeR: true, wallH: 221 },
     // Weeping Chasm: the caves' only jumping puzzle (user's rule). Ledges at most 175 apart and 125 up; the two high ones off the way hold loot
@@ -70,18 +72,18 @@ defineRegion({
     { x: 13370, y: 590, w: 170, style: 'stalact_ledge', solid: false, oneWay: true },
     { x: 13700, y: 700, w: 180, style: 'floating_ledge', solid: false, oneWay: true },
     // Vine-Woven Gallery
-    { x: 14020, y: 800, w: 740, style: 'vine_slab', solid: true, oneWay: false, fillH: 740, edgeL: true },
+    { x: 14020, y: 800, w: 540, style: 'vine_slab', solid: true, oneWay: false, fillH: 740, edgeL: true }, { x: 14660, y: 735, w: 80, style: 'vine_slab', solid: true, oneWay: false, fillH: 805 },
     // The Horned Hall: level ground for the Vanguard
     { x: 14960, y: 860, w: 1680, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 680 },
     // Sunken Overlook — The Great Cliff
-    { x: 16820, y: 800, w: 620, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 },
+    { x: 16820, y: 745, w: 80, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 795 }, { x: 16980, y: 800, w: 300, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 }, { x: 17360, y: 745, w: 70, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 795 },
     // The Great Cliff
     { x: 21660, y: 880, w: 1020, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 660, edgeR: true },
     // The Broken Causeway
     { x: 17680, y: 900, w: 620, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 640 },
     { x: 18460, y: 830, w: 640, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 710 },
-    { x: 19300, y: 800, w: 920, style: 'vine_slab', solid: true, oneWay: false, fillH: 740 },
-    { x: 20420, y: 890, w: 620, style: 'vine_slab', solid: true, oneWay: false, fillH: 650 },
+    { x: 19300, y: 735, w: 100, style: 'vine_slab', solid: true, oneWay: false, fillH: 805 }, { x: 19500, y: 800, w: 600, style: 'vine_slab', solid: true, oneWay: false, fillH: 740 }, { x: 20180, y: 735, w: 70, style: 'vine_slab', solid: true, oneWay: false, fillH: 805 },
+    { x: 20500, y: 890, w: 540, style: 'vine_slab', solid: true, oneWay: false, fillH: 650 },
     { x: 21200, y: 800, w: 260, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 740 },
     // The Broodmother's Hollow: the lip under the Rim, two ledges to climb back out by, then the floor inside
     { x: 10440, y: 1250, w: 520, style: 'flagstone_slab', solid: true, oneWay: false, fillH: 700, edgeR: true, deep: true },
@@ -104,19 +106,19 @@ defineRegion({
     { x1: 7480, y1: 980, x2: 7780, y2: 880, style: 'tunnel' },
     { x1: 8200, y1: 850, x2: 8320, y2: 820, style: 'tunnel' },
     // Cavern Trail — The Rim
-    { x1: 9160, y1: 820, x2: 9540, y2: 960, style: 'flagstone_slab' },
+    { x1: 8980, y1: 820, x2: 9120, y2: 760, style: 'flagstone_slab' }, { x1: 9150, y1: 760, x2: 9540, y2: 960, style: 'flagstone_slab' },
     { x1: 9940, y1: 960, x2: 10300, y2: 820, style: 'flagstone_slab' },
     // The Horned Hall
-    { x1: 14740, y1: 800, x2: 14980, y2: 860, style: 'vine_slab' },
-    { x1: 16620, y1: 860, x2: 16840, y2: 800, style: 'flagstone_slab' },
+    { x1: 14540, y1: 800, x2: 14680, y2: 735, style: 'vine_slab' }, { x1: 14720, y1: 735, x2: 14980, y2: 860, style: 'vine_slab' },
+    { x1: 16620, y1: 860, x2: 16840, y2: 745, style: 'flagstone_slab' }, { x1: 16880, y1: 745, x2: 17000, y2: 800, style: 'flagstone_slab' },
     // The Great Cliff
     { x1: 21440, y1: 800, x2: 21680, y2: 880, style: 'flagstone_slab' },
     // Sunken Overlook — The Great Cliff
-    { x1: 17420, y1: 800, x2: 17700, y2: 900, style: 'flagstone_slab' },
+    { x1: 17260, y1: 800, x2: 17380, y2: 745, style: 'flagstone_slab' }, { x1: 17410, y1: 745, x2: 17700, y2: 900, style: 'flagstone_slab' },
     // The Broken Causeway
     { x1: 18280, y1: 900, x2: 18480, y2: 830, style: 'flagstone_slab' },
-    { x1: 19080, y1: 830, x2: 19320, y2: 800, style: 'flagstone_slab' },
-    { x1: 20200, y1: 800, x2: 20440, y2: 890, style: 'vine_slab' },
+    { x1: 19080, y1: 830, x2: 19320, y2: 735, style: 'flagstone_slab' }, { x1: 19380, y1: 735, x2: 19520, y2: 800, style: 'vine_slab' },
+    { x1: 20080, y1: 800, x2: 20200, y2: 735, style: 'vine_slab' }, { x1: 20230, y1: 735, x2: 20520, y2: 890, style: 'vine_slab' },
     { x1: 21020, y1: 890, x2: 21220, y2: 800, style: 'vine_slab' },
     // The Broodmother's Hollow
     { x1: 9920, y1: 1430, x2: 10440, y2: 1250, style: 'passage', deep: true },
@@ -138,33 +140,33 @@ defineRegion({
   enemies: [
     // The Buried Hollow
     { id: 'hollow1', x: 1370, y: 930, minX: 1240, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
-    { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80, sword: 46 },
-    { id: 'bat_hollow', kind: 'bat', x: 2230, y: 1010, minX: 1880, maxX: 2420, alt: 130, hp: 36 },
+    { id: 'hollow2', x: 1930, y: 1030, minX: 1790, maxX: 2010, chest: 1, arms: 1, legs: 1, hp: 80, sword: 46 },
+    { id: 'bat_hollow', kind: 'bat', x: 1980, y: 1030, minX: 1720, maxX: 2090, alt: 130, hp: 36 },
     // Cavern Trail — The Rim
-    { id: 'sk1', x: 9760, y: 960, minX: 9550, maxX: 9930, chest: 1, arms: 1, legs: 1, hp: 90 },
-    { id: 'bat_rim1', kind: 'bat', x: 9560, y: 960, minX: 9300, maxX: 10150 },
-    { id: 'bat_rim2', kind: 'bat', x: 9930, y: 960, minX: 9300, maxX: 10150, alt: 190 },
+    { id: 'sk1', x: 9790, y: 960, minX: 9620, maxX: 9930, chest: 1, arms: 1, legs: 1, hp: 90 },
+    { id: 'bat_rim1', kind: 'bat', x: 9820, y: 960, minX: 9640, maxX: 10240 },
+    { id: 'bat_rim2', kind: 'bat', x: 10040, y: 921, minX: 9660, maxX: 10260, alt: 190 },
     { id: 'spider_rim', kind: 'spider', x: 10590, y: 820, minX: 10240, maxX: 10740, hp: 180 },
-    // Vine-Woven Gallery
-    { id: 'sk3', x: 14640, y: 800, minX: 14480, maxX: 14740, chest: 2, arms: 2, legs: 1, hp: 110, sword: 46 },
+    // Vine-Woven Gallery: nobody, its shrine is safe. sk3 stands on the Broken Causeway now
+    { id: 'sk3', x: 18170, y: 900, minX: 18040, maxX: 18270, chest: 2, arms: 2, legs: 1, hp: 110, sword: 46 },
     // The Horned Hall: the mini boss (js/vanguard.js). He wears the Lich Champion set over the bone greaves (legs 19) and swings the Lich Bone Greatsword (user's choice); the cleaver is what he drops. then, rest, slam: his own cuts in a row, pause and share of ground slams
-    { id: 'horned_vanguard', x: 15960, y: 860, minX: 15040, maxX: 16560, hp: 480, size: 1.45, power: 1.2, speed: 160, brain: 'vanguard', head: 'tiefling', helmet: 29, chest: 29, arms: 29, legs: 19, sword: 28, weight: 'heavy',
+    { id: 'horned_vanguard', x: 15800, y: 860, minX: 15160, maxX: 16440, hp: 480, size: 1.45, power: 1.2, speed: 160, brain: 'vanguard', head: 'tiefling', helmet: 29, chest: 29, arms: 29, legs: 19, sword: 28, weight: 'heavy',
       then: { gs_light1: ['gs_light2', 0.75], gs_light2: ['gs_rise', 0.45] }, rest: 1.1, slam: 0.5,
       title: 'MORDRAK, THE HORNED VANGUARD', felled: 'THE HORNED VANGUARD HAS FALLEN', drop: { id: 'loot_sword_2', slot: 'sword', itemId: 2, label: 'Orcish Cleaver (Sword #2)' } },
     // The Great Cliff
     // The Broken Causeway
-    { id: 'sk6', x: 18040, y: 900, minX: 17720, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115, sword: 16 },
-    { id: 'bat_causeway1', kind: 'bat', x: 17830, y: 900, minX: 17600, maxX: 18400 },
-    { id: 'bat_causeway2', kind: 'bat', x: 18200, y: 900, minX: 17600, maxX: 18400, alt: 195 },
-    { id: 'sk7', x: 18690, y: 830, minX: 18500, maxX: 18830, chest: 3, arms: 1, legs: 2, hp: 115, sword: 47 },
-    { id: 'bat_gallery1', kind: 'bat', x: 18980, y: 830, minX: 18760, maxX: 19480 },
-    { id: 'spider_gallery', kind: 'spider', x: 19180, y: 818, minX: 18900, maxX: 19480 },
-    { id: 'sk8', x: 20640, y: 890, minX: 20460, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125, sword: 52 },
+    { id: 'sk6', x: 17960, y: 900, minX: 17840, maxX: 18270, chest: 2, arms: 2, legs: 2, hp: 115, sword: 16 },
+    { id: 'bat_causeway1', kind: 'bat', x: 18120, y: 900, minX: 17900, maxX: 18500 },
+    { id: 'bat_causeway2', kind: 'bat', x: 18380, y: 865, minX: 17920, maxX: 18560, alt: 195 },
+    { id: 'sk7', x: 18680, y: 830, minX: 18500, maxX: 18810, chest: 3, arms: 1, legs: 2, hp: 115, sword: 47 },
+    { id: 'bat_gallery1', kind: 'bat', x: 18800, y: 830, minX: 18560, maxX: 19000 },
+    { id: 'spider_gallery', kind: 'spider', x: 18900, y: 830, minX: 18560, maxX: 19010 },
+    { id: 'sk8', x: 20760, y: 890, minX: 20600, maxX: 21010, chest: 3, arms: 2, legs: 2, hp: 125, sword: 52 },
     // The nest: the caves' big fight, last thing before the climb to the Gravewarden's gate
-    { id: 'spider_nest', kind: 'spider', x: 20860, y: 890, minX: 20380, maxX: 21080, hp: 230 },
-    { id: 'bat_nest1', kind: 'bat', x: 20480, y: 890, minX: 20280, maxX: 21180 },
-    { id: 'bat_nest2', kind: 'bat', x: 20760, y: 890, minX: 20280, maxX: 21180, alt: 200 },
-    { id: 'bat_nest3', kind: 'bat', x: 21030, y: 890, minX: 20280, maxX: 21180, alt: 165 },
+    { id: 'spider_nest', kind: 'spider', x: 20900, y: 890, minX: 20620, maxX: 21100, hp: 230 },
+    { id: 'bat_nest1', kind: 'bat', x: 20720, y: 890, minX: 20600, maxX: 21180 },
+    { id: 'bat_nest2', kind: 'bat', x: 20860, y: 890, minX: 20610, maxX: 21180, alt: 200 },
+    { id: 'bat_nest3', kind: 'bat', x: 21030, y: 890, minX: 20600, maxX: 21180, alt: 165 },
     // The Broodmother's Hollow, from the mouth inwards
     { id: 'hidden_sk1', x: 9820, y: 1430, minX: 9570, maxX: 9900, chest: 1, arms: 1, legs: 1, hp: 80, deep: true },
     { id: 'hidden_sk2', x: 9620, y: 1430, minX: 9560, maxX: 9900, chest: 2, arms: 1, legs: 1, hp: 90, deep: true },
@@ -187,7 +189,7 @@ defineRegion({
   ],
   // Loose ceilings: [from x, to x, 1 = over jumping platforms, id: only while this enemy is fighting]
   rockfalls: [
-    [9530, 9950], [17710, 18280], [20450, 21020], [10870, 13990, 1], [14990, 16630, 0, 'horned_vanguard']
+    [9530, 9950], [17710, 18280], [20530, 21020], [10870, 13990, 1], [14990, 16630, 0, 'horned_vanguard']
   ],
   waterfalls: [
     { x: 11600, yTop: -30, yBottom: 1460, w: 340 },
@@ -203,18 +205,18 @@ defineRegion({
   // Rocks are either big and BEHIND the floor, or big and dark in FRONT of the camera; nothing small on the walking line
   props: [
     { k: 'rock_cluster_crystal', x: 8590, bottomY: 834, h: 300, layer: 'bg', centerX: true, flipX: false },
-    { k: 'rock_cluster_low', x: 9060, bottomY: 834, h: 210, layer: 'bg', centerX: true, flipX: true },
+    { k: 'rock_cluster_low', x: 9135, bottomY: 774, h: 210, layer: 'bg', centerX: true, flipX: true },
     { k: 'rock_stalagmite_group', x: 9690, bottomY: 974, h: 330, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_stepped_outcrop', x: 10360, bottomY: 834, h: 270, layer: 'bg', centerX: true, flipX: true },
     { k: 'rock_spire_cluster', x: 10615, bottomY: 834, h: 200, layer: 'bg', centerX: true, flipX: false },
-    { k: 'rock_cluster_vine', x: 14580, bottomY: 814, h: 230, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_vine', x: 14700, bottomY: 749, h: 230, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_stalagmite_group', x: 15140, bottomY: 874, h: 320, layer: 'bg', centerX: true, flipX: true },
     { k: 'rock_spire_cluster', x: 16480, bottomY: 874, h: 300, layer: 'bg', centerX: true, flipX: true },
-    { k: 'rock_cluster_crystal', x: 16980, bottomY: 814, h: 240, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_crystal', x: 16860, bottomY: 759, h: 240, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_spire_cluster', x: 17850, bottomY: 914, h: 330, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_cluster_low', x: 18120, bottomY: 914, h: 220, layer: 'bg', centerX: true, flipX: true },
     { k: 'rock_stepped_outcrop', x: 18630, bottomY: 844, h: 230, layer: 'bg', centerX: true, flipX: false },
-    { k: 'rock_cluster_vine', x: 20040, bottomY: 814, h: 250, layer: 'bg', centerX: true, flipX: false },
+    { k: 'rock_cluster_vine', x: 19610, bottomY: 814, h: 220, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_stalagmite_group', x: 20600, bottomY: 904, h: 330, layer: 'bg', centerX: true, flipX: true },
     { k: 'rock_cluster_crystal', x: 20900, bottomY: 904, h: 260, layer: 'bg', centerX: true, flipX: false },
     { k: 'rock_cluster_low', x: 21330, bottomY: 814, h: 190, layer: 'bg', centerX: true, flipX: true },
@@ -237,15 +239,15 @@ defineRegion({
     { k: 'ruin_pillar_cap', x: 22495, bottomY: 908, h: 430, layer: 'bg', flipX: true, centerX: true },
     { k: 'prop_brazier', x: 8895, bottomY: 830, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 10460, bottomY: 830, h: 140, layer: 'bg', centerX: true },
-    { k: 'prop_brazier', x: 14520, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 14480, bottomY: 810, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 15280, bottomY: 870, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 15610, bottomY: 870, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 15990, bottomY: 870, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 16340, bottomY: 870, h: 140, layer: 'bg', centerX: true },
-    { k: 'prop_brazier', x: 17340, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 17232, bottomY: 810, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 18160, bottomY: 910, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 18750, bottomY: 840, h: 140, layer: 'bg', centerX: true },
-    { k: 'prop_brazier', x: 20100, bottomY: 810, h: 140, layer: 'bg', centerX: true },
+    { k: 'prop_brazier', x: 20030, bottomY: 810, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 20730, bottomY: 900, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 21330, bottomY: 810, h: 140, layer: 'bg', centerX: true },
     { k: 'prop_brazier', x: 21980, bottomY: 890, h: 140, layer: 'bg', centerX: true },

@@ -16,6 +16,11 @@ const BEAR = {
   first: [0.6, 1.3], again: [2.2, 3.6],   // seconds of fight before his first leap, and between two
   down: 2.5                               // how long he lies there glowing
 };
+// The hound (user's rule: it dodges a LOT and is fast). It springs out of the way of most swings and shots, backwards or over your head, and again after a hit. Open: while it bites and just after
+const HOUND = {
+  run: 600, trot: 235, back: 230,         // px a second
+  dodge: { swing: 0.80, shot: 0.75, hurt: 0.70, over: 0.45, rest: [0.55, 1.0], far: 250, see: 330 } // chance for each swing, shot and wound; how often over your head instead of back; seconds between two
+};
 Object.assign(CREATURES, {
   bear: {
     name: 'Blighted Bear', packs: ['creature_bear'], lossy: 90, cutTo: 0.6, scale: 0.34, hp: 230, barY: 226, girth: 62, stride: 76, red: true, ownSlip: true, broad: true, hack: 'swipe', box: { l: 300, r: 330, t: 370, b: 80 },
@@ -35,7 +40,7 @@ Object.assign(CREATURES, {
   },
   hound: {
     name: 'Feral Hound', packs: ['creature_hound'], lossy: 90, cutTo: 0.46, scale: 0.25, hp: 70, barY: 156, girth: 34, stride: 62, red: true, low: 62, wide: 95, hack: 'bite',
-    slip: { style: 'leap', tell: 0.28, go: 0.56, settle: 0.24, reach: 250, past: 84, far: 520, high: 176, rest: 5, whim: 0.40, react: 4 }, // the vault over your head: a warning crouch, and it never hurts
+    slip: { style: 'leap', tell: 0.28, go: 0.56, settle: 0.24, reach: 280, past: 84, far: 560, high: 176, rest: 2.2, whim: 0.75, react: 0 }, // the vault over your head: a warning crouch, and it never hurts
     sheets: { idle: 'creatures/hound/idle.webp', run: 'creatures/hound/run.webp', bite: 'creatures/hound/bite.webp', leap: 'creatures/hound/leap.webp', hurt: 'creatures/hound/hurt.webp', death: 'creatures/hound/death.webp', walk: 'creatures/hound/walk.webp' },
     frames: {
       idle: [[52, 169, 1156, 527, 620, 684], [1338, 133, 1164, 562, 1908, 681], [51, 837, 1167, 582, 620, 1408], [1338, 875, 1148, 544, 1908, 1408]],
@@ -70,7 +75,7 @@ Object.assign(CREATURE_MOVES, {
     charge: { play: [['leap_0', BEAR.tell], ['leap_1', 0.12], ['leap_2', BEAR.up - 0.12], ['leap_3', 0.42]], hit: { t0: BEAR.tell + 0.04, t1: BEAR.tell + BEAR.up + 0.03, box: [-20, -170, 186, 0], dmg: 34, heavy: true, push: 900 }, rest: 0.7 },
     down: { play: [['death_2', 0.13], ['death_3', BEAR.down - 0.13], ['hurt_2', 0.20], ['hurt_3', 0.26]], rest: 0.5 }
   },
-  hound: { bite: { play: [['bite_0', 0.40], ['bite_1', 0.12], ['bite_2', 0.18], ['bite_3', 0.30]], hit: { t0: 0.44, t1: 0.68, box: [20, -120, 158, -18], dmg: 14, push: 380 }, rest: 0.9 } },
+  hound: { bite: { play: [['bite_0', 0.40], ['bite_1', 0.12], ['bite_2', 0.18], ['bite_3', 0.24]], hit: { t0: 0.44, t1: 0.68, box: [20, -120, 158, -18], dmg: 16, push: 380 }, rest: 0.55 } },
   crow: {
     rake: { play: [['rake_0', 0.36], ['rake_1', 0.12], ['rake_2', 0.18], ['rake_3', 0.26]], hit: { t0: 0.42, t1: 0.64, box: [0, -150, 128, -8], dmg: 12 }, rest: 1.1 },
     peck: { play: [['stab_0', 0.34], ['stab_1', 0.09], ['stab_2', 0.16], ['stab_3', 0.26]], hit: { t0: 0.38, t1: 0.58, box: [10, -145, 150, -45], dmg: 13 }, rest: 1.1 },
@@ -95,6 +100,7 @@ const framesOf = (e, order, fps) => order[Math.floor(e.clock * fps) % order.leng
 const layDown = (t, ...at) => 'death_' + (t < at[0] ? 0 : t < at[1] ? 1 : t < at[2] ? 2 : 3);
 function bearPose(e) { // '' leaves it to creatureFrame()
   if (e.state === 'death') return e.fellDown ? 'death_3' : layDown(e.stateTime, 0.16, 0.16, 0.46); // killed where he lies, he stays there
+  if (e.state === 'slip') { const s = slipPhase(e); return !s.moving ? (s.u > 0 ? 'leap_3' : 'leap_0') : s.u < 0.2 ? 'leap_1' : 'leap_2'; } // from floor to floor (js/hunt.js)
   return e.state === 'idle' ? 'idle_' + framesOf(e, [0, 1, 2, 2, 3, 0], 3.2) : '';
 }
 function houndPose(e) {
@@ -183,13 +189,26 @@ CREATURE_AI.bear = function (e, dt) {
   }
   e.wasDown = e.state === 'down'; stepAlong(e, dt); if (e.state !== 'charge') fallToFloor(e, dt, floor);
 };
+// Something is coming at it: a swing it stands in front of, or a shot. Each one is weighed once, so its chance is its chance at any frame rate
+function houndDodge(e) {
+  const D = HOUND.dodge, q = quarry, adx = Math.abs(q.x - e.x); if (e.hp <= 0 || !e.awake || !e.onGround || e.vineTimer > 0 || e.chillTimer > 0 || e.hop || creatureMove(e) || inSlip(e) || e.state.startsWith('hurt') || q.hp <= 0) return false;
+  let chance = 0; const swing = SWING_STATES.has(q.state) && !TOSSED.includes(q.state) && q.stateTime < 0.45, shoots = /^bow_(loose|uploose|airloose)|throw/.test(q.state), id = swing ? q.state : '';
+  if (id && (id !== e.sawSwing || q.stateTime < (e.sawAt || 0) - 0.05)) { if ((q.x - e.x) * q.facing < 0 && adx < (shoots ? 900 : D.see) && Math.abs(q.y - e.y) < 170) chance = shoots ? D.shot : D.swing; } e.sawSwing = id; e.sawAt = id ? q.stateTime : 0;
+  if (e.stung) { chance = Math.max(chance, D.hurt); e.stung = false; } if (!chance || e.clock < (e.dodgeAt || 0) || Math.random() >= chance) return false; return houndSpring(e);
+}
+function houndSpring(e) {
+  const D = HOUND.dodge, dir = quarry.x >= e.x ? 1 : -1, p = slipOf(e), over = Math.random() < D.over && Math.abs(quarry.x - e.x) < p.reach && quarry.onGround ? slipEnd(e, p, dir) : null; let x1 = over;
+  if (x1 === null) { const room = leapRoom(e, -dir, D.far); if (room >= 110) x1 = e.x - dir * room; else x1 = slipEnd(e, p, dir); } if (x1 === null) return false; // cornered: over your head if it can
+  const past = (x1 - e.x) * dir > 0; startAction(e, 'slip'); e.stateTime = p.tell - 0.03; e.facing = dir; e.slip = { x0: e.x, x1, dir: past ? dir : -dir, off: false, back: !past }; e.dodgeAt = e.clock + rollIn(D.rest); AUDIO.playAttack('roll'); return true;
+}
 CREATURE_AI.hound = function (e, dt) {
+  if (houndDodge(e)) return;
   const floor = mobFloor(e), drag = (k = 0.002) => { e.vx *= Math.pow(e.onGround ? k : 0.35, dt); }, m = e.hp > 0 && creatureMove(e), dx = quarry.x - e.x, adx = Math.abs(dx), slow = (e.chillTimer > 0 ? 0.5 : 1) * hobble(e); e.floorY = floor;
   if (e.hp <= 0) drag(0.02);
-  else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.max(e.aiTimer, 0.25); } }
+  else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.stung = !e.parried; e.aiTimer = Math.max(e.aiTimer, 0.2); } }
   else if (m) {
-    const t = runMove(e, m), f = e.facing; if (creatureMove(e) === m) { if (t > 0.40 && t < 0.68 && !e.hitApplied) e.vx = f * 520 * slow; else drag(t < 0.4 ? 0.0005 : 0.01); if (t < 0.28) e.facing = dx >= 0 ? 1 : -1; } // out of the crouch, one long spring
-    else { e.shy = e.clock + 0.7 + Math.random() * 0.8; e.want = ''; if (e.state === 'idle') e.state = 'walk'; } // and off again
+    const t = runMove(e, m), f = e.facing; if (creatureMove(e) === m) { if (t > 0.40 && t < 0.68 && !e.hitApplied) e.vx = f * 680 * slow; else drag(t < 0.4 ? 0.0005 : 0.01); if (t < 0.28) e.facing = dx >= 0 ? 1 : -1; } // out of the crouch, one long spring
+    else { e.shy = e.clock + 0.35 + Math.random() * 0.6; e.want = ''; if (e.state === 'idle') e.state = 'walk'; } // and off again
   } else {
     const near = quarry.state !== 'death' && quarry.x > e.minX - 320 && quarry.x < e.maxX + 320 && Math.abs(quarry.y - e.y) < 230;
     if (near && adx < 760) e.awake = true; else if (!near) e.awake = false;
@@ -203,13 +222,13 @@ CREATURE_AI.hound = function (e, dt) {
       e.roam = null; if (adx > 16) e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow; const f = e.facing, level = Math.abs(quarry.y - e.y) < 120, shy = e.clock < (e.shy || 0), edge = v => (v < 0 && e.x <= e.minX + 4) || (v > 0 && e.x >= e.maxX - 4), go = (v, k = 7) => { e.vx = lerp(e.vx, v * slow, 1 - Math.exp(-k * dt)); };
       const hold = 215 + (Math.abs(e.homeX) % 5) * 26; // each its own distance, so a pack spreads out
       if (e.vineTimer > 0) { drag(); e.state = 'idle'; }
-      else if (!shy && e.aiTimer <= 0 && level && adx < 245 && creaturesBusy() < 2) beginMove(e, 'bite');
+      else if (!shy && e.aiTimer <= 0 && level && adx < 300 && creaturesBusy() < 2) beginMove(e, 'bite');
       else { // what it means to do, kept up for a moment: at the edge of two of these distances it would change its mind every frame
         const back = shy || creaturesBusy() >= 2, was = e.want, can = { run: !edge(f), back: !edge(-f), in: !edge(f), stand: true };
         const next = adx > (was === 'run' ? 290 : 340) && can.run ? 'run' : back && adx < hold && can.back ? 'back' : adx > (back ? hold + 60 : was === 'in' ? 185 : 215) && can.in ? 'in' : 'stand';
         if (next !== was && (!was || !can[was] || e.clock >= e.wantAt)) { e.want = next; e.wantAt = e.clock + 0.34 + Math.random() * 0.2; }
-        if (e.want === 'run') { e.state = 'run'; go(f * 385); } else if (e.want === 'back') { e.state = 'walk'; go(-f * 135); } // teeth towards you
-        else if (e.want === 'in') { e.state = 'walk'; go(f * 150); } else { drag(); e.state = 'idle'; }
+        if (e.want === 'run') { e.state = 'run'; go(f * HOUND.run, 9); } else if (e.want === 'back') { e.state = 'walk'; go(-f * HOUND.back, 9); } // teeth towards you
+        else if (e.want === 'in') { e.state = 'walk'; go(f * HOUND.trot, 9); } else { drag(); e.state = 'idle'; }
       }
     }
   }

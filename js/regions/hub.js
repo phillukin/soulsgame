@@ -6,9 +6,10 @@
 // It is painted by js/forest.js: `forest` below says what stands where. The ground line (`trail`) is written once and becomes platforms and slopes.
 {
   // Two points 4 apart are the open end of a bank, with the mouth of a cave under it (MOUTHS below): 310 high, and 325 flat on top for the end of the turf to lie on
+  // SHRINES lie in hollows (user's rule: safe, with room round them): a rise in the ground between each and what hunts beyond it, and nobody living within about 750 of one. js/hunt.js keeps the hunters out
   const TRAIL = [ // [x, y] corners of the ground, left to right; a flat piece on each side of every slope
-    [[0, 2300], [1030, 2300], [1034, 1990], [1360, 1990], [1980, 2300], [2300, 2300], [2700, 2230], [3500, 2230], [3600, 2275], [3640, 2275], [4143, 2020], [4469, 2020], [4473, 2330], [5600, 2330], [5950, 2280], [6790, 2280], [6794, 1970], [7120, 1970], [7860, 2350], [9250, 2350], [9650, 2290], [13350, 2290], [13750, 2230], [14700, 2230], [15050, 2310], [16150, 2310], [16500, 2290], [17600, 2290]],
-    [[18700, 2290], [18990, 2290], [18994, 1980], [19320, 1980], [19940, 2290], [20300, 2290], [20540, 2325], [20600, 2325], [21193, 2040], [21519, 2040], [21523, 2350], [21700, 2350], [22050, 2300], [23420, 2300]]
+    [[0, 2300], [1030, 2300], [1034, 1990], [1360, 1990], [1980, 2300], [2200, 2300], [2440, 2180], [2560, 2180], [2720, 2230], [3500, 2230], [3600, 2275], [3640, 2275], [4143, 2020], [4469, 2020], [4473, 2330], [5600, 2330], [5950, 2280], [6790, 2280], [6794, 1970], [7120, 1970], [7860, 2350], [9250, 2350], [9650, 2290], [13350, 2290], [13750, 2230], [14480, 2230], [14640, 2160], [14760, 2160], [15060, 2310], [16150, 2310], [16500, 2290], [17600, 2290]],
+    [[18700, 2290], [18990, 2290], [18994, 1980], [19320, 1980], [19940, 2290], [20300, 2290], [20540, 2325], [20600, 2325], [21193, 2040], [21519, 2040], [21523, 2350], [21700, 2350], [22050, 2300], [22470, 2300], [22580, 2240], [22650, 2240], [22760, 2300], [23420, 2300]]
   ];
   const platforms = [], slopes = [], boughs = [], houses = [];
   TRAIL.forEach((line, n) => line.forEach(([x1, y1], i) => {
@@ -153,6 +154,7 @@
     id: 'hub',
     roomId: 'hub', // in saves: never change
     name: 'The Emberwood',
+    cinder: 0.55, cinderDeep: 0.8, // what a kill pays here, against the ordinary (js/stats.js): the first area pays least (user's rule)
     width: 27000,            // from 23400 on it is the Undead Caves' tunnel: js/regions/threshold.js
     height: 2800,
     start: { x: 300, y: 2300 },
@@ -203,7 +205,7 @@
       { id: 'loot_hub_sword_1', x: 18990, y: 3960, slot: 'sword', itemId: 1, label: 'Knight Longsword (Sword #1)' },
       { id: 'loot_hub_chest_4', x: 14440, y: 2990, slot: 'chest', itemId: 4, label: 'Brigand Studded Chest (#4)', chest: true, after: 'bandit_king' },
       // One plain weapon of each new kind (js/weapons.js); the user will place the others
-      { id: 'loot_hub_mace_1', x: 2650, y: 2241, slot: 'sword', itemId: 46, label: 'Knight Mace' },
+      { id: 'loot_hub_mace_1', x: 2640, y: 2205, slot: 'sword', itemId: 46, label: 'Knight Mace' },
       { id: 'loot_hub_bow_1', x: 5250, y: 1975, slot: 'sword', itemId: 31, label: 'Knight Bow', chest: true },
       { id: 'loot_hub_greatsword_1', x: 16700, y: 2290, slot: 'sword', itemId: 16, label: 'Knight Greatsword', chest: true },
       { id: 'loot_hub_spear_1', x: 20200, y: 2290, slot: 'sword', itemId: 61, label: 'Knight Spear' },
@@ -214,16 +216,16 @@
       { id: 'loot_hub_shield_9', x: 22860, y: 4250, slot: 'shield', itemId: 's9', label: 'Large Round Shield (S9)', chest: true }
     ],
     enemies: [
-      bandit('bandit_road1', 2120, 2300, 1900, 2500, 1, 'merc_crop', 1),
-      bandit('bandit_oaks1', 4050, 2067, 3700, 4400, 1, 'eyepatch', 34),
+      bandit('bandit_road1', 1860, 2240, 1560, 2080, 1, 'merc_crop', 1),
+      bandit('bandit_oaks1', 4310, 2020, 4160, 4450, 1, 'eyepatch', 34),
       bandit('bandit_oaks2', 5450, 2330, 5000, 5900, 2, 'beard_rugged', 16),
       bandit('bandit_hut', 4880, 1600, 4420, 5080, 1, 'bald_scar', 4),
       bandit('bandit_lookout', 6700, 1600, 6080, 6900, 2, 'woman_braid', 31),
       bandit('bandit_hollow1', 7850, 2345, 7640, 8100, 2, 'merc_dark', 2),
       bandit('bandit_hollow2', 8480, 2175, 8120, 8990, 3, 'eyepatch', 32),
       bandit('bandit_hollow3', 9080, 2350, 8800, 9300, 1, 'woman_short', 4),
-      bandit('bandit_abbey1', 15100, 2310, 14760, 15500, 2, 'beard_rugged', 17),
-      bandit('bandit_abbey2', 15780, 2310, 15520, 16150, 1, 'merc_crop', 4),
+      bandit('bandit_abbey1', 15300, 2310, 15080, 15560, 2, 'beard_rugged', 17),
+      bandit('bandit_abbey2', 15860, 2310, 15640, 16150, 1, 'merc_crop', 4),
       bandit('bandit_abbey3', 16620, 2290, 16250, 17200, 3, 'bald_scar', 16, { helmet: 3 }),
       bandit('bandit_boughs1', 19420, 2030, 19060, 19700, 2, 'merc_dark', 1),
       bandit('bandit_boughs2', 20060, 2290, 19900, 20280, 1, 'woman_short', 34),
@@ -233,14 +235,15 @@
       bandit('bandit_boughs3', 21060, 2104, 20640, 21450, 2, 'bald_scar', 17),
       // Beasts of the open forest (js/beasts.js): a dog beside its master, packs where the road is empty, crows over the ruins. None near the camp or a shrine
       { id: 'crow_road', kind: 'crow', x: 1700, y: 2160, minX: 1390, maxX: 2060, alt: 175 },
-      { id: 'hound_road', kind: 'hound', x: 2400, y: 2283, minX: 2010, maxX: 2700 },
+      { id: 'hound_road', kind: 'hound', x: 2010, y: 2300, minX: 1620, maxX: 2140 },
       { id: 'hound_oaks1', kind: 'hound', x: 6020, y: 2280, minX: 5660, maxX: 6720 }, { id: 'hound_oaks2', kind: 'hound', x: 6290, y: 2280, minX: 5700, maxX: 6740 },
       { id: 'crow_hollow', kind: 'crow', x: 7450, y: 2140, minX: 7130, maxX: 7880, alt: 175 },
-      { id: 'hound_abbey', kind: 'hound', x: 15320, y: 2310, minX: 14780, maxX: 15900 },
-      { id: 'crow_abbey1', kind: 'crow', x: 15700, y: 2310, minX: 15300, maxX: 16250, alt: 185 }, { id: 'crow_abbey2', kind: 'crow', x: 16950, y: 2290, minX: 16450, maxX: 17420, alt: 165 },
+      { id: 'hound_abbey', kind: 'hound', x: 15480, y: 2310, minX: 15120, maxX: 16000 },
+      { id: 'crow_abbey1', kind: 'crow', x: 15760, y: 2310, minX: 15420, maxX: 16250, alt: 185 }, { id: 'crow_abbey2', kind: 'crow', x: 16950, y: 2290, minX: 16450, maxX: 17420, alt: 165 },
       { id: 'hound_boughs1', kind: 'hound', x: 20110, y: 2290, minX: 19960, maxX: 20760 }, { id: 'hound_boughs2', kind: 'hound', x: 20420, y: 2308, minX: 19980, maxX: 20800 },
       { id: 'crow_boughs', kind: 'crow', x: 21000, y: 2133, minX: 20640, maxX: 21470, alt: 170 },
-      { id: 'hound_mouth1', kind: 'hound', x: 22860, y: 2300, minX: 22720, maxX: 23340 }, { id: 'hound_mouth2', kind: 'hound', x: 23050, y: 2300, minX: 22740, maxX: 23360 }, { id: 'hound_mouth3', kind: 'hound', x: 23240, y: 2300, minX: 22760, maxX: 23380 }, // the pack before the caves
+      { id: 'hound_mouth2', kind: 'hound', x: 23170, y: 2300, minX: 23040, maxX: 23370 }, { id: 'hound_mouth3', kind: 'hound', x: 23300, y: 2300, minX: 23060, maxX: 23390 }, // the two before the caves
+      { id: 'hound_mouth1', kind: 'hound', x: 20700, y: 2276, minX: 20560, maxX: 20980 }, // the third runs with the pack of the High Boughs
       // The Rootway
       { id: 'crow_root1', kind: 'crow', x: 1800, y: 3300, minX: 1480, maxX: 2300, alt: 130, hp: 45, deep: true },
       bandit('bandit_root', 2650, 3400, 2370, 2880, 1, 'merc_crop', 4, { deep: true }),
@@ -290,7 +293,7 @@
     forest: {
       boughs, houses, rungs: [[19540, 1772, 250]], // ladders standing by themselves: x, foot, height
       giants: [T1, T2, T3, T4], roots: { [T3]: 2290, [T4]: 2350 }, // where a tree stands lower than the ground before it: behind a bank
-      paved: [[13900, 14650], [16000, 17600], [18700, 18850]], // old flagstones instead of leaves
+      paved: [[13900, 14460], [16000, 17600], [18700, 18850]], // old flagstones instead of leaves
       bridges: [[5042, 6112, 1610], [19965, 20848, 1545], [17545, 18545, 2290, 'l'], [17755, 18755, 2290, 'r']], // [from, to, y, which half is left]
       // [picture, x, height, mirrored]: standing on the ground, behind everybody
       decor: [
@@ -298,8 +301,8 @@
         ['log', 5760, 140, 1], ['crates', 7885, 176, 0], ['tent_small', 9200, 250, 0], ['low_wall', 9420, 190, 1],
         ['sign', 10010, 250, 0], ['lantern', 10190, 270, 0], ['tent_small', 10480, 300, 0], ['bedroll', 10760, 84, 0], ['tent', 11080, 420, 0], ['bedroll', 11330, 78, 1], ['bench', 11420, 96, 0], ['pot', 11785, 170, 0], ['lantern', 11915, 270, 0], ['board', 12130, 270, 0],
         ['stall', 12480, 330, 0], ['wagon', 12880, 430, 0], ['crates', 12690, 150, 1], ['crates', 13120, 190, 0], ['lantern', 13015, 270, 0], ['sign', 13230, 250, 1],
-        ['arch', 14170, 500, 0], ['column', 13840, 430, 1], ['column', 14500, 450, 0], ['graves', 14860, 200, 0], ['statue', 15300, 420, 0], ['window_wall', 15640, 470, 0], ['low_wall', 15960, 210, 1], ['column_stub', 16260, 190, 0], ['steps', 16480, 260, 0], ['window_wall', 16820, 480, 1], ['rubble', 17120, 180, 0], ['statue', 17350, 400, 1],
-        ['rubble', 20420, 150, 1], ['column_stub', 22120, 180, 0], ['low_wall', 22500, 200, 1],
+        ['arch', 14170, 500, 0], ['column', 13840, 430, 1], ['column', 14400, 450, 0], ['graves', 14700, 170, 0], ['statue', 15300, 420, 0], ['window_wall', 15640, 470, 0], ['low_wall', 15960, 210, 1], ['column_stub', 16260, 190, 0], ['steps', 16480, 260, 0], ['window_wall', 16820, 480, 1], ['rubble', 17120, 180, 0], ['statue', 17350, 400, 1],
+        ['rubble', 20420, 150, 1], ['column_stub', 22120, 180, 0], ['low_wall', 22615, 150, 1],
         ...MOUTHS.map(d => ['stump', d.x - d.dir * 152, 190, d.dir < 0 ? 1 : 0])
       ],
       // [picture, x, height, mirrored]: whole trees behind the path

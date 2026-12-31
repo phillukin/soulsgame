@@ -23,7 +23,7 @@ const STAT_INFO = {
 };
 // Numbers to tune
 const TUNE = {
-  cost: l => 120 + 30 * (l - 1) + 4 * (l - 1) * (l - 1), // cinder for the step from level l to the next: about 15 to 20 levels from what is built so far (user's choice: slow)
+  cost: l => Math.round((120 + 38 * (l - 1) + 6.5 * (l - 1) * (l - 1)) / 5) * 5, // cinder for the step from level l to the next, every step clearly more than the last (user's rule): about 18 levels from what is built so far (user's choice: slow)
   mob: 0.5, title: 3, boss: 2.5, invasions: 1.2, // cinder per point of health; the multiplayer menu promises more while invasions are on
   regen: [0.8, 0.05, 2.4], arenaRegen: 6, artStamina: 10, // mana a second: at 10 intelligence, for every point more, and never above. artStamina: the little stamina a unique still costs
   weak: { dmg: 0.5, pace: 0.76 }, // a weapon you are not fit for
@@ -137,7 +137,9 @@ const artSpent = () => player.mana <= 0.02 || player.stamina <= 0.02;
 // CINDER
 // =========================================================================
 let cinderDirty = false, cinderAt = 20;
-const worthOf = e => Math.max(1, Math.round((e.baseHp || e.maxHp) * (regionBosses.includes(e) ? TUNE.boss : e.title ? TUNE.title : TUNE.mob) * (invasionsOn() ? TUNE.invasions : 1)));
+// Starter areas pay less, later ones more (user's rule): `cinder` in a region file, `cinderDeep` for its caves
+const placePays = e => (e.deep && activeRegion.cinderDeep) || activeRegion.cinder || 1;
+const worthOf = e => Math.max(1, Math.round((e.baseHp || e.maxHp) * (regionBosses.includes(e) ? TUNE.boss : e.title ? TUNE.title : TUNE.mob) * placePays(e) * (invasionsOn() ? TUNE.invasions : 1)));
 function payFor(e) { // each of you gets all of it
   if (e.paid) return; e.paid = true; if (invading()) return; const n = worthOf(e);
   heroBodies().forEach(c => { if (upright(c)) gainCinder(c, n); }); for (let i = 0; i < (mobileGfx ? 5 : 11); i++) particles.push({ kind: 'spark', x: e.x + (Math.random() - 0.5) * 50, y: (e.floorY ?? e.y) - 60 - Math.random() * 60, vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 200, life: 0.5 + Math.random() * 0.6, maxLife: 1, size: 1.6 + Math.random() * 1.8, color: Math.random() < 0.5 ? '#ffb45a' : '#ff7a2c', floor: 1e9 });

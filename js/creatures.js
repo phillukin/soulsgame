@@ -409,14 +409,14 @@ function slipStep(e, dt) {
   if (!inSlip(e)) return false;
   const s = slipPhase(e), w = e.slip, p = s.p, floor = mobFloor(e); if (e.kind) e.floorY = floor;
   if (!w || s.done) {
-    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
+    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: e.kind === 'hound' ? Math.min(e.aiTimer, 0.25) : clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
     return true;
   }
   if (s.moving) {
     if (!w.off) { w.off = true; w.x0 = e.x; spawnDust(e.x, floor, -w.dir, 6, 1.2); }
-    if (s.u < 0.5) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
+    if (s.u < 0.5 && !w.back) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
     const x = clamp(lerp(w.x0, w.x1, smoothstep(s.u)), e.minX, e.maxX); e.vx = (x - e.x) / Math.max(dt, 0.001); e.x = x;
-    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
+    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * (w.back ? 0.42 : 1) * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
   } else {
     e.vx = 0; e.vy = 0; e.y = floor; e.onGround = true;
     if (w.off && !w.down) { w.down = true; spawnDust(e.x, floor, w.dir, 5, 1.1); if (e.kind) e.facing = quarry.x >= e.x ? 1 : -1; }

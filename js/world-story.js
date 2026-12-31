@@ -840,7 +840,7 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
   lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
-  couchGather(); saveCurrentProgress();
+  couchGather(); saveCurrentProgress(); setTimeout(() => { if (gameMode === 'story') theWeb(); }, 700); // ready before the first hunt, or phones would hitch in the middle of a fight (js/hunt.js)
 }
 
 function restAtBonfire() {
@@ -983,7 +983,8 @@ function updateRoomEnemies(sdt) {
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
     if (tossStep(re, sdt)) return; // on a blade, thrown, or flat on the floor (js/weapons.js)
-    if (re.kind) { updateCreature(re, sdt); return; }
+    if (huntStep(re, sdt)) return; // after you, off his own ground (js/hunt.js)
+    if (re.kind) { const { x, y } = re; updateCreature(re, sdt); if (CREATURES[re.kind].flies && huntsAlong(re)) keepFlierOut(re, x, y, sdt); return; }
     if (slipStep(re, sdt) || trySlip(re, sdt)) return; // rolls to your other side (js/creatures.js)
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
@@ -1462,7 +1463,7 @@ function storyFloorBelowPlayer(c = player) {
 
 // Foreground rocks, steam and vignette
 function renderStoryForeground(now) {
-  const world = activeRegion; drawWaysFront(); drawForestFront(now);
+  const world = activeRegion; drawSlabsFront(); /* js/crimson.js */ drawWaysFront(); drawForestFront(now);
   (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);

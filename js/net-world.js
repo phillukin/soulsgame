@@ -198,6 +198,7 @@ function puppetEnemy(e, dt) {
   if (e.kind) { e.gait = ((e.gait || 0) + went / ((CREATURES[e.kind].stride || SPIDER_STRIDE) * e.size)) % 1; e.tilt = lerp(e.tilt || 0, e.netTilt || 0, k); const g = groundUnder(e.x, e.y - 40); e.floorY = g ? g.y : e.y; } else e.gaitPhase = (e.gaitPhase + went / 121.43) % 1;
   if (e.hp <= 0) { if (e.state !== 'death') startAction(e, 'death'); if (e.kind === 'dread') { e.stateTime += hostHeard() ? 0 : dt; e.floorY = mobFloor(e); } return; }
   if (e.kind === 'dread') { e.raged = e.hp < e.maxHp * DREAD.half; e.floorY = mobFloor(e); }
+  if (gameMode === 'story' && !(CREATURES[e.kind] || {}).flies && !regionBosses.includes(e)) e.deep = inPassage({ x: e.x, y: e.y - 4 }); // followed somebody into a cave, or out of one (js/hunt.js)
   if (!hostHeard() || !sameLevel(e)) return;
   if (e.kind) {
     const m = creatureMove(e); if (!m) return; moveHits(e, m);

@@ -7,6 +7,7 @@ defineRegion({
   id: 'violet_grave',
   roomId: 'violet_grave', // in saves: never change. The bonfire you come back to stays the last one above, so no save ever starts here
   name: 'The Violet Grave',
+  cinder: 1.4,
   width: 4960,             // the first 2200 are the inside of the mountain: the way into the Bleeding Dark
   height: 3746,           // floor + 346, which puts the floor at the same place on screen as in the caves
   floorSeat: 0.875,       // how far down a big screen the floor sits: room above for the dragon, hardly any black below

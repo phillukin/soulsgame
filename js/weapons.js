@@ -482,7 +482,7 @@ const MOVES = {
   sp_vault: { cost: 28, dmg: 32, heavy: true, kb: 4.2, area: [6, -160, 116, -50, 0.27, 0.66], air: true, snd: 'jump', run: true },
   bow_slide: { cost: 72, snd: 'roll', run: true },
   bow_flip: { cost: 104, air: true, snd: 'jump', run: true },
-  mc_charge: { cost: 16, hold: ['KeyJ', 0.26, 1.80, 'mc_smash'] },
+  mc_charge: { cost: 16, hold: ['KeyJ', 0.26, 0.95, 'mc_smash'] } /* full in under a second (user's rule) */,
   mc_smash: { dmg: [24, 44], heavy: true, kb: 0.7, fate: 'daze', drive: [0.02, 0.26, 200], then: { light: ['mc_kick', 0.52] }, snd: 'whoosh' },
   mc_kick: { cost: 12, dmg: 14, heavy: true, kb: 3, area: [10, -135, 118, -40, 0.18, 0.32], drive: [0.10, 0.40, 170], near: 80, snd: 'roll' },
   mc_heavy: { cost: 30, dmg: 36, heavy: true, kb: 0.4, fate: 'bounce', drive: [0.36, 0.55, 200], then: { heavy: ['mc_bat', 0.64] }, snd: 'heavy' },

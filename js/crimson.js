@@ -361,7 +361,10 @@ function rockDoor(name) { // the picture with its cut edges melting away, and it
   x.globalCompositeOperation = 'destination-out'; const wipe = (x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); };
   wipe(0, 0, 110, 0); wipe(0, 0, 0, 78); wipe(0, D.sill + 44, 0, D.sill + 14); // left, top, and its own floor: here you walk on the hall's
   const leaf = (p, d) => { const xs = p.map(q => q[0]), x0 = Math.min(...xs), c = makeCanvas(Math.max(...xs) - x0, h), y = c.getContext('2d'); y.translate(-x0, 0); trace(y, p); y.clip(); y.drawImage(whole, 0, 0); return { c, x0, d }; };
-  return (doorPics[name] = { all, w, h, leaves: [leaf(D.l, -1), leaf(D.r, 1)], hole: x2 => { trace(x2, [...D.l.slice(0, -1), ...D.r.slice(1)]); } });
+  // Its near side: the frame up to the middle of the doorway, which passes before whoever walks through (user's rule). `soft`: where it melts into the rock, drawn once only, in front
+  const front = makeCanvas(w, h), z = front.getContext('2d'); z.drawImage(all, 0, 0, D.mid, h, 0, 0, D.mid, h); z.globalCompositeOperation = 'destination-out'; trace(z, [...D.l.slice(0, -1), ...D.r.slice(1)]); z.fill();
+  const soft = x2 => { x2.clearRect(0, 0, 112, h); x2.clearRect(0, 0, D.mid, 80); x2.clearRect(0, D.sill + 12, D.mid, h); };
+  return (doorPics[name] = { all, front, soft, w, h, leaves: [leaf(D.l, -1), leaf(D.r, 1)], hole: x2 => { trace(x2, [...D.l.slice(0, -1), ...D.r.slice(1)]); } });
 }
 function paintArtDoor(c2, name, u, now) { // in the picture's own px, at 0, 0
   const D = ROCK_DOORS[name], P = rockDoor(name); c2.drawImage(P.all, 0, 0); if (u <= 0) return; const a = easeInOutQuad(u) * 1.40, c = Math.cos(a), sn = Math.sin(a), N = 24, beat = 0.55 + 0.12 * Math.sin(now * 0.0016);
@@ -373,12 +376,22 @@ function paintArtDoor(c2, name, u, now) { // in the picture's own px, at 0, 0
   c2.restore();
 }
 let doorCv = null;
-function drawSlab(b, u) {
-  const name = b.art, D = ROCK_DOORS[name], P = D && rockDoor(name); if (!P) return; const { k } = D, x0 = b.x - D.mid * k, y0 = b.y - D.sill * k - 4, now = performance.now(), passing = u > 0 && u < 1;
-  if (!doorCv || doorCv.of !== name + u || doorCv.width !== P.w) { doorCv = doorCv && doorCv.width === P.w && doorCv.height === P.h ? doorCv : makeCanvas(P.w, P.h); const x = doorCv.getContext('2d'); x.clearRect(0, 0, P.w, P.h); paintArtDoor(x, name, u, now); doorCv.of = name + u; } // painted again only while it moves
-  // Once you are through, its near side gives way, so that it never stands before the place you are in
-  const grave = Boolean(activeRegion.grave), seam = grave ? activeRegion.passage.mouth : b.x + 24, away = grave ? passageShow : smoothstep((b.x + 40 - player.x) / 130) * (u > 0 ? 1 : 0), SOFT = 60, cut = (a, e, o) => { a = Math.max(a, x0); e = Math.min(e, x0 + P.w * k); if (e - a < 0.5 || o <= 0.01) return; ctx.save(); ctx.globalAlpha *= o; ctx.drawImage(doorCv, (a - x0) / k, 0, (e - a) / k, P.h, a, y0, e - a, P.h * k); ctx.restore(); };
+// Once you are through and out from behind its near side, that gives way, so that it never stands before the place you are in
+const doorAway = (b, u) => (u > 0 ? smoothstep((b.x - 175 - player.x) / 170) : 0);
+function cutDoor(b, pic, D, P, u) {
+  const { k } = D, x0 = b.x - D.mid * k, y0 = b.y - D.sill * k - 4, seam = activeRegion.grave ? activeRegion.passage.mouth : b.x + 24, away = doorAway(b, u), SOFT = 60;
+  const cut = (a, e, o) => { a = Math.max(a, x0); e = Math.min(e, x0 + P.w * k); if (e - a < 0.5 || o <= 0.01) return; ctx.save(); ctx.globalAlpha *= o; ctx.drawImage(pic, (a - x0) / k, 0, (e - a) / k, P.h, a, y0, e - a, P.h * k); ctx.restore(); };
   if (away <= 0.01) cut(-1e9, 1e9, 1); else { cut(-1e9, seam - SOFT, 1 - away); for (let i = 0; i < 12; i++) cut(seam - SOFT + i * SOFT / 12, seam - SOFT + (i + 1) * SOFT / 12, 1 - away * (1 - (i + 0.5) / 12)); cut(seam, 1e9, 1); }
+}
+// From renderStoryForeground(): before everybody
+function drawSlabsFront() {
+  if (gameMode !== 'story' || !arenaLayers.caveReady) return;
+  barriersHere().forEach(b => { const D = ROCK_DOORS[b.art], P = D && rockDoor(b.art); if (!P || b.x < cameraX - 300 || b.x > cameraX + viewW + 300) return; const inside = activeRegion.passages && b.id !== (activeRegion.passage || {}).lip ? passageShow : 1; if (inside <= 0) return; ctx.save(); ctx.globalAlpha = inside; cutDoor(b, P.front, D, P, barrierUp(b)); ctx.restore(); });
+}
+function drawSlab(b, u) {
+  const name = b.art, D = ROCK_DOORS[name], P = D && rockDoor(name); if (!P) return; const now = performance.now();
+  if (!doorCv || doorCv.of !== name + u || doorCv.width !== P.w) { doorCv = doorCv && doorCv.width === P.w && doorCv.height === P.h ? doorCv : makeCanvas(P.w, P.h); const x = doorCv.getContext('2d'); x.clearRect(0, 0, P.w, P.h); paintArtDoor(x, name, u, now); P.soft(x); doorCv.of = name + u; } // painted again only while it moves
+  cutDoor(b, doorCv, D, P, u); const away = doorAway(b, u);
   { const a = (0.10 + 0.04 * Math.sin(now * 0.0016)) * (1 + 0.8 * u) * (1 - away); if (a > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(b.x, b.y); ctx.scale(1, 0.5); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 170); g.addColorStop(0, `rgba(${D.glow},${a})`); g.addColorStop(1, `rgba(${D.glow},0)`); ctx.fillStyle = g; ctx.fillRect(-170, -170, 340, 180); ctx.restore(); } }
 }
 

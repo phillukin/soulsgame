@@ -33,6 +33,7 @@
 //   In a passage: `dark`, `stone`, `flesh`, `growths`, `gore` change its darkness, rock colour and blood (see crimson-hollow.js).
 // `barriers: [{ id, x, y, h, boss | flag, ... }]`: doors and rubble in the way (js/crimson.js). `seal: { x, y }`: the cemented door in the floor.
 // `seams: [{ x, y, side, to, dx, dy }]`: where one region goes over into the next in the middle of a passage or tunnel they share, unseen (js/passages.js; crimson-hollow.js and threshold.js in js/regions/). `minX`: how far left of 0 one may walk.
+// `cinder`, `cinderDeep`: how much a kill pays there against the ordinary, 1; the later the place, the more (user's rule; js/stats.js).
 // loot with `slot: 'key'` is a key item (KEY_ITEMS in js/crimson.js).
 //
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.
