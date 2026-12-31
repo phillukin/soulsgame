@@ -155,8 +155,40 @@ function creatureHurt(e, heavy) {
   e.stagger = 0; startAction(e, heavy ? 'hurt_heavy' : 'hurt_light');
   if (e.kind === 'spider') { e.vx *= 0.45; e.steadyUntil = e.clock + 1.5; }
 }
-// A heavy or skill kill: no limbs to throw, so it bursts and still falls apart in its own death frames
+// ---- Blown to pieces: what a heavy or skill kill does to bats and blood whelps (the user asked for it), as it does to skeletons ----
+// One picture of the creature cut into its limbs, once per kind. `pieces`: outlines in shares of the picture. `at`: its middle, `k`: world px per art px
+const CREATURE_CHUNKS = {
+  redwhelp: { pic: 'rwh_13', k: 236 / 400, at: [0.52, 0.52], pieces: [
+    [0.44, 0.10, 0.78, 0.10, 0.78, 0.29, 0.66, 0.31, 0.52, 0.29, 0.44, 0.26], [0.51, 0.29, 0.66, 0.31, 0.74, 0.40, 0.73, 0.53, 0.56, 0.55, 0.53, 0.42], // head, neck and chest
+    [0, 0.20, 0.21, 0.20, 0.24, 0.40, 0.21, 0.66, 0, 0.66], [0.21, 0.20, 0.46, 0.20, 0.44, 0.40, 0.55, 0.40, 0.53, 0.53, 0.46, 0.58, 0.21, 0.66, 0.24, 0.40], [0.72, 0.20, 1, 0.20, 1, 0.46, 0.74, 0.47, 0.70, 0.38], // wings
+    [0.58, 0.54, 0.73, 0.53, 0.74, 0.46, 0.96, 0.44, 0.96, 0.66, 0.70, 0.64], [0.46, 0.56, 0.58, 0.54, 0.70, 0.64, 0.73, 0.68, 0.61, 0.72, 0.50, 0.71], // forelegs, belly
+    [0.49, 0.70, 0.61, 0.70, 0.62, 0.80, 0.72, 0.93, 0.50, 0.93, 0.53, 0.78], [0.61, 0.71, 0.73, 0.66, 0.81, 0.83, 0.62, 0.81], // hind legs
+    [0.28, 0.66, 0.47, 0.56, 0.51, 0.71, 0.51, 0.84, 0.30, 0.84], [0.08, 0.62, 0.28, 0.66, 0.30, 0.84, 0.18, 0.82, 0.08, 0.74]] }, // tail
+  bat: { pic: 'bat_fly_0', k: 0.74, at: [0.52, 0.66], pieces: [
+    [0.55, 0.24, 0.70, 0.24, 0.73, 0.55, 0.73, 0.93, 0.62, 0.93, 0.56, 0.66], [0.43, 0.42, 0.55, 0.38, 0.56, 0.66, 0.62, 0.93, 0.43, 0.93], // skull, ribs
+    [0, 0, 0.20, 0, 0.21, 0.62, 0, 0.62], [0.20, 0, 0.37, 0, 0.36, 0.62, 0.21, 0.66], [0.37, 0, 0.55, 0, 0.55, 0.38, 0.43, 0.62, 0.36, 0.60], [0.70, 0.06, 0.84, 0.06, 0.86, 0.60, 0.73, 0.55, 0.69, 0.36], [0.84, 0.06, 1, 0.06, 1, 0.60, 0.86, 0.60], // wings
+    [0.20, 0.66, 0.38, 0.64, 0.38, 0.80, 0.20, 0.84], [0.28, 0.80, 0.38, 0.62, 0.48, 0.70, 0.48, 1, 0.28, 1]] } // tail, legs
+};
+const chunkArt = {};
+function chunksOf(kind) {
+  const C = CREATURE_CHUNKS[kind], img = C && spriteParts[C.pic]; if (!img) return null; const had = chunkArt[kind]; if (had && had.img === img) return had.list;
+  const W = img.width, H = img.height, list = C.pieces.map(q => {
+    const p = []; for (let i = 0; i < q.length; i += 2) p.push([q[i] * W, q[i + 1] * H]); const x0 = Math.floor(Math.min(...p.map(a => a[0]))), y0 = Math.floor(Math.min(...p.map(a => a[1]))), w = Math.ceil(Math.max(...p.map(a => a[0]))) - x0, h = Math.ceil(Math.max(...p.map(a => a[1]))) - y0;
+    const c = makeCanvas(w, h), x = c.getContext('2d'); x.translate(-x0, -y0); const edge = []; p.forEach(([a, b], i) => { const [e, f] = p[(i + 1) % p.length], n = Math.max(1, Math.round(Math.hypot(e - a, f - b) / 11)); for (let j = 0; j < n; j++) { const s = j ? Math.sin(i * 5.3 + j * 2.9) * 4.5 : 0, L = Math.hypot(e - a, f - b) || 1; edge.push([lerp(a, e, j / n) - (f - b) / L * s, lerp(b, f, j / n) + (e - a) / L * s]); } }); // torn, not cut
+    const trace = () => { x.beginPath(); edge.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+    x.save(); trace(); x.clip(); x.drawImage(img, 0, 0); x.restore(); x.globalCompositeOperation = 'source-atop'; x.lineJoin = 'round'; for (const [col, lw] of [['rgba(58,4,6,0.45)', 22], ['rgba(74,5,7,0.70)', 12], ['rgba(96,9,11,0.85)', 4]]) { trace(); x.strokeStyle = col; x.lineWidth = lw; x.stroke(); }
+    return { c, x: (x0 + w / 2 - C.at[0] * W) * C.k, y: (y0 + h / 2 - C.at[1] * H) * C.k, w: w * C.k, h: h * C.k };
+  });
+  chunkArt[kind] = { img, list }; return list;
+}
+// Everything bigger still falls apart in its own death frames
 function burstCreature(e, dir) {
+  const list = chunksOf(e.kind), z = e.size || 1;
+  if (list) {
+    const cy = Math.min(e.y, e.floorY) - CREATURE_LIFT * z; e.exploded = true;
+    list.forEach(p => { const out = Math.atan2(p.y, p.x * e.facing), v = 90 + Math.random() * 240; gibs.push({ img: p.c, w: p.w * z, h: p.h * z, x: e.x + p.x * e.facing * z, y: cy + p.y * z, vx: dir * (120 + Math.random() * 300) + Math.cos(out) * v, vy: Math.sin(out) * v * 0.6 - 200 - Math.random() * 380, rot: 0, vrot: (Math.random() - 0.5) * 18, scaleX: e.facing, bounces: 0, life: 5.5, maxLife: 5.5, bloodTrail: 0.55 + Math.random() * 0.45 }); });
+    AUDIO.playAttack('explode'); spawnBloodBurst(e.x, cy, dir, mobileGfx ? 70 : 120); if (!CREATURES[e.kind].red) ichor(e, 24); hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 20); return;
+  }
   AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); if (!CREATURES[e.kind].red) ichor(e, 40);
   hitstop = Math.max(hitstop, 0.15); shake = Math.max(shake, 16);
 }

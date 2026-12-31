@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.08-BLOOD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.09-BLOOD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -227,6 +227,7 @@
 - Hits go through the shared impact code in `js/combat-ik.js`, for rig figures and creatures alike: `holdHit(sec)` (hitstop: about 0.07 light, 0.13 heavy, 0.05 to 0.09 on a block, shorter when blows come in quick succession; never set it for a miss) and `hitFx(tgt, c, heavy)` (flash, shudder, impact star, pumping wound). Knockback shows when the hold ends.
 - ANY move that smashes the ground (slam, dive slam, heavy blade into the floor, heavy landing; creatures, bosses, players) must show the Earthquake Slam effect (Q8) at the point of impact. `groundStrike(x, y, dir, size)` does it together with dust, chips and shake; `groundSmash()` is the crater alone. Scale it to the attacker.
 - Every foot must reach the floor, rear legs included: the floor strip is thin, so feet drawn higher up for depth look like floating. Lengthen the legs in the sheet and set the anchor slightly above the lowest foot. Check it on the Broodmother, where a gap is biggest.
+- A heavy or skill blow that kills a bat or blood whelp blows it to pieces, like skeletons (user's rule): outlines in `CREATURE_CHUNKS`. A new small creature gets its own entry.
 - A corpse must rest on the ground line, not stand above it: put its anchor just under the heap, with the front bones over the floor's edge.
 - Before pushing, look at every animation in the running game and check fights at 60 and 20 fps.
 

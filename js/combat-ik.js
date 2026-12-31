@@ -1155,6 +1155,7 @@ function warmHitArt() {
   if (motionFrame < warmAt) return; warmAt = motionFrame + 1;
   if (!stampCv.mist) { puffStamp('mist'); return; } if (!stampCv.dust) { puffStamp('dust'); return; } if (!stampCv.drop) { dropStamp(); return; }
   if (gameMode === 'story' && warmRocks()) return;
+  if (gameMode === 'story') for (const e of roomEnemies) if (CREATURE_CHUNKS[e.kind] && !chunkArt[e.kind] && chunksOf(e.kind)) return;
   for (const c of [player, ...(gameMode === 'story' ? roomEnemies : [enemy])]) { const k = c.gear && 'sword_' + c.gear.sword; if (k && spriteParts[k] && !(bloodyBlades[k] && bloodyBlades[k].src === spriteParts[k])) { getBloodOverlay(k); return; } }
   warmAt = motionFrame + 60; // all there: look again in a second, for new gear and new enemies
 }
@@ -1560,6 +1561,7 @@ function renderBloodDecals() {
 function renderGibs() {
   gibs.forEach(g => {
     const fade = clamp(g.life / 1.2, 0, 1);
+    if (g.img) { ctx.save(); ctx.globalAlpha = fade; ctx.translate(g.x, g.y); ctx.rotate(g.rot); ctx.scale(g.scaleX, 1); ctx.drawImage(g.img, -g.w / 2, -g.h / 2, g.w, g.h); ctx.restore(); return; } // a piece of a creature (chunksOf() in js/creatures.js)
     drawPartWithFit(g.spriteKey, g.fitKey, g.x, g.y, g.rot, g.scaleX, 1, fade);
   });
 }
