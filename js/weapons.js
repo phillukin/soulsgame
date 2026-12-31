@@ -654,7 +654,7 @@ const pvpOn = () => pvp.mode === 'matched';
 // Everybody `player` can hurt, however far away
 function preyList() {
   if (pvpOn()) return pvp.remote.hp > 0 ? [pvp.remote] : [];
-  if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || Boolean(e.deep) === inPassage()));
+  if (gameMode === 'story') return [...rivalsHere(), ...(invading() ? [] : [...roomEnemies, dungeonBoss])].filter(e => e && e.hp > 0 && !gateShields(e) && !(!e.pid && slipsAway(e)) && (e.pid || sameLevel(e)));
   return enemy.enabled && enemy.hp > 0 && enemy.state !== 'death' ? [enemy] : [];
 }
 const strike = (target, dmg, heavy, opts) => applyDamageToOpponent(dmg, heavy, pvpOn(), { target, bolt: boltNow ? boltNow.k : '', bs: boltNow ? boltNow.s : 0, color: '#c92a2a', hitKind: heavy ? (holds(player) === 'greatsword' && !drakeOn(player) ? 'gs' : 'heavy') : 'light1', ...opts });
@@ -798,7 +798,7 @@ function swordQuake(x, y) {
   around(x, y, 215, t => strike(t, 40, true, { kbMult: 1.4, kbUp: canToss(t) ? 420 : 160 }));
 }
 const castQuakeRing = (x, y) => castQuake({ x, y, radius: 30, life: 0.55, maxLife: 0.55, hit: true }); // only to look at: swordQuake() does the damage
-const inRock = (x, y) => inColumn(x, y) || gameMode === 'story' && (inBarrier(x, y) || (!inPassage() && inWall(x, y)) || (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH));
+const inRock = (x, y) => inColumn(x, y) || gameMode === 'story' && (inBarrier(x, y) || (!inPassage() && inWall(x, y)) || (activeRegion.platforms || []).some(pl => pl.solid && pl.fillH > 0 && Boolean(pl.deep) === inPassage() && (pl.deep || !doorAir(x, y)) && x > pl.x + 2 && x < pl.x + pl.w - 2 && y > pl.y + 6 && y < pl.y + pl.fillH));
 // Moves one along its way in small steps, so nothing is passed through at any frame rate. True: gone.
 function stepMissile(p, dt, mine) {
   if (p.stuck) { p.life -= dt; return p.life <= 0; }

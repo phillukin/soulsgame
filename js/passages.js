@@ -8,7 +8,7 @@ let passagePaint = null, passageOf = null; // strips painted for the passage of 
 // A passage can lie in several regions at once (js/regions/crimson-hollow.js): a copy moved by dx, dy says so with `of`. The paint is the original's, so no stone
 // changes when you cross from one region into the next. Anything drawn or made up from it by chance goes through these two:
 const asPainted = P => [P.of || P, P.dx || 0, P.dy || 0];
-const flesh = (P, x) => P.flesh && (!P.turn || x < (P.turn[0] + P.turn[1]) / 2); // is it flesh here, or ordinary rock?
+const flesh = (P, x) => P.flesh && (!P.turn || (x > (P.turn[0] + P.turn[1]) / 2) === Boolean(P.fleshRight)); // is it flesh here, or ordinary rock?
 function passageAt(x, r = activeRegion) { // the passage at x, or the nearest one
   const all = r.passages || (r.passage ? [r.passage] : []), away = p => Math.max(p.x0 - x, x - p.mouth, 0);
   return all.reduce((m, p) => !m || away(p) < away(m) ? p : m, null);
@@ -27,10 +27,10 @@ const glowEnds = (P, l) => { const y = passageFloor(P, l.x, l.y), s = islesAt(P,
 const passageLights = () => (activeRegion.passages || (activeRegion.passage ? [activeRegion.passage] : [])).flatMap(P => P.lights.map(l => ({ ...l, deep: true, full: l.a, a: 0, g: l.f ? passageFloor(P, l.x, l.y) : 0, ends: l.f && glowEnds(P, l) })));
 
 function updatePassage(dt) {
-  const p = activeRegion.passage; if (!p) { passageShow = 0; return; }
-  const here = inPassage();
+  const p = activeRegion.passage; if (!p) { passageShow = passageDeep = 0; return; }
+  const here = inPassage() || Boolean(atDoorway(player)); // the mouth of a cave, or an open door, shows what is behind it
   passageShow = clamp(passageShow + (here ? dt / 0.45 : -dt / 0.35), 0, 1);
-  allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
+  updateDeep(); allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
 }
 function holdInPassage() {
   const p = activeRegion.passage; if (!p || !inPassage()) return;
@@ -43,25 +43,27 @@ function holdInPassage() {
   });
 }
 
-// ---- Seams: where one region goes over into the next in the middle of a passage --------------------------------------------
+let leaving = false; // on the way into another region
+// ---- Seams: where one region goes over into the next, in the middle of a passage or tunnel they share --------------------------------------------
 // Both have the same cave there, so only the numbers change: everybody and everything in the air moves by dx, dy, camera and all.
 function updateSeams() {
-  if (leaving || scene || !inPassage()) return;
+  if (leaving || scene || caveIn.on) return; const below = inPassage();
   for (const s of activeRegion.seams || []) {
-    if (Math.abs(player.x - s.x) < 3000 && Math.abs(player.y - s.y) < 1200) preloadRegion(s.to);
-    const up = heroBodies().filter(upright); if (!up.length || !up.every(c => inPassage(c) && Math.abs(c.y - s.y) < 420) || (up.reduce((n, c) => n + c.x, 0) / up.length - s.x) * s.side < 40) continue; // two on one screen: the middle between them decides, or they would go back and forth
+    if (Boolean(s.surface) === below || (s.open && !s.open()) || (below && passageAt(player.x) !== passageAt(s.x))) continue; // `surface`: in the open, not in a passage; and never from another cave that happens to lie beyond it
+    if (Math.abs(player.x - s.x) < (s.surface ? 6000 : 3000) && Math.abs(player.y - s.y) < 1200) preloadRegion(s.to); // long before you get there
+    const up = heroBodies().filter(upright); if (!up.length || !up.every(c => inPassage(c) === below && Math.abs(c.y - s.y) < 420) || (up.reduce((n, c) => n + c.x, 0) / up.length - s.x) * s.side < 40) continue; // two on one screen: the middle between them decides, or they would go back and forth
     const r = REGIONS[s.to];
-    if (visiting()) { const h = party.others.get('h'); if (invading() || !h || h.room !== r.roomId) { player.x = s.x + s.side * 38; player.vx = 0; showWorldToast('ONLY THE HOST CAN LEAD THE WAY'); return; } }
+    if (visiting()) { const h = party.others.get('h'); if (invading() || !h || h.room !== r.roomId) { const over = (player.x - s.x) * s.side; s.far = Math.max(38, Math.min(s.far ?? over, over)); player.x = s.x + s.side * s.far; if (player.vx * s.side > 0) { player.vx = 0; showWorldToast('ONLY THE HOST CAN LEAD THE WAY'); } return; } } // never pulled along, only held
     leaving = true; whenArtReady(regionPacks(r), r.art.layers, () => { leaving = false; if (gameMode === 'story' && activeRegion.seams && activeRegion.seams.includes(s)) crossSeam(s); }); return;
   }
 }
 function crossSeam({ to, dx, dy }) {
-  const cam = [cameraX + dx, cameraY + dy], was = lastZoneName, toast = document.getElementById('worldToast'), shown = toast && [...toast.childNodes], up = toast && toast.classList.contains('show');
+  const cam = [cameraX + dx, cameraY + dy], was = lastZoneName, toast = document.getElementById('worldToast'), shown = toast && [...toast.childNodes], zoom = camZoom, up = toast && toast.classList.contains('show');
   const bodies = heroBodies().map(c => [c, { ...c, x: c.x + dx, y: c.y + dy }]), roof = passageShow; // whatever they are doing, they go on doing it
   enterDungeonRoom(REGIONS[to].roomId, player.x + dx, false, player.y + dy);
   bodies.forEach(([c, q]) => { Object.assign(c, q); if (c.wallAt) c.wallAt = null; if (c.pet) { c.pet.x += dx; c.pet.y += dy; } });
   [particles, gibs, bloodDecals].forEach(l => l.forEach(q => { q.x += dx; q.y += dy; if (typeof q.floor === 'number' && q.floor < 1e8) q.floor += dy; }));
-  [cameraX, cameraY] = cam; roomFadeAlpha = 0; passageShow = roof; allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
+  [cameraX, cameraY] = cam; camZoom = zoom; (activeRegion.seams || []).forEach(q => { q.far = undefined; }); roomFadeAlpha = 0; passageShow = roof; allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
   if (lastZoneName === was && toast) { toast.replaceChildren(...shown); toast.classList.toggle('show', Boolean(up)); }
 }
 
@@ -70,17 +72,17 @@ const passageTop = P => P.top ?? 860, PASSAGE_W = 700, PASSAGE_H = 700, PASSAGE_
 function preparePassage(P) {
   const home = f => (...a) => { const keep = activeRegion; if (P.home) activeRegion = P.home; try { return f(...a); } finally { activeRegion = keep; } }; // floors and rocks are looked up where it was written
   if (!P.turn) return home(paintPassage)(P);
-  // Flesh on the left, rock on the right: two paintings of the same cave, one melting into the other
-  const [t0, t1] = P.turn, mid = (t0 + t1) / 2, part = (keep, more) => ({ ...P, dressing: P.dressing.filter(q => keep(q[1])), braziers: P.braziers.filter(q => keep([q].flat()[0])), columns: P.columns.filter(q => keep(q[0])), webs: P.webs.filter(q => keep(q[0])), ...more });
+  // Flesh on one side, rock on the other (`fleshRight` says which): two paintings of the same cave, one melting into the other
+  const [t0, t1] = P.turn, right = Boolean(P.fleshRight), mid = (t0 + t1) / 2, soft = x => (x > mid) === right, part = (keep, more) => ({ ...P, dressing: P.dressing.filter(q => keep(q[1])), braziers: P.braziers.filter(q => keep([q].flat()[0])), columns: P.columns.filter(q => keep(q[0])), webs: P.webs.filter(q => keep(q[0])), ...more });
   const inFlesh = home(paintPassage), inRock = home(paintPassage); let A = null, B = null;
-  const a = () => A || (A = caveParts.c_wall && caveParts.c_floor_1 && caveParts.c_hang_1 && spriteParts.blood_puddle ? inFlesh(part(x => x < mid)) : null), b = () => B || (B = inRock(part(x => x >= mid, { flesh: false, gore: 0, stone: null, growths: [] })));
+  const a = () => A || (A = caveParts.c_wall && caveParts.c_floor_1 && caveParts.c_hang_1 && spriteParts.blood_puddle ? inFlesh(part(soft)) : null), b = () => B || (B = inRock(part(x => !soft(x), { flesh: false, gore: 0, stone: null, growths: [] })));
   if (!caveParts.fill_rock_earth) return null;
   return home((i, j) => { // undefined: its art is not here yet
-    const X0 = i * PASSAGE_W, X1 = X0 + PASSAGE_W, top = passageTop(P) + j * PASSAGE_H; if ([X0, X0 + PASSAGE_W / 2, X1].every(x => lineAt(P.cover, x) > top + PASSAGE_H + 60)) return null; // nothing but what lies over it
-    const l = X0 < t1 ? a() : null, r = X1 > t0 ? b() : null; if ((X0 < t1 && !l) || (X1 > t0 && !r)) return undefined;
+    const X0 = i * PASSAGE_W, X1 = X0 + PASSAGE_W, top = passageTop(P) + j * PASSAGE_H; if ([0, 1, 2, 3, 4, 5, 6, 7].map(q => X0 + q * PASSAGE_W / 7).every(x => lineAt(P.cover, x) > top + PASSAGE_H + 60)) return null; // nothing but what lies over it
+    const isF = right ? X1 > t0 : X0 < t1, isR = right ? X0 < t1 : X1 > t0, l = isF ? a() : null, r = isR ? b() : null; if ((isF && !l) || (isR && !r)) return undefined;
     if (!l || !r) return (l || r)(i, j);
     const c = r(i, j), over = l(i, j), x = over.getContext('2d'); x.setTransform(PASSAGE_SCALE, 0, 0, PASSAGE_SCALE, -X0 * PASSAGE_SCALE, 0); x.globalCompositeOperation = 'destination-in';
-    const g = x.createLinearGradient(t0, 0, t1, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X0 - 2, -2, PASSAGE_W + 6, PASSAGE_H + 6);
+    const g = x.createLinearGradient(t0, 0, t1, 0); g.addColorStop(right ? 1 : 0, '#000'); g.addColorStop(right ? 0 : 1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X0 - 2, -2, PASSAGE_W + 6, PASSAGE_H + 6);
     const o = c.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.drawImage(over, 0, 0); return c;
   });
 }
@@ -163,7 +165,12 @@ function paintPassage(P) {
     // one picture, melting into the ground above it and into the open air at the mouth
     const [oc, o] = mk(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(bc, 0, 0); o.drawImage(fc, 0, 0); o.setTransform(S, 0, 0, S, -X0 * S, -top * S); o.globalCompositeOperation = 'destination-out';
     for (let x = X0 - 1; x < X1 + 2; x += 7) { const y = lineAt(P.cover, x); if (y + 46 <= top) continue; const g = o.createLinearGradient(0, y - 40, 0, y + 45); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x, top, 7, y + 46 - top); }
-    if (!P.closed && X1 > P.mouth - 200) { const g = o.createLinearGradient(P.mouth - 190, 0, P.mouth - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(P.mouth - 190, top, 1200, bottom - top); }
+    const open = P.ravine || P.mouth, low = P.ravine ? 1850 : 1e9; // `ravine`: where the upper floor alone comes out into the open
+    if (!P.closed && X1 > open - 200 && (!P.ravine || X0 < open + 1200) && top < low) { const g = o.createLinearGradient(open - 190, 0, open - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(open - 190, top, P.ravine ? 700 : 1200, Math.min(bottom, low) - top); }
+    (P.mouths || []).forEach(m => { // no edge where a cave opens: the evening outside runs over into the dark, the road into the rock
+      if (m.x < X0 - 200 || m.x > X1 + 200) return; const ramp = (w, y0, y1) => { const a = m.dir > 0 ? m.x : m.x - w, g = o.createLinearGradient(m.x, 0, m.x + m.dir * w, 0); g.addColorStop(0, '#000'); g.addColorStop(0.25, 'rgba(0,0,0,0.86)'); g.addColorStop(0.55, 'rgba(0,0,0,0.48)'); g.addColorStop(0.8, 'rgba(0,0,0,0.14)'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(m.dir > 0 ? a - 60 : a, y0, w + 60, y1 - y0); };
+      ramp(LIP_SOFT, m.y - 340, m.y - 16); ramp(210, m.y + 26, m.y + 330);
+    });
     if (P.end && X1 > P.end - 200 && top < 1330) { const g = o.createLinearGradient(P.end - 170, 0, P.end - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(P.end - 170, top, 1200, Math.min(th, 1400 - top)); } // into the Violet Grave
     return oc;
   };
@@ -191,19 +198,19 @@ function drawPassage() {
   const bake = (i, j) => { const k = i + ',' + j; if (k in st || i < first || i > end || j < 0 || j >= rows) return false; const c = passagePaint.bake(i, j); if (c === undefined) return false; st[k] = c; return Boolean(c); };
   if (mobileGfx && passageShow <= 0 && motionFrame % 6 && Math.abs(player.x - (P.x0 + P.mouth) / 2) < (P.mouth - P.x0) / 2 + 2500) return; // phones: a tile is a heavy frame, so never several in a row while nobody sees them
   if (passageShow <= 0 && P.closed) { // have the tiles behind a door ready before it is opened
-    const d = (activeRegion.doors || []).find(q => Math.abs(q.x - player.x) < 1100 && passageAt(q.px) === P); if (!d) { if (player.x < P.x0 - 2500 || player.x > P.mouth + 2500) passagePaint = null; return; }
-    const m = Math.floor(d.px / cw), r = Math.floor((d.py - top) / th); for (const j of [r, r - 1, r + 1]) for (const i of [m, m - 1, m + 1, m - 2, m + 2]) if (bake(i, j)) return;
+    const d = waysOf(activeRegion).find(q => Math.abs(q.x - player.x) < 1500 && passageAt(q.x) === P); if (!d) { if (player.x < P.x0 - 2500 || player.x > P.mouth + 2500) passagePaint = null; return; }
+    const m = Math.floor((d.x + d.dir * 60) / cw), r = Math.floor((d.y - 100 - top) / th); for (const i of [m, m + d.dir, m - d.dir, m + d.dir * 2]) for (const j of [r, r + 1, r - 1]) if (bake(i, j)) return;
     return;
   }
   if (passageShow <= 0) { // have the first ones ready before anybody steps in, one a frame
-    if (Math.abs(player.x - P.mouth) < 900) for (let i = end; i > end - 4; i--) for (let j = 0; j < rows; j++) if (Math.abs(top + (j + 0.5) * th - (lineAt(P.walk, P.mouth) - dy)) < 900 && bake(i, j)) return;
+    if (Math.abs(player.x - P.mouth) < 900) for (let i = end; i > end - 4; i--) for (let j = 0; j < rows; j++) if (Math.abs(top + (j + 0.5) * th - (passageFloor(P, P.mouth, passageRoof(P.mouth) + 60) - dy)) < 900 && bake(i, j)) return;
     if (Math.abs(player.x - P.mouth) > 2500) passagePaint = null;
     return;
   }
   const i0 = Math.floor((camX - 60) / cw), i1 = Math.min(end, Math.floor((camX + viewW + 60) / cw)), j0 = Math.max(0, Math.floor((camY - 60 - top) / th)), j1 = Math.min(rows - 1, Math.floor((camY + VIRTUAL_H + 60 - top) / th));
   ctx.save(); ctx.globalAlpha = passageShow; if (P.lip) { ctx.beginPath(); ctx.rect(cameraX - 100, cameraY - 100, P.mouth - cameraX + 100, VIRTUAL_H + 200); ctx.clip(); }
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { bake(i, j); const c = st[i + ',' + j]; if (c) ctx.drawImage(c, i * cw + dx, top + j * th + dy, c.width / PASSAGE_SCALE, c.height / PASSAGE_SCALE); }
-  drawPassageFires(P, performance.now()); drawDaylight(P); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
+  drawPassageFires(P, performance.now()); if (activeRegion.forest) activeRegion.loot.forEach(it => { if (it.chest && it.y > passageTop(P) && passageAt(it.x) === P) drawStanding('chest', it.x, 92, false, caveParts.f_chest, it.y - 2); });
   ctx.restore();
   ahead: for (const j of [j1 + 1, j0 - 1]) for (let i = i0; i <= i1; i++) if (bake(i, j)) break ahead; // paint ahead, one a frame each way: a fall is faster than a run
   sides: for (const i of [i0 - 1, i1 + 1]) for (let j = j0; j <= j1; j++) if (bake(i, j)) break sides;
@@ -215,7 +222,7 @@ function drawPassageCover() {
   if (P.lip) { // only a door in a wall of rock: the dark behind it, once it is up
     const d = activeRegion.barriers.find(q => q.id === P.lip), a = barrierUp(d) * (1 - passageShow); if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(d.x - 230, 0, d.x - 20, 0); g.addColorStop(0, 'rgba(8,2,4,0)'); g.addColorStop(0.6, '#080204'); g.addColorStop(1, '#080204'); ctx.fillStyle = g; ctx.fillRect(d.x - 230, d.y - d.h, 236, d.h + 30); ctx.restore(); return;
   }
-  const x0 = P.mouth - 480, x1 = P.mouth - 40, y = passageRoof(P.mouth), h = lineAt(P.walk, P.mouth) + 210 - y; ctx.save(); ctx.globalAlpha = 1 - passageShow;
+  const x0 = P.mouth - 480, x1 = P.mouth - 40, y = passageRoof(P.mouth), h = passageFloor(P, P.mouth, y + 60) + 210 - y; ctx.save(); ctx.globalAlpha = 1 - passageShow;
   const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#05060a'); g.addColorStop(0.5, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(x0, y, x1 - x0, h); ctx.restore();
 }
 function drawPassageFog(t) {
@@ -231,55 +238,4 @@ function drawPassageFog(t) {
   ctx.restore();
 }
 
-// ---- Doors: cave mouths that lead down into a closed passage, and up again --------------------------------------
-function doorInReach() {
-  if (!player.onGround || player.state === 'death') return null; const below = inPassage();
-  return (activeRegion.doors || []).find(d => below ? Math.abs(player.x - d.px) < 85 && Math.abs(player.y - d.py) < 70 : Math.abs(player.x - d.x) < 85 && Math.abs(player.y - d.y) < 70) || null;
-}
-function useDoor(d) { // each player goes for himself, online too; in local co-op both share one screen, so both go
-  const down = !inPassage(), x = down ? d.px : d.x, y = down ? d.py : d.y; AUDIO.playAttack('roll');
-  Object.assign(player, { x, y, vx: 0, vy: 0, onGround: true, jumpsRemaining: 2 }); passageShow = down ? 1 : 0; allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
-  couchGather(true); roomFadeAlpha = 1; cameraX = clamp(x - viewW / 2, 0, Math.max(0, activeRegion.width - viewW)); cameraY = clamp(y - VIRTUAL_H * storySeat(y), 0, (down ? activeRegion.passage.height : activeRegion.height) - VIRTUAL_H);
-}
-// Seen from below: an opening in the rock with the evening outside. Its foot is on the BACK edge of the floor, with rubble along it, and the cave's
-// own rocks lie all round it, pointing inwards. Painted once per door.
-const DAY = { w: 640, h: 470, floor: 400, back: 20, scale: 1.5 }; // back: how far behind the walking line the wall meets the floor
-const dayArt = new Map();
-function paintDaylight(n) {
-  if (!caveParts.boulder_cluster || !caveParts.rock_cluster_low || !caveParts.debris_boulders || !arenaLayers.forestBg) return null;
-  const { w, h, floor, back, scale: S } = DAY, cv = () => { const c = makeCanvas(w * S, h * S), x = c.getContext('2d'); x.scale(S, S); x.translate(w / 2, floor); return [c, x]; };
-  let sd = 31 + n * 97; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const [vc, v] = cv(); // the view, fading out behind the rocks so no edge of it ever shows
-  v.drawImage(arenaLayers.forestBg, 700 + n * 170, 60, 560, 560, -150, -265, 300, 300);
-  const tree = caveParts.f_maple, oak = caveParts.f_oak; if (tree) drawOn(v, tree, n % 2 ? -72 : 74, -back + 6, 200, n % 2); if (oak) drawOn(v, oak, n % 2 ? 98 : -104, -back + 4, 150, !(n % 2));
-  const dusk = v.createLinearGradient(0, -110, 0, -back); dusk.addColorStop(0, 'rgba(70,34,22,0)'); dusk.addColorStop(1, 'rgba(64,34,22,0.85)'); v.fillStyle = dusk; v.fillRect(-160, -110, 320, 130);
-  v.globalCompositeOperation = 'destination-in'; v.save(); v.translate(0, -100); v.scale(1, 1.12); const m = v.createRadialGradient(0, 0, 96, 0, 0, 136); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); v.fillStyle = m; v.fillRect(-400, -400, 800, 800); v.restore();
-  const [rc, r] = cv(), place = (k, x, y, size, turn, flip) => { // one rock, its peak towards the opening
-    const im = caveParts[k]; if (!im) return; const rw = size, rh = size * im.height / im.width; r.save(); r.translate(x, y); r.rotate(turn); r.scale(flip ? -1 : 1, 1); r.drawImage(im, -rw / 2, -rh * 0.62, rw, rh); r.restore();
-  };
-  const kinds = ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop', 'debris_boulders'];
-  for (const [ring, count, size] of [[1.34, 11, 150], [1.10, 13, 118]]) for (let i = 0; i <= count; i++) { // two courses of stone over the arch, the big ones behind
-    const a = Math.PI * (0.96 + 1.08 * i / count), x = Math.cos(a) * 118 * ring * (0.97 + rnd() * 0.07), y = -92 + Math.sin(a) * 134 * ring * (0.97 + rnd() * 0.07); place(kinds[(rnd() * 4) | 0], x, y, size * (0.8 + rnd() * 0.45), Math.atan2(-Math.cos(a), Math.sin(a)) + (rnd() - 0.5) * 0.5, rnd() < 0.5);
-  }
-  drawOn(r, caveParts.rock_spire_cluster, -168, -back + 16, 178, false); drawOn(r, caveParts.rock_cluster_low, 172, -back + 18, 138, true); // standing on the floor at either side
-  r.globalCompositeOperation = 'source-atop'; r.fillStyle = 'rgba(12,16,23,0.50)'; r.fillRect(-w / 2, -floor, w, h);
-  const far = r.createRadialGradient(0, -90, 105, 0, -90, 262); far.addColorStop(0, 'rgba(6,8,12,0)'); far.addColorStop(1, 'rgba(6,8,12,0.94)'); r.fillStyle = far; r.fillRect(-w / 2, -floor, w, h);
-  const lit = r.createRadialGradient(0, -90, 70, 0, -90, 170); lit.addColorStop(0, 'rgba(255,176,96,0.50)'); lit.addColorStop(0.45, 'rgba(240,140,70,0.20)'); lit.addColorStop(1, 'rgba(220,110,50,0)'); r.fillStyle = lit; r.fillRect(-w / 2, -floor, w, h);
-  r.globalCompositeOperation = 'destination-in'; const out = r.createRadialGradient(0, -90, 190, 0, -90, 285); out.addColorStop(0, '#000'); out.addColorStop(1, 'rgba(0,0,0,0)'); r.fillStyle = out; r.fillRect(-w / 2, -floor, w, h);
-  const [c, x] = cv(); x.drawImage(vc, -w / 2, -floor, w, h); x.drawImage(rc, -w / 2, -floor, w, h);
-  x.globalCompositeOperation = 'destination-out'; const foot = x.createLinearGradient(0, -back - 3, 0, -back + 6); foot.addColorStop(0, 'rgba(0,0,0,0)'); foot.addColorStop(1, '#000'); x.fillStyle = foot; x.fillRect(-122, -back - 3, 244, 80); const under = x.createLinearGradient(0, -8, 0, 0); under.addColorStop(0, 'rgba(0,0,0,0)'); under.addColorStop(1, '#000'); x.fillStyle = under; x.fillRect(-w / 2, -8, w, 90); x.globalCompositeOperation = 'source-over'; // the floor itself begins here
-  const [gc, g] = cv(); // rubble along the foot, over the seam
-  [[-104, 74], [-62, 40], [-24, 26], [22, 30], [60, 44], [104, 70]].forEach(([px, size], i) => { const im = caveParts[i % 2 ? 'debris_boulders' : 'base_rubble_mound'] || caveParts.boulder_cluster; drawOn(g, im, px + (rnd() - 0.5) * 12, -back + 7, size * im.height / im.width, i % 2 > 0); });
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,14,16,0.42)'; g.fillRect(-w / 2, -floor, w, h); const warm = g.createLinearGradient(0, -56, 0, -8); warm.addColorStop(0, 'rgba(255,170,90,0.42)'); warm.addColorStop(1, 'rgba(255,150,80,0)'); g.fillStyle = warm; g.fillRect(-w / 2, -floor, w, h);
-  x.drawImage(gc, -w / 2, -floor, w, h); return c;
-}
 function drawOn(x, im, cx, foot, h, flip) { if (!im) return; const w = h * im.width / im.height; x.save(); x.translate(cx, foot); x.scale(flip ? -1 : 1, 1); x.drawImage(im, -w / 2, -h, w, h); x.restore(); }
-function drawDaylight(P) {
-  (activeRegion.doors || []).forEach((d, n) => {
-    if (passageAt(d.px) !== P || d.px < cameraX - 400 || d.px > cameraX + viewW + 400) return;
-    if (!dayArt.get(d)) { const c = paintDaylight(n); if (!c) return; dayArt.set(d, c); } ctx.drawImage(dayArt.get(d), d.px - DAY.w / 2, d.py - DAY.floor, DAY.w, DAY.h);
-    ctx.save(); ctx.translate(d.px, d.py - 8); ctx.globalCompositeOperation = 'lighter'; // evening light: a haze in the opening and a long patch on the floor
-    const l = ctx.createRadialGradient(0, -100, 10, 0, -100, 270); l.addColorStop(0, 'rgba(255,180,100,0.22)'); l.addColorStop(1, 'rgba(255,140,60,0)'); ctx.fillStyle = l; ctx.fillRect(-280, -380, 560, 400);
-    ctx.scale(1, 0.13); const f = ctx.createRadialGradient(0, 40, 0, 0, 40, 210); f.addColorStop(0, 'rgba(255,184,104,0.55)'); f.addColorStop(1, 'rgba(255,150,70,0)'); ctx.fillStyle = f; ctx.fillRect(-220, -180, 440, 440); ctx.restore();
-  });
-}

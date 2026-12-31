@@ -8,14 +8,12 @@ let allies = [];
 let quakeWaves = [];
 const activeVfx = [];
 let activeBoomerang = null;
-let activeLaser = null;
 
 // ---- Shared effects: whatever one player casts is replayed on the other player's screen ----------------
 // cast*() does the thing locally and tells the opponent. Replayed copies are visual only: damage is always
 // decided by the caster and arrives separately, so nothing can hit twice.
-const ghosts = { shots: [], quakes: [], allies: [], laser: null, boomerang: null };
-const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.laser = ghosts.boomerang = null; clearArts(); };
-const liveLasers = () => [activeLaser, otherCasts().laser, ghosts.laser].filter(Boolean);
+const ghosts = { shots: [], quakes: [], allies: [], boomerang: null };
+const clearGhosts = () => { ghosts.shots.length = ghosts.quakes.length = ghosts.allies.length = 0; ghosts.boomerang = null; clearArts(); };
 const liveBoomerangs = () => [activeBoomerang, otherCasts().boomerang, ghosts.boomerang].filter(Boolean);
 function tellFx(t, d) { if (partyLive()) { tellEveryone({ k: 'fx', d, f: t }); return; } if (pvp.mode === 'matched') sendPvpPacket({ type: 'event', event: { seq: ++pvp.eventSeq, kind: 'fx', t, d } }); }
 const castVfx = (...a) => { spawnVfx(...a); tellFx('vfx', a); };
@@ -23,7 +21,6 @@ const castParticles = (...a) => { spawnParticles(...a); tellFx('bits', a); };
 const castShot = o => { projectiles.push(o); tellFx('shot', o); };
 const castQuake = o => { quakeWaves.push(o); tellFx('quake', o); };
 const castAlly = o => { allies.push(o); tellFx('ally', o); };
-const castLaser = o => { activeLaser = o; tellFx('laser', o); };
 const castBoomerang = o => { activeBoomerang = o; tellFx('boom', o); };
 const castSkillSound = sw => { AUDIO.playUnique(sw); tellFx('snd', sw); };
 const castGs = name => { AUDIO.playGs(name); tellFx('snd', 100 + AUDIO.gsNumber(name)); }; // one of the greatswords' own
@@ -42,7 +39,6 @@ function receiveFx(t, d, who = pvp.remote) {
     if (!o.delay) { o.x += o.vx * lag; o.y += o.vy * lag; } ghosts.shots.push(o);
   } else if (t === 'quake' && ghosts.quakes.length < 8) { ghosts.quakes.push({ ...base(d), radius: N(d.radius, 0, 900, 30), life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.55) }); shake = Math.max(shake, 16); AUDIO.playUnique('quake_slam'); }
   else if (t === 'ally') { if (ghosts.allies.length >= 2) ghosts.allies.shift(); ghosts.allies.push({ ...base(d), owner: who, facing: d.facing < 0 ? -1 : 1, life: N(d.life, 0, 12), attackCd: N(d.attackCd, 0, 3), swingTimer: 0 }); }
-  else if (t === 'laser') { ghosts.laser = { ...base(d), dir: d.dir < 0 ? -1 : 1, life: N(d.life, 0, 2), maxLife: N(d.maxLife, 0.05, 2, 0.42) }; shake = Math.max(shake, 5); }
   else if (t === 'boom') ghosts.boomerang = { ...base(d), owner: who, rot: 0, returning: false, age: 0, swordKey: spriteParts['sword_7'] ? 'sword_7' : 'sword' };
   else if (t === 'art') receiveArt(d, who, N);
   else if (t === 'snd') { if (d >= 100) AUDIO.playGs(Math.round(N(d, 100, 200)) - 100); else AUDIO.playUnique(N(d, 0, 15)); }
@@ -77,13 +73,10 @@ function triggerUniqueAttack() {
     startAction(player, 'q_buff');
     shake = 6;
   }
-  // Sword 3: Shoot yellow holy laser
+  // Sword 3: the Emerald Edge's energy blast, in gold (`goldblast` in js/greatsword-arts.js)
   else if (sw === 3) {
     startAction(player, 'q_laser');
-    const sx = player.x + player.facing * 52, sy = player.y - 108;
-    castLaser({ x: sx, y: sy, dir: player.facing, life: 0.42, maxLife: 0.42, hit: false });
-    shake = 8;
-    castParticles(sx, sy, '#ffe066', 22, 220);
+    player.goldReady = true;
   }
   // Sword 4: 5-slice fury combo
   else if (sw === 4) {
@@ -202,17 +195,9 @@ function updateCasts(dt, hasPvpConn) {
 
   const target = getOpponentTarget(hasPvpConn);
 
-  if (activeLaser) {
-    activeLaser.life -= dt;
-    if (!activeLaser.hit && target && target.hp > 0) {
-      const ahead = Math.sign(target.x - activeLaser.x) === activeLaser.dir;
-      if (ahead && Math.abs(target.y - 95 - activeLaser.y) < 95) {
-        activeLaser.hit = true;
-        applyDamageToOpponent(34, true, hasPvpConn, { color: '#ffe066', special: true, hitKind: 'laser' });
-      }
-    }
-    if (activeLaser.life <= 0) activeLaser = null;
-  }
+  // Sword 3: the blast leaves the blade as the thrust reaches out
+  if (player.goldReady && player.state !== 'q_laser') player.goldReady = false;
+  if (player.goldReady && player.stateTime >= ANIMS.q_laser.dur * 0.34) { player.goldReady = false; castArt({ k: 'goldblast', x: player.x + player.facing * 130, y: player.y - 112 }); shake = Math.max(shake, 7); }
 
   if (activeBoomerang) {
     const b = activeBoomerang;
@@ -359,34 +344,6 @@ function renderSpecialEntities() {
     ctx.drawImage(img, -v.w * 0.5, -v.h * 0.5, v.w, v.h);
     ctx.restore();
   });
-
-  // Q3: Yellow Holy Laser
-  for (const activeLaser of liveLasers()) {
-    const a = clamp(activeLaser.life / activeLaser.maxLife, 0, 1);
-    const endX = activeLaser.dir > 0 ? getActiveWorldW() : 0;
-    const frames = vfxFrames[3];
-    if (frames && frames.length) {
-      const fi = Math.min(frames.length - 1, Math.floor((1 - a) * frames.length));
-      const len = Math.abs(endX - activeLaser.x);
-      ctx.save();
-      ctx.translate(activeLaser.x, activeLaser.y);
-      ctx.scale(activeLaser.dir, 1);
-      ctx.drawImage(frames[fi], -20, -64, Math.max(220, len), 128);
-      ctx.restore();
-    } else {
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = '#ffd43b';
-      ctx.shadowColor = '#ffe066';
-      ctx.shadowBlur = 22;
-      ctx.lineWidth = 22 * a;
-      ctx.beginPath(); ctx.moveTo(activeLaser.x, activeLaser.y); ctx.lineTo(endX, activeLaser.y); ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 8 * a;
-      ctx.beginPath(); ctx.moveTo(activeLaser.x, activeLaser.y); ctx.lineTo(endX, activeLaser.y); ctx.stroke();
-      ctx.restore();
-    }
-  }
 
   // Q7: Boomerang Sword Throw
   for (const activeBoomerang of liveBoomerangs()) {

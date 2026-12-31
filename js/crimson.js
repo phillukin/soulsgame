@@ -271,6 +271,8 @@ function crimsonMusic() {
 // =========================================================================
 // BARRIERS: what stands in a passage and has to go before you can walk on. No teleports (user's rule). `barriers: [{ id, x, y, h, ... }]` in a region
 //   boss, wait: a slab of iron, seen from the side. Grinds up by itself `wait` seconds after this boss has fallen, and stays up. flesh: in the Bleeding Dark's own art
+//   kind 'door', flag, dir: a door in the side of a bank (js/ways.js). Anybody opens it with [G], from either side, and it stays open. dir: which way in
+//   when, says: only there while this holds; what [G] tells you
 //   needs: region whose art must be here before it opens, because you look into it
 //   kind 'rubble', flag, side: fallen rock. Brought down with [G], from the side it can be (-1: standing left of it), for good: the flag goes into the save
 // Nobody and nothing passes one that is shut: holdAtBarriers(), inBarrier(). In co-op the host's world decides (party.bars).
@@ -279,19 +281,20 @@ const barrierRise = new Map(), barrierReady = new Set(), BARRIER_TIME = 2.6; // 
 const barrierUp = b => b ? barrierRise.get(b.id) ?? 0 : 0;
 const barrierWant = b => b.boss ? defeatedBosses.has(b.boss) && !regionBosses.some(e => e.id === b.boss && (e.hp > 0 || e.stateTime < (b.wait || 0))) : visiting() ? Boolean(party.bars && party.bars.has(b.flag)) : Boolean(getFlag(b.flag));
 const barrierOpen = b => barrierUp(b) > 0.72;
+const barriersHere = () => (activeRegion.barriers || []).filter(b => !b.when || b.when()); // `when`: only there while this is true
 let barrierOf = null;
 function updateBarriers(dt) {
   const fresh = barrierOf !== activeRegion; barrierOf = activeRegion;
-  (activeRegion.barriers || []).forEach(b => {
+  barriersHere().forEach(b => {
     const want = barrierWant(b), was = barrierUp(b); if (fresh && !want) { barrierRise.set(b.id, 0); return; } if (!want) { if (was) barrierRise.set(b.id, 0); return; }
     if (b.needs && !barrierReady.has(b.id)) { if (!artPacks || regionPacks(REGIONS[b.needs]).filter(isPack).every(packSettled)) barrierReady.add(b.id); else { preloadRegion(b.needs); return; } }
     if (fresh) { barrierRise.set(b.id, 1); return; } if (was >= 1) return;
-    const near = Math.abs(player.x - b.x) < 1500; if (!was && near) { if (b.kind === 'rubble') AUDIO.playGs('drag', 0.7); else AUDIO.playWorld(b.flesh ? 'flesh_door' : 'stone_door'); if (b.kind !== 'rubble') showWorldToast('THE DOOR GRINDS OPEN'); }
+    const near = Math.abs(player.x - b.x) < 1500; if (b.kind === 'door') { if (!was && near) { AUDIO.playWorld('door_locked', 0.78); AUDIO.playWorld('step_wood', 0.7); } const now = Math.min(1, was + dt / 0.62); barrierRise.set(b.id, now); if (now >= 1 && near) AUDIO.playWorld('step_wood', 0.6); return; } if (!was && near) { if (b.kind === 'rubble') AUDIO.playGs('drag', 0.7); else AUDIO.playWorld(b.flesh ? 'flesh_door' : 'stone_door'); if (b.kind !== 'rubble') showWorldToast('THE DOOR GRINDS OPEN'); }
     const now = Math.min(1, was + dt / (b.kind === 'rubble' ? 0.5 : BARRIER_TIME)); barrierRise.set(b.id, now);
     if (near && b.kind !== 'rubble') { shake = Math.max(shake, 3); if (Math.random() < dt * 26) spawnDust(b.x + (Math.random() - 0.5) * 60, b.y, Math.random() < 0.5 ? 1 : -1, 2, 1.2); if (now >= 1) { AUDIO.playGs('boom', 0.7, 0.6); shake = Math.max(shake, 12); } }
   });
 }
-const shutBarriers = () => gameMode === 'story' ? (activeRegion.barriers || []).filter(b => !barrierOpen(b)) : [];
+const shutBarriers = () => gameMode === 'story' ? barriersHere().filter(b => !barrierOpen(b)) : [];
 const inBarrier = (x, y) => shutBarriers().some(b => Math.abs(x - b.x) < (b.w || 70) / 2 && y > b.y - b.h - 60 && y < b.y + 30);
 function holdAtBarriers(fromX) {
   shutBarriers().forEach(b => {
@@ -301,8 +304,9 @@ function holdAtBarriers(fromX) {
 }
 const barrierInReach = () => (player.onGround && player.state !== 'death' ? shutBarriers().find(b => barrierUp(b) === 0 && Math.abs(player.x - b.x) < (b.w || 70) / 2 + 95 && Math.abs(player.y - b.y) < 70 && !regionBosses.some(e => e.id === b.boss && e.awake)) : null) || null;
 const canBreak = b => Boolean(b.flag) && (player.x - b.x) * b.side > 0;
-const barrierPrompt = b => b.kind === 'rubble' ? (canBreak(b) ? ' Break Through' : ' Examine the Rubble') : ' Examine the Door';
+const barrierPrompt = b => b.kind === 'door' ? ' Open the Door' : b.kind === 'rubble' ? (canBreak(b) ? ' Break Through' : ' Examine the Rubble') : ' Examine the Door';
 function useBarrier(b) {
+  if (b.kind === 'door') { useDoor(b); return; } if (b.says) { AUDIO.playAttack('block'); showWorldToast(b.says); return; }
   const no = canBreak(b) ? (visiting() ? 'ONLY THE HOST CAN BREAK THROUGH' : '') : b.kind === 'rubble' ? 'FALLEN ROCK. IT WILL NOT GIVE FROM THIS SIDE' : 'SEALED. NO LOCK, NO HANDLE';
   if (no) { if (b.kind === 'rubble') AUDIO.playAttack('block'); else AUDIO.playWorld('door_locked'); shake = Math.max(shake, 2); showWorldToast(no); return; }
   setFlags({ [b.flag]: true }); tellAll({ k: 'bar', f: b.flag }); breakBarrier(b);
@@ -315,7 +319,7 @@ function breakBarrier(b) { // it comes down in pieces, away from whoever broke i
 const barrierArt = {};
 function drawBarriers(now) {
   if (!arenaLayers.caveReady) return;
-  (activeRegion.barriers || []).forEach(b => { if (b.x < cameraX - 300 || b.x > cameraX + viewW + 300) return; const inside = activeRegion.passages && b.id !== (activeRegion.passage || {}).lip ? passageShow : 1; if (inside <= 0) return; ctx.save(); ctx.globalAlpha = inside; (b.kind === 'rubble' ? drawRubble : drawSlab)(b, barrierUp(b)); ctx.restore(); });
+  barriersHere().forEach(b => { if (b.x < cameraX - 300 || b.x > cameraX + viewW + 300) return; if (b.kind === 'door') { drawDoorBack(b, barrierUp(b)); return; } const inside = activeRegion.passages && !b.when && b.id !== (activeRegion.passage || {}).lip ? passageShow : 1; if (inside <= 0) return; ctx.save(); ctx.globalAlpha = inside; (b.kind === 'rubble' ? drawRubble : drawSlab)(b, barrierUp(b)); ctx.restore(); });
 }
 function drawRubble(b, u) {
   if (u >= 1) return; let c = barrierArt.rubble; const S = 1.25, W = 330, H = 380;
@@ -326,6 +330,7 @@ function drawRubble(b, u) {
     for (let i = 0; i < 7; i++) { let px = W / 2 + (rnd() - 0.5) * 170, py = 0, d = (rnd() - 0.5) * 0.8; const w = 6 + rnd() * 6; for (let q = 0; q < 14; q++) { const nx = px + Math.sin(d) * 24, ny = py + Math.cos(d) * 24; for (const [col, k, o] of [['#0a0706', 1.6, 0], ['#3b2a1e', 1, 0], ['rgba(150,112,76,0.5)', 0.3, -1.5]]) { x.strokeStyle = col; x.lineWidth = Math.max(0.8, w * k * (1 - q / 16)); x.beginPath(); x.moveTo(px + o, py); x.lineTo(nx + o, ny); x.stroke(); } px = nx; py = ny; d = d * 0.7 + (rnd() - 0.5) * 1.1; } }
   }
   ctx.globalAlpha *= 1 - smoothstep(u * 1.6); ctx.drawImage(c, b.x - W / 2, b.y - H + 26 + u * 60, W, H);
+  if (b.night) { const g = ctx.createLinearGradient(b.x + 20, 0, b.x + 150, 0); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(1, '#05060a'); ctx.fillStyle = g; ctx.fillRect(b.x + 20, b.y - 700, viewW + 400, 1100); } // nothing to be seen beyond it
 }
 // One leaf of the great door, seen from the side: it runs up into the rock. The frame round it is built once per kind
 function drawSlab(b, u) {
@@ -445,7 +450,7 @@ function drawCrimson(now) {
 }
 // Red mist over the picture, after the darkness (user's rule: red mist in here instead of the cave's)
 function drawCrimsonMist(now) {
-  const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? 1 - smoothstep((cameraX + viewW / 2 - P.turn[0] + 300) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
+  const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? smoothstep((cameraX + viewW / 2 - P.turn[1] + 600) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
   for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = cameraY + 190 + (i * 173 % 620) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * red; ctx.drawImage(mistSprite(i, P.mist), x, y, w, w * 0.40); }
   ctx.globalAlpha = red; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, VIRTUAL_H + 80); ctx.restore();
 }

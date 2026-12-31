@@ -84,7 +84,7 @@ function brazierFire(x, top, h, now, bowl = false) {
   const im = coldBrazier(); if (!im) return; const s = h / im.height, w = im.width * s, k = im.width / 224, i = Math.abs(Math.round(x / 97)); if (bowl) ctx.drawImage(im, x - w / 2, top, w, h);
   standingFire(x + 1.5 * s * k, top + 203 * s * k, 104 * s * k, i, now); ctx.drawImage(im.front, x - w / 2, top, w, h);
 }
-const CAVE_BRAZIERS = [[1180, 934], [3470, 906], [4900, 964], [5990, 934], [7060, 944], [7850, 884]];
+const CAVE_BRAZIERS = [[-800, 1004], [1180, 934], [3470, 906], [4900, 964], [5990, 934], [7060, 944], [7850, 884]];
 function drawTunnelFires(now) { // between the back wall and the rock in front
   CAVE_BRAZIERS.forEach(([x, y]) => { if (x > cameraX - 90 && x < cameraX + viewW + 90 && !buried({ x })) brazierFire(x, y - 125 + 8, 125, now); });
   if (330 > cameraX - 90 && !buried({ x: 330 }) && caveParts.hanging_cage) cageFlame(330, 632, 150, now);

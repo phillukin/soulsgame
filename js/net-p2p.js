@@ -409,7 +409,6 @@ btnDummy.addEventListener('click', () => { enemy.enabled = !enemy.enabled; syncD
 
 function updateGhosts(dt) {
   const me = player;
-  if (ghosts.laser && (ghosts.laser.life -= dt) <= 0) ghosts.laser = null;
   const b = ghosts.boomerang;
   if (b) {
     const r = b.owner || pvp.remote;

@@ -88,7 +88,7 @@ const SWORD_ROSTER = [
   { id: 0,  name: 'Starter Longsword',  skill: 'Green Spark Thrust' },
   { id: 1,  name: 'Knight Longsword',   skill: 'Green Spark Thrust' },
   { id: 2,  name: 'Orcish Cleaver',     skill: 'Red Lightning (30s)' },
-  { id: 3,  name: 'High-Elf Blade',     skill: 'Yellow Holy Laser' },
+  { id: 3,  name: 'High-Elf Blade',     skill: 'Golden Energy Blast' },
   { id: 4,  name: 'Assassin Falchion',  skill: '5-Slice Fury Combo' },
   { id: 5,  name: 'Brass Broadsword',   skill: 'Shockwave Cleave' },
   { id: 6,  name: 'Templar Crusader',   skill: 'Fire Blade (30s)' },
@@ -1275,7 +1275,7 @@ async function fetchImageRetry(url) {
   }
 }
 function unpackArt(name, img) {
-  const thumbs = name.startsWith('thumbs'), cave = /^(cave|forest|flesh)_/.test(name);
+  const thumbs = name.startsWith('thumbs'), cave = /^(cave|forest|flesh|way)_/.test(name);
   artPacks[name].parts.forEach(([x, y, w, h, ...names]) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
@@ -1311,8 +1311,8 @@ function requestPacks(names, urgent = false, retry = false) {
 }
 
 const artPacksOf = g => { // the greatswords' and maces' Q moves (js/greatsword-arts.js, js/mace-arts.js)
-  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (g.plain || (!has(16, 30) && !has(46, 60))) return []; // `plain`: an enemy, who has no Q move to load
-  return [...(has(16, 30) || has(60) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : [])]; // 60 borrows the block of ice
+  const has = (a, b = a) => [g.sword, g.alt].some(i => i >= a && i <= b); if (g.plain || (!has(16, 30) && !has(46, 60) && !has(3))) return []; // `plain`: an enemy, who has no Q move to load
+  return [...(has(16, 30) || has(60) || has(3) ? ['arts'] : []), ...(has(17) ? ['drake'] : []), ...(has(46, 60) ? ['maces'] : []), ...(has(55) ? ['whelp'] : [])]; // 60 borrows the block of ice, the High-Elf Blade (3) the energy blast
 };
 const gearPacks = g => !g ? [] : [
   'head_' + (g.head || 'nosferatu'), 'helmet_' + g.helmet, 'chest_' + (g.chest || 1), 'arms_' + (g.arms || 1), 'legs_' + (g.legs || 1),

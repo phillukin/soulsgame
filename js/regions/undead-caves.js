@@ -11,15 +11,15 @@ defineRegion({
   width: 23420,
   height: 1500,
   start: { x: 260, y: 1000 },
-  exits: [{ x: 222, y: 1000, side: -1, to: 'hub', tx: 22880, ty: 2300, open: () => !introEscaped }], // back to the forest, until the cave-in
-  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['caveBg'] },
+  minX: -1100,              // the way out to the forest runs on to the left of 0, until the cave-in (js/regions/threshold.js)
+  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'way_mouth'], layers: ['caveBg'] },
   backdrop: 'caveBg',
   paintedFalls: true,       // the waterfalls in the backdrop painting move
   camMinX: -1100,           // how far left the camera may look
   openFrom: 8400,           // the tunnel ends and the open cavern (ceiling, haze) begins here
   zones: [
     { name: 'The Broodmother\'s Hollow', x0: 6600, x1: 10840, y0: 0, y1: 2100, deep: true }, // under the ground of the areas below, so it comes first
-    { name: 'The Buried Hollow', x0: 0, x1: 2960, y0: 0, y1: 1500 },
+    { name: 'The Buried Hollow', x0: -1900, x1: 2960, y0: 0, y1: 1500 },
     { name: 'Failing Passage', x0: 2960, x1: 8400, y0: 0, y1: 1500 },
     { name: 'Cavern Trail — The Rim', x0: 8400, x1: 10820, y0: 0, y1: 1500 },
     { name: 'Weeping Chasm — First Crossing', x0: 10820, x1: 12580, y0: 0, y1: 1500 },
@@ -36,7 +36,7 @@ defineRegion({
   ],
   platforms: [
     // The Buried Hollow
-    { x: 0, y: 1000, w: 520, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
+    { x: -1840, y: 1000, w: 2360, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
     { x: 900, y: 930, w: 600, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
     { x: 1760, y: 1030, w: 400, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
     { x: 2520, y: 940, w: 780, style: 'tunnel', solid: true, oneWay: false, fillH: 700 },
@@ -144,7 +144,7 @@ defineRegion({
   // Skeletons wear gear (chest, arms, legs). Anything with a `kind` is a creature from js/creatures.js; a bat's y is the ground below it.
   enemies: [
     // The Buried Hollow
-    { id: 'hollow1', x: 1330, y: 930, minX: 1010, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
+    { id: 'hollow1', x: 1370, y: 930, minX: 1240, maxX: 1480, chest: 1, arms: 1, legs: 1, hp: 70 },
     { id: 'hollow2', x: 2010, y: 1030, minX: 1800, maxX: 2130, chest: 1, arms: 1, legs: 1, hp: 80, sword: 46 },
     { id: 'bat_hollow', kind: 'bat', x: 2230, y: 1010, minX: 1880, maxX: 2420, alt: 130, hp: 36 },
     // Cavern Trail — The Rim
@@ -256,7 +256,7 @@ defineRegion({
     { k: 'rock_spire_cluster', x: 14550, h: 400, flipX: false }, { k: 'rock_cluster_low', x: 15750, h: 270, flipX: true }, { k: 'rock_stalagmite_group', x: 16900, h: 390, flipX: false },
     { k: 'rock_cluster_crystal', x: 17750, h: 320, flipX: true }, { k: 'rock_spire_cluster', x: 18550, h: 380, flipX: false }, { k: 'rock_cluster_low', x: 19350, h: 260, flipX: true },
     { k: 'rock_stalagmite_group', x: 20200, h: 390, flipX: false }, { k: 'rock_cluster_crystal', x: 21100, h: 320, flipX: true }, { k: 'rock_spire_cluster', x: 22100, h: 380, flipX: false },
-    { k: 'rock_cluster_low', x: 250, h: 250, flipX: true }, { k: 'rock_spire_cluster', x: 900, h: 330, flipX: false }, { k: 'rock_rubble_scatter', x: 1650, h: 270, flipX: true },
+    { k: 'rock_spire_cluster', x: 1250, h: 330, flipX: false }, { k: 'rock_rubble_scatter', x: 1650, h: 270, flipX: true },
     { k: 'rock_stalagmite_group', x: 2350, h: 330, flipX: false }, { k: 'rock_cluster_low', x: 3150, h: 260, flipX: true }, { k: 'rock_spire_cluster', x: 3800, h: 300, flipX: false },
     { k: 'rock_rubble_scatter', x: 4600, h: 270, flipX: true }, { k: 'rock_stalagmite_group', x: 5320, h: 320, flipX: false }, { k: 'rock_cluster_low', x: 6050, h: 260, flipX: true },
     { k: 'rock_spire_cluster', x: 6800, h: 330, flipX: false }, { k: 'rock_cluster_low', x: 7550, h: 260, flipX: true }
@@ -294,11 +294,12 @@ defineRegion({
   },
   // The Buried Hollow: rock outline, walking line, pits and lamps of the tunnel. Only this region has one.
   tunnel: {
-    ceil: [[172, 960], [148, 905], [171, 850], [138, 790], [160, 730], [196, 676], [260, 640], [420, 655], [560, 705], [740, 690], [905, 715], [1090, 712], [1290, 698], [1480, 716], [1640, 670], [1790, 600], [1960, 560], [2110, 610], [2260, 700], [2400, 716], [2540, 650], [2690, 575], [2830, 620], [2960, 712], [3140, 722], [3320, 706], [3500, 660], [3800, 560], [3980, 530], [4150, 545], [4330, 640], [4600, 700], [4830, 716], [5000, 630], [5150, 580], [5420, 565], [5700, 565], [5880, 630], [6140, 690], [6400, 764], [6600, 788], [6800, 756], [7000, 660], [7180, 590], [7340, 600], [7500, 706], [7660, 690], [7820, 610], [7920, 535], [8050, 480], [8180, 440], [8280, 390], [8380, 300], [8490, 190], [8600, 40], [8680, -90]],
-    walk: [[160, 1000], [500, 1000], [920, 930], [1480, 930], [1780, 1030], [2140, 1030], [2540, 940], [3280, 940], [3580, 880], [3980, 880], [4090, 880], [4450, 880], [4700, 960], [5100, 960], [5215, 930], [5415, 930], [5525, 900], [5675, 900], [5785, 930], [6185, 930], [6480, 1010], [6740, 1010], [6960, 940], [7200, 940], [7320, 980], [7480, 980], [7780, 880], [8000, 880], [8095, 850], [8200, 850], [8320, 820], [9000, 834]],
+    ceil: [[-1770, 624], [-1400, 596], [-1100, 606], [-1000, 628], [-800, 640], [-600, 622], [-400, 650], [-200, 668], [0, 690], [110, 684], [196, 676], [260, 640], [420, 655], [560, 705], [740, 690], [905, 715], [1090, 712], [1290, 698], [1480, 716], [1640, 670], [1790, 600], [1960, 560], [2110, 610], [2260, 700], [2400, 716], [2540, 650], [2690, 575], [2830, 620], [2960, 712], [3140, 722], [3320, 706], [3500, 660], [3800, 560], [3980, 530], [4150, 545], [4330, 640], [4600, 700], [4830, 716], [5000, 630], [5150, 580], [5420, 565], [5700, 565], [5880, 630], [6140, 690], [6400, 764], [6600, 788], [6800, 756], [7000, 660], [7180, 590], [7340, 600], [7500, 706], [7660, 690], [7820, 610], [7920, 535], [8050, 480], [8180, 440], [8280, 390], [8380, 300], [8490, 190], [8600, 40], [8680, -90]],
+    walk: [[-1770, 1000], [500, 1000], [920, 930], [1480, 930], [1780, 1030], [2140, 1030], [2540, 940], [3280, 940], [3580, 880], [3980, 880], [4090, 880], [4450, 880], [4700, 960], [5100, 960], [5215, 930], [5415, 930], [5525, 900], [5675, 900], [5785, 930], [6185, 930], [6480, 1010], [6740, 1010], [6960, 940], [7200, 940], [7320, 980], [7480, 980], [7780, 880], [8000, 880], [8095, 850], [8200, 850], [8320, 820], [9000, 834]],
     pits: [[3980, 880, 4090, 880], [5100, 960, 5215, 930], [5415, 930, 5525, 900], [5675, 900, 5785, 930], [7200, 940, 7320, 980], [8000, 880, 8095, 850]], // left x, y, right x, y
     // a: strength, c: colour, f: flicker
     lights: [
+      { x: -800, y: 870, r: 340, c: '255,150,70', a: 0.85, f: 1 }, { x: -330, y: 905, r: 230, c: '90,215,255', a: 0.6 },
       { x: 330, y: 720, r: 330, c: '255,170,90', a: 0.8, f: 1 }, { x: 700, y: 905, r: 230, c: '90,215,255', a: 0.62 },
       { x: 1180, y: 800, r: 300, c: '255,150,70', a: 0.9, f: 1 }, { x: 1930, y: 930, r: 360, c: '90,215,255', a: 0.85 },
       { x: 2360, y: 900, r: 220, c: '90,215,255', a: 0.45 }, { x: 2700, y: 845, r: 400, c: '255,180,95', a: 0.95, f: 1 },

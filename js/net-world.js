@@ -87,11 +87,11 @@ function aimAt(e) {
   let best = null, near = 1e12; const lord = isBossBody(e) || Boolean(e.title), folk = [player, ...partners()];
   if (lord && folk.length > 1 && !(e.swapAt > fxClock)) { e.swapAt = fxClock + 5 + Math.random() * 4; e.prey = folk.find(c => c !== e.prey && c.hp > 0 && c.state !== 'death') || e.prey; } // turns on the other one now and then
   folk.forEach(c => {
-    if (c.hp <= 0 || c.state === 'death' || inPassage(c) !== Boolean(e.deep)) return;
+    if (c.hp <= 0 || c.state === 'death' || !sameLevel(e, c)) return;
     const d = Math.abs(c.x - e.x) + Math.abs(c.y - e.y) * 1.5 - (e.prey === c ? (lord ? 900 : 130) : 0); if (d < near) { near = d; best = c; } // sticks with one of you unless the other is clearly nearer
   });
   if (best) e.prey = best;
-  return (quarry = best || (inPassage() === Boolean(e.deep) ? player : nobody));
+  return (quarry = best || (sameLevel(e) ? player : nobody));
 }
 const caveRunners = () => [player, ...(hosting() || couch.on || party.role === 'friend' ? partners() : [])].filter(c => c.state !== 'death' && c.hp > 0);
 // Set down next to somebody, on firm ground
@@ -198,7 +198,7 @@ function puppetEnemy(e, dt) {
   if (e.kind) { e.gait = ((e.gait || 0) + went / (SPIDER_STRIDE * e.size)) % 1; e.tilt = lerp(e.tilt || 0, e.netTilt || 0, k); const g = groundUnder(e.x, e.y - 40); e.floorY = g ? g.y : e.y; } else e.gaitPhase = (e.gaitPhase + went / 121.43) % 1;
   if (e.hp <= 0) { if (e.state !== 'death') startAction(e, 'death'); if (e.kind === 'dread') { e.stateTime += hostHeard() ? 0 : dt; e.floorY = mobFloor(e); } return; }
   if (e.kind === 'dread') { e.raged = e.hp < e.maxHp * DREAD.half; e.floorY = mobFloor(e); }
-  if (!hostHeard() || Boolean(e.deep) !== inPassage()) return;
+  if (!hostHeard() || !sameLevel(e)) return;
   if (e.kind) {
     const m = creatureMove(e); if (!m) return; moveHits(e, m);
     if (e.kind === 'spider' && e.state === 'slam' && e.stateTime >= 0.74 && !e.boomed) spiderBoom(e, e.floorY);
@@ -246,6 +246,7 @@ function hearGuest(link, m) { // host
   } else if (m.k === 'rest') { // my partner kneels at a shrine
     const b = link.role === 'friend' && a.hp > 0 && !scene && !caveIn.on && activeRegion.bonfires.find(q => q.id === m.id && Math.hypot(q.x - a.tx, q.y - a.ty) < 260);
     if (b && !rivalsHere().length && !regionBosses.some(q => q.gate && q.gate.phase === 'fight')) doRest(b, b.x, b.y, a);
+  } else if (m.k === 'door') { heardDoor(String(m.f));
   } else if (m.k === 'taunt') { if (link.role === 'friend' && !scene) tauntAround(a);
   } else if (m.k === 'stun') {
     const e = link.role === 'friend' && findFoe(m.id); if (!e || e.hp <= 0) return;
@@ -277,7 +278,7 @@ function hearHost(m) { // guest
       AUDIO.playAttack('rest'); showWorldToast(m.by === party.pid ? 'SAVED FOR BOTH OF YOU' : 'YOUR PARTNER RESTED: SAVED FOR BOTH OF YOU', 2800);
     }
   } else if (m.k === 'cave') { if (activeRegion.tunnel && !introEscaped && !caveIn.on) startCaveIn(m.pid === party.pid ? player : { x: fin(m.x, 0, 60000), y: fin(m.y, 0, 5000) }); }
-  else if (m.k === 'bar') { (party.bars = party.bars || new Set()).add(String(m.f)); const b = (activeRegion.barriers || []).find(q => q.flag === m.f); if (b) breakBarrier(b); } // the host has broken through (js/crimson.js)
+  else if (m.k === 'bar') { (party.bars = party.bars || new Set()).add(String(m.f)); const b = (activeRegion.barriers || []).find(q => q.flag === m.f); if (b && b.kind !== 'door') breakBarrier(b); } // the host has broken through (js/crimson.js), or somebody has opened a door (js/ways.js)
   else if (m.k === 'escaped') { if (activeRegion.tunnel && !introEscaped) sealCaveIn(); }
   else if (m.k === 'gate') followThroughGate(m);
   else if (m.k === 'wyrm') { const e = theWyrm(); if (e && !e.awake && player.state !== 'death') { closePlayMenus(); party.short = Boolean(m.short); startWyrmIntro(e); party.short = null; } }
@@ -402,7 +403,8 @@ function updateParty(now, rawDt, dt) {
 function followHost(host) {
   const r = findRegion(host.room); if (!r) { leaveParty(); return; }
   if (invading()) { goHome('THE HOST HAS MOVED ON'); return; }
-  whenArtReady(regionPacks(r), r.art.layers, () => { if (party.role === 'friend' && host.room !== activeRegion.roomId) { enterDungeonRoom(host.room, host.tx, true, host.ty); standBeside(host.tx, host.ty); } });
+  const s = (activeRegion.seams || []).find(q => REGIONS[q.to] === r && Math.abs(player.x - q.x) < 1000 && Math.abs(player.y - q.y) < 420 && inPassage() !== Boolean(q.surface)); // close behind him, in the stretch both regions share: you walk on where you are
+  whenArtReady(regionPacks(r), r.art.layers, () => { if (party.role === 'friend' && host.room !== activeRegion.roomId) { if (s && activeRegion.seams.includes(s)) { crossSeam(s); return; } enterDungeonRoom(host.room, host.tx, true, host.ty); standBeside(host.tx, host.ty); } });
 }
 
 // ---- Drawing ------------------------------------------------------------------------------------------------------
@@ -468,7 +470,7 @@ function beginVisit(m, conn, caller) {
   });
   return true;
 }
-const clearMyShots = () => { projectiles.length = allies.length = quakeWaves.length = 0; activeBoomerang = activeLaser = null; };
+const clearMyShots = () => { projectiles.length = allies.length = quakeWaves.length = 0; activeBoomerang = null; };
 // Back to your own world, where you left it
 function goHome(text = '') {
   if (!visiting()) return; const h = party.home, up = party.up, caller = party.caller; if (player.state === 'death') { h.hp = player.maxHp; h.flasks = 5; } // you died: whole again, like any death

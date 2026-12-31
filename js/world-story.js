@@ -183,6 +183,7 @@ function setRegion(r) {
   if (r === activeRegion) return;
   const from = activeRegion;
   activeRegion = r; CAVE_LEN = r.openFrom || 0;
+  party.others.forEach(a => { a.here = false; }); // nobody is here until his own game says so: his old position must not count in the new place (it set off the cave-in)
   leftBehind.set(from, roomEnemies); lightList = null; passageShow = 0; roomEnemies = leftBehind.get(r) || []; dungeonBoss = null; regionBosses = [];
   [slopeCache, flatFloorCache].forEach(c => { for (const k in c) delete c[k]; }); // floors are cached by position in their list
 }
@@ -195,7 +196,7 @@ function migrateSaveX(x, v) { if (v >= 3) return x; if (v === 2) return x < 3500
 const lineAt = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (x - pts[i - 1][0]) / Math.max(1, pts[i][0] - pts[i - 1][0])); return pts[pts.length - 1][1]; };
 // The Buried Hollow tunnel. Its shape is in js/regions/undead-caves.js; everything using it checks activeRegion.tunnel first
 const CAVE = { ...START_REGION.tunnel, chunks: {}, first: -2, chunkW: 700, scale: 0.75, top: -60, bottom: 1540 };
-const PITS = CAVE.pits;
+const PITS = CAVE.pits, TUNNEL_LEN = START_REGION.openFrom;
 CAVE.pit = x => PITS.some(p => x > p[0] && x < p[2]);
 const caveFloor = x => CAVE.pit(x) ? 1650 : lineAt(CAVE.walk, x);
 let introEscaped = false;
@@ -254,9 +255,9 @@ function prepareCave() {
   const cool = (img, tint) => { const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
   const back = cool(rockImg, '#6d7680'), rock = cool(rockImg, '#98a0a6');
   // hanging rock: denser where the roof is low
-  const hang = []; for (let x = 190; x < 4150 + LONGER; x += 74 + rnd() * 92) hang.push({ x, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_cluster', 'stalactite_crystal'][(rnd() * 4) | 0], h: 0.6 + rnd() * 0.75, f: rnd() < 0.5 });
+  const hang = [], hangs = (a, b) => { for (let x = a; x < b; x += 74 + rnd() * 92) hang.push({ x, k: ['stalactite_cluster', 'stalactite_needle', 'stalactite_cluster', 'stalactite_crystal'][(rnd() * 4) | 0], h: 0.6 + rnd() * 0.75, f: rnd() < 0.5 }); }; hangs(190, 4150 + LONGER); hangs(-1080, 170);
   const props = [
-    ['rock_cluster_low', 205, 1000, 190, 0], ['wood_scaffold', 440, 1000, 235, 1], ['crystal_cluster', 700, 972, 120, 0], ['rock_cluster_low', 860, 948, 150, 1], ['ruined_pillar', 1060, 930, 238, 0], ['rock_cluster_crystal', 1420, 932, 170, 1],
+    ['rock_spire_cluster', -640, 1000, 210, 0], ['crystal_cluster', -330, 1000, 120, 1], ['rock_cluster_low', -90, 1000, 160, 1], ['rock_cluster_low', 205, 1000, 190, 0], ['wood_scaffold', 440, 1000, 235, 1], ['crystal_cluster', 700, 972, 120, 0], ['rock_cluster_low', 860, 948, 150, 1], ['ruined_pillar', 1060, 930, 238, 0], ['rock_cluster_crystal', 1420, 932, 170, 1],
     ['rock_stalagmite_group', 1830, 1030, 250, 0], ['crystal_cluster', 1935, 1032, 170, 0], ['rock_stepped_outcrop', 2080, 1032, 190, 1], ['crystal_cluster', 2360, 984, 95, 1], ['gothic_arch', 2700, 950, 400, 0], ['rock_spire_cluster', 2900, 942, 170, 1],
     ['crystal_cluster', 3130, 942, 105, 0], ['wood_scaffold', 3265, 942, 195, 0], ['rock_cluster_low', 3700, 882, 170, 0], ['crystal_cluster', 4250, 882, 125, 0], ['wood_scaffold', 4380, 884, 190, 1], ['rock_cluster_crystal', 4800, 962, 170, 1], ['ruined_pillar', 4990, 962, 250, 0], ['crystal_cluster', 5612, 902, 95, 1], ['gothic_arch', 5960, 934, 270, 0], ['rock_spire_cluster', 6130, 932, 190, 1],
     ['rock_stalagmite_group', 6540, 1012, 180, 0], ['crystal_cluster', 6620, 1012, 120, 1], ['wood_scaffold', 7110, 942, 205, 0], ['crystal_cluster', 7420, 982, 130, 0], ['rock_cluster_low', 7930, 882, 160, 0], ['rock_spire_cluster', 8260, 838, 250, 1]
@@ -288,15 +289,15 @@ function prepareCave() {
       f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
     });
     // walkable stone
-    activeRegion.platforms.filter(p => p.style === 'tunnel').forEach(p => { if (p.x < X1 + 60 && p.x + p.w > X0 - 60) { const c = makeCanvas(p.w * scale, 170 * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-p.x, -(p.y - 40)); layFloor(x, 'center_floor', p.x, p.y, p.x + p.w, p.y, 330, 18); const gapL = PITS.find(o => o[2] === p.x), gapR = PITS.find(o => o[0] === p.x + p.w); if (gapL) bite(x, pitR(gapL), p.x - 30); if (gapR) bite(x, pitL(gapR), p.x + p.w + 30); fadeEdges(c, { b: 0.62, r: p.x === 8095 ? 0.12 : 0, l: p.x === 0 ? 0.42 : 0 }); f.drawImage(c, p.x, p.y - 40, p.w, 170); } });
+    activeRegion.platforms.filter(p => p.style === 'tunnel').forEach(p => { if (p.x < X1 + 60 && p.x + p.w > X0 - 60) { const c = makeCanvas(p.w * scale, 170 * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-p.x, -(p.y - 40)); layFloor(x, 'center_floor', p.x, p.y, p.x + p.w, p.y, 330, 18); const gapL = PITS.find(o => o[2] === p.x), gapR = PITS.find(o => o[0] === p.x + p.w); if (gapL) bite(x, pitR(gapL), p.x - 30); if (gapR) bite(x, pitL(gapR), p.x + p.w + 30); fadeEdges(c, { b: 0.62, r: p.x === 8095 ? 0.12 : 0, l: 0 }); f.drawImage(c, p.x, p.y - 40, p.w, 170); } });
     activeRegion.slopes.filter(s => s.style === 'tunnel').forEach(s => { if (s.x1 < X1 + 60 && s.x2 > X0 - 60) { const y0 = Math.min(s.y1, s.y2) - 50, hh = Math.abs(s.y2 - s.y1) + 200, w = s.x2 - s.x1, c = makeCanvas(w * scale, hh * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-s.x1, -y0); layFloor(x, 'center_floor', s.x1, s.y1, s.x2, s.y2, 330, 18);
       x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, 1); void g; const a = Math.atan2(s.y2 - s.y1, w), lg = x.createLinearGradient(s.x1 - Math.sin(a) * 20, s.y1 + Math.cos(a) * 20, s.x1 - Math.sin(a) * 125, s.y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(s.x1, y0, w, hh); fadeEdges(c, { l: 22 / w, r: 22 / w }); f.drawImage(c, s.x1, y0, w, hh); } });
     return { x: X0, bc, fc };
   };
 }
-function drawTunnel(now) {
-  if (!activeRegion.tunnel || cameraX > CAVE_LEN + 400) return; if (!CAVE.bake && !(CAVE.bake = prepareCave())) return;
-  const h = CAVE.bottom - CAVE.top, cw = CAVE.chunkW, end = Math.ceil((CAVE_LEN + 300) / cw), i0 = clamp(Math.floor((cameraX - 60) / cw), CAVE.first, end), i1 = clamp(Math.floor((cameraX + viewW + 60) / cw), CAVE.first, end - 1);
+function drawTunnel(now) { // in the tunnel's own coordinates: inTunnel() in js/ways.js
+  if (cameraX > TUNNEL_LEN + 400) return; const paint = f => { const keep = activeRegion; activeRegion = START_REGION; try { return f(); } finally { activeRegion = keep; } }; if (!CAVE.bake) { const made = paint(prepareCave); if (!made) return; CAVE.bake = i => paint(() => made(i)); } // stones and floors are looked up where the tunnel was written
+  const h = CAVE.bottom - CAVE.top, cw = CAVE.chunkW, end = Math.ceil((TUNNEL_LEN + 300) / cw), i0 = clamp(Math.floor((cameraX - 60) / cw), CAVE.first, end), i1 = clamp(Math.floor((cameraX + viewW + 60) / cw), CAVE.first, end - 1);
   for (let i = i0; i <= i1; i++) if (!CAVE.chunks[i]) CAVE.chunks[i] = CAVE.bake(i);
   for (let i = i1 + 1; i < end && i < i1 + 4; i++) if (!CAVE.chunks[i]) { CAVE.chunks[i] = CAVE.bake(i); break; } // paint ahead, one strip a frame
   for (const k in CAVE.chunks) if (k < i0 - 3 || k > i1 + 5) delete CAVE.chunks[k];
@@ -308,7 +309,7 @@ function caveDust(x, y, n, spread = 60) { for (let i = 0; i < n; i++) particles.
 function updateHollow(dt) {
   updatePassage(dt); updateBarriers(dt); let pit = false;
   eachHero(() => {
-    holdInPassage(); if (!activeRegion.tunnel || inPassage()) return;
+    holdInPassage(); holdUnderMouth(); if (!activeRegion.tunnel || inPassage()) return;
     keepInTunnel(); if (player.state !== 'death' && fellInPit()) { killPlayer(false, 1); pit = true; }
   });
   if (pit && player.state === 'death') return;
@@ -319,7 +320,7 @@ const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
 function keepInTunnel() { // rock overhead is solid
   const roofed = c => { if (!c || c.x > 4250 + LONGER) return; const top = lineAt(CAVE.ceil, c.x) + 176; if (c.y < top && !c.onGround) { c.y = top; if (c.vy < 0) { c.vy = 60; if (c === player && Math.random() < 0.6) caveDust(c.x, top - 176, 2, 30); } } };
   roofed(player); if (!visiting()) roomEnemies.forEach(e => { if (!e.deep) roofed(e); });
-  player.x = Math.max(player.x, introEscaped ? CAVE_LEN + 30 : 212);
+  if (introEscaped) player.x = Math.max(player.x, CAVE_LEN + 30);
 }
 // `by` set it off: you, or in co-op your partner. Whoever is still behind lands beside them (user's rule), or the rocks would have them at once.
 const CAVE_BEHIND = 200;
@@ -383,7 +384,7 @@ function drawCaveIn(now) {
 // Tight framing underground, easing out as the cavern opens
 function updateCaveCamera(dt) {
   const shot = cutsceneCam(); if (shot) { camZoom = shot.zoom; return; }
-  const want = gameMode === 'story' && activeRegion.tunnel && !introEscaped ? lerp(1.34, 1, smoothstep((player.x - 3850 - LONGER) / 520)) : 1; camZoom = Math.abs(want - camZoom) < 0.001 ? want : lerp(camZoom, want, Math.min(1, dt * 1.7));
+  const want = gameMode !== 'story' || introEscaped ? 1 : activeRegion.tunnel ? lerp(1.34, 1, smoothstep((player.x - 3850 - LONGER) / 520)) : activeRegion.tunnelCopy ? lerp(1, 1.34, smoothstep((player.x - 23700) / 1500)) : 1; camZoom = Math.abs(want - camZoom) < 0.001 ? want : lerp(camZoom, want, Math.min(1, dt * 1.7));
 }
 
 
@@ -645,7 +646,7 @@ function holdAtGate(fromX) {
 }
 // Nothing on the other side of a closed gate, or on the other level of a passage, can be hurt, and a gated boss only during its fight
 function gateShields(e) {
-  if (Boolean(e.deep) !== inPassage()) return true; // rock between you
+  if (!sameLevel(e)) return true; // rock between you
   if (wallBetween(e, player)) return true; // a house wall (js/collision.js)
   if (e.kind === 'dragon' && !e.awake) return true; // still inside the wall
   if (e.gate && e.hp > 0 && e.gate.phase !== 'fight') return true;
@@ -829,7 +830,6 @@ function triggerInteract() {
   else if (activeInteractTarget.kind === 'npc') interactWithNpc(activeInteractTarget.npc);
   else if (activeInteractTarget.kind === 'loot') collectLootItem(activeInteractTarget.item);
   else if (activeInteractTarget.kind === 'gate') enterGate(activeInteractTarget.boss);
-  else if (activeInteractTarget.kind === 'cave') useDoor(activeInteractTarget.hole);
   else if (activeInteractTarget.kind === 'barrier') useBarrier(activeInteractTarget.way);
   else if (activeInteractTarget.kind === 'seal') { AUDIO.playAttack('block'); shake = Math.max(shake, 2); showWorldToast('SEALED IN STONE. SOMETHING ELSE MUST BREAK IT', 3200); }
   else if (activeInteractTarget.kind === 'sign') showWorldToast(activeInteractTarget.sign.text, 4200);
@@ -884,11 +884,6 @@ function updateExploration(banner = true) {
     activeInteractTarget = { kind: 'sign', sign };
     if (promptEl) { promptEl.textContent = cap('KeyG') + ' Read the Sign'; promptEl.classList.add('show'); }
   }
-  const hole = activeInteractTarget ? null : doorInReach();
-  if (hole) {
-    activeInteractTarget = { kind: 'cave', hole };
-    if (promptEl) { promptEl.textContent = cap('KeyG') + (inPassage() ? ' Leave the Cave' : ' Enter the Cave'); promptEl.classList.add('show'); }
-  }
   if (!activeInteractTarget && promptEl) promptEl.classList.remove('show');
 }
 
@@ -933,10 +928,9 @@ function champSlam(re) {
 function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   syncHard(); updateAcid(sdt); updateMobBurns(sdt);
-  const deep = inPassage();
   roomEnemies.forEach(re => {
     claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
-    if (re.deep !== deep && !partnerOn(re.deep)) return; // the other level of a passage stands still
+    if (!sameLevel(re) && !partnerOn(re.deep)) return; // the other level of a passage stands still
     aimAt(re);
     re.stateTime += sdt * mobTempo(re);
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
@@ -1185,9 +1179,9 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     ctx.restore();
   });
 
-  drawTunnel(now); drawTunnelMouth();
+  { const T = tunnelHere(); if (T) inTunnel(T, () => drawTunnel(now)); } drawMouthBack();
   drawCaveIn(now);
-  drawPassage(); drawCrimson(now);
+  drawPassage(); drawCaveLips(); drawCrimson(now);
 
   // PASS F: Walkable Rock Floors (feathered slope joints + tapered end caps) & Jumping Platforms
   (world.platforms || []).forEach((pl, pIdx) => {
@@ -1419,7 +1413,7 @@ function storyFloorBelowPlayer(c = player) {
 
 // Foreground rocks, steam and vignette
 function renderStoryForeground(now) {
-  const world = activeRegion; drawForestFront(now);
+  const world = activeRegion; drawWaysFront(); drawForestFront(now);
   (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);
@@ -1437,8 +1431,9 @@ function renderStoryForeground(now) {
   ctx.globalAlpha = 1;
   // Subtle continuous bottom mist band
   const botFog = ctx.createLinearGradient(0, VIRTUAL_H - 180, 0, VIRTUAL_H);
-  botFog.addColorStop(0.0, `rgba(${world.mist || '130, 175, 205'}, 0)`);
-  botFog.addColorStop(1.0, `rgba(${world.mist || '130, 175, 205'}, 0.14)`);
+  const cold = [130, 175, 205], k = activeRegion.tunnelCopy ? caveShare() : 0, tint = k > 0 ? world.mist.split(',').map((v, i) => Math.round(lerp(Number(v), cold[i], k))).join(',') : world.mist || cold.join(',');
+  botFog.addColorStop(0.0, `rgba(${tint}, 0)`);
+  botFog.addColorStop(1.0, `rgba(${tint}, 0.14)`);
   ctx.fillStyle = botFog;
   ctx.fillRect(0, VIRTUAL_H - 180, viewW, 180);
   // Soft dark cavern vignette around viewport edges

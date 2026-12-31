@@ -6,7 +6,7 @@
 const BODY = { player: 26, rig: 32, tall: 100, ease: 260, mob: 60 }; // half widths, height, and how fast an overlap opens up (px/s)
 const bodyHalf = e => e.kind ? e.girth : BODY.rig * (e.renderScale || 1);
 const bodyTall = e => BODY.tall * (e.kind ? 1.1 * e.size : e.renderScale || 1); // lower than they look, so a jump clears them
-const isSolidBody = e => e.hp > 0 && !e.skewer && !e.toss && !e.rolled && !e.reel && e.state !== 'flat' && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && Boolean(e.deep) === inPassage();
+const isSolidBody = e => e.hp > 0 && !e.skewer && !e.toss && !e.rolled && !e.reel && e.state !== 'flat' && !slipsAway(e) && e.kind !== 'dragon' && !(e.kind && CREATURES[e.kind].flies) && sameLevel(e);
 // Not while a scene moves people about, nor in the cave-in chase, where a body in the tunnel would mean certain death
 const bodiesCollide = () => gameMode === 'story' && !invading() && !scene && !player.puppet && !caveIn.on && !gateWalk() && player.state !== 'death' && player.state !== 'roll';
 const inTheWay = e => player.y > e.y - bodyTall(e) && player.y - BODY.tall < e.y;
@@ -29,7 +29,7 @@ function holdAtBodies(fromX, dt) {
 // Nobody walks, rolls or is thrown through one (user's rule), and nothing on the other side is hit. Enemies stay on their side by their minX and maxX.
 const wallsNear = (x, reach) => (gameMode === 'story' && activeRegion.walls || []).filter(w => x > w.x1 - reach && x < w.x2 + reach);
 const inWall = (x, y) => wallsNear(x, 0).some(w => w.h > 120 && y > w.y - w.h && y < w.y);
-const wallBetween = (a, b) => columnBetween(a, b) || gameMode === 'story' && !inPassage() && (activeRegion.walls || []).some(w => w.h > 120 && (a.x - (w.x1 + w.x2) / 2) * (b.x - (w.x1 + w.x2) / 2) < 0 && Math.min(a.y, b.y) - 60 < w.y && Math.max(a.y, b.y) > w.y - w.h && Math.abs(a.y - b.y) < 170);
+const wallBetween = (a, b) => columnBetween(a, b) || shutBarriers().some(q => (a.x - q.x) * (b.x - q.x) < 0 && Math.abs(a.y - q.y) < 200 && Math.abs(b.y - q.y) < 200) || gameMode === 'story' && !inPassage() && (activeRegion.walls || []).some(w => w.h > 120 && (a.x - (w.x1 + w.x2) / 2) * (b.x - (w.x1 + w.x2) / 2) < 0 && Math.min(a.y, b.y) - 60 < w.y && Math.max(a.y, b.y) > w.y - w.h && Math.abs(a.y - b.y) < 170);
 // Goes by where he was at the end of the last frame, so whatever moved him since is covered. A longer way than any step is a teleport
 function holdAtWalls(dt) {
   const was = player.wallAt, from = was && was.r === activeRegion && Math.abs(player.x - was.x) < 170 && Math.abs(player.y - was.y) < 170 ? was.x : player.x, half = drakeOn(player) ? 150 : 42; // room for the weapon in his hand too

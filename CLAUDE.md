@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region) -> `js/forest.js` -> `js/passages.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.19-FLESHSOUND`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.20-ENDCAPS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -47,7 +47,7 @@
 - `js/regions/hub.js` says what stands where, `js/forest.js` paints it. New games start at its far left (`newGameRegion()`); `START_REGION` is still the caves, where old saves belong.
 - User's rules: the camp in the middle is safe, bandits outside it wear armor sets 1 to 3, tree houses hold loot, one secret cave with a mini-boss guarding rare loot.
 - The ground line `TRAIL` makes the platforms and slopes. Jumps: a standing double jump reaches about 240 up; put boughs of one climb on the same side of the trunk, across it is too far. After moving any, test every jump both ways.
-- `exits` (any region): walk past one and you are in the next region, which preloads as you come near. In co-op only the host can. `signs`: something to read. `loot` may have `chest: true` and `after: '<boss id>'`.
+- `signs`: something to read. `loot` may have `chest: true` and `after: '<boss id>'`.
 - Bandits are rig enemies with `head`, `helmet`, `sword`, `speed`. One with a `title` is a champion (`brawl()`, `champSlam()` in `js/world-story.js`): size, power, cuts in a row, a ground slam, and he fights once.
 - Forest art: Gemini sheets on flat blue -> `python3 tools/key-blue.py in.jpg background/forest/<sheet>.webp`, boxes in `FOREST` in `tools/cut-sprites.py`, then `python3 tools/cut-sprites.py forest`. Pictures are named `f_<name>`. These packs are WebP at quality 90, not lossless.
 - The tree houses are drawn from a corner; `FOREST_HOUSES` slides each half down until the floor is level, and cuts out what passes in front of somebody inside.
@@ -55,17 +55,25 @@
 - Bridges (`f_bridge`, made by `cut_bridges()` in `tools/cut-sprites.py`): posts at the edges of what they join, end planks lying ON those floors, drawn over the houses. Never cut a rope off in mid-air: the broken half has snapped, hanging ends (the user noticed all of this).
 - Things standing on the ground must fit the strip of ground there is (about 50 px deep, 15 px of it in front of the walking line); the camp fire is drawn flat enough for it. Tufts fade at the foot (`rooted()`).
 - Sheets of warm art go through `warm_up()`, which takes out the violet the blue background leaves behind.
-- A cave's way out (`paintDaylight()` in `js/passages.js`) stands on the BACK edge of the floor and is framed by the user's rock art, never a cut-out shape with a hard edge (the user noticed).
-- Caves you walk into: `cavern({ walk, roof, ... })` in `hub.js` plus one entry in `DOORS` per mouth, and a `cave_mouth` in `decor`. Two doors to one cavern is a way through. Slopes no steeper than about 0.6, or you get stuck at the top.
+- Cave entrances have NO doors in the forest (user's rule): `mouths` in the region, the open end of a bank with turf and rock breaking off over it, like the way into the secret cave. The forest shows into the opening and fades to dark over `LIP_SOFT`: never a straight black line, above or below the road (the user noticed).
+- A new cave: `cavern({ walk, roof, ... })`, one entry in `MOUTHS` per entrance, a bank 310 high in `TRAIL` (two points 4 apart, 325 flat on top), a ramp behind it (rules above `cavern()` in `hub.js`), `cover` along the bank's surface. The stump beside it is the step up onto the bank. Ramps start gently, or you get stuck at the top on the way out.
 - The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
 - Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
 - The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
 
 ## Hidden Passages
 - A region's optional `passage` is an area underneath its ordinary ground (the Broodmother's Hollow under the Rim). Code: `js/passages.js`; fields: `js/regions.js`.
-- A region may have several: `passages: [...]`, `closed: true` for one that is entered by `doors` (`useDoor()`). `activeRegion.passage` is then the one nearest the player; for anybody else ask `passageAt(x)`.
+- A region may have several: `passages: [...]`, `closed: true` for one that is entered by `mouths` or doors (`js/ways.js`). `activeRegion.passage` is then the one nearest the player; for anybody else ask `passageAt(x)`.
 - Both levels share x positions, so anything that looks things up by x must also ask `inPassage()` / `deep`: slopes, walls, enemies, targets, falling rocks, lights.
 - A creature with a `title` is fought once: its id goes in the save's `bosses`, and its `drop` straight into the bag. It gets the boss health bar.
+
+## Ways between Places (`js/ways.js`)
+- User's rule: no teleport, fade or loading screen anywhere. You walk, the floor goes on, the camera follows. Light, song, wind and camera change by how far in you are (`passageDeep`, `caveShare()`, `AUDIO.setShare()`).
+- The Undead Caves' entrance is the user's art in two layers (`w_mouth`, `w_mouth_front`), and the hub holds a moved copy of the first stretch of their tunnel (`js/regions/threshold.js`); the region changes at a `seam` inside it. After the cave-in rubble stands there (`cave_in_rubble`).
+- Doors: a barrier with `kind: 'door', flag, dir`. Anybody opens it, from either side, for good; the host's world remembers it. None is placed yet: the user's door art (`w_door_0` to `_3`, `w_door_front`) waits for a place that wants doors.
+- Through an open mouth or door you hit and are hit: ask `sameLevel(e)`, never compare `deep` with `inPassage()` alone.
+- Seams: `surface: true` for one in the open. A seam only counts inside its own passage. A partner close behind the host crosses where he stands (`followHost()`).
+- Art on magenta: `python3 tools/key-magenta.py in.jpg background/forest/<sheet>.webp`, then `python3 tools/cut-sprites.py ways`. Both layers of one thing are cut at the same corner and size.
 
 ## Body Collision
 - `js/collision.js`. Story mode: `holdAtBodies()` stops the player at living enemies (swept, like `holdAtGate()`); `spreadBodies()` lets enemies make room. Rolling passes through everybody; jumping goes over. Bats, corpses, cutscenes and the cave-in chase are exempt; the dragon has his own stop.
@@ -88,8 +96,8 @@
 ## The Bleeding Dark (region `crimson_hollow`)
 - `js/regions/crimson-hollow.js` is the layout, `js/crimson.js` everything that lives and bleeds there.
 - User's rule: NO TELEPORTS between maps, they are joined and walked through (interconnected, metroidvania). `DARK` is one cave from the Violet Grave's door to the mouth of the Bandit King's cave, written once; the Violet Grave and the hub hold a moved copy of it (`of`, `dx`, `dy`; last block of the file). At a `seam` `crossSeam()` swaps the region unseen. Keep 1200 px on both sides of a seam free of enemies, loot, shrines and shelves. Change the Bandit King's cave there, not in `hub.js`.
-- User's rule: the way is linear, with one path off it: down from the Wyrm to Sangrath, on behind him, up and out into the Hidden Hollow. Off it: the Quiet Vein with a greatsword.
-- `turn` on a passage: flesh melts into ordinary rock there. `flesh(P, x)` says which it is; `roots` hang from the roof beyond.
+- User's rule: the way is linear, with one path off it, and leads LEFT all the way, back towards the Emberwood: down from the Wyrm to Sangrath, on behind him, through the Root Tunnel UNDER the Bandit King's hall, up behind the rubble and out into the Hidden Hollow, back where it all began. Off it: the Quiet Vein with a greatsword.
+- `turn` on a passage: flesh melts into ordinary rock there. `fleshRight`: the flesh is on the right of it. `flesh(P, x)` says which it is; `roots` hang from the roof beyond.
 - Both boss doors open by themselves once their boss is dead. The rubble behind the Bandit King only comes down from the dragons' side (flag `crimson_door`) and stays down.
 - User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, a living flesh cave with full gore in his own art (a few forest ruins are left, swallowed by it). The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
 - It is one closed passage, everything `deep: true`. Fields only it uses: `stone` (rock tint), `dark`, `gore` (seed of the painted blood), `passage_rock` platforms (solid rock nobody sees, where the roof line alone would let you walk into the wall).
@@ -130,7 +138,7 @@
 - A dive slam (`jump_heavy`) holds its pose until `finishLanding()` runs: anything new that puts the player on the ground must go through it, slopes included.
 
 ## Greatswords, Bows, Maces, Spears (`js/weapons.js`)
-- Its header lists every move (the user's list) and how to add one: `ANIMS`, a line in `MOVES`, and where it starts. Swords (ids 0 to 15) stay exactly as they are (user's rule) and never enter that file.
+- Its header lists every move (the user's list) and how to add one: `ANIMS`, a line in `MOVES`, and where it starts. Swords (ids 0 to 15) stay exactly as they are (user's rule) and never enter that file. One change he asked for: the High-Elf Blade (3) looses the Emerald Edge's blast in gold (`goldblast` in `js/greatsword-arts.js`) instead of a beam.
 - A weapon is a number in `gear.sword`, like a sword: 16-30 greatswords, 31-45 bows, 46-60 maces, 61-75 spears, each in the order of `WEAPON_THEMES`. Bag (`swords`), loot (`slot: 'sword'`), packs (`sword_<id>`) and online gear are the same as for swords. Never renumber: saves hold these.
 - `gear.alt` is the second weapon (user's choice: two carried, swapped with C, R3 or the touch button). An altar in reach keeps R3 for the multiplayer menu.
 - The bag shows one kind of weapon at a time (`bagShelf`), so the new ones are not buried under the swords. The sandbox has everything (`ownedInventory` is null there).

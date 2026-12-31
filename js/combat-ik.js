@@ -239,7 +239,7 @@ const ANIMS = {
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
     ]
   },
-  // Q3: 2H Braced Holy Laser Beam Thrust
+  // Q3: 2H braced thrust that looses a golden energy blast
   q_laser: {
     dur: 0.64,
     frames: [

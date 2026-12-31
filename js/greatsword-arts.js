@@ -31,7 +31,7 @@ const ART_LIST = {
 };
 // Numbers worth tuning. Damage, seconds, px
 const ART = {
-  thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, bleed: { hit: 20, push: 900, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
+  thrust: [16, 18, 34], ward: 5, green: 10, blast: 22, gold: 34, bleed: { hit: 20, push: 900, tick: 6, every: 1, long: 8 }, roar: { long: 5, range: 460, soft: 0.7 },
   nado: { full: 3, drain: 0.09, dmg: [24, 66] }, charge: { long: 0.72, speed: 760, dmg: 14, burst: 30 }, portal: { range: 720 }, aura: { dmg: 26, r: 240, push: 820 },
   quake: { crack: 10, dmg: 46, up: 620, wait: 1.0, side: 4, gap: 150 }, hand: { grab: 12, dmg: 48, hold: 1.5, range: 640 }, meteor: { dmg: 58, r: 165, range: 760, lava: 6, burn: 5 }, slam: [20, 54],
   ice: { dmg: 14, long: 10, shatter: 26 }, drake: 20, held: 1.5 // held: the most a player may be frozen or gripped
@@ -200,6 +200,12 @@ function artPic(n, x, y, w, o = {}) {
   ctx.save(); ctx.globalAlpha *= Math.min(1, a); if (o.add) ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.d || 1) * (o.sx ?? 1), o.up || 1);
   ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
 }
+// The green energy blast (picture 4) with gold laid over it
+function goldPic(x, y, w, o) {
+  const src = spriteParts.art_4; if (!src) return;
+  if (goldPic.src !== src) { const c = makeCanvas(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = '#ffc21a'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); goldPic.src = src; spriteParts.art_gold = c; }
+  artPic('gold', x, y, w, o);
+}
 const spun = t => ((t * 15) | 0) & 1 ? -1 : 1; // a whirl turned over again and again looks as if it were spinning
 const gone = (t, from, to) => clamp((to - t) / (to - from), 0, 1);
 
@@ -239,6 +245,12 @@ const ART_KINDS = {
     return wall(a);
   }, glide: 860, draw(a) { artPic(4, a.x - a.d * 14, a.y, 172 + Math.sin(a.t * 40) * 8, { d: a.d, up: spun(a.t * 0.7), a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.7, 0.9), add: true }); if (Math.random() < 0.5) embers(a.x - a.d * 50, a.y, '#5dff97', 1, 40, 30); } },
   flash: { long: 0.24, begin(a) { spawnSparks(a.x, a.y, a.d, -0.4, 12, '#a8ffc4'); }, draw(a) { const u = a.t / 0.24; artPic(4, a.x, a.y, 150 + 130 * u, { d: a.d, a: 1 - u, add: true }); } },
+  // ---- The High-Elf Blade (sword 3): the same blast with gold laid over it (user's choice, instead of a beam) ----
+  goldblast: { long: 0.9, step(a, dt) {
+    a.x += a.d * 860 * dt; if (smite(a.x - 50, a.y - 46, a.x + 50, a.y + 46, a.got, ART.gold, true, () => ({ color: '#ffe066', vx: a.d * 220 }))) { castArt({ k: 'goldflash', x: a.x, y: a.y, d: a.d }); return true; }
+    return wall(a);
+  }, glide: 860, draw(a) { goldPic(a.x - a.d * 14, a.y, 172 + Math.sin(a.t * 40) * 8, { d: a.d, up: spun(a.t * 0.7), a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.7, 0.9), add: true }); if (Math.random() < 0.5) embers(a.x - a.d * 50, a.y, '#ffe066', 1, 40, 30); } },
+  goldflash: { long: 0.24, begin(a) { spawnSparks(a.x, a.y, a.d, -0.4, 12, '#fff0b0'); }, draw(a) { const u = a.t / 0.24; goldPic(a.x, a.y, 150 + 130 * u, { d: a.d, a: 1 - u, add: true }); } },
   // ---- 6: a greatsword left in somebody, and what runs out of him ----
   // The sword is drawn by renderCharacter() behind his body, so that it goes through him (user's rule): stuckBlade(), woundWash()
   stuck: { long: ART.bleed.long + 0.5, begin(a) { a.on = a.on || bodyById(a.id); a.n = 0; if (a.on) { a.side = a.d * (a.on.facing || 1); const w = woundOf(a); spurt(w.out, w.dir, 16, 420); spurt(w.in, -w.dir, 9, 240); } }, step(a) {

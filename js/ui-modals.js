@@ -309,7 +309,7 @@ const INSPECT_LIST = [
   ['idle', 'Idle Stance'], ['walk', 'Walk Cycle'], ['run', 'Sprint Run'], ['crouch', 'Crouch'], ['block', 'Shield Block'], ['parry', 'Shield Parry'], ['parried', 'Parried (Stunned)'],
   ['light1', 'Light Slash 1'], ['light2', 'Light Slash 2'], ['light3', 'Light Thrust 3'], ['heavy', 'Heavy Cleave'],
   ['crouch_light', 'Crouch Spear Poke'], ['crouch_heavy', 'Crouch Uppercut'], ['jump_light', 'Jump Spear Poke'], ['jump_heavy', 'Jump Crash Slam'],
-  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Laser (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('drk_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
+  ['special', 'Unique Art (2H)'], ['q_thrust', 'Q: Thrust (2H)'], ['q_buff', 'Q: Enchant (2H)'], ['q_laser', 'Q: Golden Blast (2H)'], ['fury_combo', 'Q: 5-Slice Fury'], ['q_cleave', 'Q: Slam (2H)'], ['q_throw', 'Q: Boomerang'], ['vine_stab', 'Q: Vine Plunge (2H)'], ['q_cast', 'Q: Arcane Cast'], ['sprint_attack', 'Sprint Thrust'], ['sprint_heavy', 'Sprint Cleave (2H)'], ...Object.keys(MOVES).filter(k => !k.startsWith('drk_')).map(k => [k, k.replace('gs_', 'Greatsword: ').replace('ga_', 'Greatsword Q: ').replace('mc_', 'Mace: ').replace('sp_', 'Spear: ').replace('bow_', 'Bow: ')]), ['skewered', 'Skewered'], ['tumble', 'Thrown'], ['flat', 'On the Floor'], ['roll', 'Dodge Roll'],
   ['jump', 'Jump / Fall'], ['heal', 'Heal Flask'], ['hurt_light', 'Light Hurt'], ['hurt_heavy', 'Heavy Hurt'], ['death', 'Death Collapse']
 ];
 const animButtonsEl = document.getElementById('animButtons');
@@ -583,7 +583,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
     checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
-    if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11): its shrine stands elsewhere now
+    if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11, v4.20): its shrine stands elsewhere now
     freshBody(player);
     saveSelectModal.classList.add('hidden');
     enterDungeonRoom(checkpointRoom, checkpointX, true, checkpointY);

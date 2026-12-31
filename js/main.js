@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.19-FLESHSOUND';
+const BUILD_VERSION = 'v4.20-ENDCAPS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -144,6 +144,7 @@ function musicScene() {
     if (Math.abs(player.x - gate.gate.x) < 2600) AUDIO.preloadDragonSong();
   }
   const red = crimsonMusic(); if (red) return red; // js/crimson.js
+  { const k = introEscaped ? 0 : caveShare(); AUDIO.setShare(activeRegion.quiet ? k : 1, activeRegion.quiet ? 1 - 0.7 * Math.max(passageDeep, k) : 0); if (activeRegion.quiet && k > 0.02) return 'dread'; } // the caves' song comes up as you walk in under the rock
   if (activeRegion.quiet) { const f = activeRegion.bonfires.find(b => b.fire); AUDIO.setFire(f ? clamp(1 - Math.hypot(player.x - f.x, player.y - f.y) / 900, 0, 1) : 0); return 'hush'; } // no song yet: wind and fire (js/audio.js)
   if (!activeRegion.tunnel || introEscaped) return 'wonder'; // regions without a song of their own keep this one
   return caveIn.on ? 'collapse' : 'dread';
@@ -179,7 +180,7 @@ function respawnInStory() {
 const CORNER = 380, cornerOf = role => Math.round(W * 0.5 + (role === 'p2' ? CORNER : -CORNER)), otherRole = r => (r === 'p2' ? 'p1' : 'p2');
 function takeCorners() {
   const role = pvp.role === 'p2' ? 'p2' : 'p1'; Object.assign(player, { x: cornerOf(role), y: groundY, vx: 0, vy: 0, onGround: true, facing: role === 'p2' ? -1 : 1, skewer: null, toss: null, reel: null, rolled: null, spin: 0, ice: 0, grip: 0, muck: 0, lame: 0, frost: 0, colWas: null });
-  if (player.state !== 'death' || player.hp > 0) { player.state = 'idle'; player.stateTime = 0; } projectiles.length = quakeWaves.length = 0; activeBoomerang = activeLaser = null; clearGhosts();
+  if (player.state !== 'death' || player.hp > 0) { player.state = 'idle'; player.stateTime = 0; } projectiles.length = quakeWaves.length = 0; activeBoomerang = null; clearGhosts();
   if (pvp.mode === 'matched') { const r = pvp.remote; r.x = r.tx = cornerOf(otherRole(role)); r.y = r.ty = groundY; r.vx = 0; pvpRival.side = 0; }
   else if (enemy.hp > 0 && enemy.state !== 'death') Object.assign(enemy, { x: cornerOf('p2'), y: groundY, vx: 0, vy: 0, onGround: true, facing: -1, state: 'idle', stateTime: 0, skewer: null, toss: null, reel: null, rolled: null, spin: 0, colWas: null });
 }
@@ -481,10 +482,10 @@ function updatePlayer(dt) {
   if (isModalBlockingInput() && !bodyKeepsMoving()) return;
   if (player.onGround) player.airCut = false; // one light cut per time in the air
   player.stateTime += dt; if (player.invuln > 0) player.invuln -= dt;
-  const activeMaxW = gameMode === 'story' ? activeRegion.width : W;
+  const activeMaxW = gameMode === 'story' ? activeRegion.width : W, least = gameMode === 'story' ? activeRegion.minX ?? 70 : 70;
   if (player.state === 'death') {
     player.vx *= Math.pow(0.002, dt);
-    const fromX = player.x; player.x = clamp(player.x + player.vx * dt, 70, activeMaxW - 70); holdAtGate(fromX);
+    const fromX = player.x; player.x = clamp(player.x + player.vx * dt, least, activeMaxW - 70); holdAtGate(fromX);
     if (gameMode !== 'story') player.y = groundY;
     return;
   }
@@ -541,13 +542,13 @@ function updatePlayer(dt) {
   else { player.state = 'idle'; player.vx *= Math.pow(0.0005, dt); }
   const pWorldW = gameMode === 'story' ? activeRegion.width : W;
   const prevPlayerX = player.x;
-  if (!player.toss) player.x = clamp(player.x + player.vx * dt, 70, pWorldW - 70); else player.x = clamp(player.x, 70, pWorldW - 70);
-  if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); holdOnScreen(prevPlayerX); player.x = clamp(player.x, 70, pWorldW - 70); } // before the walls, so nobody is pushed into one
+  if (!player.toss) player.x = clamp(player.x + player.vx * dt, least, pWorldW - 70); else player.x = clamp(player.x, least, pWorldW - 70);
+  if (gameMode === 'story') { holdAtBodies(prevPlayerX, dt); holdAtRivals(prevPlayerX, dt); holdOnScreen(prevPlayerX); player.x = clamp(player.x, least, pWorldW - 70); } // before the walls, so nobody is pushed into one
   else { holdAtRival(prevPlayerX, dt); player.x = clamp(player.x, 70, pWorldW - 70); }
   // Solid cliff side-wall blocking: player cannot walk through or in front of solid cliff faces!
   if (gameMode === 'story') {
     const deep = inPassage();
-    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0 && (deep ? pl.deep : !pl.deep || pl.edgeR));
+    const solidPlats = (activeRegion.platforms || []).filter(pl => pl.solid && pl.fillH > 0 && (deep ? pl.deep : !pl.deep || pl.edgeR) && !inDoorway(pl));
     for (const sp of solidPlats) {
       const withinWallY = player.y > sp.y + 22 && player.y - 125 < sp.y + (sp.wallH || sp.fillH);
       if (withinWallY) {
@@ -763,7 +764,7 @@ function tick(now) {
 
   if (gameMode === 'story' && gameFlowMode !== 'menu' && !inspectAnim) { updateNpcs(simDt); updateGates(simDt); }
   if (gameMode === 'story' && !inspectAnim && !isModalBlockingInput()) {
-    updateHollow(simDt); updateExits();
+    updateHollow(simDt);
     updateExploration(); if (!activeInteractTarget && mateUp()) asMate(() => updateExploration(false));
     updateRoomEnemies(simDt);
     eachHero(() => spreadBodies(simDt));

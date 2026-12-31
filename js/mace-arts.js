@@ -338,7 +338,7 @@ function domeHit(heavy) { spendGuard(heavy); if (!(fxClock - (player.wardRang ||
 function domeThrows(e) { const d = e.x >= player.x ? 1 : -1; if (canToss(e)) toss(e, d * MACE.dome.push, -240, { dmg: 0, by: player }); else { e.vx = d * 380; if (!isBossBody(e) && !e.title) startAction(e, 'hurt_heavy'); } }
 function mirrorFlash(x, y) { player.mirrorAt = fxClock; spawnSparks(x, y, Math.sign(x - player.x) || 1, -0.3, 18, '#eef6fa'); if (!(fxClock - (player.mirrorRang || -9) < 0.1)) { player.mirrorRang = fxClock; AUDIO.playAttack('parry_success'); } shake = Math.max(shake, 5); }
 const slipping = e => Boolean(e.kind || e.def) && !e.pid && inSlip(e) && slipPhase(e).moving;
-const FLYING = new Set(['wave', 'vine', 'lava', 'ice', 'laser', 'boomerang', 'arrow', 'spear']);
+const FLYING = new Set(['wave', 'vine', 'lava', 'ice', 'boomerang', 'arrow', 'spear']);
 function mirrorStep() {
   const cy = player.y - 95, foeAt = () => { const q = preyList().filter(t => Math.abs(t.x - player.x) < 1500).sort((p, r) => Math.abs(p.x - player.x) - Math.abs(r.x - player.x))[0]; return q ? artId(q) : ''; };
   for (let i = acidShots.length - 1; i >= 0; i--) { const s = acidShots[i]; if (s.turned || Math.hypot(s.x - player.x, s.y - cy) > 135) continue; acidShots.splice(i, 1); mirrorFlash(s.x, s.y); castArt({ k: 'returned', x: s.x, y: s.y, d: Math.sign(-s.vx) || 1, s: 1, id: s.by && findFoe(s.by) && findFoe(s.by).hp > 0 ? s.by : foeAt() }); }
@@ -346,7 +346,7 @@ function mirrorStep() {
 }
 // Everything that flies, the special moves of every weapon included, goes back to whoever sent it (user's rule). From takeRivalBlow(): his game says it reached you, yours sends
 // a real one of your own the other way, so it can miss, be blocked or be turned again. `ev.bolt`: the kind of art it was, or 'ray' for a beam, fire or icy breath
-const BOLTS = new Set(['blast', 'spike', 'icicle', 'meteor', 'slime', 'hook', 'boulder', 'skull', 'returned']);
+const BOLTS = new Set(['blast', 'goldblast', 'spike', 'icicle', 'meteor', 'slime', 'hook', 'boulder', 'skull', 'returned']);
 const isFlying = ev => Boolean(ev.bolt || ev.shot || FLYING.has(ev.hitKind));
 function sendBack(ev, foe) {
   const d = foe.x >= player.x ? 1 : -1, x = player.x + d * 78, dmg = clamp(Number(ev.dmg) || 10, 0, 90), plain = o => { const f = player.facing; player.facing = d; strike(foe, dmg, Boolean(ev.heavy), { target: foe, special: true, hitKind: 'mirrored', kbMult: 1, ...o }); player.facing = f; };
@@ -356,7 +356,6 @@ function sendBack(ev, foe) {
     const g = arts.filter(q => q.k === ev.bolt && !q.mine && q.owner === foe && q.t < 90).sort((p, q) => Math.abs(p.x - player.x) - Math.abs(q.x - player.x))[0]; if (g) g.t = 99; const s = clamp(Number(ev.bs) || 0, 0, 3);
     if (ev.bolt === 'meteor') { const q = floorBy(foe.x, foe.y, 70, 200) || { y: player.y }; castArt({ k: 'meteor', x: foe.x, y: q.y, d, s: clamp(s, 0.25, 1) }); } else castArt({ k: ev.bolt, x, y: ev.bolt === 'boulder' ? player.y : player.y - 114, d, s, id: artId(foe) }); return;
   }
-  if (ev.hitKind === 'laser') { castLaser({ x, y: player.y - 108, dir: d, life: 0.42, maxLife: 0.42, hit: false }); return; }
   const near1 = ghosts.shots.filter(q => (q.kind === ev.hitKind || (ev.shot && isMissile(q))) && !q.stuck).sort((p, q) => Math.abs(p.x - player.x) - Math.abs(q.x - player.x))[0]; if (near1) ghosts.shots.splice(ghosts.shots.indexOf(near1), 1);
   if (!near1 || near1.kind === 'gsword' || near1.kind === 'vine') { plain({}); return; }
   castShot({ kind: near1.kind, x, y: near1.kind === 'wave' ? player.y - 24 : player.y - 112, vx: d * Math.max(420, Math.abs(near1.vx)), vy: near1.kind === 'lava' ? -240 : 0, gravity: near1.gravity, life: near1.kind === 'lava' ? 1.7 : 1.4, maxLife: 1.4, r: near1.r, color: near1.color, dmg, heavy: Boolean(ev.heavy), ...(isMissile(near1) ? { w: near1.w } : {}) });

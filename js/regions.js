@@ -26,13 +26,13 @@
 // A region may have one `passage`: a hidden area underneath its ordinary ground, open at the right end (see undead-caves.js, js/passages.js).
 //   x0, mouth: its two ends. height: how deep the camera may go. ceil, walk: outline of the rock, left to right.
 //   Mark its platforms, slopes and enemies `deep: true` (inside floors use style 'passage'). The cliff above the mouth needs a short `wallH`.
-// Several: `passages: [...]` instead, which must not overlap in x. `closed: true`: no open end; you get in and out by `doors` in the region:
-//   { x, y, px, py }   a cave mouth on the surface and where it comes out below. Two doors to one passage make a way through.
+// Several: `passages: [...]` instead, which must not overlap in x. `closed: true`: no open end; you get in and out by `mouths` in the region:
+//   { id, x, y, dir }   where you step in and which way (js/ways.js). Two to one passage make a way through.
 // A creature may have `size` (1.75 = a giant one), `power` (damage), and `title`, `felled`, `drop` for a one-time fight with a health bar.
 //
 //   In a passage: `dark`, `stone`, `flesh`, `growths`, `gore` change its darkness, rock colour and blood (see crimson-hollow.js).
 // `barriers: [{ id, x, y, h, boss | flag, ... }]`: doors and rubble in the way (js/crimson.js). `seal: { x, y }`: the cemented door in the floor.
-// `seams: [{ x, y, side, to, dx, dy }]`: where one region goes over into the next in the middle of a passage they share, unseen (js/passages.js, js/regions/crimson-hollow.js).
+// `seams: [{ x, y, side, to, dx, dy }]`: where one region goes over into the next in the middle of a passage or tunnel they share, unseen (js/passages.js; crimson-hollow.js and threshold.js in js/regions/). `minX`: how far left of 0 one may walk.
 // loot with `slot: 'key'` is a key item (KEY_ITEMS in js/crimson.js).
 //
 // Every region has its own positions starting at x = 0, so adding or widening one never moves another, or anybody's save.

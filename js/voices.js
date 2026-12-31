@@ -48,7 +48,7 @@ const WOODEN = new Set(['forest_bough', 'forest_deck', 'forest_prop']), EARTHEN 
 function groundKind(x, y) {
   const P = inPassage({ x, y }) && passageAt(x); if (P) return flesh(P, x) ? 'flesh' : 'stone'; if (gameMode !== 'story') return 'stone';
   const f = activeRegion.platforms.find(q => x >= q.x - 14 && x <= q.x + q.w + 14 && Math.abs(q.y - y) < 10); if (f && WOODEN.has(f.style)) return 'wood';
-  return (f ? EARTHEN.has(f.style) : activeRegion.forest) ? 'grass' : 'stone';
+  if (activeRegion.tunnelCopy && x > MOUTH_ART.x + 760) return 'stone'; return (f ? EARTHEN.has(f.style) : activeRegion.forest) ? 'grass' : 'stone';
 }
 function footsteps(e, far) {
   const v = footOf.get(e), p = e.gaitPhase || 0; footOf.set(e, { p, st: e.state, y: e.y }); if (!v || Math.abs(e.x - player.x) > far) return;

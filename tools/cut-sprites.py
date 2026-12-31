@@ -353,6 +353,35 @@ def cut_flesh():
     save('wall', {'c_wall': Image.open(f'{ROOT}/background/flesh/wall.webp').convert('RGB').resize((1024, 1024), Image.LANCZOS).convert('RGBA')})
     return built
 
+# The ways you walk through, seen from the side (js/ways.js): a door in four pictures and the mouth of the Undead Caves, each with a layer that passes in front of you.
+# Both layers of one thing are cut at the same corner and size, so they fall on each other exactly. Cut out first with tools/key-magenta.py
+WAY_DOOR, WAY_MOUTH = .64, .8 # size of the pictures; the door is drawn at half of it
+def cut_ways():
+    """background/forest/{doors,doors_front,mouth,mouth_front}.webp -> background/parts/way_{door,mouth}.webp"""
+    import numpy as np
+    from scipy import ndimage
+    built = {}; sheet = lambda n: Image.open(f'{ROOT}/background/forest/{n}.webp').convert('RGBA'); size = lambda c, k: c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
+    def save(name, pics, q):
+        img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=q, alpha_quality=100, method=6); data = buf.getvalue(); path = f'background/parts/way_{name}'
+        open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
+    doors, near = sheet('doors'), sheet('doors_front'); left = [41, 684, 1328, 1971] # where the threshold begins in each of the four
+    pics = {f'w_door_{i}': size(doors.crop((x - 41, 60, x + 603, 1050)), WAY_DOOR) for i, x in enumerate(left)}
+    front = np.asarray(near.crop((0, 60, 644, 1050))).copy(); front[936:] = 0; front[870:, :289] = 0; front[870:, 352:] = 0 # the lintel and the near post, without the floor
+    lintel = front.copy(); lintel[216:] = 0; lintel[150:, 284:356] = 0 # while the door is shut there is no post: its edge stands there
+    pics['w_door_front'], pics['w_door_lintel'] = size(Image.fromarray(front), WAY_DOOR), size(Image.fromarray(lintel), WAY_DOOR)
+    save('door', pics, 92)
+    def sunk(a): # the earth under the path goes to the black that lies under all the ground
+        y = np.clip((np.arange(a.shape[0]) - 1190) / 200, 0, 1)[:, None, None]; y = y * y * (3 - 2 * y); a[..., :3] = a[..., :3] * (1 - y) + np.array([5, 6, 10]) * y; return a
+    back = sunk(np.asarray(sheet('mouth')).astype(np.float32).copy()); h, w = back.shape[:2]; x, y = np.arange(w), np.arange(h)[:, None]
+    soft = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1)); ground = soft((y - 900) / 60); back[..., 3] *= 1 - ground * (1 - soft(x / 330)); back[..., 3] *= 1 - soft((x - 2150) / 390)
+    front = sunk(np.asarray(sheet('mouth_front')).astype(np.float32).copy()); label, n = ndimage.label(front[..., 3] > 40); boxes = ndimage.find_objects(label)
+    for i, b in enumerate(boxes): # the tree and the boulder stand BEHIND the path: in front of you they would leave your feet showing under them
+        y0, y1, x0, x1 = b[0].start, b[0].stop, b[1].start, b[1].stop
+        if y1 < 1150 and y0 > 400: front[ndimage.binary_dilation(label[b] == i + 1, iterations=1).nonzero()[0] + y0, ndimage.binary_dilation(label[b] == i + 1, iterations=1).nonzero()[1] + x0, 3] = 0
+    front[(label == 0) & (y < 1150) & (y > 800), 3] = 0; front[..., 3] *= 1 - soft((y - 1150) / 60) * (1 - soft(x / 330))
+    pic = lambda a: size(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA'), WAY_MOUTH); f = pic(front); cut = f.crop((0, 0, round(1900 * WAY_MOUTH), f.height))
+    save('mouth', {'w_mouth': pic(back), 'w_mouth_front': cut}, 88); return built
+
 # New weapon sheets come on flat blue: cut that out first with tools/key-blue.py. 15 equal cells each, read left to right, top to bottom.
 # They are numbered on from the swords (sword_1 to sword_15), so saves, loot and online play need nothing new: see js/weapons.js
 WEAPONS = {'greatswords': (3, 5, 16), 'bows': (5, 3, 31), 'maces': (3, 5, 46), 'spears': (3, 5, 61)} # columns, rows, first number
@@ -393,6 +422,9 @@ def main():
     if 'flesh' in sys.argv[1:]:
         old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('flesh_')}
         new = {p.split('/')[-1]: v for p, v in cut_flesh().items()}; write_manifest({**old, **new})
+        print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
+    if 'ways' in sys.argv[1:]:
+        new = {p.split('/')[-1]: v for p, v in cut_ways().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
         print(', '.join(f"{k}: {len(v['parts'])}, {v['bytes'] / 1e6:.2f} MB" for k, v in new.items())); return
     if 'weapons' in sys.argv[1:]:
         new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})

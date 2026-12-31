@@ -240,7 +240,7 @@ function updateAcid(dt) {
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
     let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
     if (a.arrow && (spent || inRock(a.x, a.y) || floor || (activeRegion.walls || []).some(w => w.h > 120 && a.x > w.x1 && a.x < w.x2 && a.y > w.y - w.h && a.y < w.y))) { arrowLands(a, floor && !spent ? g.y : null); acidShots.splice(i, 1); }
-    else if (spent || inColumn(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
+    else if (spent || inColumn(a.x, a.y) || inBarrier(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
     else if (a.life <= 0 || a.y > Math.max(activeRegion.height, activeRegion.passage ? activeRegion.passage.height : 0) + 80) acidShots.splice(i, 1);
   }

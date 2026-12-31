@@ -165,7 +165,7 @@ const AUDIO = (() => {
     end: { file: 'dragon_end.mp3', next: ['wonder'], fade: 0.8 }
   };
   const songFiles = {}, songBuffers = {}; // files stay (small); decoded sound is big, so only what is needed next is kept
-  let actx = null, songGain = null, scene = 'title', voice = null, titleFade = 0;
+  let actx = null, songGain = null, shareGain = null, share = 1, windShare = 1, scene = 'title', voice = null, titleFade = 0;
 
   function songContext() {
     if (actx) return actx;
@@ -173,7 +173,7 @@ const AUDIO = (() => {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {} // iPhone: the ring switch must not mute it
     actx = new AC(); songGain = actx.createGain();
     songGain.gain.value = ensureBgmAudio().volume; // as loud as the title song (an iPhone reports 1, since it ignores the 0.45)
-    songGain.connect(actx.destination);
+    songGain.connect(actx.destination); shareGain = actx.createGain(); shareGain.gain.value = share; shareGain.connect(songGain);
     if (!musicOn) actx.suspend().catch(() => {});
     return actx;
   }
@@ -199,7 +199,7 @@ const AUDIO = (() => {
     const src = actx.createBufferSource(), gain = actx.createGain(), part = CAVE_SONG[name], t = actx.currentTime;
     src.buffer = buffer; if (part.b) { src.loop = true; src.loopStart = part.a; src.loopEnd = part.b; }
     if (fadeIn > 0) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
-    src.connect(gain); gain.connect(songGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
+    src.connect(gain); gain.connect(shareGain); src.start(t, atLoop ? part.a : 0); voice = { name, src, gain };
     if (!part.b) src.onended = () => { if (voice && voice.src === src) { voice = null; played = name; } };
   }
 
@@ -210,7 +210,7 @@ const AUDIO = (() => {
     if (next === 'hush') { // a place without a song: only wind and fire
       if (scene !== 'hush') { scene = 'hush'; hushTitle(); if (actx) stopVoice(1.4); decodePart('dread').catch(() => {}); } windOn(true); return;
     }
-    windOn(false);
+    windOn(next === 'dread' && windShare > 0.32); // on the threshold of a cave you hear both
     if (next === scene && (next === 'title' || (voice && voice.name === next) || Date.now() < retryAt)) return;
     const before = scene, changed = next !== scene; scene = next;
     if (next === 'title') { if (actx) stopVoice(0.6); Object.keys(songBuffers).forEach(k => delete songBuffers[k]); playTitle(changed); return; }
@@ -239,12 +239,14 @@ const AUDIO = (() => {
       src.buffer = buf; src.loop = true; low.type = 'bandpass'; low.frequency.value = 520; low.Q.value = 0.5; gust.gain.value = 0.7; sway.frequency.value = 0.085; depth.gain.value = 0.32; out.gain.value = 0;
       src.connect(low); low.connect(gust); gust.connect(out); out.connect(c.destination); sway.connect(depth); depth.connect(gust.gain); src.start(); sway.start(); wind = { src, sway, out, pop: 0 };
     }
-    wind.out.gain.setTargetAtTime(sfxOn ? 0.34 : 0, t, 0.8);
+    wind.out.gain.setTargetAtTime(sfxOn ? 0.34 * windShare : 0, t, 0.8);
     if (sfxOn && nearFire > 0.03 && t > wind.pop && c.state === 'running') { // a crackle: a tiny burst of noise
       wind.pop = t + 0.03 + Math.random() * Math.random() * 0.5; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = wind.src.buffer; f.type = 'highpass'; f.frequency.value = 1400 + Math.random() * 2600;
       g.gain.setValueAtTime(nearFire * (0.8 + Math.random() * 2.4), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.02 + Math.random() * 0.05); s.connect(f); f.connect(g); g.connect(wind.out); s.start(t, Math.random() * 4); s.stop(t + 0.1);
     }
   }
+  // Between two places: how much of the song and of the wind is heard, 0 to 1 (musicScene() in js/main.js, every frame)
+  function setShare(song, air) { windShare = air; if (Math.abs(song - share) < 0.004) return; share = song; if (shareGain) shareGain.gain.setTargetAtTime(share, actx.currentTime, 0.25); }
   function playTitle(fromTop) {
     const a = ensureBgmAudio(); clearInterval(titleFade); titleFade = 0; a.volume = TITLE_VOLUME;
     if (!musicOn) return;
@@ -400,5 +402,5 @@ const AUDIO = (() => {
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }
 
-  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, playVoice, playWorld, unlock, startBgm, setMusic, setScene, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
+  return { setFire: v => { nearFire = v; }, loadWyrm, loadGs, playGs, gsNumber, playWyrm, hushWyrm, playVoice, playWorld, unlock, startBgm, setMusic, setScene, setShare, preloadCaveSong, preloadDragonSong, setSfx, playAttack, playUnique, playHit, isMusicOn: () => musicOn, isSfxOn: () => sfxOn, playing: () => ({ scene, part: voice && voice.name, title: Boolean(bgmAudio && !bgmAudio.paused), ctx: actx && actx.state }) };
 })();
