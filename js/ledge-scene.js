@@ -99,9 +99,9 @@ function startLedgeFall(b) {
       } else if (part === 'drop') {
         filmCam(W.x + 110, FL - 60, 1.24, dt, 7);
         if (!W.onGround) { W.vy += 2600 * dt; W.y += W.vy * dt; if (W.y >= FL) { W.y = FL; W.vy = 0; W.onGround = true; startAction(W, 'crouch'); groundStrike(W.x, FL, 1, 2.1); shake = 20; hitstop = 0.07; AUDIO.playAttack('quake_slam_land'); t = 0; } }
-        else if (t > 0.42 && W.state === 'crouch') { startAction(W, 'boot'); AUDIO.playAttack('enemy_swing'); P.facing = -1; startAction(P, 'idle'); } // he has just time to turn round
+        else if (t > 0.42 && W.state === 'crouch') { startAction(W, 'boot'); AUDIO.playAttack('enemy_swing'); AUDIO.playVoice('gravewarden_attack'); P.facing = -1; startAction(P, 'idle'); } // he has just time to turn round
         else if (W.state === 'boot' && W.stateTime >= ANIMS.boot.dur * 0.44) {
-          startAction(P, 'knocked'); P.vx = 430; P.vy = -330; P.onGround = false; hitstop = 0.2; shake = 18; AUDIO.playHit('heavy'); kickCamera(16, -4, 0.03);
+          startAction(P, 'knocked'); P.vx = 430; P.vy = -330; P.onGround = false; hitstop = 0.2; shake = 18; AUDIO.playHit('heavy', { dry: true }); AUDIO.playVoice('hero_hurt'); kickCamera(16, -4, 0.03);
           hitBurst(P.x - 18, P.y - 92, 1, -0.4, true); spawnDust(P.x, P.y, 1, 8, 1.5); go('kicked');
         }
       } else if (part === 'kicked') {
@@ -124,7 +124,7 @@ function startLedgeFall(b) {
           AUDIO.playAttack('explode'); AUDIO.playAttack('quake_slam_land'); go('landed');
         }
       } else if (part === 'landed') {
-        this.dark = 0; if (thuds < 1 && t > 0.52) { thuds = 1; shake = Math.max(shake, 9); [1, -1].forEach(d => spawnDust(P.x - 20, G.floor, d, 6, 1.4)); AUDIO.playHit('light1'); } // comes down a second time
+        this.dark = 0; if (thuds < 1 && t > 0.52) { thuds = 1; shake = Math.max(shake, 9); [1, -1].forEach(d => spawnDust(P.x - 20, G.floor, d, 6, 1.4)); AUDIO.playHit('light1', { dry: true }); } // comes down a second time
         if (t < down + 2 / pace) graveGust = Math.max(graveGust, 0.8); // the mist he blew aside stays away until he is up
         if (P.state === 'floored') { P.stateTime = Math.min(P.stateTime, ANIMS.floored.dur - 0.001); if (t > down) startAction(P, 'getup'); }
         else if (P.state === 'getup') { P.stateTime += dt * (pace - 1); if (P.stateTime >= ANIMS.getup.dur) startAction(P, 'idle'); }

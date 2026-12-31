@@ -4,7 +4,7 @@
 //
 // HOW IT WORKS: fighterVoices() runs once a frame (from updateGhostArts()) and only looks: health that fell is a cry, a swing that began is a grunt.
 // So every way of being hurt counts, and online nothing has to be sent. The files are listed in VOICE_SFX (js/audio.js): a voice without files stays silent,
-// and starts to sound by itself once its files are listed there (still to come: hero_hurt, hero_death, bat_hurt, spider_hurt, spider_death).
+// and starts to sound by itself once its files are listed there.
 
 const VOICE = { ouch: 8, hard: 28, gap: 0.26 }; // damage that makes him cry out (burning and bleeding take less), damage that knocks the wind out of him, seconds between two cries
 // When in a swing he grunts, in seconds, and how often
@@ -15,20 +15,24 @@ const HERO_GRUNTS = {
 };
 const mobGrunt = st => (st === 'light1' || st === 'light2' || st === 'gs_light1' || st === 'gs_low' ? [0.06, 0.5] : ['light3', 'heavy', 'bow_kick'].includes(st) || (MOB_HEAVY.has(st) && st !== 'mc_smash') || st === 'mc_charge' ? [0.10, 0.9] : null);
 const pitchOf = e => (/^woman/.test((e.gear && e.gear.head) || '') ? 1.24 : 1) * (e.title ? 0.84 : 1); // women higher, a champion deeper
+const BODY_DOWN = 0.90, BEAST_CRIES = { dive: [0.04, 0.8], slam: [0.05, 0.8] }; // when a dying man reaches the ground. A bat before it dives, a spider before it slams
 const voiceOf = new WeakMap(); // body -> { hp, maxHp, st, t, cried, asked }
 
 function speak(who, e, what) { return AUDIO.playVoice(`${who}_${what}`, pitchOf(e) * (0.95 + Math.random() * 0.1)); }
 function listenTo(e, who) {
   let v = voiceOf.get(e); const t = e.stateTime || 0;
-  if (!v) { voiceOf.set(e, { hp: e.hp, maxHp: e.maxHp, st: e.state, t: 99, cried: -9 }); return; }
+  if (!v) { voiceOf.set(e, { hp: e.hp, maxHp: e.maxHp, st: e.state, t: 99, cried: -9, up: Boolean(e.awake) }); return; }
   const lost = v.maxHp === e.maxHp ? v.hp - e.hp : 0, wasUp = v.hp > 0; v.hp = e.hp; v.maxHp = e.maxHp; // health rescaled for co-op is no wound
   if (v.st !== e.state || t < v.t - 0.15) { v.st = e.state; v.t = -1; }
   const from = v.t; v.t = Math.max(from, t); if (!near(e.x)) return;
-  if (wasUp && e.hp <= 0) { v.cried = fxClock; if (!e.exploded || e.kind === 'dread') speak(who, e, 'death'); else speak(who, e, 'hurt_heavy') || speak(who, e, 'hurt'); return; } // blown to pieces: cut short
+  if (wasUp && e.hp <= 0) { v.cried = fxClock; if (!e.exploded || e.kind === 'dread') speak(who, e, 'death'); else if (!e.kind) speak(who, e, 'hurt_heavy') || speak(who, e, 'hurt'); return; } // blown to pieces: cut short
+  if (!e.kind && !e.exploded && e.state === 'death' && from >= 0 && from < BODY_DOWN && t >= BODY_DOWN) AUDIO.playWorld('body_fall', (e.title ? 0.86 : 1) * (0.95 + Math.random() * 0.1)); // he reaches the ground
   if (e.hp <= 0) return;
+  const wakes = Boolean(e.awake) && !v.up, half = Boolean(e.title) && !e.kind && !v.half && e.hp < e.maxHp / 2; v.up = Boolean(e.awake); if (half) v.half = true;
+  if (half || (wakes && !(fxClock - v.called < 8))) { v.called = fxClock; e.title && !e.kind ? AUDIO.playVoice('king_cry') : speak(who, e, 'cry'); return; } // he has seen you; a champion roars again at half health
   if (lost >= VOICE.ouch && fxClock - v.cried > VOICE.gap) { v.cried = fxClock; if (!(lost >= VOICE.hard && speak(who, e, 'hurt_heavy'))) speak(who, e, 'hurt'); return; }
-  const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : !e.kind && mobGrunt(e.state);
-  if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, 'attack');
+  const g = who === 'hero' ? !drakeOn(e) && HERO_GRUNTS[e.state] : e.kind ? BEAST_CRIES[e.state] : mobGrunt(e.state);
+  if (g && g[0] > from && t >= g[0] && t < g[0] + 0.25 && Math.random() < g[1]) speak(who, e, e.kind ? 'cry' : 'attack');
 }
 
 // ---- Footsteps and rungs: heard when a foot comes down in the picture. Yours, other players', and enemies close by ----
@@ -54,5 +58,6 @@ function fighterVoices() {
   artBodies().forEach(e => { listenTo(e, 'hero'); if (!drakeOn(e)) footsteps(e, 1200); });
   const mobs = gameMode === 'story' ? roomEnemies : pvpOn() || !enemy.enabled ? [] : [enemy];
   if (gameMode === 'story') [...roomEnemies, ...regionBosses].forEach(e => { if (BEASTS[e.kind]) listenTo(e, BEASTS[e.kind]); });
+  if (gameMode === 'story') regionBosses.forEach(e => { if (!e.kind && /^gravewarden/.test(e.id)) listenTo(e, 'gravewarden'); }); // his rematch will find his voice ready
   mobs.forEach(e => { if (!e.kind && e.gear) { listenTo(e, e.gear.head === 'undead_skull' ? 'undead' : 'bandit'); if (e.hp > 0) footsteps(e, 420); } });
 }

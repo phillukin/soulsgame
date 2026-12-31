@@ -157,11 +157,11 @@ function breakColumn(a) { if (a.gone) return; a.gone = true; a.t = Math.max(a.t,
 
 Object.assign(ART_KINDS, {
   // ---- 1: acid off the mace, in an arc ----
-  slime: { long: 1.6, begin(a) { a.vy = -150; if (near(a.x)) AUDIO.playAttack('vine_stab'); }, tick(a, dt) { if (a.over) return; a.x += a.d * 640 * dt; a.vy += 620 * dt; a.y += a.vy * dt; if (Math.random() < 0.5) splashAcid(a.x - a.d * 30, a.y, 1); }, step(a) {
+  slime: { long: 1.6, begin(a) { a.vy = -150; }, tick(a, dt) { if (a.over) return; a.x += a.d * 640 * dt; a.vy += 620 * dt; a.y += a.vy * dt; if (Math.random() < 0.5) splashAcid(a.x - a.d * 30, a.y, 1); }, step(a) {
     if (smite(a.x - 34, a.y - 30, a.x + 34, a.y + 30, a.got, MACE.acid.dmg, false, () => ({ color: '#a6e22e', kbMult: 0.6, fate: 'slime' }), () => a.got.length > 0)) { castArt({ k: 'acidhit', x: a.x, y: a.y }); return true; }
     const g = floorBy(a.x, a.y, 40, 30); if (g && a.y > g.y - 14) { castArt({ k: 'puddle', x: a.x, y: g.y }); return true; } if (wall(a)) { castArt({ k: 'acidhit', x: a.x, y: a.y }); return true; }
   }, draw(a) { if (!a.mine && arts.some(q => q !== a && q.owner === a.owner && ['acidhit', 'puddle'].includes(q.k) && q.t < a.t)) return; mart(1, a.x - a.d * 26, a.y, 150, { d: a.d, rot: Math.atan2(a.vy, 640) * a.d }); } },
-  acidhit: { long: 0.35, begin(a) { splashAcid(a.x, a.y, 22); if (near(a.x)) AUDIO.playUnique('q10'); }, draw(a) { const u = a.t / 0.35; mart(2, a.x, a.y + 10, 70 + 90 * easeOutCubic(u), { a: 1 - u }); } },
+  acidhit: { long: 0.35, begin(a) { splashAcid(a.x, a.y, 22); if (near(a.x)) AUDIO.playWorld('acid_splash'); }, draw(a) { const u = a.t / 0.35; mart(2, a.x, a.y + 10, 70 + 90 * easeOutCubic(u), { a: 1 - u }); } },
   puddle: { long: MACE.acid.puddle, begin(a) { splashAcid(a.x, a.y - 6, 16); }, step(a) {
     const n = Math.floor(a.t / 0.5); if (n === a.n) return; a.n = n; preyList().forEach(t => { if (t.onGround === false || (t.kind && t.kind !== 'dragon' && CREATURES[t.kind].flies) || !boxTouch(t, a.x - 74, a.y - 24, a.x + 74, a.y + 12)) return; strike(t, MACE.acid.tick, false, { color: '#a6e22e', kbMult: 0.05, fate: 'slime' }); });
   }, floor(a) { const w = 190 * (0.5 + 0.5 * easeOutCubic(clamp(a.t / 0.2, 0, 1))), g = floorBy(a.x, a.y); mart(3, a.x, a.y - w * 0.06, w, { sy: 0.62, rot: Math.atan(g ? g.slope : 0), a: gone(a.t, MACE.acid.puddle - 0.7, MACE.acid.puddle) }); } },
@@ -395,7 +395,7 @@ const petSpot = t => { const b = hurtboxes(t), h = b[t.kind === 'dragon' ? 1 : 0
 function petBlow(q, x0, y0, x1, y1, dmg, heavy, o) { let n = 0; const f = player.facing; player.facing = q.facing; preyList().forEach(t => { if (t.skewer || t.rolled || t.reel) return; const at = boxTouch(t, Math.min(x0, x1), y0, Math.max(x0, x1), y1); if (at) { n++; strike(t, dmg, heavy, { spot: at, special: !heavy ? false : true, hitKind: 'light1', ...o }); } }); player.facing = f; return n; }
 function whelpStep(q, dt) { // for the owner
   const o = player, M = MACE.whelp; q.stateTime += dt; q.clock += dt; if (q.invuln > 0) q.invuln -= dt; const t = q.stateTime;
-  if (q.state === 'dead') { const g = floorBy(q.x, q.y, 60, 900), fl = g ? g.y - 30 : q.y + 9; if (q.y < fl) { q.vy += 1300 * dt; q.y = Math.min(fl, q.y + q.vy * dt); q.x += q.vx * dt; if (q.y >= fl) { spawnDust(q.x, fl + 30, 1, 6, 1.2); AUDIO.playHit('heavy'); shake = Math.max(shake, 5); } } if (t > 3.2) o.pet = null; return; }
+  if (q.state === 'dead') { const g = floorBy(q.x, q.y, 60, 900), fl = g ? g.y - 30 : q.y + 9; if (q.y < fl) { q.vy += 1300 * dt; q.y = Math.min(fl, q.y + q.vy * dt); q.x += q.vx * dt; if (q.y >= fl) { spawnDust(q.x, fl + 30, 1, 6, 1.2); AUDIO.playHit('heavy', { dry: true }); shake = Math.max(shake, 5); } } if (t > 3.2) o.pet = null; return; }
   petDanger(q); if (q.state === 'dead' || !o.pet) return;
   if (Math.hypot(q.x - o.x, q.y - o.y) > 1000) { castArt({ k: 'whelpin', x: q.x, y: q.y }); q.x = o.x - o.facing * 70; q.y = o.y - 170; q.vx = q.vy = 0; petGo(q, 'fly'); castArt({ k: 'whelpin', x: q.x, y: q.y }); return; }
   const foe = preyList().filter(e => Math.abs(e.x - o.x) < M.leash + (e.kind === 'dragon' ? 700 : 0) && Math.abs(e.y - o.y) < 340 && !(gameMode === 'story' && wallBetween(o, e)) && (e.awake !== false || Math.abs(e.x - o.x) < 420)).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0] || null, P = foe && petSpot(foe);

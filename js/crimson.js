@@ -98,7 +98,7 @@ CREATURE_AI.redwhelp = function (e, dt) {
   if (e.hp <= 0) {
     if (e.landed) { e.vx = 0; const L = e.lies = e.lies || layOut(e.x, e.y, 72 * e.size), q = 1 - Math.exp(-9 * dt); e.x = lerp(e.x, L.x, q); e.y = lerp(e.y, L.y, q); return; }
     e.vx *= Math.pow(0.3, dt); e.vy = Math.min(1100, Math.max(e.vy, -160) + 1380 * dt); e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX); e.y += e.vy * dt; e.tilt = 0;
-    if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; for (const d of [1, -1]) spawnDust(e.x, floor, d, 6, 1.3); AUDIO.playHit('heavy'); shake = Math.max(shake, 4); }
+    if (floor !== null && e.y >= floor) { e.y = floor; e.landed = true; e.stateTime = 0; e.vy = 0; for (const d of [1, -1]) spawnDust(e.x, floor, d, 6, 1.3); AUDIO.playHit('heavy', { dry: true }); shake = Math.max(shake, 4); }
     return;
   }
   const slow = (e.chillTimer > 0 ? 0.5 : 1) * hobble(e), rooted = e.vineTimer > 0, bob = Math.sin(e.clock * 2.6) * 14, dx = quarry.x - e.x, adx = Math.abs(dx), m = creatureMove(e);

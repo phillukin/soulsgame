@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.17-STEELSOUND';
+const BUILD_VERSION = 'v4.18-BLOODSOUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -274,7 +274,7 @@ function mobFalls(e, dir, boom = false, kb = 0) {
 function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   if (opts.dot) { dotMob(stTarget, finalDmg, opts, by); return; } // bleeding, burning ground: no stagger
   if (by === player && slipsAway(stTarget)) return; // rolling or darting past you. A guest's blow was judged on his own screen
-  if (stTarget.kind === 'dragon') hitAudioOpts.bone = true;
+  if (stTarget.kind === 'dragon') hitAudioOpts.bone = true; if (stTarget.kind === 'spider') hitAudioOpts.shell = true;
   AUDIO.playHit(opts.hitKind || (heavy ? 'heavy' : 'light1'), hitAudioOpts);
   if (opts.fate !== 'freeze') { const more = breakIce(stTarget); if (!visiting()) finalDmg += more; } // a guest's blow: the host adds it
   const visit = visiting(); if (visit) tellHost({ k: 'mob', id: stTarget.id, d: finalDmg, h: heavy, ...blowPacket(opts) }); // the host takes it off his health

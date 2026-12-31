@@ -53,10 +53,12 @@ const AUDIO = (() => {
   const WYRM_SFX = ['rumble', 'burst', 'roar', 'claw_raise', 'claw_slam', 'bite_windup', 'bite_snap', 'fire_charge', 'fire_breath', 'rear_up', 'ground_slam', 'shockwave', 'rock_fall', 'hit', 'stunned', 'death'];
   // Voices of fighters: who and when is in js/voices.js. All are cut to start at 0 and equally loud, because iPhones ignore `volume`.
   const VOICE_SFX = { bandit_hurt: 4, bandit_hurt_heavy: 2, bandit_death: 2, bandit_attack: 2, undead_hurt: 3, undead_death: 2, undead_attack: 2, hero_attack: 3,
-    bat_death: 1, whelp_bite: 1, whelp_hurt: 1, whelp_death: 1, whelp_call: 1, sangrath_roar: 1, sangrath_death: 1 }; // how many takes there are
+    bat_death: 1, whelp_bite: 1, whelp_hurt: 1, whelp_death: 1, whelp_call: 1, sangrath_roar: 1, sangrath_death: 1,
+    hero_hurt: 3, hero_death: 1, spider_cry: 1, spider_hurt: 1, spider_death: 1, bat_cry: 1, bat_hurt: 1, king_cry: 1, gravewarden_attack: 1, gravewarden_hurt: 1, gravewarden_death: 1 }; // how many takes there are
   Object.entries(VOICE_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`vo_${k}_${i}`] = `sfx_vo_${k}_${i}.mp3`; });
   // The world and the menus: AUDIO.playWorld(name). Steps, clicks and rungs are soft in the file itself.
-  const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1 };
+  const WORLD_SFX = { step_grass: 3, step_wood: 2, step_flesh: 2, step_stone: 3, ladder: 1, loot: 1, key_item: 1, door_locked: 1, stone_door: 1, flesh_door: 1, arcane_gate: 1, rock_impact: 1, cave_collapse: 1, boss_felled: 1, you_died: 1, menu_click: 1, menu_open: 1, dialogue_next: 1,
+    shell_hit: 1, blood_splat: 1, blood_gush: 1, body_burst: 1, body_fall: 1, spit: 1, acid_splash: 1 };
   Object.entries(WORLD_SFX).forEach(([k, n]) => { for (let i = 1; i <= n; i++) SFX_FILES[`w_${k}_${i}`] = `sfx_w_${k}_${i}.mp3`; });
   const CORE_SFX = Object.keys(SFX_FILES);
   WYRM_SFX.forEach(k => { SFX_FILES['wyrm_' + k] = `sfx_wyrm_${k}.mp3`; });
@@ -333,7 +335,7 @@ const AUDIO = (() => {
         playMp3('heal', 0.95, 1.0);
         break;
       case 'death':
-        playMp3('hit_heavy', 0.95, 0.78);
+        playWorld('blood_gush', 0.94 + Math.random() * 0.12); // the body is heard as it reaches the ground: js/voices.js
         break;
       case 'bow_draw': case 'bow_loose': case 'arrow_hit':
         playMp3(kind, 0.9, 0.96 + Math.random() * 0.08);
@@ -374,6 +376,7 @@ const AUDIO = (() => {
     if (key) playMp3(key, 0.98, 1.0);
   }
 
+  // opts.shell: a spider's armor. opts.dry: something hits the ground, nobody bleeds
   function playHit(hitKind = 'light1', opts = {}) {
     if (!sfxOn) return;
     const heavyKinds = new Set([
@@ -382,11 +385,13 @@ const AUDIO = (() => {
     ]);
     if (opts.bone) { playWyrm('hit', 0.92 + Math.random() * 0.2); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.6, 0.9); } // steel on dragon bone
     else if (hitKind === 'gs' || hitKind === 'bash') playGs(hitKind === 'gs' ? 'hit' : 'body_slam', 0.96 + Math.random() * 0.08); // a greatsword's blow, and his shoulder
+    else if (opts.shell) { playWorld('shell_hit', 0.94 + Math.random() * 0.12); if (heavyKinds.has(hitKind)) playMp3('hit_heavy', 0.98, 1.0); }
     else if (heavyKinds.has(hitKind)) {
       playMp3('hit_heavy', 0.98, 1.0);
     } else {
       playMp3('hit_light', 0.95, hitKind === 'fury' ? (0.98 + (opts.step || 1) * 0.05) : 1.0);
     }
+    if (!opts.bone && !opts.dry && !opts.shell && (hitKind === 'gs' || heavyKinds.has(hitKind) || Math.random() < 0.4)) playWorld('blood_splat', 0.9 + Math.random() * 0.24);
     if (opts.redLightning) playMp3('q2', 0.55, 1.15);
     if (opts.fire) playMp3('q6', 0.50, 1.12);
   }

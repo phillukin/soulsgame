@@ -262,7 +262,7 @@ function hearHost(m) { // guest
   if (m.t === 'over') { sentHome(m.why); return; }
   if (m.t !== 'e' || party.over) return;
   if (m.from) { hearEvent(m, party.others.get(m.from)); return; }
-  if (m.k === 'acid') { const a = m.a || {}, big = 60000; if (acidShots.length < 40) acidShots.push({ x: fin(a.x, -big, big), y: fin(a.y, -big, big), vx: fin(a.vx, -900, 900), vy: fin(a.vy, -900, 900), g: fin(a.g, 100, 900, 520), life: 2.4, hide: fin(a.hide, 0, 1), dmg: fin(a.dmg, 0, 60, 11), ...(a.arrow ? { arrow: Math.round(fin(a.arrow, 31, 45, 31)) } : {}) }); if (Math.abs(fin(a.x, -big, big) - player.x) < 1500) AUDIO.playAttack(a.arrow ? 'bow_loose' : 'vine_stab'); }
+  if (m.k === 'acid') { const a = m.a || {}, big = 60000; if (acidShots.length < 40) acidShots.push({ x: fin(a.x, -big, big), y: fin(a.y, -big, big), vx: fin(a.vx, -900, 900), vy: fin(a.vy, -900, 900), g: fin(a.g, 100, 900, 520), life: 2.4, hide: fin(a.hide, 0, 1), dmg: fin(a.dmg, 0, 60, 11), ...(a.arrow ? { arrow: Math.round(fin(a.arrow, 31, 45, 31)) } : {}) }); if (Math.abs(fin(a.x, -big, big) - player.x) < 1500) a.arrow ? AUDIO.playAttack('bow_loose') : AUDIO.playWorld('spit'); }
   else if (m.k === 'rocks') { const e = theWyrm(); if (e && e.awake && Array.isArray(m.l)) m.l.slice(0, 8).forEach(r => e.rocks.push({ x: fin(r.x, 0, 60000), t: fin(r.t, -4, 0), y: e.y - 1010, vy: 0, a: fin(r.a, 0, 7), r: fin(r.r, 10, 80, 40), k: r.k === 'boulder_cluster' ? 'boulder_cluster' : 'rock_cluster_low' })); }
   else if (m.k === 'felled') {
     const e = findFoe(m.id); if (!e) return; const up = e.hp > 0; e.hp = 0; e.mine = 0;

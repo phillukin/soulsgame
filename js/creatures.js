@@ -187,9 +187,9 @@ function burstCreature(e, dir) {
   if (list) {
     const cy = Math.min(e.y, e.floorY) - CREATURE_LIFT * z; e.exploded = true;
     list.forEach(p => { const out = Math.atan2(p.y, p.x * e.facing), v = 90 + Math.random() * 240; gibs.push({ img: p.c, w: p.w * z, h: p.h * z, x: e.x + p.x * e.facing * z, y: cy + p.y * z, vx: dir * (120 + Math.random() * 300) + Math.cos(out) * v, vy: Math.sin(out) * v * 0.6 - 200 - Math.random() * 380, rot: 0, vrot: (Math.random() - 0.5) * 18, scaleX: e.facing, bounces: 0, life: 5.5, maxLife: 5.5, bloodTrail: 0.55 + Math.random() * 0.45 }); });
-    AUDIO.playAttack('explode'); spawnBloodBurst(e.x, cy, dir, mobileGfx ? 70 : 120); if (!CREATURES[e.kind].red) ichor(e, 24); hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 20); return;
+    AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1); spawnBloodBurst(e.x, cy, dir, mobileGfx ? 70 : 120); if (!CREATURES[e.kind].red) ichor(e, 24); hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 20); return;
   }
-  AUDIO.playAttack('explode'); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); if (!CREATURES[e.kind].red) ichor(e, 40);
+  AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1); spawnBloodBurst(e.x, Math.min(e.y, e.floorY) - 80, dir, 60); if (!CREATURES[e.kind].red) ichor(e, 40);
   hitstop = Math.max(hitstop, 0.15); shake = Math.max(shake, 16);
 }
 
@@ -227,9 +227,10 @@ function throwAcid(e, s, off) {
   const vx = clamp((tx - x) / fly, -700, 700); if (vx * e.facing < 60 && !CREATURES[e.kind].flies) return;
   const shot = { x, y, vx, vy: clamp((ty - y) / fly - G * fly * 0.5, -420, 620), g: G, life: 2.4, hide: s.hide || 0, dmg: Math.round(s.dmg * e.power), by: e.id };
   acidShots.push(shot); tellAll({ k: 'acid', a: shot });
-  AUDIO.playAttack('vine_stab');
+  if (!off) AUDIO.playWorld('spit', CREATURES[e.kind].flies ? 1.25 : e.size > 1.4 ? 0.85 : 1);
 }
 function acidLands(x, y, onFloor) {
+  if (near(x)) AUDIO.playWorld('acid_splash', 0.92 + Math.random() * 0.16);
   if (onFloor) acidSplashes.push({ x, y, t: 0 });
   for (let i = 0; i < 14; i++) particles.push({ kind: 'spark', x, y: y - 4, vx: (Math.random() - 0.5) * 420, vy: -80 - Math.random() * 300, life: 0.3 + Math.random() * 0.3, maxLife: 0.6, size: 1.5 + Math.random() * 3, color: Math.random() < 0.5 ? '#a6e22e' : '#5fa81c', floor: 1e9 });
 }

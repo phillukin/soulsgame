@@ -1479,7 +1479,7 @@ function explodeCharacter(ch, dir = 1) {
     });
   });
 
-  AUDIO.playAttack('explode');
+  AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1);
   spawnBloodBurst(cx, cy, dir, 120);
   hitstop = Math.max(hitstop, 0.11);
   shake = Math.max(shake, 22);
