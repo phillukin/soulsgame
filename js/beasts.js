@@ -43,10 +43,10 @@ Object.assign(CREATURES, {
       bite: [[55, 110, 1139, 583, 620, 684], [1310, 138, 1208, 546, 1908, 681], [30, 867, 1209, 479, 620, 1408], [1318, 935, 1178, 490, 1908, 1408]],
       leap: [[46, 239, 1160, 458, 620, 684], [1320, 68, 1194, 616, 1908, 681], [45, 811, 1176, 556, 620, 1408], [1326, 862, 1158, 560, 1908, 1408]],
       hurt: [[32, 94, 1156, 601, 620, 684], [1317, 90, 1165, 595, 1908, 681], [30, 866, 1158, 543, 620, 1408], [1338, 877, 1147, 541, 1908, 1408]],
-      death: [[81, 172, 1114, 515, 620, 676], [1356, 291, 1123, 398, 1908, 664], [79, 966, 1139, 401, 620, 1346], [1339, 982, 1163, 394, 1908, 1352]],
+      death: [[81, 172, 1114, 515, 620, 676], [1356, 342, 1123, 347, 1908, 642], [79, 1059, 1139, 308, 620, 1335], [1339, 1112, 1163, 264, 1908, 1354]], // laid flat by tools/hound-lie.py
       walk: [[53, 165, 1154, 530, 620, 684], [1341, 170, 1154, 518, 1908, 684], [2629, 175, 1154, 509, 3196, 684], [3917, 170, 1154, 514, 4484, 684], [53, 905, 1154, 530, 620, 1424], [1341, 910, 1154, 525, 1908, 1424], [2629, 915, 1154, 520, 3196, 1424], [3917, 910, 1154, 525, 4484, 1424]]
     },
-    pose: houndPose, form: houndForm, boxes: [[-70, -88, 44, -92, 44], [74, -84, 112, -74, 34]]
+    liesDown: true, pose: houndPose, form: houndForm, boxes: [[-70, -88, 44, -92, 44], [74, -84, 112, -74, 34]]
   },
   crow: {
     name: 'Carrion Crow', packs: ['creature_crow'], lossy: 90, cutTo: 0.52, scale: 0.28, hp: 45, flies: true, alt: 165, barY: 206, red: true,
@@ -189,21 +189,28 @@ CREATURE_AI.hound = function (e, dt) {
   else if (e.state.startsWith('hurt')) { drag(); if (e.stateTime >= hurtTime(e) && e.onGround) { e.state = 'idle'; e.stateTime = 0; e.stagger = 0; e.aiTimer = Math.max(e.aiTimer, 0.25); } }
   else if (m) {
     const t = runMove(e, m), f = e.facing; if (creatureMove(e) === m) { if (t > 0.40 && t < 0.68 && !e.hitApplied) e.vx = f * 520 * slow; else drag(t < 0.4 ? 0.0005 : 0.01); if (t < 0.28) e.facing = dx >= 0 ? 1 : -1; } // out of the crouch, one long spring
-    else e.shy = e.clock + 0.7 + Math.random() * 0.8; // and off again
+    else { e.shy = e.clock + 0.7 + Math.random() * 0.8; e.want = ''; if (e.state === 'idle') e.state = 'walk'; } // and off again
   } else {
     const near = quarry.state !== 'death' && quarry.x > e.minX - 320 && quarry.x < e.maxX + 320 && Math.abs(quarry.y - e.y) < 230;
     if (near && adx < 760) e.awake = true; else if (!near) e.awake = false;
-    if (!e.awake || !e.onGround) { // prowls about where it lives
-      const tx = e.homeX + Math.sin(e.clock * 0.35 + e.homeX) * Math.min(170, (e.maxX - e.minX) * 0.35), d = tx - e.x; if (Math.abs(d) > 26 && e.onGround) { e.facing = Math.sign(d); e.state = 'walk'; e.vx = lerp(e.vx, e.facing * 62 * slow, 1 - Math.exp(-5 * dt)); } else { drag(); e.state = 'idle'; }
+    if (!e.awake || !e.onGround) { // prowls about where it lives: trots to a spot, stands there a while, picks another. Never a spot that moves: it shook, walking and standing by turns every frame
+      e.want = ''; if (!e.roam) e.roam = { x: e.x, rest: e.clock + 0.5 + Math.random() * 2 }; const R = e.roam, d = R.x - e.x;
+      if (!e.onGround || Math.abs(d) < 8 || R.rest > e.clock) {
+        drag(); e.state = 'idle'; if (!R.rest) R.rest = e.clock + 1.6 + Math.random() * 3.2;
+        else if (e.onGround && R.rest <= e.clock) { const w = Math.min(190, (e.maxX - e.minX) * 0.4), side = e.x > e.homeX ? -1 : 1; e.roam = { x: clamp(e.homeX + side * w * (0.3 + 0.7 * Math.random()), e.minX + 12, e.maxX - 12), rest: 0 }; }
+      } else { e.facing = Math.sign(d); e.state = 'walk'; e.vx = lerp(e.vx, e.facing * 62 * slow, 1 - Math.exp(-5 * dt)); if (e.vineTimer > 0) e.vx = 0; }
     } else {
-      e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow; const f = e.facing, level = Math.abs(quarry.y - e.y) < 120, shy = e.clock < (e.shy || 0), edge = v => (v < 0 && e.x <= e.minX + 4) || (v > 0 && e.x >= e.maxX - 4), go = (v, k = 7) => { e.vx = lerp(e.vx, v * slow, 1 - Math.exp(-k * dt)); };
+      e.roam = null; if (adx > 16) e.facing = dx >= 0 ? 1 : -1; e.aiTimer -= dt * slow; const f = e.facing, level = Math.abs(quarry.y - e.y) < 120, shy = e.clock < (e.shy || 0), edge = v => (v < 0 && e.x <= e.minX + 4) || (v > 0 && e.x >= e.maxX - 4), go = (v, k = 7) => { e.vx = lerp(e.vx, v * slow, 1 - Math.exp(-k * dt)); };
       const hold = 215 + (Math.abs(e.homeX) % 5) * 26; // each its own distance, so a pack spreads out
       if (e.vineTimer > 0) { drag(); e.state = 'idle'; }
       else if (!shy && e.aiTimer <= 0 && level && adx < 245 && creaturesBusy() < 2) beginMove(e, 'bite');
-      else if (adx > 330 && !edge(f)) { e.state = 'run'; go(f * 385); }
-      else if ((shy || creaturesBusy() >= 2) && adx < hold && !edge(-f)) { e.state = 'walk'; go(-f * 135); } // backs away, teeth towards you
-      else if (adx > (shy ? hold + 40 : 200) && !edge(f)) { e.state = 'walk'; go(f * 150); }
-      else { drag(); e.state = 'idle'; }
+      else { // what it means to do, kept up for a moment: at the edge of two of these distances it would change its mind every frame
+        const back = shy || creaturesBusy() >= 2, was = e.want, can = { run: !edge(f), back: !edge(-f), in: !edge(f), stand: true };
+        const next = adx > (was === 'run' ? 290 : 340) && can.run ? 'run' : back && adx < hold && can.back ? 'back' : adx > (back ? hold + 60 : was === 'in' ? 185 : 215) && can.in ? 'in' : 'stand';
+        if (next !== was && (!was || !can[was] || e.clock >= e.wantAt)) { e.want = next; e.wantAt = e.clock + 0.34 + Math.random() * 0.2; }
+        if (e.want === 'run') { e.state = 'run'; go(f * 385); } else if (e.want === 'back') { e.state = 'walk'; go(-f * 135); } // teeth towards you
+        else if (e.want === 'in') { e.state = 'walk'; go(f * 150); } else { drag(); e.state = 'idle'; }
+      }
     }
   }
   stepAlong(e, dt); fallToFloor(e, dt, floor);

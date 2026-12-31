@@ -11,7 +11,7 @@ defineRegion({
   height: 3746,           // floor + 346, which puts the floor at the same place on screen as in the caves
   floorSeat: 0.875,       // how far down a big screen the floor sits: room above for the dragon, hardly any black below
   start: { x: 3180, y: 3400 },
-  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6'], layers: ['caveBg'] },
+  art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'flesh_hall', 'flesh_growths'], layers: ['caveBg'] }, // flesh: the door of the Bleeding Dark, and what hangs over it
   backdrop: 'caveBg',
   haze: 'rgba(15, 5, 30, 0.66)',  // colour laid over the far painting
   gloom: 'rgba(5, 2, 12, 0.36)',  // darkness away from any light

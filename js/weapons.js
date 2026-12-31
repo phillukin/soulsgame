@@ -720,7 +720,7 @@ function suffer(e, fate, by) {
 }
 const floorUnder = e => (e.kind || (gameMode === 'story' && typeof e.baseY === 'number') ? mobFloor(e) : gameMode === 'story' ? getFloorYAt(e.x, e.y) : groundY);
 // Where on the blade he hangs, in the world
-function skewerSpot(by) { if (drakeOn(by)) return drakeMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; return g ? { x: lerp(g.bx, g.tx, 0.42), y: lerp(g.by, g.ty, 0.42) } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
+function skewerSpot(by) { if (drakeOn(by)) return drakeMouth(by); const g = by.rig && by.rig.segs.length ? by.rig.segs[by.rig.segs.length - 1] : null; const k = by.renderScale || 1; return g ? { x: by.x + (lerp(g.bx, g.tx, 0.42) - by.x) * k, y: by.y + (lerp(g.by, g.ty, 0.42) - by.y) * k } : { x: by.x + by.facing * 120, y: by.y - 112 }; }
 function holdOnBlade(e, dt) { // true while he hangs there
   const s = e.skewer; if (!s) return false; s.t += dt; const by = s.by, till = heldUntil(by), done = till ? by.stateTime > till : s.t > 0.3 || by.hp <= 0;
   if (done || s.t > 1.4) return false;

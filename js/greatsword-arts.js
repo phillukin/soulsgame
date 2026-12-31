@@ -439,6 +439,7 @@ function throwOff(e, by) { // false: he only drops
   const d = by.facing; if (by.hp <= 0) return false;
   if (by.state === 'gs_lift') toss(e, -d * 640, -300, { dmg: 26, by });
   else if (by.state === 'ga_burst' || by.state === 'ga_charge') toss(e, d * 700, -330, { dmg: ART.charge.burst, by });
+  else if (by.state === 'vg_fling') toss(e, d * 640, -330, { dmg: VANGUARD.charge.fling, by }); // js/vanguard.js
   else if (by.state === 'drk_grab') toss(e, d * 940, -360, { dmg: 34, bowl: 22, by });
   else return false; return true;
 }

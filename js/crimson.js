@@ -332,22 +332,28 @@ function drawRubble(b, u) {
   ctx.globalAlpha *= 1 - smoothstep(u * 1.6); ctx.drawImage(c, b.x - W / 2, b.y - H + 26 + u * 60, W, H);
   if (b.night) { const g = ctx.createLinearGradient(b.x + 20, 0, b.x + 150, 0); g.addColorStop(0, 'rgba(5,6,10,0)'); g.addColorStop(1, '#05060a'); ctx.fillStyle = g; ctx.fillRect(b.x + 20, b.y - 700, viewW + 400, 1100); } // nothing to be seen beyond it
 }
-// One leaf of the great door, seen from the side: it runs up into the rock. The frame round it is built once per kind
-function drawSlab(b, u) {
-  const h = b.h, id = b.flesh ? 'flesh' : 'stone', leaf = b.flesh ? caveParts.c_door && dressed('c_door', 'flesh') : barrierArt.leaf || (caveParts.fill_rock_earth && (barrierArt.leaf = paintGraveDoor())); if (!leaf || !caveParts.fill_rock_earth) return;
-  const W = 250, H = h + 120, S = 1.25; let c = barrierArt[id + h];
-  if (!c) {
-    c = barrierArt[id + h] = makeCanvas(W * S, H * S); const x = c.getContext('2d'), tex = caveParts.fill_rock_earth; x.scale(S, S); let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, tint = b.flesh ? '#8a5a58' : '#9a92aa';
-    const block = (bx, by, w, q) => { x.save(); x.beginPath(); const j = () => (rnd() - 0.5) * 5; x.moveTo(bx + 3 + j(), by + 2 + j()); x.lineTo(bx + w - 3 + j(), by + 2 + j()); x.lineTo(bx + w - 2 + j(), by + q - 2 + j()); x.lineTo(bx + 2 + j(), by + q - 2 + j()); x.closePath(); x.fillStyle = '#0a080c'; x.fill(); x.clip(); x.drawImage(tex, rnd() * tex.width * 0.6, rnd() * tex.height * 0.6, tex.width * 0.3, tex.height * 0.3 * q / w, bx, by, w, q); x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(bx, by, w, q); x.globalCompositeOperation = 'source-over';
-      const g = x.createLinearGradient(0, by, 0, by + q); g.addColorStop(0, 'rgba(255,240,255,0.20)'); g.addColorStop(0.2, 'rgba(255,255,255,0.02)'); g.addColorStop(1, 'rgba(4,2,8,0.55)'); x.fillStyle = g; x.fillRect(bx, by, w, q); x.restore(); };
-    for (const s of [-1, 1]) for (let y = 74, n = 0; y < H - 26; n++) { const q = Math.min(H - 20 - y, 46 + rnd() * 26), w = 40 + rnd() * 10; block(W / 2 + s * 62 - w / 2, y, w, q); y += q; } // the posts
-    for (let i = 0; i < 4; i++) block(W / 2 - 118 + i * 59, 34 + (i % 3 ? 0 : 5), 60, 48); for (let i = 0; i < 3; i++) block(W / 2 - 84 + i * 56, 0 + (i & 1 ? 0 : 6), 57, 40); // the lintel
-  }
-  const slab = (h + 6) * (1 - 0.95 * easeOutCubic(u)), w = b.flesh ? 86 : 78; ctx.drawImage(c, b.x - W / 2, b.y - H + 22, W, H);
-  ctx.save(); ctx.beginPath(); ctx.rect(b.x - w / 2 - 6, b.y - h - 20, w + 12, h + 34); ctx.clip(); const y = b.y + 10 - h - (h + 6 - slab) - 10; ctx.fillStyle = '#050308'; ctx.fillRect(b.x - w / 2 - 3, y - 4, w + 6, h + 18); ctx.drawImage(leaf, 0, leaf.height * 0.16, leaf.width / 2, leaf.height * 0.84, b.x - w / 2, y, w, h + 10);
-  const g = ctx.createLinearGradient(b.x - w / 2, 0, b.x + w / 2, 0); g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(0.35, 'rgba(0,0,0,0.05)'); g.addColorStop(0.7, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.66)'); ctx.fillStyle = g; ctx.fillRect(b.x - w / 2 - 3, y - 4, w + 6, h + 18);
-  const lip = ctx.createLinearGradient(0, b.y - h - 20, 0, b.y - h + 60); lip.addColorStop(0, 'rgba(0,0,0,0.9)'); lip.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = lip; ctx.fillRect(b.x - w / 2 - 6, b.y - h - 20, w + 12, 80); ctx.restore();
+// A great door in the end of a wall of rock (the user's own art, c_door), turned towards whoever stands before it: the far edge is lower than the near one. It runs up into the rock.
+// No frame of its own and no bricks (user's rule): the rock round it is the frame. `dir` 1: it faces right
+const DOOR_TURN = { w: 118, far: 0.90, S: 1.5 };
+function turnedDoor(b) {
+  const im = b.flesh ? caveParts.c_door && dressed('c_door', 'flesh') : caveParts.c_door || barrierArt.leaf || (barrierArt.leaf = paintGraveDoor()); if (!im) return null; const id = 'turned' + b.h + Boolean(b.flesh) + Boolean(caveParts.c_door); if (barrierArt[id]) return barrierArt[id];
+  const { w, far, S } = DOOR_TURN, h = b.h + 14, c = makeCanvas(w * S, h * S), x = c.getContext('2d'), n = c.width; x.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i += 2) { const u = i / n, v = Math.pow(u, 0.92), k = lerp(far, 1, u), H = c.height * k; x.drawImage(im, v * (im.width - 3), 0, Math.max(1, im.width / n * 2.1), im.height, i, (c.height - H) * 0.82, 2, H); } // things further off are closer together
+  x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, n, 0); g.addColorStop(0, 'rgba(6,2,8,0.80)'); g.addColorStop(0.45, 'rgba(6,2,8,0.34)'); g.addColorStop(0.9, 'rgba(6,2,8,0.04)'); g.addColorStop(1, 'rgba(255,220,240,0.10)'); x.fillStyle = g; x.fillRect(0, 0, n, c.height);
+  const t = x.createLinearGradient(0, 0, 0, c.height * 0.4); t.addColorStop(0, 'rgba(4,1,6,0.72)'); t.addColorStop(1, 'rgba(4,1,6,0)'); x.fillStyle = t; x.fillRect(0, 0, n, c.height); return (barrierArt[id] = c);
 }
+function drawSlab(b, u) {
+  const c = turnedDoor(b); if (!c) return; const { w } = DOOR_TURN, h = b.h + 14, up = (h + 10) * 0.97 * easeOutCubic(u), x0 = b.x + 46 - w, y0 = b.y - b.h, grave = Boolean(activeRegion.grave) && graveArt && graveArt.mountain.hole;
+  if (!grave && b.flesh) { // in the flesh: a dark hollow in the wall for it to stand in
+    const g = ctx.createLinearGradient(x0 - 34, 0, x0 + w + 26, 0); g.addColorStop(0, 'rgba(8,1,3,0)'); g.addColorStop(0.3, 'rgba(8,1,3,0.92)'); g.addColorStop(0.75, 'rgba(8,1,3,0.92)'); g.addColorStop(1, 'rgba(8,1,3,0)'); ctx.fillStyle = g; ctx.fillRect(x0 - 34, y0 - 16, w + 60, b.h + 20);
+  }
+  ctx.save(); ctx.beginPath();
+  if (grave) grave.forEach(([a, q], i) => { const X = activeRegion.grave.ox - 40 + a, Y = activeRegion.grave.floor - 1086 + q; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); else ctx.rect(x0 - 40, y0 - 16, w + 80, b.h + 34);
+  ctx.clip(); ctx.drawImage(c, x0, y0 - 6 - up, w, h);
+  { const a = (0.12 + 0.05 * Math.sin(performance.now() * 0.0016)) * (1 + 0.9 * u); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x0 + 10, b.y - 90 * u); ctx.scale(1, 0.16 + 1.5 * u); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 150); g.addColorStop(0, `rgba(255,46,30,${a})`); g.addColorStop(1, 'rgba(255,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-150, -150, 300, 300); } ctx.restore(); // red light from further in
+  const hang = caveParts[b.flesh ? 'c_hang_1' : 'c_hang_3']; if (hang) { const W = b.flesh ? 250 : 190, H = W * hang.height / hang.width; ctx.save(); ctx.globalAlpha *= 0.96; ctx.drawImage(softHang(b.flesh ? 'c_hang_1' : 'c_hang_3'), x0 + w / 2 - W / 2 + 6, y0 - H * 0.42, W, H); ctx.restore(); } // what grows out of the rock over it hides its upper edge
+}
+function softHang(k) { const id = 'over_' + k; if (!softCache[id]) { const im = caveParts[k], c = makeCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(8,4,12,0.85)'); g.addColorStop(1, 'rgba(8,4,12,0.25)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.45, l: 0.14, r: 0.14 }); } return softCache[id]; }
 
 // =========================================================================
 // THE SEALED DOOR IN THE FLOOR. `seal: { x, y }` in a region. Iron, with cement poured over it

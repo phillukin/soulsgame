@@ -438,7 +438,7 @@ function updateCaveCamera(dt) {
 // ---- Rocks shaken loose from the open cavern's roof -----------------------------------------------------
 const fallers = []; let rockTimer = 1.2;
 function updateRockfall(dt) {
-  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
+  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1] && (!q[3] || roomEnemies.some(e => e.id === q[3] && e.awake && e.hp > 0))); // q[3]: only while this one is fighting
   if (z && (rockTimer -= dt) <= 0) {
     const add = (x, wait, r, k) => { const g = groundUnder(x, 200); fallers.push({ x, y: Math.min(40, cameraY - 40), g: g ? g.y : 1650, open: !g, ledge: Boolean(z[2]), vy: 0, wait, r, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, k, hit: new Set() }); };
     AUDIO.playAttack('jump_heavy_land');
@@ -450,7 +450,7 @@ function updateRockfall(dt) {
       if (next && next !== here) add(on(next), 0.35 + Math.random() * 0.3, 22 + Math.random() * 10, 'boulder_cluster');
       for (let tries = 0; tries < 8; tries++) { const x = clamp(player.x + (Math.random() - 0.5) * 1100, z[0], z[1]); if (!groundUnder(x, 200)) { add(x, 0.2 + Math.random() * 0.8, 30 + Math.random() * 18, 'rock_stepped_outcrop'); break; } }
     } else { // open ground: one where you are heading, one behind, one ahead
-      rockTimer = 3.0 + Math.random() * 1.6; shake = Math.max(shake, 6);
+      rockTimer = (z[3] ? 2.7 : 3.0) + Math.random() * 1.6; shake = Math.max(shake, 6);
       for (let i = 0; i < 3; i++) add(clamp(player.x + [player.vx * 0.55, -150 - Math.random() * 60, 170 + Math.random() * 70][i], z[0] - 30, z[1] + 30), 0.55 + i * 0.28, 27 + Math.random() * 15, ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop'][i]);
     }
   }
@@ -461,7 +461,7 @@ function updateRockfall(dt) {
     const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
     let landed = false; eachHero(() => { if (!landed && strikes(player) && player.invuln <= 0 && player.state !== 'death') { landed = true; r.hit.add(player); rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open'); } });
     if (landed) { fallers.splice(i, 1); if (player.state === 'death') return; continue; }
-    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
+    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); if (e.title) { e.hp = Math.max(0, e.hp - 5); jolt(e, e.x < r.x ? -1 : 1, 1, e.y - 190); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 175 * e.size, e.x < r.x ? -1 : 1, 0.8); return; } /* a champion shrugs it off */ const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
       spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playWorld('rock_impact', 0.88 + Math.random() * 0.24); shake = Math.max(shake, 9);
@@ -634,7 +634,7 @@ function buildEnemyInstance(spec, floorY) {
     aiTimer: 1.0, hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
     def: spec, title: spec.title || '', awake: false, size: spec.size || 1, renderScale: spec.size || 1, power: spec.power || 1, speed: spec.speed || 120, poise: 0,
-    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: 'none', weight: spec.weight || 'medium', plain: true }
+    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: spec.shield || 'none', weight: spec.weight || 'medium', plain: true }
   };
 }
 
@@ -941,12 +941,12 @@ function skeletonBlow(re) {
   if (a && !re.hitApplied && ['light1', 'light2', 'light3', 'heavy'].includes(re.state) && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
     if (player.state !== 'death' && player.invuln <= 0) {
       re.hitApplied = true;
-      const dmg = Math.round((re.state === 'heavy' ? 28 : 15) * (re.power || 1));
+      const volt = re.buffs.redLightning > 0, dmg = Math.round((re.state === 'heavy' ? 28 : 15) * (re.power || 1)) + (volt ? VANGUARD.volt.dmg : 0); // the Horned Vanguard's lightning (js/vanguard.js)
       if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
       else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
       else {
         player.hp = Math.max(0, player.hp - softened(dmg, false, foeSplit(re)));
-        AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
+        AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1', { redLightning: volt });
         bladeBite(re, player, bite, re.state === 'heavy');
         if (player.hp <= 0) killPlayer();
         else { startAction(player, re.state === 'heavy' ? 'hurt_heavy' : 'hurt_light'); player.vx = re.facing * (re.state === 'heavy' ? 230 : 120); shake = Math.max(shake, re.state === 'heavy' ? 8 : 4); }
@@ -999,7 +999,8 @@ function updateRoomEnemies(sdt) {
     const ddx = quarry.x - re.x, ddy = Math.abs(quarry.y - re.y), adx = Math.abs(ddx);
     const arms = armsOf(re);
     if (re.title) re.awake = quarry.state !== 'death' && (re.awake ? adx < 1500 : adx < 640 && ddy < 260);
-    if (mobArmStep(re, sdt, adx)) { /* swinging a greatsword or a mace, or drawing a bow (js/mob-arms.js) */ }
+    if (re.def.brain && vanguardStep(re, sdt, adx, ddx)) { /* red lightning, or the impaling charge (js/vanguard.js) */ }
+    else if (mobArmStep(re, sdt, adx)) { /* swinging a greatsword or a mace, or drawing a bow (js/mob-arms.js) */ }
     else if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'light2', 'light3', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
       const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re)); if (re.title) { brawl(re, adx, ddx); if (re.state !== 'heavy' && ANIMS[re.state] !== a) return; }

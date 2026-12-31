@@ -17,7 +17,10 @@ function passageAt(x, r = activeRegion) { // the passage at x, or the nearest on
 const islesAt = (P, x, m = 0) => (P.isles || []).filter(s => x > s.line[0][0] - m && x < s.line[s.line.length - 1][0] + m);
 // The rock floor at x, the first one at or below y. Without y: the lowest
 const passageFloor = (P, x, y = Infinity) => islesAt(P, x).map(s => lineAt(s.line, x)).filter(q => q >= y - 40).reduce((m, q) => Math.min(m, q), lineAt(P.walk, x));
-const passageRoof = x => lineAt(passageAt(x).ceil, x);
+// At a mouth the roof jumps, from deep in the rock outside to high over the doorway, over 4 px. Between the two there is no height that makes sense: a jump on just that
+// spot was pressed down through the floor (the user fell through). So the step is taken whole, at the mouth's own x
+const roofOf = (P, x) => { const m = (P.mouths || []).find(q => Math.abs(x - q.x) < 5); return lineAt(P.ceil, m ? m.x + ((x - m.x) * m.dir >= 0 ? 5 : -5) * m.dir : x); };
+const passageRoof = x => roofOf(passageAt(x), x);
 function inPassage(c = player) {
   const p = gameMode === 'story' && passageAt(c.x);
   return Boolean(p) && c.x > p.x0 - 60 && c.x < p.mouth && c.y > passageRoof(c.x) + 40;
@@ -32,8 +35,17 @@ function updatePassage(dt) {
   passageShow = clamp(passageShow + (here ? dt / 0.45 : -dt / 0.35), 0, 1);
   updateDeep(); allLights().forEach(l => { if (l.deep) l.a = l.full * passageShow; });
 }
+// Straight after the step sideways (updatePlayer()), before anything asks which level he is on
+function holdInRock(dt = 0.016) {
+  const p = player.deepAt; if (!p) (activeRegion.mouths || []).forEach(m => { const over = (player.x - m.x) * m.dir + 20; if (over > 0 && over < 75 && player.y < m.y - 75 && player.y > m.y - 288) { player.x -= m.dir * Math.min(over, 500 * dt); if (player.vx * m.dir > 0) player.vx = 0; } }); // jumping up in front of a mouth: the lip over it is rock
+  if (p && p.closed && passageAt(player.x) === p) { // the rock at both ends, and under the sill of a mouth, is solid too. Through it you came out below the world
+    const x0 = p.x0 + 70, x1 = p.mouth - 70; if (player.x < x0 && player.x > x0 - 160) player.x = x0; if (player.x > x1 && player.x < x1 + 160) player.x = x1;
+    (p.mouths || []).forEach(m => { const out = (m.x - player.x) * m.dir; if (out > -2 && out < 120 && player.y > m.y + 40 && player.y < lineAt(p.ceil, m.x - m.dir * 5) + 176) { player.x = m.x + m.dir * 2; if (player.vx * m.dir < 0) player.vx = 0; } });
+  }
+}
 function holdInPassage() {
-  const p = activeRegion.passage; if (!p || !inPassage()) return;
+  const p = activeRegion.passage; if (!p) return; holdInRock();
+  player.deepAt = inPassage() ? p : null; if (!player.deepAt) return;
   player.x = Math.max(player.x, p.x0 + 70); if (p.closed) player.x = Math.min(player.x, p.mouth - 70);
   const top = passageRoof(player.x) + 176; // rock overhead is solid
   if (player.y < top && !player.onGround) { player.y = top; player.vy = Math.max(player.vy, 60); }
@@ -165,7 +177,9 @@ function paintPassage(P) {
     if (P.roots && !F) drawRoots(f, P, near, level);
     // one picture, melting into the ground above it and into the open air at the mouth
     const [oc, o] = mk(); o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(bc, 0, 0); o.drawImage(fc, 0, 0); o.setTransform(S, 0, 0, S, -X0 * S, -top * S); o.globalCompositeOperation = 'destination-out';
-    for (let x = X0 - 1; x < X1 + 2; x += 7) { const y = lineAt(P.cover, x); if (y + 46 <= top) continue; const g = o.createLinearGradient(0, y - 40, 0, y + 45); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(x, top, 7, y + 46 - top); }
+    o.setTransform(1, 0, 0, 1, 0, 0); // in whole pixels of the tile: strips that end between two pixels leave a dark hair at every seam (the user saw the forest behind black lines)
+    for (let u = 0; u < oc.width; u += 4) { const y = (lineAt(P.cover, X0 + (u + 2) / S) - top) * S; if (y + 46 * S <= 0) continue; const g = o.createLinearGradient(0, y - 40 * S, 0, y + 45 * S); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(u, 0, 4, Math.ceil(y + 46 * S)); }
+    o.setTransform(S, 0, 0, S, -X0 * S, -top * S);
     const open = P.ravine || P.mouth, low = P.ravine ? 1850 : 1e9; // `ravine`: where the upper floor alone comes out into the open
     if (!P.closed && X1 > open - 200 && (!P.ravine || X0 < open + 1200) && top < low) { const g = o.createLinearGradient(open - 190, 0, open - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.5)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(open - 190, top, P.ravine ? 700 : 1200, Math.min(bottom, low) - top); }
     (P.mouths || []).forEach(m => { // no edge where a cave opens: the evening outside runs over into the dark, the road into the rock
@@ -220,9 +234,7 @@ function drawPassage() {
 // While hidden, the inner end of the lip stays in shadow
 function drawPassageCover() {
   const P = activeRegion.passage; if (!P || P.closed || passageShow >= 1 || cameraX > P.mouth || cameraX + viewW < P.mouth - 900) return;
-  if (P.lip) { // only a door in a wall of rock: the dark behind it, once it is up
-    const d = activeRegion.barriers.find(q => q.id === P.lip), a = barrierUp(d) * (1 - passageShow); if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(d.x - 230, 0, d.x - 20, 0); g.addColorStop(0, 'rgba(8,2,4,0)'); g.addColorStop(0.6, '#080204'); g.addColorStop(1, '#080204'); ctx.fillStyle = g; ctx.fillRect(d.x - 230, d.y - d.h, 236, d.h + 30); ctx.restore(); return;
-  }
+  if (P.lip) return; // only a door in a wall of rock: the dark behind it is painted there (paintGrave() in js/ledge-scene.js)
   const x0 = P.mouth - 480, x1 = P.mouth - 40, y = passageRoof(P.mouth), h = passageFloor(P, P.mouth, y + 60) + 210 - y; ctx.save(); ctx.globalAlpha = 1 - passageShow;
   const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#05060a'); g.addColorStop(0.5, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(x0, y, x1 - x0, h); ctx.restore();
 }

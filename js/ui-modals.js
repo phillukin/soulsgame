@@ -585,6 +585,7 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
     checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
+    if (region.id === 'undead_caves' && checkpointX > 11000 && !altarAt(region, checkpointX, checkpointY)) { const b = region.bonfires.reduce((m, q) => Math.abs(q.x - checkpointX) < Math.abs(m.x - checkpointX) ? q : m); [checkpointX, checkpointY] = [b.x, b.y]; } // the gallery's shrine moved when the chasm grew (v4.23): the old spot is thin air now
     if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11, v4.20): its shrine stands elsewhere now
     freshBody(player);
     saveSelectModal.classList.add('hidden');

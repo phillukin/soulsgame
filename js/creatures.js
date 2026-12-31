@@ -135,7 +135,7 @@ function drawCreature(e) {
   const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitShake(e);
   ctx.save(); ctx.translate(e.x + struck, e.y - (airborne ? CREATURE_LIFT : -3));
   if (airborne) ctx.rotate((e.tilt || 0) * e.facing);
-  else if (e.state !== 'death') { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
+  else if (e.state !== 'death' || def.liesDown) { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
     const g = groundUnder(e.x, e.y - 20), r = 80 * e.size, a = groundUnder(e.x - r, e.y - 60), b = groundUnder(e.x + r, e.y - 60);
     if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
   }

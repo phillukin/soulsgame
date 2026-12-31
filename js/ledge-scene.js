@@ -186,12 +186,19 @@ function paintGrave() {
     x.lineJoin = 'round'; [[70, 0.16], [40, 0.2], [18, 0.3]].forEach(([lw, a]) => { x.beginPath(); line.forEach(([a1, b1], i) => i ? x.lineTo(a1, b1) : x.moveTo(a1, b1)); x.strokeStyle = `rgba(3,2,7,${a})`; x.lineWidth = lw; x.stroke(); });
     x.beginPath(); line.forEach(([a1, b1], i) => i ? x.lineTo(a1, b1) : x.moveTo(a1, b1)); x.strokeStyle = 'rgba(158,132,196,0.34)'; x.lineWidth = 3; x.stroke(); x.restore(); return c;
   };
-  const mountain = mass(960, 1100, [[330, 0], [372, 110], [452, 210], [500, 330], [560, 420], [600, 560], [676, 660], [716, 790], [800, 900], [850, 1010], [930, 1100]], 0);
+  // The end of the mountain: a face of rock that hangs over, and under it the way into the Bleeding Dark. The rock itself is the door's frame, no masonry (user's rule)
+  const mountain = mass(960, 1100, [[520, 0], [470, 90], [512, 200], [474, 320], [530, 430], [500, 540], [548, 640], [520, 720], [470, 762], [416, 776], [402, 850], [412, 950], [400, 1030], [408, 1100]], 0);
+  { const x = mountain.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, hole = [[420, 768], [372, 756], [322, 764], [288, 786], [272, 840], [280, 910], [268, 980], [276, 1050], [270, 1100], [420, 1100]], line = [];
+    hole.forEach(([a, b], i) => { const n = hole[i + 1]; line.push([a, b]); if (n && i < 8) for (let j = 1; j < 3; j++) line.push([lerp(a, n[0], j / 3) + (rnd() - 0.5) * 12, lerp(b, n[1], j / 3) + (rnd() - 0.5) * 12]); });
+    const path = open => { x.beginPath(); (open ? line.slice(0, -1) : line).forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); if (!open) x.closePath(); }; x.lineJoin = 'round';
+    x.globalCompositeOperation = 'source-atop'; [[64, 0.20], [38, 0.26], [20, 0.4]].forEach(([w, a]) => { path(true); x.strokeStyle = `rgba(3,2,7,${a})`; x.lineWidth = w; x.stroke(); }); // the rock darkens towards the opening
+    x.save(); x.globalCompositeOperation = 'source-atop'; path(); x.clip(); const g = x.createLinearGradient(262, 0, 420, 0); g.addColorStop(0, '#050104'); g.addColorStop(0.55, '#12030a'); g.addColorStop(1, '#1d0710'); x.fillStyle = g; x.fillRect(250, 740, 180, 370); const t = x.createLinearGradient(0, 752, 0, 860); t.addColorStop(0, 'rgba(2,1,4,0.95)'); t.addColorStop(1, 'rgba(2,1,4,0)'); x.fillStyle = t; x.fillRect(250, 740, 180, 130); x.restore();
+    path(true); x.strokeStyle = 'rgba(158,132,196,0.30)'; x.lineWidth = 2.5; x.stroke(); mountain.hole = line; }
   const wall = mass(760, 1300, [[150, 0], [110, 180], [150, 330], [96, 470], [120, 640], [70, 800], [100, 960], [50, 1120], [30, 1300]], 1), plug = mass(420, 1300, [[120, 0], [80, 200], [140, 380], [60, 560], [110, 720], [40, 880], [84, 1040], [10, 1300]], 1);
   const side = mass(520, 1320, [[430, 0], [360, 150], [420, 300], [330, 460], [440, 620], [370, 790], [430, 940], [340, 1120], [430, 1320]], 0, true);
   return { mountain, wall, plug, side };
 }
-// The door: two iron-bound leaves, chained, with a dead rune for a lock. drawSlab() in js/crimson.js shows one of them from the side
+// The door from before the user's own art, two iron-bound leaves: only shown while that is missing
 function paintGraveDoor() {
   const door = makeCanvas(300 * 1.5, 400 * 1.5); { const x = door.getContext('2d'); x.scale(1.5, 1.5); const arch = () => { x.beginPath(); x.moveTo(14, 400); x.lineTo(14, 150); x.quadraticCurveTo(20, 50, 150, 4); x.quadraticCurveTo(280, 50, 286, 150); x.lineTo(286, 400); x.closePath(); };
     x.save(); arch(); x.clip(); x.fillStyle = '#17121c'; x.fillRect(0, 0, 300, 400);

@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.22-CINDER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.23-VANGUARD`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -61,6 +61,16 @@
 - The user wants caves deep and long, not one flat floor. `isles` in `cavern()` are floors above one another, `columns` the rock that carries them (no floor hangs in the air). Every shaft needs shelves 175 or less apart. After any change, test that every surface can be reached from the door AND left again. Dressing and braziers take the floor's y; without it they stand on the lowest one.
 - Passages are painted in tiles of 700 x 700 (`preparePassage()` gives `bake(i, j)`), so depth costs phones nothing extra. Ask `passageFloor(P, x, y)` for a floor in there, never `P.walk` alone. Slopes are solid: only ledges can be dropped through.
 - The hub has no song yet: `quiet: true` plays wind and the camp fire, made in `js/audio.js`. Camp people have one placeholder line each in `data/dialogue.json`; the merchant sells nothing yet.
+
+- At a mouth the roof line jumps over 4 px. Never read it inside that step: `roofOf()` takes it whole. A jump on just that spot once pressed the player down through the floor (the user fell through). `holdInRock()` keeps the ends of a closed passage and the rock under a mouth solid.
+- Masks painted in strips must use whole pixels of the canvas they are painted on (identity transform). Strips at fractions left black vertical lines all over the forest (the user noticed).
+
+## The Undead Caves' Way (`js/regions/undead-caves.js`)
+- User's rule: ONE jumping puzzle in the caves, the Weeping Chasm right before the Vine-Woven Gallery. No others (the pits of the cave-in chase and the climb out of the Broodmother's Hollow are no puzzles). After changing a ledge, test every jump both ways.
+- The Horned Hall behind the gallery holds the mini boss `horned_vanguard` (`js/vanguard.js`, numbers in `VANGUARD`): the player's starter look, bigger, with the Orcish Cleaver's red lightning and the Impaling Charge (user's design). A missed or blocked charge leaves him open (`vg_skid`). He drops the cleaver (`loot_sword_2`); the Brass Broadsword (`loot_sword_5`) lies in the chasm.
+- Rocks fall while he fights (user's wish): fourth entry of a `rockfalls` line = only while that enemy fights. They cost a champion 5 health and do not stagger him.
+- `brain` on a rig enemy hands him to a function of his own before the ordinary code; `shield` gives him one.
+- The gallery's shrine moved from x 12860 to 14300; loading sends old saves there (`js/ui-modals.js`).
 
 ## Levels, Cinder, Mana, Weights (`js/stats.js`)
 - Its header holds the user's rules and how it hooks in; every number to tune is in `TUNE` and the tables below it. Story mode only: the arena and sandbox stay even, but uniques cost mana there too.
@@ -113,6 +123,7 @@
 - User's rule: NO TELEPORTS between maps, they are joined and walked through (interconnected, metroidvania). `DARK` is one cave from the Violet Grave's door to the mouth of the Bandit King's cave, written once; the Violet Grave and the hub hold a moved copy of it (`of`, `dx`, `dy`; last block of the file). At a `seam` `crossSeam()` swaps the region unseen. Keep 1200 px on both sides of a seam free of enemies, loot, shrines and shelves. Change the Bandit King's cave there, not in `hub.js`.
 - User's rule: the way is linear, with one path off it, and leads LEFT all the way, back towards the Emberwood: down from the Wyrm to Sangrath, on behind him, through the Root Tunnel UNDER the Bandit King's hall, up behind the rubble and out into the Hidden Hollow, back where it all began. Off it: the Quiet Vein with a greatsword.
 - `turn` on a passage: flesh melts into ordinary rock there. `fleshRight`: the flesh is on the right of it. `flesh(P, x)` says which it is; `roots` hang from the roof beyond.
+- The doors (`drawSlab()`): the user's `c_door`, turned towards you by `turnedDoor()`, standing in the end of a wall of rock. The rock is its frame: NO bricks (user's rule). In the Violet Grave the end cap and the hollow are painted by `paintGrave()`.
 - Both boss doors open by themselves once their boss is dead. The rubble behind the Bandit King only comes down from the dragons' side (flag `crimson_door`) and stays down.
 - User's rules: red mist instead of the cave's, dark with few lights, blood everywhere, a living flesh cave with full gore in his own art (a few forest ruins are left, swallowed by it). The way to the forest opens only from the inside (flag `crimson_door`), so no new player reaches the dragons early.
 - It is one closed passage, everything `deep: true`. Fields only it uses: `stone` (rock tint), `dark`, `gore` (seed of the painted blood), `passage_rock` platforms (solid rock nobody sees, where the roof line alone would let you walk into the wall).
@@ -279,6 +290,8 @@
 - Hooks a creature can use now: `pose(e)` picks the frame, `form(e)` leans and squashes it, `toll(e)` scales damage (in the attacker's game only, never in `hurtMob()`), `gore(e)` scales blood, `lossy` packs art that came as JPEG small.
 - Co-op: only a guest knows that the leap struck him, so he tells the host `mauled`; a block or parry goes as `stun`.
 - Low bodies need tall hit areas: at 20 fps a blade never reaches below about 115 above the ground.
+- The hound's death is laid flat by `tools/hound-lie.py` from the user's art (`death-poses.webp`), because its legs held the belly up and the corpse seemed to float. `liesDown` turns a corpse along the slope.
+- Brains must keep a decision for a moment (`want`, `roam` in the hound's): one that flips at a distance every frame looks like shaking (the user noticed).
 - The walks are built by `tools/beast-gait.py` from the first idle pose, because the bear's walking sheet has hind legs that stand still (`walk-poses.webp`, unused).
 - The three have no voices of their own yet: `BORROWED`. New files `sfx_vo_<bear|hound|crow>_<cry|attack|hurt|hurt_heavy|death>_<n>.mp3`, counted in `VOICE_SFX`, take over by themselves.
 - `python3 tools/cut-sprites.py creatures bear hound` cuts only those named.
