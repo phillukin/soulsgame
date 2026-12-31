@@ -800,7 +800,7 @@ function drawArts() {
     if (onHim(ch, 'roar')) { const k = 0.20 + 0.10 * Math.sin(now * 7); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const r = 120, g = ctx.createRadialGradient(ch.x, ch.y - 90, 8, ch.x, ch.y - 90, r); g.addColorStop(0, `rgba(255,170,60,${k})`); g.addColorStop(1, 'rgba(255,150,40,0)'); ctx.fillStyle = g; ctx.fillRect(ch.x - r, ch.y - 90 - r, r * 2, r * 2); ctx.restore(); }
   });
   [...(gameMode === 'story' ? roomEnemies : pvpOn() ? [] : [enemy]), ...artBodies()].forEach(e => {
-    if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
+    if (!(e.ice > 0) || e.hp <= 0 || !artInSight(e.x)) return; const k = e.kind ? e.size || 1 : e.renderScale || 1, w = 250 * k * (e.kind === 'spider' || e.kind === 'bear' ? 1.45 : 1); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.52 }); artPic(20, e.x, e.y - w * 0.44, w, { a: 0.14 + 0.06 * Math.sin(now * 3), add: true });
   });
 }
 const artTags = one => [['ward', 'HOLY WARD'], ['green', 'EMERALD EDGE'], ['roar', 'WAR SHOUT'], ['drake', 'DRAGON']].filter(([k]) => one.buffs[k] > 0).map(([k, n]) => `${n} ${Math.ceil(one.buffs[k])}s`).concat(ART_LIST[one.gear.sword] && one.artRest && one.artRest[one.gear.sword] > 0 ? [`Q READY IN ${Math.ceil(one.artRest[one.gear.sword])}s`] : [], maceTags(one));

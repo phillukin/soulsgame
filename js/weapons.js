@@ -700,7 +700,7 @@ function toss(e, vx, vy, o = {}) {
   Object.assign(e, { vx, vy, onGround: false, toss: { dmg: 0, bowl: 0, dir: Math.sign(vx) || 1, got: [e], by: null, ...o } });
 }
 function daze(e, by) {
-  const now = fxClock; if (now < (e.dazeRest || 0)) return; e.dazeRest = now + (canToss(e) ? 4 : 9); // never held in it for ever
+  const now = fxClock; if (now < (e.dazeRest || 0) || (e.kind === 'bear' && e.state === 'down')) return; e.dazeRest = now + (canToss(e) ? 4 : 9); // never held in it for ever
   if (e.kind) { startAction(e, 'hurt_heavy'); e.parried = true; e.stagger = ANIMS.parried.dur; } else startAction(e, 'parried');
   if (e === player) e.stateTime = 0.6; if (e.telegraphTimer > 0) e.telegraphTimer = 0;
   e.vx = by.facing * 60; e.hitApplied = true; spawnSparks(e.x, e.y - 165, 0, -1, 16, '#bfe0ff');

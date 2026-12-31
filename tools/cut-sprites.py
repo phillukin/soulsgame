@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut the big art sheets into small ready-made sprite packs. Run after changing any sheet in character/, background/, effects/ or creatures/.
 
-    python3 tools/cut-sprites.py creatures    only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
+    python3 tools/cut-sprites.py creatures [bear ...]   only the creature sheets, using the frame boxes in js/creatures.js. Leaves every other pack alone
     python3 tools/cut-sprites.py guard        only effects/guard.webp (block ward and parry burst, 4 x 4 frames)
     python3 tools/cut-sprites.py forest       only background/forest (the hub), using the boxes in FOREST below
     python3 tools/cut-sprites.py flesh        only background/flesh (the Bleeding Dark), using the boxes in FLESH below
@@ -86,14 +86,17 @@ def atlas(sprites):
     for k, a in at.items(): sheet.paste(sprites[k], (a[0], a[1]))
     return sheet, at
 
-def cut_creatures():
+def cut_creatures(only=()):
     """The sheets named in js/creatures.js -> creatures/parts/creature_<kind>.webp, one picture per frame named <kind>_<pose>_<n>"""
     def use(pg):
         pg.wait_for_function('typeof CREATURES !== "undefined"', timeout=60000)
-        return pg.evaluate('CREATURES')
+        pg.wait_for_function('typeof BORROWED !== "undefined"', timeout=60000) # js/beasts.js is in as well
+        return pg.evaluate('JSON.parse(JSON.stringify(CREATURES))')
     built = {}
-    shutil.rmtree(f'{ROOT}/creatures/parts', ignore_errors=True); os.makedirs(f'{ROOT}/creatures/parts')
+    if not only: shutil.rmtree(f'{ROOT}/creatures/parts', ignore_errors=True)
+    os.makedirs(f'{ROOT}/creatures/parts', exist_ok=True)
     for kind, d in page_on(use).items():
+        if not d['frames'] or (only and kind not in only): continue # drawn from other art (js/crimson.js), or not asked for
         path = f'creatures/parts/creature_{kind}'; art = {}; cut = {}
         for pose, frames in d['frames'].items():
             k = d.get('cutBy', {}).get(pose, d.get('cutTo', 1))
@@ -103,7 +106,7 @@ def cut_creatures():
                 c = art[file].crop((x, y, x + w, y + h))
                 cut[f'{kind}_{pose}_{i}'] = c if k == 1 or w < 200 else c.convert('RGBa').resize((round(w * k), round(h * k)), Image.LANCZOS).convert('RGBA')
         for n, c in cut.items(): assert c.getbbox(), n + ' is empty: check its box in js/creatures.js'
-        sheet, at = atlas(cut); buf = io.BytesIO(); sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue()
+        sheet, at = atlas(cut); buf = io.BytesIO(); sheet.save(buf, 'WEBP', **(dict(quality=d['lossy'], alpha_quality=98, method=6) if d.get('lossy') else dict(lossless=True, quality=90, method=5))); data = buf.getvalue() # `lossy`: art that came as a JPEG
         open(f'{ROOT}/{path}.webp', 'wb').write(data)
         built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in cut]}
     return built
@@ -409,8 +412,8 @@ def write_manifest(manifest):
 
 def main():
     if 'creatures' in sys.argv[1:]:
-        old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if not k.startswith('creature_')}
-        new = {p.split('/')[-1]: v for p, v in cut_creatures().items()}; write_manifest({**old, **new})
+        only = [a for a in sys.argv[1:] if a != 'creatures']; old = {k: v for k, v in json.load(open(f'{ROOT}/data/sprite-packs.json')).items() if only or not k.startswith('creature_')}
+        new = {p.split('/')[-1]: v for p, v in cut_creatures(only).items()}; write_manifest({**old, **new})
         print(', '.join(f"{k}: {len(v['parts'])} frames, {v['bytes'] / 1e6:.1f} MB" for k, v in new.items())); return
     if 'crimson' in sys.argv[1:]:
         old = json.load(open(f'{ROOT}/data/sprite-packs.json')); new = {p.split('/')[-1]: v for p, v in cut_crimson().items()}; write_manifest({**old, **new})

@@ -471,7 +471,7 @@ function pushFromColumns(dt) {
 // It stands between him and you: he hacks at it until it comes down (user's rule)
 function hackAt(e, dt) {
   if (!['idle', 'walk', 'run'].includes(e.state) || e.telegraphTimer > 0 || player.state === 'death') return; e.hack = (e.hack ?? 0.35) - dt; if (e.hack > 0) return; e.hack = 0.55; const f = e.facing;
-  if (e.kind) { if (!CREATURE_MOVES[e.kind].stab) return; beginMove(e, 'stab'); e.facing = f; AUDIO.playAttack('light2'); return; }
+  if (e.kind) { const hack = CREATURES[e.kind].hack || 'stab'; if (!CREATURE_MOVES[e.kind][hack]) return; beginMove(e, hack); e.facing = f; if (hack === 'stab') AUDIO.playAttack('light2'); return; }
   if (armsOf(e)) { mobAttack(e, false); e.facing = f; return; }
   const st = e === enemy || Math.random() < 0.5 ? 'light1' : 'heavy'; startAction(e, st); e.vx = 0; AUDIO.playAttack(st);
 }
@@ -593,7 +593,7 @@ function drawBrokenShin(ch, img, leg, boot) {
 }
 // ---- Acid and frost on a body: on the figure's own layer, so only he takes it. From paintCharacter() ----
 function ailWash(ch, off, M, ox, oy) {
-  const acid = clamp((ch.muck || 0) / 0.6, 0, 1), cold = clamp((ch.frost || 0) / MACE.frost.full, 0, 1); if (acid <= 0 && cold <= 0.02) return; const k = ch.kind ? ch.size || 1 : 1, wide = ch.kind === 'spider' ? 1.9 : 1;
+  const acid = clamp((ch.muck || 0) / 0.6, 0, 1), cold = clamp((ch.frost || 0) / MACE.frost.full, 0, 1); if (acid <= 0 && cold <= 0.02) return; const k = ch.kind ? ch.size || 1 : 1, wide = ch.kind === 'spider' || ch.kind === 'bear' ? 1.9 : 1;
   off.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy); if (!ch.kind) unscale(off, ch); const R = ch.renderScale || k, H = 190 * R; off.globalCompositeOperation = 'source-atop';
   if (acid > 0) { off.globalAlpha = 0.24 * acid; off.fillStyle = '#7fc322'; off.fillRect(ch.x - 200 * R, ch.y - 230 * R, 400 * R, 250 * R); }
   if (cold > 0) { off.globalAlpha = 0.5 * cold; off.fillStyle = '#a9dcf2'; off.fillRect(ch.x - 200 * R, ch.y - 230 * R, 400 * R, 250 * R); const img = spriteParts.mart_20; if (img) { off.globalAlpha = Math.min(1, cold * 1.5); for (const d of [0, -26, 24]) off.drawImage(img, ch.x - H * 0.62 * wide + d * R, ch.y - H * 1.02 + Math.abs(d) * 0.5, H * 1.24 * wide, H * 1.12); } }

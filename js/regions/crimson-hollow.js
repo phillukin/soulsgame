@@ -64,12 +64,12 @@ const DARK = (() => {
 })();
 // The ground of any stretch of it, for a region where it lies dx, dy further on
 function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same for the floors above the lowest
-  const add = (line, thick) => line.forEach(([x1, y1], i) => {
+  const add = (line, thick, end = 1e9) => line.forEach(([x1, y1], i) => {
     const b = line[i + 1]; if (!b || b[0] <= from || x1 >= to || b[0] - x1 < 10) return;
-    if (b[1] === y1) R.platforms.push({ x: x1 + dx, y: y1 + dy, w: b[0] - x1, style: 'passage', solid: true, oneWay: false, fillH: thick, deep: true });
+    if (b[1] === y1) R.platforms.push({ x: x1 + dx, y: y1 + dy, w: Math.min(b[0], end) - x1, style: 'passage', solid: true, oneWay: false, fillH: thick, deep: true });
     else R.slopes.push({ x1: x1 - 20 + dx, y1: y1 + dy, x2: b[0] + 20 + dx, y2: b[1] + dy, style: 'passage', deep: true });
   });
-  add(DARK.walk, 700); to = Math.min(to, upTo); DARK.isles.forEach(s => add(s.line, s.thick));
+  add(DARK.walk, 700, to); /* cut off there: the hub's copy ran on through the Old Mine as a floor nobody saw */ to = Math.min(to, upTo); DARK.isles.forEach(s => add(s.line, s.thick));
 }
 {
   const R = { platforms: [], slopes: [] }; darkGround(R, 0, 28000);

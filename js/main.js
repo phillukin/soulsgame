@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.20-ENDCAPS';
+const BUILD_VERSION = 'v4.21-BEASTS';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -291,8 +291,8 @@ function hurtMob(stTarget, finalDmg, heavy, opts, by, hitAudioOpts = {}) {
   const bossPoise = stTarget === dungeonBoss ? 0.55 : stTarget.title ? 0.3 : 1.0;
   if (opts.contact) bladeBite(by, stTarget, opts.contact, heavy);
   else {
-    if (opts.spot) { sprayBlood(opts.spot, heavy, stTarget.floorY ?? stTarget.y); hitFx(stTarget, opts.spot, heavy); if (!stTarget.kind) jolt(stTarget, Math.sign(opts.spot.dx) || 1, heavy ? 1.3 : 0.7, opts.spot.y); }
-    else if (stTarget.kind) { const c = { x: stTarget.x - by.facing * 30, y: stTarget.y - 95, dx: by.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY); hitFx(stTarget, c, heavy); }
+    if (opts.spot) { sprayBlood(opts.spot, heavy, stTarget.floorY ?? stTarget.y, bleedOf(stTarget)); hitFx(stTarget, opts.spot, heavy); if (!stTarget.kind) jolt(stTarget, Math.sign(opts.spot.dx) || 1, heavy ? 1.3 : 0.7, opts.spot.y); }
+    else if (stTarget.kind) { const c = { x: stTarget.x - by.facing * 30, y: stTarget.y - 95, dx: by.facing, dy: -0.2 }; sprayBlood(c, false, stTarget.floorY, bleedOf(stTarget)); hitFx(stTarget, c, heavy); }
     hitstop = Math.max(hitstop, heavy ? 0.055 : 0.025); shake = heavy ? 9 : 4; // skills and missiles land often: barely a hold
   }
   if (opts.contact && by.buffs && by.buffs.fire > 0) setAlight(stTarget, opts.contact, by.facing);
@@ -352,6 +352,7 @@ function applyDamageToOpponent(dmg, heavy, hasPvpConn, opts = {}) {
     const stTarget = opts.target || getOpponentTarget(false);
     if (!stTarget || stTarget.hp <= 0) return;
     if (stTarget.kind === 'dragon') finalDmg = wyrmDamage(stTarget, finalDmg, opts.contact || opts.spot);
+    else if (stTarget.kind && CREATURES[stTarget.kind].toll) finalDmg = Math.max(1, Math.round(finalDmg * CREATURES[stTarget.kind].toll(stTarget))); // the bear's hide (js/beasts.js)
     hurtMob(stTarget, finalDmg, heavy, opts, player, hitAudioOpts);
     return;
   }

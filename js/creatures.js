@@ -111,6 +111,7 @@ function buildCreature(spec, floorY) {
 }
 const creatureMove = e => CREATURE_MOVES[e.kind][e.state];
 function creatureFrame(e) {
+  const own = CREATURES[e.kind].pose && CREATURES[e.kind].pose(e); if (own) return own;
   const loop = (anim, order, fps) => `${anim}_${order[Math.floor(e.clock * fps) % order.length]}`, t = e.stateTime, m = creatureMove(e);
   if (e.state === 'death') {
     if (CREATURES[e.kind].flies) return e.landed ? (t < 0.16 ? 'death_2' : 'death_3') : (t < 0.16 ? 'death_0' : 'death_1');
@@ -139,6 +140,7 @@ function drawCreature(e) {
     if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
   }
   if (e.state === 'slip') { const q = slipPhase(e).low; ctx.scale(1 + 0.07 * q, 1 - 0.3 * q); } // flat to the ground: the warning, and how it gets under your blade
+  const F = def.form && def.form(e); if (F) { const y = airborne ? 0 : -(def.low || 90); ctx.translate((F.x || 0) * e.facing, -(F.y || 0)); if (F.r) { ctx.translate(0, y); ctx.rotate(F.r * e.facing); ctx.translate(0, -y); } ctx.scale(F.sx || 1, F.sy || 1); } // js/beasts.js
   const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
@@ -185,7 +187,7 @@ function chunksOf(kind) {
 function burstCreature(e, dir) {
   const list = chunksOf(e.kind), z = e.size || 1;
   if (list) {
-    const cy = Math.min(e.y, e.floorY) - CREATURE_LIFT * z; e.exploded = true;
+    const cy = Math.min(e.y, e.floorY) - (CREATURE_CHUNKS[e.kind].lift || CREATURE_LIFT) * z; e.exploded = true;
     list.forEach(p => { const out = Math.atan2(p.y, p.x * e.facing), v = 90 + Math.random() * 240; gibs.push({ img: p.c, w: p.w * z, h: p.h * z, x: e.x + p.x * e.facing * z, y: cy + p.y * z, vx: dir * (120 + Math.random() * 300) + Math.cos(out) * v, vy: Math.sin(out) * v * 0.6 - 200 - Math.random() * 380, rot: 0, vrot: (Math.random() - 0.5) * 18, scaleX: e.facing, bounces: 0, life: 5.5, maxLife: 5.5, bloodTrail: 0.55 + Math.random() * 0.45 }); });
     AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1); spawnBloodBurst(e.x, cy, dir, mobileGfx ? 70 : 120); if (!CREATURES[e.kind].red) ichor(e, 24); hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 20); return;
   }
@@ -208,11 +210,13 @@ function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
     spendGuard(heavy); wardHit(player); player.vx = dir * Math.max(heavy ? 200 : 110, push * 0.5); AUDIO.playAttack('block');
     spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; if (!spriteParts.guard_3_3) hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
+    if (canTopple(e)) { toppleBear(e); tellStun(e); } // a leaping bear goes down even off a shield (user's choice)
   } else {
     player.hp = Math.max(0, player.hp - softened(dmg)); AUDIO.playHit(heavy ? 'heavy' : 'light1', { dry: shot && !heavy });
     sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
     holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
     if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * Math.max(heavy ? 240 : 120, push); }
+    if (canTopple(e) && visiting()) tellHost({ k: 'mauled', id: e.id }); // only this game knows that his leap struck
   }
   return true;
 }

@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/world-story.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.20-ENDCAPS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.21-BEASTS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -254,6 +254,16 @@
 - A heavy or skill blow that kills a bat or blood whelp blows it to pieces, like skeletons (user's rule): outlines in `CREATURE_CHUNKS`. A new small creature gets its own entry.
 - A corpse must rest on the ground line, not stand above it: put its anchor just under the heap, with the front bones over the floor's edge.
 - Before pushing, look at every animation in the running game and check fights at 60 and 20 fps.
+
+## Beasts of the Emberwood (`js/beasts.js`)
+- Bear, hound and crow, the user's art, 4 poses per sheet in `creatures/<kind>/`. The bears took the spiders' places in the hub's caves, crows the bats'; hounds and crows live in the open forest beside all 17 bandits (user's choices). The Undead Caves keep their spiders and bats.
+- User's design for the bear: standing he takes 35% (`BEAR.hide`) and hardly bleeds. He makes his charging leap every few seconds, by a clock of his own (`leapAt`), so nobody waits for it. If it misses, is blocked or is parried he goes `down` for 2.5 s: red glow (`openGlow()`), double damage, blood in fountains. If it strikes, he stays up. All numbers are in `BEAR`.
+- Hooks a creature can use now: `pose(e)` picks the frame, `form(e)` leans and squashes it, `toll(e)` scales damage (in the attacker's game only, never in `hurtMob()`), `gore(e)` scales blood, `lossy` packs art that came as JPEG small.
+- Co-op: only a guest knows that the leap struck him, so he tells the host `mauled`; a block or parry goes as `stun`.
+- Low bodies need tall hit areas: at 20 fps a blade never reaches below about 115 above the ground.
+- The walks are built by `tools/beast-gait.py` from the first idle pose, because the bear's walking sheet has hind legs that stand still (`walk-poses.webp`, unused).
+- The three have no voices of their own yet: `BORROWED`. New files `sfx_vo_<bear|hound|crow>_<cry|attack|hurt|hurt_heavy|death>_<n>.mp3`, counted in `VOICE_SFX`, take over by themselves.
+- `python3 tools/cut-sprites.py creatures bear hound` cuts only those named.
 
 ## Working Style
 - Touch ONLY the files named for the current task.

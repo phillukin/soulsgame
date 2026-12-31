@@ -1031,10 +1031,11 @@ function groundStrike(x, y, dir, sc = 1) {
   for (let i = 0; i < 8; i++) particles.push({ kind: 'chip', x, y: y - 4, vx: (Math.random() - 0.3) * 300 * dir, vy: -120 - Math.random() * 260, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: 2 + Math.random() * 3.5, color: '#4b443f', floor: y });
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
 }
-function sprayBlood(c, heavy, floor) {
-  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1));
+const bleedOf = e => (e && e.kind && CREATURES[e.kind] && CREATURES[e.kind].gore ? CREATURES[e.kind].gore(e) : 1); // how freely he bleeds: a standing bear hardly, a fallen one like a fountain
+function sprayBlood(c, heavy, floor, gore = 1) {
+  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1) * gore), far = gore > 1 ? 1.25 : 1;
   for (let i = 0; i < n; i++) {
-    const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9);
+    const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9) * far;
     particles.push({ kind: 'blood', isBlood: true, x: c.x, y: c.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: 0.7 + Math.random() * 0.6, maxLife: 0.9, size: 0.7 + Math.pow(Math.random(), 2.2) * (jet ? 3.6 : 2.8), color: cols[(Math.random() * 4) | 0], floor: floor + 1 + Math.random() * 9 });
   }
   for (let i = 0; i < (heavy ? 5 : 3); i++) particles.push({ kind: 'mist', x: c.x + c.dx * i * 9, y: c.y + c.dy * i * 9, vx: c.dx * 90, vy: c.dy * 90 - 10, life: 0.16 + Math.random() * 0.12, maxLife: 0.28, size: 12 + Math.random() * 14, color: '#7d0d0d', floor: 1e9 });
@@ -1054,6 +1055,8 @@ function hitFx(tgt, c, heavy) {
   tgt.hitAt = fxClock; tgt.hitHard = heavy; hitBurst(c.x, c.y, c.dx, c.dy, heavy);
   if (squirts.length > 5) squirts.shift();
   const back = c.dx >= 0 ? -1 : 1; // out of the wound, up and back past the blade, where nothing hides it
+  const gore = bleedOf(tgt); if (gore < 1) return; // no wound worth the name
+  if (gore > 1) for (let i = -1; i < 2; i++) squirts.push({ who: tgt, ox: c.x - tgt.x + i * 34, oy: c.y - tgt.y, ang: -Math.PI / 2 + i * 0.42 + (Math.random() - 0.5) * 0.4, t: 0, life: 1.0 + Math.random() * 0.4, owed: 14, v: 640 + Math.random() * 160, heavy: true }); // wide open: it spouts
   squirts.push({ who: tgt, ox: c.x - tgt.x, oy: c.y - tgt.y, ang: Math.atan2(-0.95 - Math.random() * 0.5, back * (0.55 + Math.random() * 0.5)), t: 0, life: heavy ? 0.7 : 0.42, owed: heavy ? 16 : 9, v: heavy ? 600 : 480, heavy });
 }
 const hitShake = ch => { const q = fxClock - (ch.hitAt ?? -9); return hitstop > 0 && q < 0.3 ? ((motionFrame >> 1) & 1 ? 1 : -1) * (ch.hitHard ? 5 : 3.2) * (1 - q / 0.35) : 0; };
@@ -1103,7 +1106,7 @@ function jolt(ch, dir, power, contactY) {
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
   auraBite(att, c.x, c.y);
-  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
+  sprayBlood(c, heavy, tgt.floorY ?? tgt.y, bleedOf(tgt)); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
   holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 4);
@@ -1130,6 +1133,7 @@ function parryFx(ch) {
 // `by` turned aside the blow of `att`, who now stands stunned. The dragon has his own stun (js/dragon.js).
 function parryStun(att, by) {
   parryFx(by); const dir = att.x >= by.x ? 1 : -1;
+  if (canTopple(att) || (att.kind === 'bear' && att.state === 'down')) { if (att.state !== 'down') toppleBear(att); if (by === player) tellStun(att); return; } // his leap turned aside: down he goes (js/beasts.js)
   if (att.kind) { startAction(att, 'hurt_heavy'); att.parried = true; att.stagger = ANIMS.parried.dur; }
   else startAction(att, 'parried');
   att.vx = dir * 190; att.hitApplied = true;

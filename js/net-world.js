@@ -195,7 +195,7 @@ function puppetEnemy(e, dt) {
   if (hostHeard()) { const lead = performance.now() - e.heard < 250; if (lead) { e.nx += e.nvx * dt; if (!e.onGround || CREATURES[e.kind]?.flies) e.ny += e.nvy * dt; } e.stateTime += dt * mobTempo(e); if (e.kind) { e.clock += dt; crimsonCues(e); } }
   const k = 1 - Math.exp(-16 * dt), x0 = e.x; e.x = lerp(e.x, e.nx, k); e.y = lerp(e.y, e.ny, k); e.vx = e.nvx; e.vy = e.nvy; const went = Math.abs(e.x - x0);
   if (e.vineTimer > 0) e.vineTimer = Math.max(0, e.vineTimer - dt); if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
-  if (e.kind) { e.gait = ((e.gait || 0) + went / (SPIDER_STRIDE * e.size)) % 1; e.tilt = lerp(e.tilt || 0, e.netTilt || 0, k); const g = groundUnder(e.x, e.y - 40); e.floorY = g ? g.y : e.y; } else e.gaitPhase = (e.gaitPhase + went / 121.43) % 1;
+  if (e.kind) { e.gait = ((e.gait || 0) + went / ((CREATURES[e.kind].stride || SPIDER_STRIDE) * e.size)) % 1; e.tilt = lerp(e.tilt || 0, e.netTilt || 0, k); const g = groundUnder(e.x, e.y - 40); e.floorY = g ? g.y : e.y; } else e.gaitPhase = (e.gaitPhase + went / 121.43) % 1;
   if (e.hp <= 0) { if (e.state !== 'death') startAction(e, 'death'); if (e.kind === 'dread') { e.stateTime += hostHeard() ? 0 : dt; e.floorY = mobFloor(e); } return; }
   if (e.kind === 'dread') { e.raged = e.hp < e.maxHp * DREAD.half; e.floorY = mobFloor(e); }
   if (!hostHeard() || !sameLevel(e)) return;
@@ -239,6 +239,7 @@ function hearGuest(link, m) { // host
   if (m.t === 'ping') { link.hidden = Boolean(m.hidden); return; }
   if (m.t === 'bye') { dropGuest(link, link.role === 'foe' ? 'THE INVADER HAS LEFT' : 'YOUR PARTNER HAS LEFT'); return; }
   if (m.t !== 'e') return;
+  if (m.k === 'mauled') { const e = link.role === 'friend' && findFoe(m.id); if (canTopple(e)) e.mauled = true; return; } // his leap struck my partner: he does not go down
   if (m.k === 'mob') {
     const e = link.role === 'friend' && findFoe(m.id), o = m.o || {}; if (!e || e.hp <= 0 || scene || (isWyrm(e) && !e.awake)) return;
     a.facing = m.f < 0 ? -1 : 1; const c = o.c && Number.isFinite(o.c.x) ? { x: fin(o.c.x, -500, 60000), y: fin(o.c.y, -3000, 12000), dx: fin(o.c.dx, -1, 1), dy: fin(o.c.dy, -1, 1) } : null;
