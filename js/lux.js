@@ -164,7 +164,7 @@ void main() {
     float E = length(A), near = E / (E + 0.22); vec3 l = A / (E + 0.0001); float bend = dot(N, l) - l.z; // against a flat wall
     float k = clamp(1.0 + bend * near * (bend > 0.0 ? 0.95 : 1.5), 0.30, 1.8) * mix(1.0, open, cracks); k = mix(k, max(k, 1.0), smoothstep(0.24, 0.46, top)); // what is bright is never dimmed (crystals in a cliff), and what is lit already is not burnt out
     c *= mix(1.0, 1.0 + (k - 1.0) * (k > 1.0 ? 1.0 - 0.7 * smoothstep(0.30, 0.75, top) : 1.0), m.a * relief);
-    float shine = pow(max(dot(N, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), soaked ? 42.0 : 12.0) * (soaked ? wet : dry); c += (L * light + c * 0.5) * shine * near * open * m.a * relief; } }
+    float shine = pow(max(dot(N, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), soaked ? 42.0 : 12.0) * (soaked ? wet : dry); c += (L * light + c * 0.5) * shine * near * open * m.a * relief * (1.0 - 0.9 * smoothstep(0.30, 0.60, top)); } }
   c += shade * mood * smoothstep(0.0, 0.07, y) * pow(1.0 - min(y, 1.0), 3.0);
   vec3 g = texture(glow, uv).rgb * bloom; c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(g, 1.0));
   y = dot(c, Y); c = mix(vec3(y), c, color); c = mix(c, c * c * (3.0 - 2.0 * c), contrast);

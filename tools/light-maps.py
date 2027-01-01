@@ -45,7 +45,7 @@ def piece(art, height, rough, gain):
     """One piece of a pack, at half size -> its three planes"""
     a = art[..., 3] / 255.; inside = a > 0.5
     if not inside.any(): return np.stack([np.full(a.shape, 128.), np.full(a.shape, 128.), np.full(a.shape, 255.)])
-    h = spread(height / 255., inside, 2); rgb = art[..., :3].astype(float); hi = rgb.max(2); cold = np.minimum(rgb[..., 1], rgb[..., 2]) - rgb[..., 0]
+    core = nd.binary_erosion(inside, iterations=4, border_value=1); h = spread(height / 255., core if core.any() else inside, 2); rgb = art[..., :3].astype(float); hi = rgb.max(2); cold = np.minimum(rgb[..., 1], rgb[..., 2]) - rgb[..., 0]
     glow = nd.gaussian_filter(np.clip((cold - 34) / 40, 0, 1) * np.clip((hi - 90) / 60, 0, 1), 1.2)   # crystals and their light
     lean = [0., 0.]
     for blur, k in ((0.8, 2.6), (2.5, 8.), (7, 15.)):   # chips and cracks, the edges of stones, the round of whole blocks
@@ -53,6 +53,7 @@ def piece(art, height, rough, gain):
     nx, ny = (v * gain * (1 - glow) for v in lean); long = np.sqrt(nx * nx + ny * ny + 1); nx, ny = nx / long, ny / long
     deep = sum(k * np.clip(nd.gaussian_filter(h, b) - h, 0, 1) for b, k in ((4, 2.4), (14, 1.8))); air = np.clip(1 - deep, 0.25, 1); air = air + (1 - air) * glow
     dry = nd.median_filter(rough, 5) >= 84 if rough is not None else np.ones(a.shape, bool)   # a dark crack is not wet
+    dry = nd.median_filter((dry & (glow < 0.5)).astype(np.uint8), 7) > 0   # crystal is smooth, also where Gemini left it out. In whole patches: single specks glitter
     return np.stack([nx * 127 + 128, ny * 127 + 128, np.where(dry, 132 + air * 123, air * 123)])
 
 def build(names):

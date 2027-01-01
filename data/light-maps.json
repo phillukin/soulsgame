@@ -1,11 +1,47 @@
 {
  "cave_1": {
   "file": "background/light/cave_1.webp",
-  "hash": "845a008a",
+  "hash": "b5b2d912",
   "of": "bbacedd9",
   "size": [
    767,
    885
+  ]
+ },
+ "cave_2": {
+  "file": "background/light/cave_2.webp",
+  "hash": "f0f0ad0f",
+  "of": "5eedf8fb",
+  "size": [
+   861,
+   877
+  ]
+ },
+ "cave_4": {
+  "file": "background/light/cave_4.webp",
+  "hash": "bf9c5d9d",
+  "of": "e707f836",
+  "size": [
+   704,
+   924
+  ]
+ },
+ "cave_5": {
+  "file": "background/light/cave_5.webp",
+  "hash": "31608848",
+  "of": "b7c5a928",
+  "size": [
+   811,
+   753
+  ]
+ },
+ "cave_6": {
+  "file": "background/light/cave_6.webp",
+  "hash": "5cecc31d",
+  "of": "e4101225",
+  "size": [
+   729,
+   849
   ]
  }
 }
