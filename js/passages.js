@@ -155,7 +155,7 @@ function paintPassage(P) {
     const [tc, t] = mk(); tile(t, rock, 360, X0, X1);
     const [mc, m] = mk(); m.lineJoin = 'round'; for (let k = 0; k < 24; k++) { const w = 330 - k * 12; m.strokeStyle = `rgba(255,255,255,${0.004 + 0.085 * smoothstep(k / 9)})`; m.lineWidth = w; opening(m); m.stroke(); if (slabs.length) { isles(m); m.stroke(); } }
     t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0);
-    const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, cw + 4, bottom - top); f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S);
+    const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, cw + 4, bottom - top + 2); /* +2: a hair of what lies behind showed between one row of tiles and the next */ f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S);
     const [hc, o0] = mk(); opening(o0); o0.fill(); if (slabs.length) { o0.globalCompositeOperation = 'destination-out'; isles(o0); o0.fill(); } // everything open, less the floors in it
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-out'; f.drawImage(hc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S); f.globalCompositeOperation = 'source-over';
     hang.forEach(o => {
