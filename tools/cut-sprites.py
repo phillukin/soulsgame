@@ -290,9 +290,9 @@ def cut_treehouse(phone=False):
     front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 40 else v))   # the glow round it on the magenta sheet
     return {'f_treehouse': Image.fromarray(a.astype(np.uint8), 'RGBA'), 'f_treehouse_front': front}
 def cut_shack():
-    """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py"""
+    """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py, its thick outlines thinned by tools/thin-lines.py"""
     pics = {}
-    for name, file in (('f_shack', 'ruinhouse'), ('f_shack_front', 'ruinhouse_front')):
+    for name, file in (('f_shack', 'ruinhouse-thin'), ('f_shack_front', 'ruinhouse_front-thin')):
         im = Image.open(f'{ROOT}/background/forest/{file}.webp').convert('RGBA').crop((195, 125, 2300, 1405))
         im.putalpha(im.getchannel('A').point(lambda v: 0 if v < 110 else v)); pics[name] = im
     return pics
