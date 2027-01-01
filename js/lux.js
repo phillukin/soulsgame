@@ -155,16 +155,18 @@ void main() {
   vec3 c = texture(a, uv).rgb; float y = dot(c, Y), l = h(vec2(-1.4, 0)), r = h(vec2(1.4, 0)), u = h(vec2(0, -1.4)), d = h(vec2(0, 1.4));
   c *= 1.0 + clamp((y - (l + r + u + d) * 0.25) * sharp * 3.0, -0.18, 0.18);
   vec3 dim = mix(vec3(1), ambient, mood * (0.35 + 0.65 * smoothstep(0.02, 0.35, y)));
-  vec3 L = texture(lit, uv).rgb * 2.0 * lights;
+  vec4 m = texture(map, uv) * relief; float kind = m.a > 0.02 ? m.b / m.a * 255.0 : 166.0, away = kind > 78.0 && kind < 158.0 ? 1.0 - clamp((kind - 86.0) / 64.0, 0.0, 1.0) : 0.0; // away: far off in a painted view
+  vec3 L = texture(lit, uv).rgb * 2.0 * lights * (1.0 - 0.7 * away * m.a);
   vec2 way = vec2(dot(texture(lit, uv + vec2(lx.x, 0)).rgb - texture(lit, uv - vec2(lx.x, 0)).rgb, Y), dot(texture(lit, uv + vec2(0, lx.y)).rgb - texture(lit, uv - vec2(0, lx.y)).rgb, Y)); way /= length(way) + 0.02;
   float edge = clamp(dot(vec2(l - r, u - d), way) * 2.2, -0.35, 0.8) * smoothstep(0.03, 0.2, y);
   float top = max(c.r, max(c.g, c.b)); c *= dim + L * light * (1.0 + rim * edge) * (1.0 - 0.9 * smoothstep(0.40, 0.95, top)); // what is bright already is not burnt out
-  if (relief > 0.0) { vec4 m = texture(map, uv); if (m.a > 0.02) {
-    vec3 p = m.rgb / m.a, A = texture(aimed, uv).xyz; vec2 n = (p.rg * 255.0 - 128.0) / 127.0 * depth; vec3 N = normalize(vec3(n, 1.0)); bool soaked = p.b < 0.5; float open = clamp(soaked ? p.b * 2.0 : p.b * 2.0 - 1.0, 0.0, 1.0);
+  if (m.a > 0.02 && (kind < 78.0 || kind > 158.0)) {
+    vec3 p = m.rgb / m.a, A = texture(aimed, uv).xyz; vec2 n = (p.rg * 255.0 - 128.0) / 127.0 * depth; vec3 N = normalize(vec3(n, 1.0)); bool soaked = kind < 78.0; float open = clamp(soaked ? kind / 70.0 : (255.0 - kind) / 89.0, 0.0, 1.0);
     float E = length(A), near = E / (E + 0.22); vec3 l = A / (E + 0.0001); float bend = dot(N, l) - l.z; // against a flat wall
     float k = clamp(1.0 + bend * near * (bend > 0.0 ? 0.95 : 1.5), 0.30, 1.8) * mix(1.0, open, cracks); k = mix(k, max(k, 1.0), smoothstep(0.24, 0.46, top)); // what is bright is never dimmed (crystals in a cliff), and what is lit already is not burnt out
+    k = mix(max(k, 1.0), k, smoothstep(0.06, 0.17, top)); // what has sunk into the dark stays smooth: only haze is to be seen there
     c *= mix(1.0, 1.0 + (k - 1.0) * (k > 1.0 ? 1.0 - 0.7 * smoothstep(0.30, 0.75, top) : 1.0), m.a * relief);
-    float shine = pow(max(dot(N, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), soaked ? 42.0 : 12.0) * (soaked ? wet : dry); c += (L * light + c * 0.5) * shine * near * open * m.a * relief * (1.0 - 0.9 * smoothstep(0.30, 0.60, top)); } }
+    float shine = pow(max(dot(N, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), soaked ? 42.0 : 12.0) * (soaked ? wet : dry); c += (L * light + c * 0.5) * shine * near * open * m.a * relief * (1.0 - 0.9 * smoothstep(0.30, 0.60, top)); }
   c += shade * mood * smoothstep(0.0, 0.07, y) * pow(1.0 - min(y, 1.0), 3.0);
   vec3 g = texture(glow, uv).rgb * bloom; c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(g, 1.0));
   y = dot(c, Y); c = mix(vec3(y), c, color); c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
@@ -209,7 +211,7 @@ const luxPos = new Float32Array(LAMP_ROOM * 4), luxTone = new Float32Array(LAMP_
 // The last thing in a frame
 function luxFrame(now) {
   if (!luxWanted() || luxPace.resting || !luxStart()) { luxHide(); return; }
-  const G = luxGl, gl = G.gl, m = glideMood(now), crisp = luxOn('crisp'), lights = luxOn('lights'), bloom = luxOn('bloom'), shaped = luxOn('relief') && G.fine && canvas.relief && gameMode === 'story' && !relief.asked, glowing = bloom || lights || shaped, aspect = canvas.width / canvas.height, lit = 1 - roomFadeAlpha;
+  const G = luxGl, gl = G.gl, m = glideMood(now), crisp = luxOn('crisp'), lights = luxOn('lights'), bloom = luxOn('bloom'), shaped = luxOn('relief') && G.fine && canvas.relief && !relief.asked, glowing = bloom || lights || shaped, aspect = canvas.width / canvas.height, lit = 1 - roomFadeAlpha;
   luxSize(canvas.width, canvas.height);
   let P; const use = k => { P = G.prog[k]; gl.useProgram(P.p); gl.uniform1f(P.at.flip, 1); if (P.at.a) gl.uniform1i(P.at.a, 0); }, f = (k, v) => gl.uniform1f(P.at[k], v), v3 = (k, v) => gl.uniform3f(P.at[k], v[0], v[1], v[2]);
   const from = (t, unit = 0) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.tex); }, into = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : G.w, t ? t.h : G.h); }, step = t => gl.uniform2f(P.at.px, 1 / t.w, 1 / t.h), paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);

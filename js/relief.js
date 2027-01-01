@@ -8,7 +8,7 @@
 // turned and faded the same way. What has no map covers what lies under it. So the screen has a map of its own at the end (`reliefScreen`), and js/lux.js lights the finished picture with it.
 // Switched off, drawImage() is the browser's own again and nothing here costs anything.
 //
-// In a map: red and green are how the surface leans (128 = straight at you), blue how wet and how deep in a crack it is, alpha how much of it there is.
+// In a map: red and green are how the surface leans (128 = straight at you), blue how wet and how deep in a crack it is, or for a far view how near (the numbers: tools/light-maps.py), alpha how much of it there is.
 // A new pack: its line in data/light-maps.json comes from the tool; nothing to do here.
 
 const RELIEF_SIZE = 0.5; // a map's share of its picture's width
@@ -62,7 +62,7 @@ function mapFrom(img, [w, h]) {
 // Gives the pieces of a loaded pack their maps. Resolves to true if there are any
 function dressRelief(name) {
   return reliefList().then(list => {
-    const L = list[name], p = artPacks && artPacks[name]; if (!L || !p || L.of !== p.hash) return false; // none, or made for another cut of it
+    const p = artPacks && artPacks[name], L = p && [list[name], list[name] && list[name].small].find(q => q && q.of === p.hash); if (!L) return false; // none, or made for another cut of it
     return fetchImageRetry(`${L.file}?h=${L.hash}`).then(img => {
       const all = mapFrom(img, L.size);
       p.parts.forEach(([x, y, w, h, n]) => { const pic = caveParts[n]; if (!pic || pic.width !== w) return; const c = makeCanvas(Math.max(1, w >> 1), Math.max(1, h >> 1)); c.getContext('2d').drawImage(all, x >> 1, y >> 1, c.width, c.height, 0, 0, c.width, c.height); pic.relief = c; pic.worn = null; });
@@ -70,13 +70,18 @@ function dressRelief(name) {
     });
   }).catch(() => false);
 }
+// The same for a single painting (LAYERS in js/assets.js)
+function dressLayer(key, img) {
+  return reliefList().then(list => { const L = Object.values(list).find(q => q.layer === key); if (!L || L.from[0] !== img.width) return false; return fetchImageRetry(`${L.file}?h=${L.hash}`).then(pic => { img.relief = mapFrom(pic, L.size); img.worn = null; return true; }); }).catch(() => false);
+}
+const layerPictures = () => Object.keys(LAYERS).filter(k => arenaLayers[k] instanceof HTMLImageElement);
 // Everything painted once and kept is painted anew, with its map or without
 function repaintScenery() {
-  for (const o of [softCache, slopeCache, flatFloorCache]) for (const k in o) delete o[k];
-  CAVE.bake = null; CAVE.chunks = {}; passagePaint = null; lipArt.clear(); graveArt = null;
+  for (const o of [softCache, slopeCache, flatFloorCache, forestTint, groundTiles, barrierArt]) for (const k in o) delete o[k];
+  CAVE.bake = null; CAVE.chunks = {}; passagePaint = null; lipArt.clear(); lipSoil.clear(); bankArt.clear(); graveArt = null; groundStrips = {}; paleDepths = {};
 }
 function syncRelief(on) {
   if (relief.on === on) return; relief.on = on; relief.open = false; const P = CanvasRenderingContext2D.prototype;
-  if (!on) { P.drawImage = relief.plain; relief.asked = null; canvas.relief = null; reliefScreen.width = reliefScreen.height = 1; for (const k in caveParts) { caveParts[k].relief = caveParts[k].worn = null; } repaintScenery(); return; }
-  P.drawImage = followImage; const ask = relief.asked = Promise.all(Object.keys(packState).filter(packSettled).map(dressRelief)).then(got => { if (relief.asked !== ask) return; relief.asked = null; if (got.includes(true)) repaintScenery(); });
+  if (!on) { P.drawImage = relief.plain; relief.asked = null; canvas.relief = null; reliefScreen.width = reliefScreen.height = 1; for (const k in caveParts) { caveParts[k].relief = caveParts[k].worn = null; } for (const k of layerPictures()) arenaLayers[k].relief = arenaLayers[k].worn = null; repaintScenery(); return; }
+  P.drawImage = followImage; const ask = relief.asked = Promise.all([...Object.keys(packState).filter(packSettled).map(dressRelief), ...layerPictures().map(k => dressLayer(k, arenaLayers[k]))]).then(got => { if (relief.asked !== ask) return; relief.asked = null; if (got.includes(true)) repaintScenery(); });
 }

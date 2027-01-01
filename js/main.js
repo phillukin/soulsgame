@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.54-CAVELIGHT';
+const BUILD_VERSION = 'v4.55-ALLLIGHT';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -806,7 +806,8 @@ function tick(now) {
   { updateCaveCamera(rawDt); const z = (1 + Math.max(0, kick.z)) * camZoom; ctx.translate(viewW * 0.5 * (1 - z) + kick.x, VIRTUAL_H * 0.66 * (1 - z) + kick.y); ctx.scale(z, z); }
 
   // 1. Parallax Background (2-0.jpeg for Story Cave, 1-1.webp for Sandbox)
-  if (gameMode === 'story') { reliefOpen(); renderStoryWorld(now, maxCam, maxCamY, simDt); } // js/relief.js
+  reliefOpen(); // js/relief.js
+  if (gameMode === 'story') renderStoryWorld(now, maxCam, maxCamY, simDt);
   else if (arenaLayers.bgReady && arenaLayers.bg) {
     const camRatio = maxCam > 0 ? (cameraX / maxCam) : 0.5;
     const bgParallax = 0.35;

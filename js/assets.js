@@ -1375,7 +1375,7 @@ const bagPacks = o => !o ? [] : [
 const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp',
   bloodFar: 'background/parts/blood_far.webp', bloodMid: 'background/parts/blood_pillars.webp', bloodTop: 'background/parts/blood_top.webp', bloodLow: 'background/parts/blood_low.webp' }, layerJobs = {};
 function loadLayer(key) {
-  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
+  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => relief.on ? dressLayer(key, img).then(() => img) : img).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }
 
 function setLoadingBar(pct, text) {
