@@ -530,7 +530,13 @@ Object.assign(ANIMS, {
     arc(0.54, IDLE_KF, 0.58, 68, 0.50, { hipX: 25, hipY: -82, torsoLean: 0.33, twist: 1, headPitch: -0.20, bgHandX: 16, bgHandY: -108, shieldAng: -0.26, shieldScaleX: 0.72, hitbox: true }),
     arc(0.70, IDLE_KF, 0.66, 66, 0.58, { hipX: 24, hipY: -83, torsoLean: 0.31, twist: 0.95, headPitch: -0.19, bgHandX: 20, bgHandY: -109, shieldAng: -0.22, shieldScaleX: 0.73 }),
     arc(1.00, IDLE_KF, 1.00, 60, -0.15, { hipX: 11, hipY: -92, torsoLean: 0.19, twist: 0.3, headPitch: -0.10, bgHandX: 42, bgHandY: -118 })
-  ] },
+  ],
+  // The PLAYERS' sword arm, after the poses the user placed by hand in Select Piece: wound far back over the shoulder, the blade trails the hand, drawn in and level at the end, then up into guard.
+  // [time, arm, reach, blade], joined by easeThrough(). `cut`: until when it hurts. Bandits and bosses keep the arm of the frames above, and with it their timing
+  hand: { cut: [0.29, 0.62], keys: [
+    [0.00, 1.18, 58.0, -0.82], [0.08, 0.08, 58.7, -1.77], [0.16, -1.68, 59.7, -3.26], [0.24, -2.05, 60.1, -3.66], [0.31, -1.96, 60.6, -3.56], [0.37, -1.09, 66.1, -2.57], [0.43, -0.22, 69.0, -1.41],
+    [0.50, 0.38, 68.4, -0.73], [0.57, 0.94, 67.9, -0.29], [0.64, 1.28, 69.2, -0.17], [0.72, 1.21, 65.3, -0.53], [0.82, 0.97, 64.4, -0.98], [1.00, 0.98, 61.0, -1.10]
+  ] } },
   // Hit 2: off-hand joins the hilt as the blade drops past the near hip, then hips and shoulder rip it up across the body on a long arm.
   light2: { dur: 0.60, contact: 0.43, chain: 0.62, step: 0.40, edge: 1, feet0: { fg: -28, bg: 54 },
     steps: [{ f: 'fg', a: 0.02, b: 0.22, to: -24, lift: 6 }, { f: 'bg', a: 0.24, b: 0.40, to: 58, lift: 7 }], frames: [
@@ -648,15 +654,35 @@ function compileFlow(a) {
   a.flow = { T, ch };
 }
 SWING_STATES.forEach(k => compileFlow(ANIMS[k]));
+// A spline through every key, at rest at both ends: speed AND acceleration run on through the keys, so no key can be seen as a beat. Returns the slope at each
+function easeThrough(T, v) {
+  const n = T.length, c = [0], d = [0], m = Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    const a = 1 / (T[i] - T[i - 1]), b = 1 / (T[i + 1] - T[i]), w = 2 * (a + b) - a * c[i - 1];
+    c[i] = b / w; d[i] = (3 * (a * a * (v[i] - v[i - 1]) + b * b * (v[i + 1] - v[i])) - a * d[i - 1]) / w;
+  }
+  for (let i = n - 2; i > 0; i--) m[i] = d[i] - c[i] * m[i + 1];
+  return m;
+}
+for (const k in ANIMS) { // an arm of its own (`hand`), laid over the move by handOver()
+  const H = ANIMS[k].hand; if (!H) continue; H.T = H.keys.map(q => q[0]); H.ch = {};
+  ['armAng', 'armReach', 'swordAng'].forEach((name, i) => { const v = H.keys.map(q => q[i + 1]), m = easeThrough(H.T, v); H.ch[name] = { v, mi: m, mo: m }; });
+}
 compileFlow(ANIMS.q_buff);
 
+const flowSeg = (T, x) => { let i = 0; while (i < T.length - 2 && x > T[i + 1]) i++; return i; };
+function flowAt(T, c, x) {
+  const i = flowSeg(T, x), h = T[i + 1] - T[i], s = (x - T[i]) / h, s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * c.v[i] + (s3 - 2 * s2 + s) * h * c.mo[i] + (3 * s2 - 2 * s3) * c.v[i + 1] + (s3 - s2) * h * c.mi[i + 1];
+}
+const isMob = ch => ch === enemy || Boolean(ch.def); // the arena's opponent, bandits, undead, bosses: not a player, here or over the line
+function handOver(a, u, out) {
+  const H = a.hand; for (const k in H.ch) out[k] = flowAt(H.T, H.ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
+  out.wristOff = out.swordAng - out.armAng; out.hitbox = u > H.cut[0] && u <= H.cut[1]; return out;
+}
 function evalFlow(a, u) {
-  const { T, ch } = a.flow, n = T.length, out = { smear: 0, bodyRoll: 0 };
-  const seg = x => { let i = 0; while (i < n - 2 && x > T[i + 1]) i++; return i; };
-  for (const k in ch) {
-    const x = clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1), i = seg(x), c = ch[k], h = T[i + 1] - T[i], s = (x - T[i]) / h, s2 = s * s, s3 = s2 * s;
-    out[k] = (2 * s3 - 3 * s2 + 1) * c.v[i] + (s3 - 2 * s2 + s) * h * c.mo[i] + (3 * s2 - 2 * s3) * c.v[i + 1] + (s3 - s2) * h * c.mi[i + 1];
-  }
+  const { T, ch } = a.flow, out = { smear: 0, bodyRoll: 0 }, seg = x => flowSeg(T, x);
+  for (const k in ch) out[k] = flowAt(T, ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
   out.wristOff = out.swordAng - out.armAng;
   // Feet that travel along the ground take a step instead of sliding
   for (const f of ['fgFoot', 'bgFoot']) {
@@ -1603,7 +1629,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
-    const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);
+    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && !isMob(ch)) handOver(a, u, p);
     if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);

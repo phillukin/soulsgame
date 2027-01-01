@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.35-SELECT-PIECE`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.36-SMOOTH-LIGHT`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -334,6 +334,7 @@
 - Reading such a prompt: `piece "..."` is the id in an `onPiece()` / `partPiece()` call (`drawFigure()` in `js/combat-ik.js`, `drawWyrmBones()` in `js/dragon.js`; `body` is a whole creature). `dx`, `dy`, `rot` are in the space of that call: x forward for figures, y DOWN, radians; for a creature's `body` x is to the right of the screen. `flip` mirrors the picture about a point given from the joint, along the picture.
 - Loose: lay it over the picture as `layPiece()` does. Joined: put it into the pose as `desk.pose()` and `desk.limb()` do, so that the limb follows. Use the same sums, then the spot is exact; compare joint and angle with `Joint ends at`.
 - `state ... at ... s` names the moment: the frame is 1/60 s long and lies around it. Attacks run through it at any frame rate, so hold the change for that 1/60 s.
+- Many frames of one move placed by hand show the shape he wants, not single frames to hold: when he asks for it smooth, fit curves through them. Light 1 is made so: `hand` in `ANIMS.light1` (`js/combat-ik.js`), the players' sword arm as `[time, arm, reach, blade]` on a spline (`easeThrough()`), laid over the move by `handOver()`. Bandits and bosses keep the old arm and its timing (`isMob()`). Few keys, or it gets choppy again; `cut` must last as long as the blade comes down.
 - A new piece of a figure must be drawn through `partPiece()` or `onPiece()`, or it cannot be taken. `pieceDesk` is null in the game and must stay so.
 
 ## Working Style
