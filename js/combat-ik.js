@@ -553,7 +553,9 @@ Object.assign(ANIMS, {
   hand: { cut: [0.33, 0.57], grip: [[0, 0], [0.33, 0], [0.47, 1], [0.74, 1], [1, 0.3]], far: [[0, 0], [0.38, 0], [0.49, -0.35], [0.82, -0.34], [0.94, 0], [1, 0]], dip: [[0, 0], [0.08, 19], [0.20, 0], [1, 0]], keys: [
     [0.00, 0.66, 66.0, -0.96], [0.08, 0.98, 65.5, -0.71], [0.16, 1.64, 64.7, 0.02], [0.24, 1.81, 62.0, 0.20], [0.31, 1.70, 60.5, 0.10], [0.37, 1.15, 67.8, -0.49], [0.43, 0.36, 69.6, -1.21], [0.49, -0.24, 68.8, -1.97],
     [0.56, -0.66, 68.0, -2.38], [0.64, -0.73, 67.1, -2.47], [0.72, -0.76, 66.0, -2.50], [0.82, -0.43, 62.8, -2.42], [0.91, 0.12, 59.5, -1.83], [1.00, 0.40, 58.0, -1.66]
-  ] } },
+  ],
+  // Single frames the user placed in Select Piece, laid over the curves by placeHand(), each for its own 1/60 s: [seconds, hand dx, dy, forearm's turn, blade's turn]
+  placed: [[13 / 60, -1.46, 3.64, 0, 0.111], [14 / 60, -3.11, 1.49, 0.3206, 0], [15 / 60, -0.10, -0.06, 0.1411, 0]] } },
   light3: { dur: 0.60, contact: 0.42, step: 0.40, edge: 1, feet0: { fg: -24, bg: 58 },
     steps: [{ f: 'fg', a: 0.00, b: 0.18, to: -20, lift: 6 }, { f: 'bg', a: 0.20, b: 0.40, to: 76, lift: 9 }], frames: [
     line(0.00, IDLE_KF, 80, -178, -1.02, { twoHand: 1, hipX: 24, hipY: -91, torsoLean: 0.03, twist: 0.9, headPitch: -0.01, bgHandX: 24, bgHandY: -115, tilt: 1 }),
@@ -701,6 +703,12 @@ function handOver(a, u, out) {
   if (out.dip) out.bgHandY += out.dip;
   if (H.sink) { out.hipY += out.sink; out.bgHandY += out.sink; out.hipX += out.push; out.headPitch += out.nod; }
   out.usePolarArm = 1; out.wristOff = out.swordAng - out.armAng; out.hitbox = u > H.cut[0] && u <= H.cut[1]; return out;
+}
+// A frame placed by hand (`placed`): the same sums as desk.pose() in js/piece-editor.js. On the finished pose, so the blade's path and its hits go along, and nothing of it is carried into other frames
+function placeHand(H, t, p) {
+  const q = H.placed.find(z => Math.abs(t - z[0]) < 1 / 120); if (!q) return;
+  const { arm, fgShX, fgShY, phi } = solveSwordArm(p, false), c = Math.cos(q[3]), s = Math.sin(q[3]), vx = arm.ex - arm.jx, vy = arm.ey - arm.jy, x = arm.jx + vx * c - vy * s + q[1] - fgShX, y = arm.jy + vx * s + vy * c + q[2] - fgShY;
+  p.armAng += wrapPi(Math.atan2(y, x) - p.armAng); p.armReach = Math.hypot(x, y); p.swordAng = phi + q[3] + q[4]; p.wristOff = p.swordAng - p.armAng;
 }
 function evalFlow(a, u) {
   const { T, ch } = a.flow, out = { smear: 0, bodyRoll: 0 }, seg = x => flowSeg(T, x);
@@ -855,6 +863,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
   if (st !== 'death') { pose.torsoLean += im.lean; pose.headPitch += im.head; pose.hipX += im.hip; pose.armAng += im.arm; pose.swordAng += im.arm * 1.5; pose.bgHandX += im.guard; pose.shieldAng += im.guard * 0.010; }
   if (r.struck > 0) r.struck -= dt;
   pose.usePolarArm = 1; pose.wristOff = pose.swordAng - pose.armAng;
+  const own = ANIMS[st] && ANIMS[st].hand; if (own && own.placed && own.of === ANIMS[st] && !isMob(ch) && !r.rebound) placeHand(own, t, pose);
   const palm = palmOf(ch.gear.arms || 1); pose.gripA = palm.a; pose.gripL = palm.l;
   const wf = WEAPON_FIT[holds(ch)], big = maceSize(ch), TIP = pose.tip = wf ? wf.tip * big : BLADE_TIP, BASE = wf ? wf.base * big : BLADE_BASE, wheel = ANIMS[st]?.wheel; r.pad = wf ? wf.pad * big : 0; // a grown mace reaches further (js/mace-arts.js)
 
