@@ -1270,16 +1270,16 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
       const fadeL = capLImg ? (pl.x + capW * 0.65) : (pl.x - 16);
       const fadeR = capRImg ? (pl.x + pl.w - capW * 0.65) : (pl.x + pl.w + 16);
       if (fadeR > fadeL) {
-        const fg = ctx.createLinearGradient(0, pl.y + 42, 0, pl.y + 145);
+        const fg = ctx.createLinearGradient(0, pl.y + 30, 0, pl.y + 128);
         fg.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
-        fg.addColorStop(0.58, 'rgba(5, 6, 10, 0.78)');
+        [[0.2, 0.14], [0.4, 0.42], [0.6, 0.73], [0.8, 0.93]].forEach(([u, a]) => fg.addColorStop(u, `rgba(5, 6, 10, ${a})`)); // eased: no band where it begins or ends
         const under = world.passage && !pl.deep && pl.x < world.passage.mouth && pl.x + pl.w > world.passage.x0 ? passageShow : 0;
         fg.addColorStop(1.0, `rgba(5, 6, 10, ${1 - under})`); // over an open passage it melts into the rock below instead of stopping at a line
         ctx.fillStyle = fg;
         const soft = pl.deep ? 160 : 0; // the lip of a passage: its shadow comes in gradually from the slope
-        for (let i = 0; i < soft; i += 8) { ctx.globalAlpha = smoothstep((i + 4) / soft); ctx.fillRect(fadeL + i, pl.y + 42, 8, 125); }
+        for (let i = 0; i < soft; i += 8) { ctx.globalAlpha = smoothstep((i + 4) / soft); ctx.fillRect(fadeL + i, pl.y + 30, 8, 137); }
         ctx.globalAlpha = 1;
-        ctx.fillRect(fadeL + soft, pl.y + 42, fadeR - fadeL - soft, 125);
+        ctx.fillRect(fadeL + soft, pl.y + 30, fadeR - fadeL - soft, 137);
       }
 
       // 4) Crisp tapered cliff end caps (native aspect ratio, flush top alignment)
