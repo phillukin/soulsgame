@@ -1207,6 +1207,11 @@ function drawPartWithFit(spriteKey, fitKey, x, y, rot, scaleX = 1, scaleY = 1, a
   ctx.restore();
 }
 
+// Every loose piece of a figure is drawn through here: its name, its joint and the angle of its picture. Select Piece (js/piece-editor.js) sets `pieceDesk` while it draws; in the game it is null
+let pieceDesk = null;
+const onPiece = (id, x, y, rot, draw) => { if (pieceDesk) pieceDesk.draw(id, x, y, rot, draw); else draw(); };
+const partPiece = (id, key, fit, x, y, rot, sx = 1, sy = 1) => onPiece(id, x, y, rot + (PART_FIT[fit] ? PART_FIT[fit].rotOff : 0), () => drawPartWithFit(key, fit, x, y, rot, sx, sy));
+
 function resolveArmorKey(prefix, setNum, suffix = '') {
   const k = suffix ? `${prefix}_${setNum}_${suffix}` : `${prefix}_${setNum}`;
   if (spriteParts[k]) return k;
@@ -1214,8 +1219,9 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
 }
 
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
-  if (ch.kind) { drawCreature(ch); return; }
-  wantGear(ch.gear); if (drakeOn(ch)) { drawDrake(ch); return; } // fetches art the first time a piece is worn
+  if (ch.kind) { onPiece('body', ch.x, ch.y, 0, () => drawCreature(ch)); return; }
+  wantGear(ch.gear); if (drakeOn(ch)) { onPiece('body', ch.x, ch.y, 0, () => drawDrake(ch)); return; } // fetches art the first time a piece is worn
+  if (pieceDesk) pose = pieceDesk.pose(ch, pose);
   const chestSet = ch.gear.chest || 1;
   const armsSet = ch.gear.arms || 1;
   const legsSet = ch.gear.legs || 1;
@@ -1234,8 +1240,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const headX = hipX + spineSin * RIG.neckAttachLen, headY = hipY - spineCos * RIG.neckAttachLen;
   const twoHand = clamp(pose.twoHand || 0, 0, 1), twist = clamp(pose.twist || 0, -1, 1);
 
-  const bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
-  const fgLeg = solve2BoneIK(hipX + RIG.fgHipX, hipY + 2, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
+  let bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
+  let fgLeg = solve2BoneIK(hipX + RIG.fgHipX, hipY + 2, pose.fgFootX, pose.fgFootY, RIG.thighLen, RIG.shinLen, +1);
+  if (pieceDesk) { bgLeg = pieceDesk.limb('leg_far', bgLeg, hipX + RIG.bgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); fgLeg = pieceDesk.limb('leg_near', fgLeg, hipX + RIG.fgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); }
 
   // Shoulders, sword arm and blade all come from one solver so trails and hits match what is drawn
   const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05);
@@ -1252,13 +1259,14 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const tuckX = bow ? pose.bgHandX : lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
   const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
   const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
-  const bgArm = solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
+  let bgArm = solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
+  if (pieceDesk) bgArm = pieceDesk.limb('arm_far', bgArm, offShX, bgShY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
 
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
   const swordThrown = (ch === player && activeBoomerang !== null) || (ghosts.boomerang !== null && ghosts.boomerang.owner === ch);
   const bowParts = bow && fitOf(swordKey) ? /* until its art has landed there is only the stand-in sword: draw nothing */ bowGeo(ch, swordKey, bgArm.ex, bgArm.ey, pose, fistX, fistY) : null;
-  const drawSword = () => { weaponScale = maceSize(ch); try { drawHeld(); } finally { weaponScale = 1; } };
+  const drawSword = () => onPiece('weapon', bow ? bgArm.ex : fistX, bow ? bgArm.ey : fistY, bow ? 0 : effSwordAng, () => { weaponScale = maceSize(ch); try { drawHeld(); } finally { weaponScale = 1; } });
   const drawHeld = () => {
     if (bow) { if (bowParts) drawBowString(bowParts, ch); return; }
     if (swordLeft(ch)) { if (!isInvis) drawForging(ch, swordKey, fistX, fistY, effSwordAng, bladeLen); return; } // js/greatsword-arts.js
@@ -1278,7 +1286,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
 
-  if (bowParts) drawBowStave(bowParts);
+  if (bowParts) onPiece('weapon', bgArm.ex, bgArm.ey, 0, () => drawBowStave(bowParts));
   if (ch.gear.shield && ch.gear.shield !== 'none' && !slung) {
     const shId = ch.gear.shield;
     const shMeta = SHIELD_ROSTER.find(s => s.id === shId);
@@ -1287,46 +1295,48 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (!spriteParts[shieldKey]) shieldKey = isRound ? (spriteParts['shield_s4'] ? 'shield_s4' : 'shield_buckler') : (spriteParts['shield_s1'] ? 'shield_s1' : 'shield_kite');
     const fitKey = isRound ? 'shield_buckler' : 'shield_kite';
     const shAng = twoHand > 0.001 ? lerp(pose.shieldAng, bgArm.lowerAngle + 0.35, twoHand) : pose.shieldAng;
-    if (!isRound) drawPartWithFit(shieldKey, fitKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, shAng, pose.shieldScaleX, 1);
-    else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
+    if (!isRound) partPiece('shield', shieldKey, fitKey, lerp(bgArm.jx, bgArm.ex, 0.58) + 4, lerp(bgArm.jy, bgArm.ey, 0.58) + 2, shAng, pose.shieldScaleX, 1);
+    else partPiece('shield', shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
   }
 
   // Carried on the shoulder in these four, the far upper arm lies BEHIND the chest, only its forearm comes out in front (user's rule)
   const calm = ['idle', 'walk', 'run', 'crouch'].includes(ch.state);
   const drawOffArm = () => {
-  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
+  partPiece('upper_arm_far', resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
   };
   const drawOffForearm = () => {
   // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
   const nearArt = resolveArmorKey('arms', armsSet, 'forearm_fg');
-  if (reach >= 0.5 && calm && spriteParts[nearArt]) { drawPartWithFit(nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
+  if (reach >= 0.5 && calm && spriteParts[nearArt]) { partPiece('forearm_far', nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
     // The thumb lies towards the blade (user's rule). The picture has it on its upper edge, which is the wrong one once the arm comes down onto the grip from in front of him
     const over = wKind === 'greatsword' && twoHand > 0.5 && Math.sin(bgArm.lowerAngle - effSwordAng) < -0.2;
-    drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle - (over ? PART_FIT.forearm_block_palm.rotOff * 2 : 0), 1, over ? -1 : 1);
+    partPiece('forearm_far', bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle - (over ? PART_FIT.forearm_block_palm.rotOff * 2 : 0), 1, over ? -1 : 1);
   } else {
-    drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
+    partPiece('forearm_far', resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
   }
   };
   // Both hands low on the near side: the off arm crosses in front of the body, not behind it
   const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
   if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && calm) drawOffArm();
 
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
+  partPiece('thigh_far', resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
+  partPiece('boot_far', resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
+  partPiece('shin_far', resolveArmorKey('legs', legsSet, 'shin_bg'), 'shin_bg', bgLeg.jx, bgLeg.jy, bgLeg.lowerAngle);
 
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX + 3, hipY - 5, pose.torsoLean * 0.45);
+  partPiece('hips', resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX + 3, hipY - 5, pose.torsoLean * 0.45);
+  onPiece('chest', hipX, hipY - 2, pose.torsoLean, () => {
   drawTorso(chestSet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, isInvis);
   if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
     drawPartWithFit('blood_stain', 'blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
   }
+  });
 
-  drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_fg'), 'thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
-  const bootFg = () => drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng), shinFg = resolveArmorKey('legs', legsSet, 'shin_fg');
-  if (ch.lame > 0) drawBrokenShin(ch, shinFg, fgLeg, bootFg); // js/mace-arts.js
-  else { bootFg(); drawPartWithFit(shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
+  partPiece('thigh_near', resolveArmorKey('legs', legsSet, 'thigh_fg'), 'thigh_fg', hipX + RIG.fgHipX, hipY + 2, fgLeg.upperAngle);
+  const bootFg = () => partPiece('boot_near', resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng), shinFg = resolveArmorKey('legs', legsSet, 'shin_fg');
+  if (ch.lame > 0) onPiece('shin_near', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle, () => drawBrokenShin(ch, shinFg, fgLeg, () => drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_fg'), 'boot_fg', fgLeg.ex, fgLeg.ey, pose.fgFootAng))); // js/mace-arts.js
+  else { bootFg(); partPiece('shin_near', shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
 
   if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && !calm) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top
@@ -1334,9 +1344,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (pose.deadLevel > 0.35) {
     let deadKey = 'head_' + (ch.gear.head || 'nosferatu') + '_dead';
     if (!spriteParts[deadKey]) deadKey = 'head_nosferatu_dead';
-    drawPartWithFit(deadKey, 'head_dead', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    partPiece('head', deadKey, 'head_dead', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   } else if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
-    drawPartWithFit('helmet_' + ch.gear.helmet, 'helmet', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    partPiece('head', 'helmet_' + ch.gear.helmet, 'helmet', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   } else {
     const headId = ch.gear.head || 'nosferatu';
     let headKey = 'head_' + headId;
@@ -1346,14 +1356,14 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
       else if (spriteParts['sprinthead_nosferatu']) headKey = 'sprinthead_nosferatu';
     }
     if (!spriteParts[headKey]) headKey = 'head_nosferatu';
-    drawPartWithFit(headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    partPiece('head', headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   }
 
   if (!swordBehind && !swordCarried) drawSword();
-  drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
+  partPiece('upper_arm_near', resolveArmorKey('arms', armsSet, 'upper_arm_fg'), 'upper_arm_fg', fgShX, fgShY, fgArm.upperAngle);
   if (swordCarried) drawSword();
   if (reach >= 0.5) drawOffForearm();
-  drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
+  partPiece('forearm_near', resolveArmorKey('arms', armsSet, 'forearm_fg'), 'forearm_fg', fgArm.jx, fgArm.jy, fgArm.lowerAngle);
 
   if (ch.vineTimer > 0 && vfxFrames[12] && vfxFrames[12].length) {
     const fr = vfxFrames[12][Math.min(5, 2 + (Math.floor(performance.now() * 0.008) % 4))];

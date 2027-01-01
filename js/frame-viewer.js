@@ -254,8 +254,8 @@ function busyStage() {
 const scratch = document.createElement('canvas'); scratch.width = 64; scratch.height = 36;
 function stageTall() { const m = modelNow(), e = viewer.foe; return m.kind === 'dragon' ? 1080 : m.kind === 'dread' ? 900 : viewer.act && viewer.act.big ? 620 : (m.kind ? { bat: 560, crow: 560, redwhelp: 560, hound: 400 }[m.kind] || 500 : 430) * Math.max(1, e ? (e.size || e.renderScale || 1) * (m.kind ? 0.85 : 1) : 1); }
 function stageView() { // what part of the world is seen: world px per screen px, and the left and top edge. The panel and the bar cover some of the picture
-  const ui = viewerUi, cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1, free = { x: ui.panel.offsetWidth / cw, y: ui.top.offsetHeight / ch, b: ui.bar.offsetHeight / ch }, aspect = canvas.width / canvas.height;
-  const tall0 = stageTall() / Math.max(0.3, 1 - free.y - free.b), midX = free.x + (1 - free.x) / 2, flies = viewer.foe && viewer.foe.kind && CREATURES[viewer.foe.kind].flies, body = (viewer.foe && viewer.foe.kind === 'dragon' ? 380 : flies ? 190 : 90) * (viewer.foe && viewer.foe.size < 3 && viewer.foe.size || 1);
+  const ui = viewerUi, cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1, free = { x: ui.panel.offsetWidth / cw, y: ui.top.offsetHeight / ch, b: ui.bar.offsetHeight / ch, r: desk.on ? deskUi.side.offsetWidth / cw : 0 }, aspect = canvas.width / canvas.height;
+  const tall0 = stageTall() / Math.max(0.3, 1 - free.y - free.b), midX = free.x + (1 - free.x - free.r) / 2, flies = viewer.foe && viewer.foe.kind && CREATURES[viewer.foe.kind].flies, body = (viewer.foe && viewer.foe.kind === 'dragon' ? 380 : flies ? 190 : 90) * (viewer.foe && viewer.foe.size < 3 && viewer.foe.size || 1);
   const floorAt = 1 - free.b - 0.09, holdAt = floorAt - body / tall0, tall = tall0 / viewer.zoom, wide = tall * aspect; // zooming keeps his middle where it is
   return { tall, wide, x: viewer.cam + viewer.px - wide * midX, y: groundY - body + viewer.py - tall * holdAt };
 }
@@ -269,10 +269,10 @@ function drawStage(c2, w, h) {
     renderBloodDecals(); drawArtFloor();
     if (e) {
       if (targetOn()) renderCharacter(player, viewer.pose2, false, groundY, false);
-      if (e.kind === 'dragon') { drawWyrm(now); drawWyrmFx(now); }
-      else { const z = e.kind ? e.size : e.renderScale || 1; ctx.save(); ctx.translate(e.x, e.y); ctx.scale(z, z); ctx.translate(-e.x, -e.y); try { renderCharacter(e, e.kind ? creaturePose(e) : viewer.pose, false, e.y, false); } finally { ctx.restore(); } }
+      if (e.kind === 'dragon') { withDesk(e, () => drawWyrm(now)); drawWyrmFx(now); }
+      else { const z = e.kind ? e.size : e.renderScale || 1; ctx.save(); ctx.translate(e.x, e.y); ctx.scale(z, z); ctx.translate(-e.x, -e.y); try { withDesk(e, () => renderCharacter(e, e.kind ? creaturePose(e) : viewer.pose, false, e.y, false)); } finally { ctx.restore(); } }
       drawBurns([e, player]); drawAcid(); drawMobArrows(VIEW_DT);
-    } else { if (enemy.enabled) renderCharacter(enemy, viewer.pose2, false, groundY, false); drawBurns([enemy]); renderCharacter(player, viewer.pose, false, groundY, player.state === 'run'); drawBurns([player]); }
+    } else { if (enemy.enabled) renderCharacter(enemy, viewer.pose2, false, groundY, false); drawBurns([enemy]); withDesk(player, () => renderCharacter(player, viewer.pose, false, groundY, player.state === 'run')); drawBurns([player]); }
     renderSpecialEntities(); renderGibs(); particles.forEach(drawParticle); ctx.globalAlpha = 1; drawHitBursts();
   } finally { ctx = keep; c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; }
 }
@@ -287,17 +287,17 @@ function noteFrame() {
 // FRAMES: which are wanted, and making them
 // =========================================================================
 const VIEW_BACK = 5, VIEW_AHEAD = 2;
-const wanted = n => n === viewer.at || (!viewer.playing && n >= viewer.at - VIEW_BACK && n <= viewer.at + VIEW_AHEAD) || (!viewer.known && n <= VIEW_AHEAD);
+const wanted = n => n === viewer.at || (!picking() && (!viewer.playing && n >= viewer.at - VIEW_BACK && n <= viewer.at + VIEW_AHEAD) || (!viewer.known && n <= VIEW_AHEAD));
 function keepFrame() {
   const n = viewer.head; if (viewer.notes.length <= n) viewer.notes[n] = noteFrame(); const w = canvas.width, h = canvas.height;
-  if (!wanted(n) || viewer.kept.has(n)) { const lit = [player, enemy, viewer.foe].some(c => c && c.buffs && auraWanted(c)); drawStage(scratch.getContext('2d'), lit ? w : scratch.width, lit ? h : scratch.height); return; } // a burning blade is measured on the picture: same size as the real one, or its flames come out different
-  const c = viewer.spare.pop() || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } drawStage(c.getContext('2d'), w, h); viewer.kept.set(n, c);
+  if (!wanted(n) || (viewer.kept.has(n) && !(picking() && n === viewer.at))) { const lit = [player, enemy, viewer.foe].some(c => c && c.buffs && auraWanted(c)); drawStage(scratch.getContext('2d'), lit ? w : scratch.width, lit ? h : scratch.height); return; } // a burning blade is measured on the picture: same size as the real one, or its flames come out different
+  const c = viewer.kept.get(n) || viewer.spare.pop() || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } drawStage(c.getContext('2d'), w, h); viewer.kept.set(n, c);
   const most = w * h > 3e6 ? 9 : 12; while (viewer.kept.size > most) { let far = null, d = -1; for (const q of viewer.kept.keys()) { const o = Math.abs(q - viewer.at); if (o > d) { d = o; far = q; } } viewer.spare.push(viewer.kept.get(far)); viewer.kept.delete(far); }
 }
 function forgetFrames() { viewer.kept.forEach(c => { if (viewer.spare.length < 3) viewer.spare.push(c); }); viewer.kept.clear(); viewer.shown = null; viewer.head = -1; }
 function newClip() { forgetFrames(); Object.assign(viewer, { at: 0, total: 0, known: false, notes: [], trouble: '', owed: 0 }); syncViewer(); }
 function nextFrame() { // the number to work towards, or -1
-  const v = viewer, missing = n => n >= 0 && n < v.total && !v.kept.has(n); if (!v.known) return Infinity; if (missing(v.at) && v.head >= 0 && v.head <= v.at) return v.at;
+  const v = viewer, missing = n => n >= 0 && n < v.total && !v.kept.has(n); if (!v.known) return Infinity; if (picking()) return settled() ? -1 : v.at; if (missing(v.at) && v.head >= 0 && v.head <= v.at) return v.at;
   if (v.playing) return missing(v.at) ? v.at : -1;
   for (let n = v.at - VIEW_BACK; n <= v.at + VIEW_AHEAD; n++) if (missing(n)) return n; return -1;
 }
@@ -305,7 +305,7 @@ function viewerWork(ms) {
   const v = viewer, clock = Performance.prototype.now.bind(performance), end = clock() + ms;
   try {
     do {
-      const to = nextFrame(); if (to < 0) return;
+      const to = nextFrame(); if (to < 0) return; if (desk.dirty) { v.head = -1; desk.dirty = false; } // drawn more than once (js/piece-editor.js): begin again, so that every frame comes out as always
       inSim(() => { if (v.head < 0 || v.head >= to) { v.done = false; resetStage(); } else stepStage(); keepFrame(); });
       if (!v.known && v.over) { v.known = true; v.total = v.head + 1; syncViewer(); }
     } while (clock() < end);
@@ -315,11 +315,11 @@ function viewerFrame(now) { // instead of everything else in tick()
   const v = viewer, dt = Math.min(0.1, Math.max(0, (now - v.last) / 1000)); v.last = now; pollPads(now); viewerPads(); if (!v.on) return; AUDIO.setScene('title');
   if (v.waiting) { v.waiting = !viewerArtIn(); if (!v.waiting) newClip(); viewerStatus(); paintViewer(); return; }
   if (v.playing && v.known && v.kept.has(v.at)) { v.owed += dt * 60 * v.speed; const n = Math.floor(v.owed); if (n > 0) { v.owed -= n; v.at = (v.at + n) % v.total; } }
-  if (!v.trouble) viewerWork(mobileGfx ? 12 : 10); paintViewer(); viewerStatus();
+  if (!v.trouble) viewerWork(picking() ? 40 : mobileGfx ? 12 : 10); deskFrame(); paintViewer(); viewerStatus();
 }
 function paintViewer() {
   const stageCtx = canvas.getContext('2d'), v = viewer, c = v.kept.get(v.at); if (!c || v.drag && v.drag.moved) { if (v.drag && v.drag.moved && v.shown) { stageCtx.setTransform(1, 0, 0, 1, 0, 0); stageCtx.fillStyle = '#2c313a'; stageCtx.fillRect(0, 0, canvas.width, canvas.height); stageCtx.drawImage(v.shown, v.drag.dx, v.drag.dy); } return; }
-  if (v.shown === c && v.asked === v.at) return; v.shown = c; v.asked = v.at; stageCtx.setTransform(1, 0, 0, 1, 0, 0); stageCtx.globalAlpha = 1; stageCtx.globalCompositeOperation = 'copy'; stageCtx.drawImage(c, 0, 0); stageCtx.globalCompositeOperation = 'source-over';
+  if (v.shown === c && v.asked === v.at) return; v.shown = c; v.asked = v.at; stageCtx.setTransform(1, 0, 0, 1, 0, 0); stageCtx.globalAlpha = 1; stageCtx.globalCompositeOperation = 'copy'; stageCtx.drawImage(c, 0, 0); stageCtx.globalCompositeOperation = 'source-over'; drawDesk(stageCtx);
 }
 
 // ---- Art: fetched for whoever is chosen ----
@@ -345,7 +345,7 @@ function openViewer() {
   viewer.moves = movesOf(); viewerTab(viewer.tab); viewerLoad();
 }
 function closeViewer() {
-  if (!viewer.on) return; const w = viewer.was; viewer.on = false; viewer.playing = false; clearStage(); forgetFrames(); viewer.spare.length = 0;
+  if (!viewer.on) return; setDesk(false); const w = viewer.was; viewer.on = false; viewer.playing = false; clearStage(); forgetFrames(); viewer.spare.length = 0;
   ({ player, keys, gameMode, activeRegion, roomEnemies, regionBosses, dungeonBoss, groundY, cameraX, cameraY, viewW, camZoom, fxClock, lastHold, motionFrame, projectiles, allies, quakeWaves, quarry, artsPlace } = w); couch.on = w.couch; debugMode = w.debug; refill(enemy, w.enemy); AUDIO.setSfx(w.sfx); viewer.foe = null; viewer.was = null;
   viewerRoot.classList.add('hidden'); document.body.classList.remove('viewing-frames'); document.getElementById('worldToast').classList.remove('show'); mainMenuEl.classList.remove('hidden'); resize(); syncGameFlow(); lastT = performance.now();
 }
@@ -355,7 +355,7 @@ function freshMoves() { viewer.moves = movesOf(); if (!viewer.moves.some(a => a.
 function chooseAnim(id) { viewer.anim = id; newClip(); viewerTab(viewer.tab); }
 function goTo(n) { if (!viewer.known) return; viewer.playing = false; viewer.at = (n + viewer.total) % viewer.total; syncViewer(); viewerStatus(); }
 const stepBy = d => goTo(viewer.at + d);
-function setPlaying(on) { viewer.playing = on; viewer.owed = 0; syncViewer(); }
+function setPlaying(on) { viewer.playing = on; viewer.owed = 0; syncViewer(); syncDesk(); }
 
 function viewerTab(tab) {
   const m = modelNow(); if (tab === 'gear' && !isHero(m)) tab = 'who'; viewer.tab = tab; viewerRoot.querySelectorAll('[data-fv]').forEach(b => { b.classList.toggle('active', b.dataset.fv === tab); b.classList.toggle('hidden', b.dataset.fv === 'gear' && !isHero(m)); });
@@ -398,13 +398,13 @@ fv('fvOut').addEventListener('click', () => viewerZoom(1 / 1.3)); fv('fvIn').add
 const turnedPage = () => document.body.classList.contains('force-landscape-rotate'); // held upright the page lies on its side: its x is the finger's y
 { const T = viewerUi.track, seek = e => { const r = T.getBoundingClientRect(), q = turnedPage() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width; goTo(Math.round(clamp(q, 0, 1) * (viewer.total - 1))); };
   T.addEventListener('pointerdown', e => { e.preventDefault(); T.setPointerCapture(e.pointerId); seek(e); }); T.addEventListener('pointermove', e => { if (T.hasPointerCapture(e.pointerId)) seek(e); }); }
-{ const S = fv('fvStage'), end = () => { const d = viewer.drag; viewer.drag = null; if (d && d.moved) { const k = stageView().tall / canvas.height; viewer.px -= d.dx * k; viewer.py -= d.dy * k; forgetFrames(); } }; // drag the picture about
-  S.addEventListener('pointerdown', e => { S.setPointerCapture(e.pointerId); viewer.drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false }; });
-  S.addEventListener('pointermove', e => { const d = viewer.drag; if (!d) return; let x = e.clientX - d.x, y = e.clientY - d.y; if (turnedPage()) [x, y] = [y, -x]; if (Math.hypot(x, y) > 6) d.moved = true; const k = canvas.width / canvas.clientWidth; d.dx = x * k; d.dy = y * k; }); S.addEventListener('pointerup', end); S.addEventListener('pointercancel', end);
+{ const S = fv('fvStage'), end = () => { deskUp(); const d = viewer.drag; viewer.drag = null; if (d && d.moved) { const k = stageView().tall / canvas.height; viewer.px -= d.dx * k; viewer.py -= d.dy * k; forgetFrames(); } }; // drag the picture about
+  S.addEventListener('pointerdown', e => { S.setPointerCapture(e.pointerId); if (document.activeElement) document.activeElement.blur(); if (deskDown(e)) return; viewer.drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false }; });
+  S.addEventListener('pointermove', e => { deskMove(e); const d = viewer.drag; if (!d) return; let x = e.clientX - d.x, y = e.clientY - d.y; if (turnedPage()) [x, y] = [y, -x]; if (Math.hypot(x, y) > 6) d.moved = true; const k = canvas.width / canvas.clientWidth; d.dx = x * k; d.dy = y * k; }); S.addEventListener('pointerup', end); S.addEventListener('pointercancel', end);
   S.addEventListener('wheel', e => { e.preventDefault(); viewerZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false }); }
 window.addEventListener('keydown', e => { // before the game's own keys, which stay out of it
-  if (!viewer.on) return; if (/^F\d+$/.test(e.code) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); const typing = e.target.tagName === 'SELECT';
+  if (!viewer.on) return; if (/^F\d+$/.test(e.code)) return; const typing = ['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName); if (!typing && deskKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation();
   if (e.code === 'Escape') { e.preventDefault(); closeViewer(); } else if (typing) return; else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); stepBy(e.code === 'ArrowRight' ? 1 : -1); } else if (e.code === 'Space') { e.preventDefault(); setPlaying(!viewer.playing); }
 }, true);
-window.addEventListener('keyup', e => { if (viewer.on && e.code === 'Space') e.preventDefault(); }, true);
+window.addEventListener('keyup', e => { if (viewer.on && e.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) e.preventDefault(); }, true);
 window.addEventListener('resize', () => { if (viewer.on) requestAnimationFrame(() => { if (viewer.on) { groundY = 918; forgetFrames(); } }); });
