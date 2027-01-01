@@ -580,7 +580,14 @@ Object.assign(ANIMS, {
     arc(0.63, IDLE_KF, 0.66, 67, 0.44, { hipX: 26, hipY: -73, torsoLean: 0.53, twist: 0.95, headPitch: -0.30, fgFootX: -42, fgFootY: GROUND - 5, fgFootAng: 0.44, bgFootX: 54, twoHand: 1 }),
     arc(0.78, IDLE_KF, 0.74, 66, 0.56, { hipX: 26, hipY: -72, torsoLean: 0.52, twist: 0.9, headPitch: -0.30, fgFootX: -40, fgFootY: GROUND - 3, fgFootAng: 0.34, bgFootX: 54, twoHand: 1 }),
     arc(1.00, IDLE_KF, 0.92, 54, -0.40, { hipX: 9, hipY: -89, torsoLean: 0.22, twist: 0.2, headPitch: -0.12, bgFootX: 42, twoHand: 0.35 })
-  ] },
+  ],
+  // Players (see light1): the blade trails the hands over the top, comes down level as he drops on one knee (`sink`, head up: `nod`), rests there a beat, then is lifted into guard while he rises.
+  // `ground`: when it strikes the floor. The mace and greatsword moves copied from this one keep the arm of the frames above
+  hand: { cut: [0.42, 0.60], ground: 0.595, far: [[0, 0], [0.43, 0], [0.49, -0.34], [0.53, -0.33], [0.60, 0], [1, 0]],
+    sink: [[0, 0], [0.55, 0], [0.61, 26], [0.78, 0], [1, 0]], push: [[0, 0], [0.55, 0], [0.60, 4], [0.68, 0], [1, 0]], nod: [[0, 0], [0.54, 0], [0.61, 0.40], [0.70, 0], [1, 0]], keys: [
+    [0.00, 1.18, 58.0, -0.82], [0.07, 0.97, 51.9, -0.93], [0.14, 0.55, 46.0, -1.15], [0.22, -0.58, 50.1, -2.08], [0.30, -1.93, 56.4, -3.40], [0.36, -2.16, 58.9, -3.79], [0.42, -2.27, 59.9, -3.93], [0.48, -1.17, 66.8, -2.48],
+    [0.535, 0.02, 69.2, -1.10], [0.59, 1.21, 69.4, 0.03], [0.64, 1.25, 69.6, 0.08], [0.69, 1.26, 67.8, 0.10], [0.75, 0.77, 66.3, -0.75], [0.82, 0.78, 64.7, -0.89], [0.90, 0.85, 58.9, -1.06], [1.00, 0.92, 54.0, -1.10]
+  ] } },
   // CROUCH LIGHT: low guard-breaking thrust
   crouch_light: { dur: 0.48, contact: 0.42, frames: [
     { t: 0.00, ...CROUCH_KF },
@@ -676,9 +683,9 @@ function easeThrough(T, v) {
   return m;
 }
 for (const k in ANIMS) { // an arm of its own (`hand`), laid over the move by handOver()
-  const H = ANIMS[k].hand; if (!H) continue; H.T = H.keys.map(q => q[0]); H.ch = {};
+  const H = ANIMS[k].hand; if (!H) continue; H.of = ANIMS[k]; H.T = H.keys.map(q => q[0]); H.ch = {};
   ['armAng', 'armReach', 'swordAng'].forEach((name, i) => { const v = H.keys.map(q => q[i + 1]), m = easeThrough(H.T, v); H.ch[name] = { v, mi: m, mo: m }; });
-  H.more = {}; [['twoHand', H.grip], ['farTurn', H.far], ['dip', H.dip]].forEach(([name, q]) => { if (q) { const rest = q.map(() => 0); H.more[name] = { T: q.map(z => z[0]), c: { v: q.map(z => z[1]), mi: rest, mo: rest } }; } }); // [time, value], eased from one to the next
+  H.more = {}; [['twoHand', H.grip], ['farTurn', H.far], ['dip', H.dip], ['sink', H.sink], ['push', H.push], ['nod', H.nod]].forEach(([name, q]) => { if (q) { const rest = q.map(() => 0); H.more[name] = { T: q.map(z => z[0]), c: { v: q.map(z => z[1]), mi: rest, mo: rest } }; } }); // [time, value], eased from one to the next
 }
 compileFlow(ANIMS.q_buff);
 
@@ -692,6 +699,7 @@ function handOver(a, u, out) {
   const H = a.hand; for (const k in H.ch) out[k] = flowAt(H.T, H.ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
   for (const k in H.more) out[k] = flowAt(H.more[k].T, H.more[k].c, clamp(u, 0, 1));
   if (out.dip) out.bgHandY += out.dip;
+  if (H.sink) { out.hipY += out.sink; out.bgHandY += out.sink; out.hipX += out.push; out.headPitch += out.nod; }
   out.usePolarArm = 1; out.wristOff = out.swordAng - out.armAng; out.hitbox = u > H.cut[0] && u <= H.cut[1]; return out;
 }
 function evalFlow(a, u) {
@@ -879,7 +887,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
     if (an && !forced && st === r.st) {
       const u0 = r.t / an.dur, u1 = t / an.dur, hit = m => m && u0 < m && u1 >= m;
       if (hit(an.step) && grounded) spawnDust(ch.x + ch.facing * 46 * sc, ch.y, ch.facing, 4, 0.7);
-      if (hit(an.ground) && grounded && r.segs.length) { const s = r.segs[r.segs.length - 1]; groundStrike(ch.x + (s.tx - ch.x) * sc, ch.y, ch.facing, sc); }
+      if (hit(!isMob(ch) && an.hand && an.hand.of === an && an.hand.ground || an.ground) && grounded && r.segs.length) { const s = r.segs[r.segs.length - 1]; groundStrike(ch.x + (s.tx - ch.x) * sc, ch.y, ch.facing, sc); }
     }
   }
   r.active = base.hitbox;
@@ -1643,7 +1651,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
-    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && !isMob(ch)) handOver(a, u, p);
+    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && a.hand.of === a && !isMob(ch)) handOver(a, u, p); // not for moves copied from it
     if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);
