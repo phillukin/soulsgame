@@ -440,7 +440,9 @@ def cut_weapons():
 
 # Armor sets 31 and up. Arms and legs: six sets to a sheet, by the numbers the user printed on them. Chests: a grid in the order of the sets. Helmets: which set each one belongs to, in sheet order.
 ARMOR = {'arms': {'arms6': 31, 'arms7': 37}, 'legs': {'legs6': 31, 'legs7': 37}, 'chest': {'chest4': range(31, 43)}, 'helmet': {'helmets2': [31, 38, 40, 41, 37, 39, 34, 42, 32, 36, 35, 33]}}
-def cut_armor():
+# The user's chests without shoulder pads (v4.48). Each sits in the frame its padded one had (width, height, left, top, scale), so that the rig's 60 x 68 torso box still fits and nothing gets wider
+CHEST_FRAME = {31: (370, 397, 56, -2, 0.95), 32: (353, 367, 59, 2, 0.93), 33: (364, 383, 68, 31, 0.94), 34: (395, 398, 42, 1, 0.94), 35: (354, 332, 68, 1, 0.94), 36: (377, 336, 69, 2, 0.94), 37: (380, 366, 74, 12, 0.94), 38: (387, 374, 80, 2, 0.94), 39: (373, 363, 34, 20, 0.94), 40: (366, 375, 74, -1, 0.95), 41: (382, 335, 90, 1, 0.94), 42: (361, 412, 62, 38, 0.95)}
+def cut_armor(only=None):
     """-> character/parts/<arms|legs|chest|helmet>_<set>.webp with the same part names as sets 1 to 30, and small pictures of them for the bag"""
     import numpy as np
     from scipy import ndimage as nd
@@ -462,6 +464,7 @@ def cut_armor():
     def thumb(name, pic): t = pic.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); small[name] = t
     names = {'arms': ('upper_arm', 'forearm', 'hand_{}_fist', 'hand_{}_open', 'hand_{}_grip', 'forearm_block_palm'), 'legs': ('hips', 'thigh', 'shin', 'boot')}
     for kind, per in (('arms', 9), ('legs', 7)):
+        if only: continue
         for sheet, first in ARMOR[kind].items():
             high = Image.open(f'{ROOT}/character/{sheet}.webp').height / 6; found = pieces(sheet, per * 6, .155)
             for r in range(6):
@@ -476,12 +479,18 @@ def cut_armor():
                 save(f'{kind}_{s}', pics)
                 for k in (('upper_arm_fg', 'forearm_fg') if kind == 'arms' else ('hips', 'shin_fg')): thumb(f'{kind}_{s}_{k}', pics[f'{kind}_{s}_{k}'])
     for kind in ('chest', 'helmet'):
+        if only and kind != only: continue
         for sheet, sets in ARMOR[kind].items():
             for s, (_, _, c) in zip(sets, [p for row in rows(pieces(sheet, 12), 6) for p in row]):
                 if kind == 'helmet': # the frame every head and helmet sits in: normalizeHeadCanvas() in js/assets.js
                     k = min(152 / c.width, 158 / c.height); c = c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
                     box = Image.new('RGBA', (180, 180)); box.paste(c, ((180 - c.width) // 2, 164 - c.height)); c = box
-                save(f'{kind}_{s}', {f'{kind}_{s}': c}); thumb(f'{kind}_{s}', c)
+                thumb(f'{kind}_{s}', c)
+                if kind == 'chest' and s in CHEST_FRAME:
+                    w, h, x, y, k = CHEST_FRAME[s]; c = c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA'); box = Image.new('RGBA', (w, h)); box.paste(c, (x, y)); c = box
+                save(f'{kind}_{s}', {f'{kind}_{s}': c})
+    if only: # the small pictures of everything else stay as they are
+        old = Image.open(f'{ROOT}/character/parts/thumbs_armor.webp').convert('RGBA'); small = {**{n: old.crop((x, y, x + w, y + h)) for x, y, w, h, n in json.load(open(f'{ROOT}/data/sprite-packs.json'))['thumbs_armor']['parts']}, **small}
     save('thumbs_armor', small)
     return built
 
@@ -512,7 +521,7 @@ def main():
         new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'armor' in sys.argv[1:]:
-        new = {p.split('/')[-1]: v for p, v in cut_armor().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
+        new = {p.split('/')[-1]: v for p, v in cut_armor('chest' if 'chest' in sys.argv[1:] else None).items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return

@@ -754,7 +754,7 @@ function handOver(a, u, out, H = a.hand) {
 // A frame placed by hand (`placed`): the same sums as desk.pose() in js/piece-editor.js. On the finished pose, so the blade's path and its hits go along, and nothing of it is carried into other frames
 function placeHand(H, t, p) {
   const q = H.placed.find(z => Math.abs(t - z[0]) < 1 / 120); if (!q) return;
-  const { arm, fgShX, fgShY, phi } = solveSwordArm(p, false), c = Math.cos(q[3]), s = Math.sin(q[3]), vx = arm.ex - arm.jx, vy = arm.ey - arm.jy, x = arm.jx + vx * c - vy * s + q[1] - fgShX, y = arm.jy + vx * s + vy * c + q[2] - fgShY;
+  const { arm, aimX: fgShX, aimY: fgShY, phi } = solveSwordArm(p, false), c = Math.cos(q[3]), s = Math.sin(q[3]), vx = arm.ex - arm.jx, vy = arm.ey - arm.jy, x = arm.jx + vx * c - vy * s + q[1] - fgShX, y = arm.jy + vx * s + vy * c + q[2] - fgShY;
   p.armAng += wrapPi(Math.atan2(y, x) - p.armAng); p.armReach = Math.hypot(x, y); p.swordAng = phi + q[3] + q[4]; p.wristOff = p.swordAng - p.armAng;
 }
 function evalFlow(a, u) {
@@ -771,8 +771,10 @@ function evalFlow(a, u) {
 }
 
 const wrapPi = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-// Shoulders, sword arm, fist and foreshortened blade for a pose (character-local space)
-function solveSwordArm(p, grounded) {
+// Chests without shoulder pads (the user's new art, sets 31 and up): a raised arm would leave their armhole open, so its shoulder settles down into it. Hanging down it stays where it was (user's choice)
+const BARE_CHEST_FROM = 31, ARM_SINK = 8, sinkOf = ch => ((ch.gear && ch.gear.chest) >= BARE_CHEST_FROM ? ARM_SINK : 0);
+// Shoulders, sword arm, fist and foreshortened blade for a pose (character-local space). sink: sinkOf() the one it is drawn for. aimX, aimY: the shoulder before it sinks, which moves are made for
+function solveSwordArm(p, grounded, sink = 0) {
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), th = clamp(p.twoHand || 0, 0, 1), tw = clamp(p.twist || 0, -1.2, 1.2);
   // Chest rotation carries the shoulders: wind-up opens the body, the strike throws the sword shoulder through
   const fo = lerp(RIG.fgShoulderX + (tw > 0 ? 10 : 5) * tw, -11 + 4 * tw, th), bo = lerp(RIG.bgShoulderX - (tw > 0 ? 9 : 3) * tw, 3 - (tw < 0 ? 3 + 15 * smoothstep(((p.armAng || 0) - 0.3) / 0.6) : 3) * tw, th);
@@ -785,7 +787,11 @@ function solveSwordArm(p, grounded) {
     hx = lerp(hx, fgShX + Math.cos(p.armAng) * r, up); hy = lerp(hy, fgShY + Math.sin(p.armAng) * r, up);
     ang = lerp(ang, p.armAng + (p.wristOff || 0), up);
   }
-  const arm = solve2BoneIK(fgShX, fgShY, hx, hy, RIG.upperArmLen, RIG.forearmLen, -1);
+  let arm = solve2BoneIK(fgShX, fgShY, hx, hy, RIG.upperArmLen, RIG.forearmLen, -1), shX = fgShX, shY = fgShY;
+  if (sink) { // the hand stays where the move put it: only shoulder and elbow give
+    const d = sink * smoothstep((0.80 - Math.sin(arm.upperAngle - p.torsoLean)) / 0.75);
+    if (d > 0) { shX -= d * s; shY += d * c; arm = solve2BoneIK(shX, shY, hx, hy, RIG.upperArmLen, RIG.forearmLen, -1); }
+  }
   const fa = arm.lowerAngle + 0.05, ga = p.gripA || 33, gl = typeof p.gripL === 'number' ? p.gripL : 3;
   const fistX = arm.jx + Math.cos(fa) * ga + Math.sin(fa) * gl, fistY = arm.jy + Math.sin(fa) * ga - Math.cos(fa) * gl;
   // A swing plane is tilted in depth: when the blade passes low it foreshortens instead of cutting through the floor
@@ -793,7 +799,7 @@ function solveSwordArm(p, grounded) {
   if (k < 0.999) { const vx = Math.cos(phi), vy = Math.sin(phi) * k; ang = phi + wrapPi(Math.atan2(vy, vx) - phi); len = Math.max(0.3, Math.hypot(vx, vy)); }
   const drop = (p.tip || BLADE_TIP) * len * Math.sin(ang), room = 7 - fistY;
   if (grounded && drop > room && Math.abs(p.bodyRoll || 0) < 0.02) len *= clamp(room / drop, 0.34, 1);
-  return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
+  return { fgShX: shX, fgShY: shY, aimX: fgShX, aimY: fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
 }
 
 const BLEND_CH = ['hipX', 'hipY', 'torsoLean', 'headPitch', 'bodyRoll', 'twist', 'fgFootX', 'fgFootY', 'fgFootAng', 'bgFootX', 'bgFootY', 'bgFootAng', 'armAng', 'armReach', 'swordAng', 'bgHandX', 'bgHandY', 'shieldAng', 'shieldScaleX', 'twoHand', 'tilt', 'farTurn'];
@@ -931,7 +937,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
         const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL, tip: TIP };
         m.armAng = A.armAng + dR * q; m.wristOff = A.swordAng + dA * q - m.armAng;
         if (spin) Object.assign(m, turnedBody(spin(ch, lerp(r.t, t, q)))); const face = ch.facing * (m.turn || 1);
-        const g = solveSwordArm(m, grounded); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
+        const g = solveSwordArm(m, grounded, sinkOf(ch)); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
         r.segs.push({ sx: ox + face * g.fgShX, sy: oy + g.fgShY, bx: ox + face * (g.fistX + cx * BASE), by: oy + g.fistY + sy * BASE, tx: ox + face * (g.fistX + cx * TIP), ty: oy + g.fistY + sy * TIP, far: Math.sin(g.phi) < 0 });
         if (i < N && !wheel && (m.turn || 1) === (pose.turn || 1) && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
       }
@@ -1344,6 +1350,20 @@ function resolveArmorKey(prefix, setNum, suffix = '') {
   return suffix ? `${prefix}_1_${suffix}` : `${prefix}_1`;
 }
 
+const HEAD_FORWARD = 4; // over the middle of the collar, not its back (user's choice)
+// User's rule: the far forearm NEVER sticks out behind his back with its upper arm hidden by the chest. There the upper arm turns forward about its shoulder until the elbow is covered, and the
+// forearm points from the new elbow to the hand. A hand on a grip (`held` 1) stays there: shoulder and elbow come to it. An elbow up above the shoulders is in plain view and left alone.
+const BACK_ELBOW = 3, FAR_GIVE = 9; // how far back elbow and free hand may be, from the hips along the chest's own forward; how far the shoulder may give for a held grip
+function tuckFarArm(pose, arm, x, y, hx, hy, held) {
+  const lean = pose.torsoLean, s = Math.sin(lean), c = Math.cos(lean), U = RIG.upperArmLen, L = RIG.forearmLen, ahead = (px, py) => (px - pose.hipX) * c + (py - pose.hipY) * s;
+  const most = Math.acos(clamp((BACK_ELBOW - ahead(x, y)) / U, -1, 1)); let a = (arm.upperAngle - lean) % (Math.PI * 2); if (a < -Math.PI / 2) a += Math.PI * 2; else if (a > Math.PI * 1.5) a -= Math.PI * 2;
+  const k = a > most ? 1 - smoothstep((a - Math.PI - 0.6) / 0.5) : 0; if (k <= 0) return { arm, x, y };
+  const up = lerp(a, most, k) + lean, back = Math.max(0, BACK_ELBOW - ahead(hx, hy)) * k * (1 - held); hx += back * c; hy += back * s;
+  let jx = x + Math.cos(up) * U, jy = y + Math.sin(up) * U; const low = Math.atan2(hy - jy, hx - jx); let ex = jx + Math.cos(low) * L, ey = jy + Math.sin(low) * L;
+  if (held > 0) { const gx = (hx - ex) * held, gy = (hy - ey) * held, g = Math.hypot(gx, gy), m = g > FAR_GIVE ? FAR_GIVE / g : 1; x += gx * m; y += gy * m; jx += gx * m; jy += gy * m; ex += gx * m; ey += gy * m; }
+  return { arm: { ...arm, jx, jy, ex, ey, upperAngle: up, lowerAngle: low }, x, y };
+}
+
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.kind) { onPiece('body', ch.x, ch.y, 0, () => drawCreature(ch)); return; }
   wantGear(ch.gear); if (drakeOn(ch)) { onPiece('body', ch.x, ch.y, 0, () => drawDrake(ch)); return; } // fetches art the first time a piece is worn
@@ -1364,7 +1384,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
 
   const hipX = pose.hipX, hipY = pose.hipY;
   const spineSin = Math.sin(pose.torsoLean), spineCos = Math.cos(pose.torsoLean);
-  const headX = hipX + spineSin * RIG.neckAttachLen, headY = hipY - spineCos * RIG.neckAttachLen;
+  const headX = hipX + spineSin * RIG.neckAttachLen + spineCos * HEAD_FORWARD, headY = hipY - spineCos * RIG.neckAttachLen + spineSin * HEAD_FORWARD;
   const twoHand = clamp(pose.twoHand || 0, 0, 1), twist = clamp(pose.twist || 0, -1, 1);
 
   let bgLeg = solve2BoneIK(hipX + RIG.bgHipX, hipY + 2, pose.bgFootX, pose.bgFootY, RIG.thighLen, RIG.shinLen, +1);
@@ -1372,7 +1392,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (pieceDesk) { bgLeg = pieceDesk.limb('leg_far', bgLeg, hipX + RIG.bgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); fgLeg = pieceDesk.limb('leg_near', fgLeg, hipX + RIG.fgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); }
 
   // Shoulders, sword arm and blade all come from one solver so trails and hits match what is drawn
-  const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05);
+  const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05, sinkOf(ch));
   const { fgShX, fgShY, bgShX, bgShY, fistX, fistY } = upper;
   const fgArm = upper.arm, effSwordAng = upper.ang, bladeLen = upper.len;
   // Off-hand 2H grip sits right below the main hand on the pommel
@@ -1386,8 +1406,9 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   const tuckX = bow ? pose.bgHandX : lerp(pose.bgHandX, Math.max(pose.bgHandX, bgShX + 10), clamp(twist * 1.6, 0, 1));
   const effBgHandX = twoHand > 0.001 ? lerp(tuckX, hiltGripX, twoHand) : tuckX;
   const effBgHandY = twoHand > 0.001 ? lerp(pose.bgHandY, hiltGripY, twoHand) : pose.bgHandY;
-  let bgArm = solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
-  if (pieceDesk) bgArm = pieceDesk.limb('arm_far', bgArm, offShX, bgShY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
+  const farArm = tuckFarArm(pose, solve2BoneIK(offShX, bgShY, effBgHandX, effBgHandY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach)), offShX, bgShY, effBgHandX, effBgHandY, bow ? 0 : twoHand);
+  let bgArm = farArm.arm; const farShX = farArm.x, farShY = farArm.y;
+  if (pieceDesk) bgArm = pieceDesk.limb('arm_far', bgArm, farShX, farShY, RIG.upperArmLen, RIG.forearmLen, lerp(-1, 1, reach));
 
   const swordId = typeof ch.gear.sword === 'number' ? ch.gear.sword : 0;
   const swordKey = spriteParts['sword_' + swordId] ? ('sword_' + swordId) : (spriteParts['sword_1'] ? 'sword_1' : 'sword');
@@ -1429,7 +1450,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   // Carried on the shoulder in these four, the far upper arm lies BEHIND the chest, only its forearm comes out in front (user's rule)
   const calm = ['idle', 'walk', 'run', 'crouch'].includes(ch.state);
   const drawOffArm = () => {
-  partPiece('upper_arm_far', resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle + (pose.farTurn || 0));
+  partPiece('upper_arm_far', resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', farShX, farShY, bgArm.upperAngle + (pose.farTurn || 0));
   };
   const drawOffForearm = () => {
   // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
