@@ -655,6 +655,20 @@ function riseArm(at, { lead = [], tail = [], hold = 'both', dip = ANIMS.light2.h
   const lag = t => out * (t > 0.34 && t < 0.52 ? (t < 0.40 ? 0.5 : 1) : 0);
   return { all: true, near, cut: [time(0.33), time(0.62)], ...(hold === 'one' ? {} : { far: ease(H.far) }), ...(hold === 'shield' ? { grip: ease(H.grip), dip } : {}), keys: [...lead, ...keys(H.keys.map(([t, a, l, b]) => [t, a, l, b + lag(t)])).filter(z => z[0] < end - 0.02), ...tail] };
 }
+// Light 3's arm for EVERY thrust, on any weapon, for enemies and bosses too (user's rule): level at the hip, straight in from there, low, held a beat, then lifted into guard. The weapon stays upright in the fist, never in a reverse grip.
+// at: as above, from the hip (0.23 in Light 3) on. frames: the move's own; they give the body, when it hurts, and how the arm starts and ends. lead, tail: keys of its own there instead
+// aim: turns the whole thrust (down: above 0), arm: the arm by this much only. two: [from, to] hands on the grip before and after; the thrust itself is one-handed (user's choice)
+function thrustArm(at, frames, { lead = null, tail = [], aim = 0, arm = aim, two = null, near = false } = {}) {
+  const H = ANIMS.light3.hand, { time, keys } = retimed(at), from = at[0][1], hurts = frames.findIndex(f => f.hitbox), ends = frames.map(f => Boolean(f.hitbox)).lastIndexOf(true);
+  const first = lead || frames.filter((f, i) => !i || f.t < from - 0.05).map(armKey), last = [...tail, ...(tail.length && tail[tail.length - 1][0] === 1 ? [] : [armKey(frames[frames.length - 1])])];
+  return { all: true, near, cut: hurts < 0 ? [2, 2] : [frames[Math.max(0, hurts - 1)].t, frames[ends].t], ...(two ? { grip: [[0, two[0]], [Math.max(0.02, from - 0.02), 0], [Math.min(0.9, time(0.66)), 0], [1, two[1]]] } : {}),
+    keys: [...first, ...keys(H.keys).map(([t, a, l, b]) => [t, a + arm, l, b + aim]).filter(z => z[0] < last[0][0] - 0.05), ...last] };
+}
+const armKey = f => { const p = canonicalPose(f); return [f.t, p.armAng, p.armReach, p.swordAng]; }; // where a key pose has its arm, as a key of `hand`
+// The hand that lets go swings against the thrust, as in Light 3: out in front before it, drawn in with it. hit: [from, to] where no key says `hitbox`
+const freeHand = (frames, hit = null) => { const on = f => (hit ? f.t >= hit[0] && f.t <= hit[1] : f.hitbox), a = frames.findIndex(on); return frames.map((f, i) => {
+  if (!i || i === frames.length - 1) return f; const [x, y, hx, hy, turn, wide] = i < a ? [56, -120, 2, -87, 0.08, 0.8] : i === a ? [22, -110, 28, -80, -0.22, 0.72] : [14, -107, 35, -77, -0.28, 0.70];
+  return { ...f, bgHandX: x + f.hipX - hx, bgHandY: y + f.hipY - hy, shieldAng: turn, shieldScaleX: wide }; }); };
 const RISE_AT = [[0.16, 0.14], [0.24, 0.23], [0.31, 0.31], [0.43, 0.42], [0.56, 0.55], [0.72, 0.74], [1, 1]];
 // The sword's own: out of the crouch he is in, deeper still, the point just over the floor, then far out and up (user's wish). The greatsword's Rising Cut keeps the body above, which the user likes (`gs_rise`)
 const RISING_BODY = ANIMS.crouch_heavy.frames;
@@ -673,6 +687,14 @@ Object.assign(ANIMS.crouch_heavy, {
 });
 ANIMS.special.hand = riseArm([[0.16, 0.13], [0.24, 0.20], [0.31, 0.27], [0.43, 0.40], [0.56, 0.56], [0.72, 0.74], [1, 1]], { lead: [[0, 1.18, 58, -0.82]], hold: 'shield' });
 ANIMS.sprint_heavy.hand = heavyArm([[0.22, 0.25], [0.30, 0.31], [0.42, 0.41], [0.51, 0.50], [0.59, 0.58], [1, 1]], { lead: [[0, 1.75, 62, 0.50], [0.09, 1.02, 57, -0.50], [0.18, 0.10, 52, -1.48]] });
+// The swords' other thrusts
+ANIMS.crouch_light.hand = thrustArm([[0.23, 0.18], [0.30, 0.25], [0.37, 0.36], [0.45, 0.46], [0.64, 0.66], [1, 0.98]], ANIMS.crouch_light.frames, { tail: [[0.84, 0.76, 60, -0.72]] });
+ANIMS.sprint_attack.hand = thrustArm([[0.23, 0.20], [0.30, 0.27], [0.37, 0.35], [0.45, 0.43], [0.64, 0.66], [1, 1]], ANIMS.sprint_attack.frames, { tail: [[0.84, 0.72, 59, -0.80], [1, 0.80, 52, -1.20]] });
+for (const k of ['q_thrust', 'q_laser']) ANIMS[k].frames = freeHand(ANIMS[k].frames, k === 'q_laser' ? [0.36, 0.70] : null).map(f => ({ ...f, twoHand: 0 }));
+ANIMS.q_thrust.hand = thrustArm([[0.23, 0.18], [0.30, 0.27], [0.37, 0.36], [0.45, 0.45], [0.64, 0.64], [1, 1]], ANIMS.q_thrust.frames);
+ANIMS.q_laser.hand = thrustArm([[0.23, 0.15], [0.30, 0.23], [0.37, 0.31], [0.45, 0.38], [0.64, 0.72], [1, 1]], ANIMS.q_laser.frames);
+// Bandits and bosses in Light 3: out of their own Light 2, in front of them, down to the hip
+ANIMS.light3.hand.mobs = thrustArm([[0.23, 0.21], [0.30, 0.29], [0.37, 0.37], [0.45, 0.45], [0.64, 0.66], [1, 1]], ANIMS.light3.frames);
 ANIMS.q_cleave = { ...ANIMS.heavy, dur: 0.76, frames: ANIMS.heavy.frames.map(f => ({ ...f })) }; // the slam of the Brass Broadsword and the Dwarven Runeblade
 
 // Compile every sword move into monotone cubic curves: velocity is continuous through each key, never overshoots.
@@ -708,13 +730,13 @@ function easeThrough(T, v) {
   for (let i = n - 2; i > 0; i--) m[i] = d[i] - c[i] * m[i + 1];
   return m;
 }
-function compileHand(a) { // an arm of its own (`hand`), laid over the move by handOver()
-  const H = a.hand; if (!H || H.T) return; H.of = a; H.T = H.keys.map(q => q[0]); H.ch = {};
+function compileHand(a, H = a.hand) { // an arm of its own (`hand`), laid over the move by handOver()
+  if (!H || H.T) return; if (H.mobs) compileHand(a, H.mobs); H.of = a; H.T = H.keys.map(q => q[0]); H.ch = {};
   ['armAng', 'armReach', 'swordAng'].forEach((name, i) => { const v = H.keys.map(q => q[i + 1]), m = easeThrough(H.T, v); H.ch[name] = { v, mi: m, mo: m }; });
   H.more = {}; [['twoHand', H.grip], ['farTurn', H.far], ['dip', H.dip], ['sink', H.sink], ['push', H.push], ['nod', H.nod]].forEach(([name, q]) => { if (q) { const rest = q.map(() => 0); H.more[name] = { T: q.map(z => z[0]), c: { v: q.map(z => z[1]), mi: rest, mo: rest } }; } }); // [time, value], eased from one to the next
 }
 for (const k in ANIMS) compileHand(ANIMS[k]);
-compileFlow(ANIMS.q_buff);
+compileFlow(ANIMS.q_buff); compileFlow(ANIMS.q_laser);
 
 const flowSeg = (T, x) => { let i = 0; while (i < T.length - 2 && x > T[i + 1]) i++; return i; };
 function flowAt(T, c, x) {
@@ -722,8 +744,8 @@ function flowAt(T, c, x) {
   return (2 * s3 - 3 * s2 + 1) * c.v[i] + (s3 - 2 * s2 + s) * h * c.mo[i] + (3 * s2 - 2 * s3) * c.v[i + 1] + (s3 - s2) * h * c.mi[i + 1];
 }
 const isMob = ch => ch === enemy || Boolean(ch.def); // the arena's opponent, bandits, undead, bosses: not a player, here or over the line
-function handOver(a, u, out) {
-  const H = a.hand; for (const k in H.ch) out[k] = flowAt(H.T, H.ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
+function handOver(a, u, out, H = a.hand) {
+  for (const k in H.ch) out[k] = flowAt(H.T, H.ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
   for (const k in H.more) out[k] = flowAt(H.more[k].T, H.more[k].c, clamp(u, 0, 1));
   if (out.dip) out.bgHandY += out.dip;
   if (H.sink) { out.hipY += out.sink; out.bgHandY += out.sink; out.hipX += out.push; out.headPitch += out.nod; }
@@ -1708,7 +1730,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
-    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && (a.hand.all || a.hand.of === a && !isMob(ch))) handOver(a, u, p); // the Lights': players only, and not for moves copied from them
+    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && a.hand.mobs && isMob(ch)) handOver(a, u, p, a.hand.mobs); else if (a.hand && (a.hand.all || a.hand.of === a && !isMob(ch))) handOver(a, u, p); // the Lights': players only, and not for moves copied from them
     if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);

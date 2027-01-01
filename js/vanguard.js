@@ -36,6 +36,11 @@ Object.assign(ANIMS, {
   ] }
 });
 for (const k of ['vg_ready', 'vg_fling', 'vg_skid']) ANIMS[k].frames = ANIMS[k].frames.map(f => ({ ...f, twoHand: 1 })); // both hands on the greatsword
+// The charge is a thrust: Light 3's arm (thrustArm() in js/combat-ik.js; user's rule), one hand on the blade from the coil to the throw
+for (const k of ['vg_ready', 'vg_fling']) ANIMS[k].frames = ANIMS[k].frames.map((f, i, l) => ({ ...f, twoHand: (k === 'vg_ready' ? i : i - l.length + 1) ? 0 : 1 }));
+ANIMS.vg_ready.hand = { all: true, cut: [2, 2], keys: [armKey(ANIMS.vg_ready.frames[0]), [0.28, 1.50, 53, -0.04], [0.60, 1.56, 50, 0], [1, 1.60, 49, 0]] };
+ANIMS.vg_fling.hand = { all: true, cut: [2, 2], keys: [[0, 0.68, 69.5, 0], [0.26, 0.56, 69.6, -0.12], [0.58, 0.64, 69, -0.10], [0.80, 0.70, 60, -0.80], armKey(ANIMS.vg_fling.frames[3])] };
+for (const k of ['vg_ready', 'vg_fling']) { compileFlow(ANIMS[k]); compileHand(ANIMS[k]); }
 HOLDERS.vg_fling = 0.17; // on the blade until here, then thrown (throwOff() in js/greatsword-arts.js)
 const VANGUARD_STATES = new Set(['q_buff', 'vg_ready', 'ga_charge', 'vg_fling', 'vg_skid']);
 
