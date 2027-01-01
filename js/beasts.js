@@ -19,7 +19,7 @@ const BEAR = {
 // The hound (user's rule: it dodges a LOT and is fast). It springs out of the way of most swings and shots, backwards or over your head, and again after a hit. Open: while it bites and just after
 const HOUND = {
   run: 600, trot: 235, back: 230,         // px a second
-  dodge: { swing: 0.80, shot: 0.75, hurt: 0.70, over: 0.45, rest: [0.55, 1.0], far: 250, see: 330 } // chance for each swing, shot and wound; how often over your head instead of back; seconds between two
+  dodge: { swing: 0.80, shot: 0.75, hurt: 0.70, over: 0.45, rest: [1.15, 1.7], far: 250, see: 330 } // chance for each swing, shot and wound; how often over your head instead of back; seconds from the start of one to the next; the spring itself takes 0.83 of them
 };
 Object.assign(CREATURES, {
   bear: {

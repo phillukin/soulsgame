@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.32-THROUGH-THE-DOOR`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.33-WINDED-HOUNDS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -317,7 +317,7 @@
 - Hooks a creature can use now: `pose(e)` picks the frame, `form(e)` leans and squashes it, `toll(e)` scales damage (in the attacker's game only, never in `hurtMob()`), `gore(e)` scales blood, `lossy` packs art that came as JPEG small.
 - Co-op: only a guest knows that the leap struck him, so he tells the host `mauled`; a block or parry goes as `stun`.
 - Low bodies need tall hit areas: at 20 fps a blade never reaches below about 115 above the ground.
-- The hound dodges a LOT and is fast (user's rule): `HOUND`, `houndDodge()` weighs every swing and shot once, springs back or over your head, and again after a wound; open while it bites.
+- The hound dodges a LOT and is fast (user's rule): `HOUND`, `houndDodge()` weighs every swing and shot once, springs back or over your head, and again after a wound; open while it bites, and for a moment after each spring (`rest`; the user found it slightly too strong, and wanted no more than a slight nerf).
 - The hound's death is laid flat by `tools/hound-lie.py` from the user's art (`death-poses.webp`), because its legs held the belly up and the corpse seemed to float. `liesDown` turns a corpse along the slope.
 - Brains must keep a decision for a moment (`want`, `roam` in the hound's): one that flips at a distance every frame looks like shaking (the user noticed).
 - The walks are built by `tools/beast-gait.py` from the first idle pose, because the bear's walking sheet has hind legs that stand still (`walk-poses.webp`, unused).
