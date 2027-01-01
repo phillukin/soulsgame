@@ -15,12 +15,12 @@
 
 ## File Map & Load Order
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
-2. `css/styles.css`, `css/menus.css`
+2. `css/styles.css`, `css/menus.css`, `css/frame-viewer.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.33-WINDED-HOUNDS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.34-FRAME-VIEWER`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -323,6 +323,11 @@
 - The walks are built by `tools/beast-gait.py` from the first idle pose, because the bear's walking sheet has hind legs that stand still (`walk-poses.webp`, unused).
 - The three have no voices of their own yet: `BORROWED`. New files `sfx_vo_<bear|hound|crow>_<cry|attack|hurt|hurt_heavy|death>_<n>.mp3`, counted in `VOICE_SFX`, take over by themselves.
 - `python3 tools/cut-sprites.py creatures bear hound` cuts only those named.
+
+## Frame Viewer (`js/frame-viewer.js`, main menu)
+- The user's tool for smoothing animations: any model, any move with its effects, one frame (1/60 s) forward or back. He may name a move and a frame ("bear, Charging Leap, frame 45"): count from 1, `viewer.at` is one less.
+- It runs the game's own code on an empty stage; its header explains it. New creatures, bosses, bandits, weapons and armor appear by themselves. A new kind of player move needs a line in `HERO_MOVES`, a boss with code of its own one in `foeMoves()` and `stepFoe()`.
+- Going back replays from frame 0, so every frame must come out the same each time: use `Math.random()` and `performance.now()` only, and empty new effect lists in `clearStage()`. After changing it, compare a frame reached forwards with the same one reached backwards.
 
 ## Working Style
 - Touch ONLY the files named for the current task.

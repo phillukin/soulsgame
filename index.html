@@ -6,9 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 42 Armor Sets + 76 Weapons + 15 Shields + P2P (v4.33-WINDED-HOUNDS)</title>
-<link rel="stylesheet" href="css/styles.css?v=4.33">
-<link rel="stylesheet" href="css/menus.css?v=4.33">
+<title>2D Soulslike 1v1 Fighter — 42 Armor Sets + 76 Weapons + 15 Shields + P2P (v4.34-FRAME-VIEWER)</title>
+<link rel="stylesheet" href="css/styles.css?v=4.34">
+<link rel="stylesheet" href="css/menus.css?v=4.34">
+<link rel="stylesheet" href="css/frame-viewer.css?v=4.34">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,7 +41,7 @@
 <body>
 
 <canvas id="game"></canvas>
-<div class="version-tag" id="versionTag" aria-hidden="true">v4.33-WINDED-HOUNDS</div>
+<div class="version-tag" id="versionTag" aria-hidden="true">v4.34-FRAME-VIEWER</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -60,6 +61,38 @@
     <button class="menu-btn primary" id="btnMenuStartGame">Start Game</button>
     <button class="menu-btn" id="btnMenuSandbox">Sandbox Arena</button>
     <button class="menu-btn" id="btnMenuCreate">Character Creation</button>
+    <button class="menu-btn" id="btnMenuFrames">Frame Viewer</button>
+  </div>
+</div>
+
+<div class="frame-viewer hidden" id="frameViewer" role="dialog" aria-label="Frame Viewer">
+  <div class="fv-stage" id="fvStage"></div>
+  <div class="fv-panel" id="fvPanel">
+    <div class="fv-head"><h2>Frame Viewer</h2><button type="button" class="btn" id="btnFvClose">Main Menu</button></div>
+    <div class="fv-tabs">
+      <button type="button" class="inv-tab" data-fv="who">Character</button>
+      <button type="button" class="inv-tab" data-fv="gear">Gear</button>
+      <button type="button" class="inv-tab" data-fv="moves">Animation</button>
+    </div>
+    <div class="fv-list" id="fvList"></div>
+  </div>
+  <div class="fv-top" id="fvTop">
+    <span class="fv-who" id="fvWho"></span>
+    <button type="button" class="btn" id="fvTarget">Target: Off</button>
+    <button type="button" class="btn" id="fvOut" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn" id="fvReset">Fit</button>
+    <button type="button" class="btn" id="fvIn" aria-label="Zoom in">+</button>
+  </div>
+  <div class="fv-bar" id="fvBar">
+    <button type="button" class="fv-step" id="fvBack" aria-label="One frame back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="fv-mid">
+      <div class="fv-count" id="fvCount"></div>
+      <div class="fv-track" id="fvTrack" role="slider" tabindex="0" aria-label="Frame" aria-valuemin="1"><div class="fv-fill" id="fvFill"></div></div>
+      <div class="fv-note" id="fvNote"></div>
+    </div>
+    <button type="button" class="btn" id="fvPlay">Play</button>
+    <button type="button" class="btn" id="fvSpeed" aria-label="Playing speed">1x</button>
+    <button type="button" class="fv-step" id="fvNext" aria-label="One frame forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
 
@@ -266,7 +299,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v4.33-WINDED-HOUNDS</span>
+        <span class="build-tag" id="buildTag">v4.34-FRAME-VIEWER</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -462,46 +495,47 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js?v=4.33"></script>
-<script src="js/assets.js?v=4.33"></script>
-<script src="js/combat-ik.js?v=4.33"></script>
-<script src="js/no-blood.js?v=4.33"></script>
-<script src="js/weapons.js?v=4.33"></script>
-<script src="js/vfx-special.js?v=4.33"></script>
-<script src="js/greatsword-arts.js?v=4.33"></script>
-<script src="js/mace-arts.js?v=4.33"></script>
-<script src="js/lighting.js?v=4.33"></script>
-<script src="js/blade-aura.js?v=4.33"></script>
-<script src="js/fires.js?v=4.33"></script>
-<script src="js/creatures.js?v=4.33"></script>
-<script src="js/dragon.js?v=4.33"></script>
-<script src="js/crimson.js?v=4.33"></script>
-<script src="js/beasts.js?v=4.33"></script>
-<script src="js/mob-arms.js?v=4.33"></script>
-<script src="js/voices.js?v=4.33"></script>
-<script src="js/npc-ai.js?v=4.33"></script>
-<script src="js/cutscene.js?v=4.33"></script>
-<script src="js/net-p2p.js?v=4.33"></script>
-<script src="js/input.js?v=4.33"></script>
-<script src="js/net-world.js?v=4.33"></script>
-<script src="js/couch.js?v=4.33"></script>
-<script src="js/stats.js?v=4.33"></script>
-<script src="js/regions.js?v=4.33"></script>
-<script src="js/regions/undead-caves.js?v=4.33"></script>
-<script src="js/regions/violet-grave.js?v=4.33"></script>
-<script src="js/regions/hub.js?v=4.33"></script>
-<script src="js/regions/crimson-hollow.js?v=4.33"></script>
-<script src="js/regions/threshold.js?v=4.33"></script>
-<script src="js/forest.js?v=4.33"></script>
-<script src="js/passages.js?v=4.33"></script>
-<script src="js/depths.js?v=4.33"></script>
-<script src="js/ways.js?v=4.33"></script>
-<script src="js/ledge-scene.js?v=4.33"></script>
-<script src="js/collision.js?v=4.33"></script>
-<script src="js/hunt.js?v=4.33"></script>
-<script src="js/world-story.js?v=4.33"></script>
-<script src="js/vanguard.js?v=4.33"></script>
-<script src="js/ui-modals.js?v=4.33"></script>
-<script src="js/main.js?v=4.33"></script>
+<script src="js/audio.js?v=4.34"></script>
+<script src="js/assets.js?v=4.34"></script>
+<script src="js/combat-ik.js?v=4.34"></script>
+<script src="js/no-blood.js?v=4.34"></script>
+<script src="js/weapons.js?v=4.34"></script>
+<script src="js/vfx-special.js?v=4.34"></script>
+<script src="js/greatsword-arts.js?v=4.34"></script>
+<script src="js/mace-arts.js?v=4.34"></script>
+<script src="js/lighting.js?v=4.34"></script>
+<script src="js/blade-aura.js?v=4.34"></script>
+<script src="js/fires.js?v=4.34"></script>
+<script src="js/creatures.js?v=4.34"></script>
+<script src="js/dragon.js?v=4.34"></script>
+<script src="js/crimson.js?v=4.34"></script>
+<script src="js/beasts.js?v=4.34"></script>
+<script src="js/mob-arms.js?v=4.34"></script>
+<script src="js/voices.js?v=4.34"></script>
+<script src="js/npc-ai.js?v=4.34"></script>
+<script src="js/cutscene.js?v=4.34"></script>
+<script src="js/net-p2p.js?v=4.34"></script>
+<script src="js/input.js?v=4.34"></script>
+<script src="js/net-world.js?v=4.34"></script>
+<script src="js/couch.js?v=4.34"></script>
+<script src="js/stats.js?v=4.34"></script>
+<script src="js/regions.js?v=4.34"></script>
+<script src="js/regions/undead-caves.js?v=4.34"></script>
+<script src="js/regions/violet-grave.js?v=4.34"></script>
+<script src="js/regions/hub.js?v=4.34"></script>
+<script src="js/regions/crimson-hollow.js?v=4.34"></script>
+<script src="js/regions/threshold.js?v=4.34"></script>
+<script src="js/forest.js?v=4.34"></script>
+<script src="js/passages.js?v=4.34"></script>
+<script src="js/depths.js?v=4.34"></script>
+<script src="js/ways.js?v=4.34"></script>
+<script src="js/ledge-scene.js?v=4.34"></script>
+<script src="js/collision.js?v=4.34"></script>
+<script src="js/hunt.js?v=4.34"></script>
+<script src="js/world-story.js?v=4.34"></script>
+<script src="js/vanguard.js?v=4.34"></script>
+<script src="js/ui-modals.js?v=4.34"></script>
+<script src="js/frame-viewer.js?v=4.34"></script>
+<script src="js/main.js?v=4.34"></script>
 </body>
 </html>
