@@ -248,8 +248,9 @@ function drawPassageFog(t) {
     const x0 = Math.max(P.x0, line[0][0]), x1 = Math.min(P.mouth, P.end && line !== P.walk ? P.end : 1e9, line[line.length - 1][0]), span = x1 - x0 - 300, puffs = n || Math.ceil(span / 420);
     for (let i = 0; i < puffs; i++) {
       const w = 560 + (i % 3) * 130, x = x0 - 200 + (i * span / puffs + t * 15) % span, y = lineAt(line, x + w / 2); if (x + w < camX || x > camX + viewW || y < camY - 100 || y > camY + VIRTUAL_H + 140) continue;
-      const red = P.gore && flesh(P, x + w / 2), cliff = P.home ? 1 - smoothstep((Math.abs(lineAt(line, x + w * 0.2) - lineAt(line, x + w * 0.8)) - 130) / 100) : 1;
-      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * (red ? 0.6 : 1) * cliff * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(red ? mistSprite(i, P.mist) : fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
+      if (P.gore && flesh(P, x + w / 2)) continue; // no haze over the flesh floor or what stands on it (user's rule)
+      const cliff = P.home ? 1 - smoothstep((Math.abs(lineAt(line, x + w * 0.2) - lineAt(line, x + w * 0.8)) - 130) / 100) : 1;
+      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * cliff * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
     }
   });
   ctx.restore();

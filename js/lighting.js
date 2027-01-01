@@ -98,6 +98,13 @@ const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 // Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
+  // The caves' floor art lies a little higher than the line they walk on: everybody there is drawn that much up (user's wish)
+  const lift = gameMode === 'story' && activeRegion ? CAVE_LIFT * caveShare() : 0;
+  if (!lift) { standCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
+  ctx.save(); ctx.translate(0, -lift); try { standCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
+}
+const CAVE_LIFT = 10;
+function standCharacter(ch, pose, debugMode, floorY, isSprinting) {
   if (houseBehind(ch)) { const T = ctx.getTransform(); overHouses.push(() => { ctx.save(); ctx.setTransform(T); try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); } }); return; } // js/forest.js. T: the bigger ones are scaled
   const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
   if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }

@@ -517,8 +517,10 @@ function drawCrimson(now) {
   ctx.restore();
 }
 // Red mist over the picture, after the darkness (user's rule: red mist in here instead of the cave's)
+let mistFloor = null; // the ground under the player, followed gently: the mist stays above it and what stands on it (user's rule)
 function drawCrimsonMist(now) {
   const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? smoothstep((cameraX + viewW / 2 - P.turn[1] + 600) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
-  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = cameraY + 190 + (i * 173 % 620) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * red; ctx.drawImage(mistSprite(i, P.mist), x, y, w, w * 0.40); }
-  ctx.globalAlpha = red; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, VIRTUAL_H + 80); ctx.restore();
+  const g = groundUnder(player.x, player.y - 4), at = g ? g.y : player.y; mistFloor = mistFloor === null || Math.abs(at - mistFloor) > 600 ? at : lerp(mistFloor, at, 0.05);
+  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = mistFloor - 190 - w * 0.40 - (i * 173 % 300) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * red; ctx.drawImage(mistSprite(i, P.mist), x, y, w, w * 0.40); }
+  ctx.globalAlpha = red; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, Math.max(0, mistFloor - 190 - cameraY + 40)); ctx.restore();
 }
