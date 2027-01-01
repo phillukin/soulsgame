@@ -1336,6 +1336,63 @@ function tuckFarArm(pose, arm, x, y, hx, hy, held) {
   return { arm: { ...arm, jx, jy, ex, ey, upperAngle: up, lowerAngle: low }, x, y };
 }
 
+// ---- Necks (sets 31 to 42) ----
+// Their collars stand open, and their helmets end at the chin with nothing below: the head seemed to float (the user noticed). So a neck comes up out of the collar: the face's own, or a dark hood under a helmet.
+// COLLARS: the front edge of the opening, left to right, as x, y pairs in parts of the chest's picture. The neck only shows above it, so it stands IN the collar. `hood` is the cloth's color
+const COLLARS = {
+  31: { hood: '#2c231d', rim: [0.39, 0.035, 0.42, 0.085, 0.49, 0.125, 0.60, 0.163, 0.655, 0.14, 0.695, 0.085] },
+  32: { hood: '#23242c', rim: [0.405, 0.035, 0.43, 0.085, 0.50, 0.14, 0.61, 0.165, 0.66, 0.145, 0.695, 0.095] },
+  33: { hood: '#2b2c30', rim: [0.40, 0.11, 0.42, 0.15, 0.48, 0.20, 0.60, 0.228, 0.66, 0.205, 0.69, 0.165] },
+  34: { hood: '#35271c', rim: [0.41, 0.125, 0.44, 0.165, 0.49, 0.20, 0.548, 0.207, 0.58, 0.25, 0.61, 0.205, 0.64, 0.19, 0.655, 0.15] },
+  35: { hood: '#3a2f22', rim: [0.415, 0.045, 0.45, 0.095, 0.50, 0.125, 0.57, 0.147, 0.59, 0.21, 0.628, 0.21, 0.635, 0.145, 0.665, 0.115, 0.68, 0.075] },
+  36: { hood: '#2e2a26', rim: [0.41, 0.05, 0.44, 0.105, 0.50, 0.155, 0.62, 0.178, 0.67, 0.155, 0.70, 0.11] },
+  37: { hood: '#252c34', rim: [0.405, 0.085, 0.43, 0.13, 0.49, 0.17, 0.62, 0.208, 0.68, 0.175, 0.705, 0.135] },
+  38: { hood: '#2b3a46', rim: [0.425, 0.145, 0.46, 0.19, 0.53, 0.235, 0.62, 0.24, 0.67, 0.215, 0.685, 0.18] },
+  39: { hood: '#33281b', rim: [0.41, 0.13, 0.45, 0.185, 0.50, 0.215, 0.56, 0.245, 0.62, 0.28, 0.65, 0.255, 0.66, 0.235, 0.70, 0.205, 0.71, 0.17] },
+  40: { hood: '#222b3c', rim: [0.415, 0.04, 0.44, 0.08, 0.50, 0.115, 0.60, 0.13, 0.66, 0.11, 0.685, 0.075] },
+  41: { hood: '#33201d', rim: [0.435, 0.03, 0.47, 0.075, 0.58, 0.205, 0.63, 0.12, 0.65, 0.06] },
+  42: { hood: '#282234', rim: [0.407, 0.101, 0.459, 0.144, 0.501, 0.165, 0.554, 0.196, 0.606, 0.188, 0.648, 0.223, 0.674, 0.207, 0.711, 0.165] }
+};
+// How a helmet sits: size, forward, down, turn. Horns, antlers and fur took up the height every helmet is cut to, so the heads under them came out too small
+const HELMET_SEAT = { 32: [1.08, 0, 1, 0], 38: [1.12, 0, 4, 0], 39: [1.16, 0, 2, 0], 41: [1.10, 0, 1, 0], 42: [1.12, 1, 4, -0.16] };
+// A head without its bare neck and shoulders: face, beard and long hair hang in FRONT of the collar. Parts of the head's picture; hair is told from skin by its color
+const CHIN = 0.70, NAPE = 0.62, BEARDED = { beard_rugged: 0.83, elder_beard: 0.82, elder_alt: 0.80 }, LONG_HAIR = { elf_dark: 'dark', vampire_pale: 'dark', woman_braid: 'dark', woman_long: 'dark', elf_silver: 'grey' }, faceCache = {};
+function faceOf(key) {
+  const img = spriteParts[key], hit = faceCache[key]; if (hit && hit.img === img) return hit.c;
+  const id = key.slice(key.indexOf('_') + 1), w = img.width, h = img.height, c = document.createElement('canvas'), x2 = c.getContext('2d'), kind = LONG_HAIR[id]; c.width = w; c.height = h; x2.drawImage(img, 0, 0);
+  let D = null; if (kind) try { D = x2.getImageData(0, 0, w, h); } catch (_) { D = null; }
+  x2.clearRect(0, 0, w, h); x2.save(); x2.beginPath(); x2.rect(0, 0, w, h * NAPE); x2.rect(w * 0.36, h * 0.3, w, h * ((BEARDED[id] || CHIN) - 0.3)); x2.clip(); x2.drawImage(img, 0, 0); x2.restore();
+  if (D) {
+    const d = D.data, y0 = Math.floor(h * NAPE) - 4, hair = new Uint8Array(w * h), core = new Uint8Array(w * h);
+    for (let y = y0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]); if (d[i + 3] > 60 && (kind === 'grey' ? (hi - lo) / (hi + 1) < 0.13 : hi < 95)) hair[y * w + x] = 1; }
+    const near = (map, x, y, r) => { let n = 0; for (let v = Math.max(0, y - r); v <= Math.min(h - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(w - 1, x + r); u++) n += map[v * w + u]; return n; };
+    for (let y = y0; y < h; y++) for (let x = 0; x < w; x++) if (near(hair, x, y, 2) > 18) core[y * w + x] = 1; // a lock, not the thin outline of a shoulder
+    for (let y = y0; y < h; y++) for (let x = 0; x < w; x++) if (!hair[y * w + x] || !near(core, x, y, 2)) d[(y * w + x) * 4 + 3] = 0;
+    const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d').putImageData(D, 0, 0); x2.drawImage(t, 0, y0 + 4, w, h - y0 - 4, 0, y0 + 4, w, h - y0 - 4);
+  }
+  faceCache[key] = { img, c }; return c;
+}
+// Everything above the collar's front edge, in the chest's own space
+function collarClip(C, x, y, rot, wide) {
+  const f = PART_FIT.torso, r = C.rim, n = r.length, px = i => (r[i] - f.px) * f.w * wide, py = i => (r[i + 1] - f.py) * f.h;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath(); ctx.moveTo(px(0) - 14, py(0) - 60); for (let i = 0; i < n; i += 2) ctx.lineTo(px(i), py(i)); ctx.lineTo(px(n - 2) + 14, py(n - 2) - 60); ctx.closePath(); ctx.restore(); ctx.clip();
+}
+function drawNeckedHead(key, fit, set, helmet, hipX, hipY, lean, twist, x, y, rot) {
+  const C = COLLARS[set], seat = helmet && HELMET_SEAT[helmet], wide = 1 - twist * 0.06, put = () => (seat ? drawPartWithFit(key, fit, x + seat[1], y + seat[2], rot + seat[3], seat[0], seat[0]) : drawPartWithFit(key, fit, x, y, rot));
+  if (!C || !spriteParts['chest_' + set]) { put(); return; }
+  const f = PART_FIT.torso, r = C.rim, n = r.length, s = Math.sin(lean), c = Math.cos(lean), at = (u, v) => { const a = (u - f.px) * f.w * wide, b = (v - f.py) * f.h; return [hipX + a * c - b * s, hipY + a * s + b * c]; };
+  ctx.save(); collarClip(C, hipX, hipY, lean, wide);
+  if (helmet) { // the hood: from inside the collar up into the helmet, so it bends with both
+    const hs = Math.sin(rot), hc = Math.cos(rot), up = (a, b) => [x + a * hc - b * hs, y + a * hs + b * hc], A = at(r[0] + 0.015, r[1] + 0.02), B = at(r[n - 2] - 0.015, r[n - 1] + 0.02), low = at((r[0] + r[n - 2]) / 2, 0.34), P = up(-12, -22), Q = up(11, -22);
+    const g = ctx.createLinearGradient(A[0], A[1], B[0], B[1]); g.addColorStop(0, '#0b0a0d'); g.addColorStop(0.3, C.hood); g.addColorStop(0.62, C.hood); g.addColorStop(1, '#0b0a0d');
+    ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(A[0], A[1]); ctx.lineTo(low[0] - 8, low[1]); ctx.lineTo(low[0] + 8, low[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(Q[0], Q[1]); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#08070a'; ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; for (const k of [0.3, 0.55, 0.78]) { ctx.beginPath(); ctx.moveTo(lerp(P[0], Q[0], k), lerp(P[1], Q[1], k)); ctx.lineTo(lerp(A[0], B[0], k), lerp(A[1], B[1], k) + 7); ctx.stroke(); }
+  } else put();
+  ctx.restore();
+  if (helmet) { put(); return; }
+  const face = faceOf(key), h = PART_FIT.head; ctx.save(); ctx.translate(x, y); ctx.rotate(rot + h.rotOff); ctx.drawImage(face, -h.w * h.px, -h.h * h.py, h.w, h.h); ctx.restore();
+}
+
 function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.kind) { onPiece('body', ch.x, ch.y, 0, () => drawCreature(ch)); return; }
   wantGear(ch.gear); if (drakeOn(ch)) { onPiece('body', ch.x, ch.y, 0, () => drawDrake(ch)); return; } // fetches art the first time a piece is worn
@@ -1466,7 +1523,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (!spriteParts[deadKey]) deadKey = 'head_nosferatu_dead';
     partPiece('head', deadKey, 'head_dead', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
   } else if (ch.gear.helmet && spriteParts['helmet_' + ch.gear.helmet]) {
-    partPiece('head', 'helmet_' + ch.gear.helmet, 'helmet', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    onPiece('head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch, () => drawNeckedHead('helmet_' + ch.gear.helmet, 'helmet', chestSet, ch.gear.helmet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch));
   } else {
     const headId = ch.gear.head || 'nosferatu';
     let headKey = 'head_' + headId;
@@ -1476,7 +1533,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
       else if (spriteParts['sprinthead_nosferatu']) headKey = 'sprinthead_nosferatu';
     }
     if (!spriteParts[headKey]) headKey = 'head_nosferatu';
-    partPiece('head', headKey, 'head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch);
+    onPiece('head', headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch, () => drawNeckedHead(headKey, 'head', chestSet, null, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, headX, headY + 7, pose.torsoLean * 0.55 + pose.headPitch));
   }
 
   if (!swordBehind && !swordCarried) drawSword();
