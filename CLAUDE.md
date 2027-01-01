@@ -20,7 +20,7 @@
 4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.50-NECKS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.51-LIGHTMAPS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -235,6 +235,16 @@
 - It must never wash out dark details, and adds to `js/lighting.js` (darkness, flame light, cast shadows), never replaces it.
 - A new region needs a line in `LUX.biomes`. New lights in `allLights()`, shots and bright effects light their surroundings by themselves.
 - A computer that gets slow drops the overlay before its resolution (`luxJudge()`, in `watchSpeed()`).
+
+## Light Maps (PBR) for Big Scenery
+- User's rule (Jan 2027): ALWAYS ask him for these maps, and give him the Gemini prompts with the files to show, whenever new large scenery is made: floors, walls, rock and ground tiles, cliffs, ruins, trees and houses, parallax layers, backdrops. Do not wait for him to bring it up. Only for such scenery (Tier 1): never for props, creatures, armor, weapons, effects or UI unless he asks.
+- Gemini paints HEIGHT (white near, black far), ROUGHNESS (white dry, black wet or polished) and METALLIC (white metal). NORMAL and AO are worked out from the height in code, so that they line up: never ask him for those two.
+- STATUS: `js/lux.js` does not read any map yet, and no map is in the game. Try `cave_1` first, all the way, before the rest is made.
+- A map belongs to the PACKED file the game loads (`background/parts/...`), not to the source sheet: same size, same places. A pack that is cut again needs its maps again.
+- To show Gemini: the packed file unscaled in the middle of a flat #0000FF canvas, widened to the nearest shape Gemini can answer in (1:1, 3:2, 2:3, 4:3, 3:4, 5:4, 4:5, 16:9, 9:16, 21:9). What comes back is scaled to that canvas, cut back to the middle, and masked with the picture's own alpha. Check it over the original: edges that have moved mean do it again.
+- Glowing things (crystals, flames, lit windows) have no relief of their own.
+- Height and roughness: `background/parts/` `cave_1`, `cave_5`, `cave_4`, `flesh_wall`, `flesh_floors`, `forest_ground`, `cave_6`, `cave_2`, `way_mouth`, `forest_ruins`, `blood_pillars`, and `background/1-0.webp` (metallic too).
+- Height only: `background/parts/` `forest_treehouse`, `forest_shack`, `forest_trees`, `blood_far`, `forest_line`, and `background/` `2-0.jpeg`, `1-1.webp`, `forest/backdrop.webp`.
 
 ## Standing Fires
 - `js/fires.js`: every brazier, campfire, candle and lantern, and the fires inside the big paintings, burn live (user's rule: no still fire anywhere). All share a few small heat fields, so more of them cost next to nothing.
