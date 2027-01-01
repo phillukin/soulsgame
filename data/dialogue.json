@@ -54,6 +54,60 @@
           "text": "Nothing gets past me into this camp. Beyond the lanterns, you are on your own."
         }
       }
+    },
+    "elder_teaches": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_elder",
+          "text": "You carry a glow you did not have when you set out. Come closer. Let me see your hands.",
+          "next": "b"
+        },
+        "b": {
+          "speaker": "camp_elder",
+          "text": "Cinder. What is left of a life when it goes out. You have been gathering it with every kill and never known it.",
+          "next": "c"
+        },
+        "c": {
+          "speaker": "camp_elder",
+          "text": "A shrine can burn it into you. Rest at one, and offer what you carry: a little stronger, a little quicker, a little harder to put out.",
+          "next": "d"
+        },
+        "d": {
+          "speaker": "camp_elder",
+          "text": "But if you fall, all of it stays where you fell. You may walk back for it once. Fall again on the way, and it is gone.",
+          "next": "e"
+        },
+        "e": {
+          "speaker": "camp_elder",
+          "text": "Now rest by the fire here and give it a try. I will be watching your back.",
+          "set": {
+            "learned_cinder": true
+          }
+        }
+      }
+    },
+    "elder_in_the_flames": {
+      "start": "a",
+      "nodes": {
+        "a": {
+          "speaker": "camp_elder",
+          "text": "Can you hear me, in the flames? It is Maren, from the camp. You walked past my fire before I could tell you.",
+          "next": "b"
+        },
+        "b": {
+          "speaker": "camp_elder",
+          "text": "That glow you carry is cinder, what is left of everything you have killed. A shrine can burn it into you and make you stronger.",
+          "next": "c"
+        },
+        "c": {
+          "speaker": "camp_elder",
+          "text": "If you fall, it all stays where you fell. You may go back for it once. Fall again on the way, and it is gone.",
+          "set": {
+            "learned_cinder": true
+          }
+        }
+      }
     }
   },
   "cutscenes": {}

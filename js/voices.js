@@ -18,7 +18,7 @@ const pitchOf = e => (/^woman/.test((e.gear && e.gear.head) || '') ? 1.24 : 1) *
 const BODY_DOWN = 0.90, BEAST_CRIES = { dive: [0.04, 0.8], slam: [0.05, 0.8] }; // when a dying man reaches the ground. A bat before it dives, a spider before it slams
 const voiceOf = new WeakMap(); // body -> { hp, maxHp, st, t, cried, asked }
 
-function speak(who, e, what) { return AUDIO.playVoice(`${who}_${what}`, pitchOf(e) * (0.95 + Math.random() * 0.1)); }
+function speak(who, e, what) { if (BORROWED[who + '_cry']) return beastVoice(`${who}_${what}`, (e.size > 1.1 ? 0.88 : 1) * (0.95 + Math.random() * 0.1)); return AUDIO.playVoice(`${who}_${what}`, pitchOf(e) * (0.95 + Math.random() * 0.1)); }
 function listenTo(e, who) {
   let v = voiceOf.get(e); const t = e.stateTime || 0;
   if (!v) { voiceOf.set(e, { hp: e.hp, maxHp: e.maxHp, st: e.state, t: 99, cried: -9, up: Boolean(e.awake) }); return; }
@@ -60,7 +60,7 @@ function footsteps(e, far) {
 // ---- A click on anything that can be pressed in a menu ----
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .btn'); if (b && !b.disabled && (MENU_IDS.some(id => document.getElementById(id).contains(b)) || b.classList.contains('dialogue-choice'))) AUDIO.playWorld('menu_click'); }, true);
 
-const BEASTS = { bat: 'bat', redwhelp: 'whelp', dread: 'sangrath', spider: 'spider' }; // a cry without files yet stays silent
+const BEASTS = { bat: 'bat', redwhelp: 'whelp', dread: 'sangrath', spider: 'spider', bear: 'bear', hound: 'hound', crow: 'crow' }; // a cry without files yet stays silent
 function fighterVoices() {
   artBodies().forEach(e => { listenTo(e, 'hero'); if (!drakeOn(e)) footsteps(e, 1200); });
   const mobs = gameMode === 'story' ? roomEnemies : pvpOn() || !enemy.enabled ? [] : [enemy];

@@ -111,6 +111,7 @@ function buildCreature(spec, floorY) {
 }
 const creatureMove = e => CREATURE_MOVES[e.kind][e.state];
 function creatureFrame(e) {
+  const own = CREATURES[e.kind].pose && CREATURES[e.kind].pose(e); if (own) return own;
   const loop = (anim, order, fps) => `${anim}_${order[Math.floor(e.clock * fps) % order.length]}`, t = e.stateTime, m = creatureMove(e);
   if (e.state === 'death') {
     if (CREATURES[e.kind].flies) return e.landed ? (t < 0.16 ? 'death_2' : 'death_3') : (t < 0.16 ? 'death_0' : 'death_1');
@@ -134,11 +135,12 @@ function drawCreature(e) {
   const airborne = def.flies && !def.grounded.includes(name), s = def.scale, struck = hitShake(e);
   ctx.save(); ctx.translate(e.x + struck, e.y - (airborne ? CREATURE_LIFT : -3));
   if (airborne) ctx.rotate((e.tilt || 0) * e.facing);
-  else if (e.state !== 'death') { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
+  else if (e.state !== 'death' || def.liesDown) { // wide bodies lie along a slope, easing onto and off it as the front and back feet get there
     const g = groundUnder(e.x, e.y - 20), r = 80 * e.size, a = groundUnder(e.x - r, e.y - 60), b = groundUnder(e.x + r, e.y - 60);
     if (a && b && Math.abs(b.y - a.y) < r) ctx.rotate(Math.atan((b.y - a.y) / (2 * r)) * 0.9); else if (g) ctx.rotate(Math.atan(g.slope) * 0.9);
   }
   if (e.state === 'slip') { const q = slipPhase(e).low; ctx.scale(1 + 0.07 * q, 1 - 0.3 * q); } // flat to the ground: the warning, and how it gets under your blade
+  const F = def.form && def.form(e); if (F) { const y = airborne ? 0 : -(def.low || 90); ctx.translate((F.x || 0) * e.facing, -(F.y || 0)); if (F.r) { ctx.translate(0, y); ctx.rotate(F.r * e.facing); ctx.translate(0, -y); } ctx.scale(F.sx || 1, F.sy || 1); } // js/beasts.js
   const k = s / (f[6] || 1); ctx.scale(e.facing * k, k); ctx.drawImage(img, f[0] - f[4], f[1] - f[5], f[2], f[3]); // the pack may hold it smaller
   ctx.restore();
 }
@@ -185,7 +187,7 @@ function chunksOf(kind) {
 function burstCreature(e, dir) {
   const list = chunksOf(e.kind), z = e.size || 1;
   if (list) {
-    const cy = Math.min(e.y, e.floorY) - CREATURE_LIFT * z; e.exploded = true;
+    const cy = Math.min(e.y, e.floorY) - (CREATURE_CHUNKS[e.kind].lift || CREATURE_LIFT) * z; e.exploded = true;
     list.forEach(p => { const out = Math.atan2(p.y, p.x * e.facing), v = 90 + Math.random() * 240; gibs.push({ img: p.c, w: p.w * z, h: p.h * z, x: e.x + p.x * e.facing * z, y: cy + p.y * z, vx: dir * (120 + Math.random() * 300) + Math.cos(out) * v, vy: Math.sin(out) * v * 0.6 - 200 - Math.random() * 380, rot: 0, vrot: (Math.random() - 0.5) * 18, scaleX: e.facing, bounces: 0, life: 5.5, maxLife: 5.5, bloodTrail: 0.55 + Math.random() * 0.45 }); });
     AUDIO.playWorld('body_burst', 0.95 + Math.random() * 0.1); spawnBloodBurst(e.x, cy, dir, mobileGfx ? 70 : 120); if (!CREATURES[e.kind].red) ichor(e, 24); hitstop = Math.max(hitstop, 0.11); shake = Math.max(shake, 20); return;
   }
@@ -198,8 +200,8 @@ function touchesPlayer(x0, y0, x1, y1) {
   return hurtboxes(player).some(h => Math.min(h.a[0], h.b[0]) - h.r * 0.7 < x1 && Math.max(h.a[0], h.b[0]) + h.r * 0.7 > x0 && Math.min(h.a[1], h.b[1]) - h.r * 0.7 < y1 && Math.max(h.a[1], h.b[1]) + h.r * 0.7 > y0);
 }
 // `from` is the x the blow comes from. Returns true once the blow is spent, whatever became of it.
-function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
-  if (player.state === 'death' || player.invuln > 0 || invading()) return false; // nothing in the caves touches an invader
+function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0, split = foeSplit(e)) { // split: what kind of blow (js/stats.js)
+  if (player.state === 'death' || player.invuln > 0 || invading() || (e && apart(e, player))) return false; // nothing in the caves touches an invader, or goes through the wall of a house
   const dir = player.x >= from ? 1 : -1, facingIt = player.facing === -dir, c = { x: player.x - dir * 14, y: player.y - 104, dx: dir, dy: -0.15 };
   if (!player.onGround) push *= 0.35; // nothing slows him down in the air
   if (isParrying(player) && facingIt) {
@@ -208,11 +210,13 @@ function creatureStrikes(e, from, dmg, heavy, shot = false, push = 0) {
     spendGuard(heavy); wardHit(player); player.vx = dir * Math.max(heavy ? 200 : 110, push * 0.5); AUDIO.playAttack('block');
     spawnSparks(player.x + player.facing * 40, player.y - 112, player.facing, -0.5, heavy ? 24 : 14); jolt(player, dir, heavy ? 1.1 : 0.7, player.y - 112); rigOf(player).imp.guardV -= heavy ? 520 : 380; if (!spriteParts.guard_3_3) hitBurst(player.x + player.facing * 40, player.y - 112, -player.facing, 0, heavy, true);
     holdHit(heavy ? 0.09 : 0.055); shake = Math.max(shake, heavy ? 8 : 4);
+    if (canTopple(e)) { toppleBear(e); tellStun(e); } // a leaping bear goes down even off a shield (user's choice)
   } else {
-    player.hp = Math.max(0, player.hp - softened(dmg)); AUDIO.playHit(heavy ? 'heavy' : 'light1', { dry: shot && !heavy });
+    player.hp = Math.max(0, player.hp - softened(dmg, false, split)); AUDIO.playHit(heavy ? 'heavy' : 'light1', { dry: shot && !heavy });
     sprayBlood(c, heavy, player.y); hitFx(player, c, heavy); jolt(player, dir, heavy ? 1.5 : 0.95, c.y);
     holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 5); kickCamera(dir * (heavy ? 9 : 4), 0, heavy ? 0.010 : 0.003);
     if (player.hp <= 0) killPlayer(); else { startAction(player, heavy ? 'hurt_heavy' : 'hurt_light'); player.vx = dir * Math.max(heavy ? 240 : 120, push); }
+    if (canTopple(e) && visiting()) tellHost({ k: 'mauled', id: e.id }); // only this game knows that his leap struck
   }
   return true;
 }
@@ -238,7 +242,7 @@ function updateAcid(dt) {
   for (let i = acidShots.length - 1; i >= 0; i--) {
     const a = acidShots[i], y0 = a.y; a.life -= dt; a.hide -= dt; a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt;
     const g = groundUnder(a.x, y0 - 12), floor = g && a.vy > 0 && a.y >= g.y - 6 && y0 <= g.y + 14;
-    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true)) spent = true; });
+    let spent = false; eachHero(() => { if (!spent && touchesPlayer(a.x - 20, a.y - 18, a.x + 20, a.y + 18) && creatureStrikes(null, a.x - a.vx * 0.2, a.dmg, false, true, 0, a.arrow ? [0, 1, 0] : null)) spent = true; });
     if (a.arrow && (spent || inRock(a.x, a.y) || floor || (activeRegion.walls || []).some(w => w.h > 120 && a.x > w.x1 && a.x < w.x2 && a.y > w.y - w.h && a.y < w.y))) { arrowLands(a, floor && !spent ? g.y : null); acidShots.splice(i, 1); }
     else if (spent || inColumn(a.x, a.y) || inBarrier(a.x, a.y)) { acidLands(a.x, a.y, false); acidShots.splice(i, 1); }
     else if (floor) { acidLands(a.x, g.y, true); acidShots.splice(i, 1); }
@@ -405,14 +409,14 @@ function slipStep(e, dt) {
   if (!inSlip(e)) return false;
   const s = slipPhase(e), w = e.slip, p = s.p, floor = mobFloor(e); if (e.kind) e.floorY = floor;
   if (!w || s.done) {
-    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
+    Object.assign(e, { state: 'idle', stateTime: 0, vx: 0, vy: 0, y: floor, onGround: true, slip: null, slipWait: p.rest * (0.75 + Math.random() * 0.6), aiTimer: e.kind === 'hound' ? Math.min(e.aiTimer, 0.25) : clamp(e.aiTimer, 0.35, 0.7), facing: quarry.x >= e.x ? 1 : -1 });
     return true;
   }
   if (s.moving) {
     if (!w.off) { w.off = true; w.x0 = e.x; spawnDust(e.x, floor, -w.dir, 6, 1.2); }
-    if (s.u < 0.5) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
+    if (s.u < 0.5 && !w.back) { const x = slipEnd(e, p, w.dir); if (x !== null && (x - w.x0) * w.dir > 0) w.x1 = w.x0 + w.dir * Math.min(p.far * (e.size || 1), Math.abs(x - w.x0)); } // follows you at first, then it is committed
     const x = clamp(lerp(w.x0, w.x1, smoothstep(s.u)), e.minX, e.maxX); e.vx = (x - e.x) / Math.max(dt, 0.001); e.x = x;
-    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
+    const y = mobFloor(e) - (p.high ? Math.sin(Math.PI * s.u) * p.high * (w.back ? 0.42 : 1) * Math.min(1.3, e.size || 1) : 0); e.vy = p.high ? (y - e.y) / Math.max(dt, 0.001) : 0; e.y = y; e.onGround = !p.high;
   } else {
     e.vx = 0; e.vy = 0; e.y = floor; e.onGround = true;
     if (w.off && !w.down) { w.down = true; spawnDust(e.x, floor, w.dir, 5, 1.1); if (e.kind) e.facing = quarry.x >= e.x ? 1 : -1; }

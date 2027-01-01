@@ -158,7 +158,7 @@ body.cutscene-active .interact-prompt, body.cutscene-active.mobile-mode .mobile-
 body.cutscene-active .hud2 { display: none; }
 body.mobile-mode .hud2.hud2 { top: max(50px, calc(env(safe-area-inset-top) + 44px)); }
 #btnPartyHost, #btnPartyJoin { min-width: 84px; }
-body.mobile-mode .hud2 .bar-wrap { width: 150px !important; }
+body.mobile-mode .hud2 .bar-wrap { --w: 150px; }
 .hud-bottom.hud-pad, body.pad-mode .hud-bottom:not(.hud-pad) { display: none; }
 body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 .pad-focus.pad-focus { outline: 2px solid #ffd166; outline-offset: 2px; box-shadow: 0 0 14px rgba(255, 209, 102, 0.45); }
@@ -170,3 +170,50 @@ body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 .couch-slots { display: flex; flex-direction: column; gap: 10px; }
 .char-create-modal .party-check.hidden { display: none; }
 @media (max-height: 460px) { .couch-slots { gap: 6px; } }
+
+/* Levels, mana and cinder (js/stats.js) */
+.mana-wrap { --w: 180px; height: 9px; }
+.mana-fill { background: linear-gradient(90deg, #1d3f86, #4a8cf0); }
+.hud-cinder { font-size: 13px; font-weight: 600; color: #ffc27a; letter-spacing: 0.4px; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); font-variant-numeric: tabular-nums; }
+.hud-cinder.fresh { color: #ffe2b0; text-shadow: 0 1px 3px #000, 0 0 10px rgba(255, 130, 40, 0.8); }
+.hud-cinder.hidden, #btnLevelReset.hidden, #btnLevelOk.hidden, .inv-summary.hidden { display: none; }
+.level-modal { width: min(780px, 96vw); max-height: 94vh; overflow-y: auto; }
+.level-head { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; color: #cfc3b0; }
+.level-head b { color: #ffd9a0; font-variant-numeric: tabular-nums; }
+.level-body { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; }
+.level-rows { display: flex; flex-direction: column; gap: 6px; }
+.level-row { display: flex; align-items: center; gap: 8px; background: #191b24; border: 1px solid #443c33; border-radius: 4px; padding: 7px 9px 7px 12px; }
+.level-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.3; color: #b9ad9b; }
+.level-meta b { font: normal 15px Georgia, 'Times New Roman', serif; letter-spacing: 0.5px; color: #e8cfa6; }
+.level-step.level-step { width: 44px; min-width: 44px; height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.level-step:disabled, #btnLevelOk:disabled { opacity: 0.35; cursor: default; }
+.level-val { width: 30px; text-align: center; font-size: 18px; font-weight: 700; color: #f0dfc4; font-variant-numeric: tabular-nums; }
+.level-val.up, .level-effects b.up { color: #9be37f; }
+.level-effects { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; font-size: 13px; color: #b9ad9b; }
+.level-effects > div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid #2e2924; padding: 3px 0; }
+.level-effects b { color: #f0dfc4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.level-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.level-foot .btn { min-height: 36px; } #btnLevelOk { min-width: 170px; }
+.inv-summary { display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 12px; color: #a99e8e; }
+.inv-summary b { color: #f0dfc4; font-weight: 600; }
+.inv-stats { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; line-height: 1.3; color: #b9ad9b; text-align: center; }
+.inv-stats .big { color: #f0dfc4; font-weight: 600; }
+.inv-stats .bad, .inv-summary .bad b { color: #ff8b7d; }
+/* Phones: everything of a level on one screen, held either way */
+.mobile-mode .level-modal { padding: 10px 14px; gap: 7px; }
+.mobile-mode .level-head { font-size: 13px; gap: 2px 20px; }
+.mobile-mode .level-meta span { display: none; }
+.mobile-mode .level-row { padding: 2px 4px 2px 10px; }
+.mobile-mode .level-rows { gap: 3px; }
+.mobile-mode .level-effects { font-size: 12px; gap: 0; }
+.mobile-mode .level-effects > div { padding: 1px 0; }
+.mobile-mode .inv-summary { font-size: 11px; gap: 0 11px; }
+.mobile-mode .mana-wrap { --w: 150px; height: 8px; }
+/* Phones: picture on the left, what it is and gives beside it, so whole cards fit under the tabs */
+.mobile-mode .inv-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
+.mobile-mode button.inv-item { display: grid; grid-template-columns: 50px 1fr; grid-auto-rows: min-content; column-gap: 8px; row-gap: 1px; justify-items: start; align-content: start; padding: 5px 6px; }
+.mobile-mode button.inv-item canvas { grid-row: 1 / span 4; }
+.mobile-mode button.inv-item :is(.inv-item-name, .inv-item-skill) { text-align: left; }
+.mobile-mode .inv-stats { align-items: flex-start; text-align: left; line-height: 1.22; }
+.mobile-mode .inv-modal { padding-top: 10px; padding-bottom: 10px; gap: 7px; }
+body.force-landscape-rotate .level-modal { max-width: 780px; }

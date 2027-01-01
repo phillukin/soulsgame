@@ -141,12 +141,12 @@ function saveCurrentProgress() {
   cur.bosses = Array.from(defeatedBosses);
   cur.bossDefeated = defeatedBosses.has('gravewarden'); // older builds only know this one
   cur.altars = Array.from(litAltars);
-  cur.flags = { ...storyFlags };
+  cur.flags = { ...storyFlags }; cur.prog = packProgress(one); // levels and cinder (js/stats.js)
   cur.updatedAt = new Date().toLocaleString();
   saves[activeSaveSlot] = cur;
   if (couch.on) { // player 2's own save: only what is his own. Where he is in his own world stays as it was
     const gear = { ...bodyOf(1).gear }, owned = JSON.parse(JSON.stringify(bagOf(1)));
-    saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], altars: [...couch.altars], bossDefeated: couch.bosses.has('gravewarden'), updatedAt: cur.updatedAt });
+    saves[couch.slot] = Object.assign(saves[couch.slot] || createSaveObject(gear.head), { head: gear.head, gear, owned, collectedLoot: [...couch.loot], bosses: [...couch.bosses], altars: [...couch.altars], bossDefeated: couch.bosses.has('gravewarden'), prog: packProgress(bodyOf(1)), updatedAt: cur.updatedAt }); if (levelsKnown()) saves[couch.slot].flags = { ...saves[couch.slot].flags, learned_cinder: true };
   }
   persistAllSaves(saves);
 }
@@ -200,10 +200,10 @@ const PITS = CAVE.pits, TUNNEL_LEN = START_REGION.openFrom;
 CAVE.pit = x => PITS.some(p => x > p[0] && x < p[2]);
 const caveFloor = x => CAVE.pit(x) ? 1650 : lineAt(CAVE.walk, x);
 let introEscaped = false;
-const caveIn = { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, rocks: [], sealed: false };
+const caveIn = { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, rocks: [], sealed: false, fill: null };
 let camZoom = 1;
 const inHollow = x => gameMode === 'story' && Boolean(activeRegion.tunnel) && x < CAVE_LEN + 60;
-function resetCaveIn() { Object.assign(caveIn, { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, sealed: Boolean(activeRegion.tunnel) && introEscaped }); caveIn.rocks.length = 0; if (caveIn.sealed) caveIn.x = CAVE_LEN - 170; altar.t = 99; altar.kneel = 0; fallers.length = 0; impacts.length = 0; debris.length = 0; hurtFlash = 0; rockTimer = 1.2; }
+function resetCaveIn() { Object.assign(caveIn, { on: false, x: 0, v: 0, t: 0, drop: 0, thud: 0, sealed: Boolean(activeRegion.tunnel) && introEscaped }); caveIn.rocks.length = 0; caveIn.fill = null; if (caveIn.sealed) caveIn.x = CAVE_LEN - 170; altar.t = 99; altar.kneel = 0; fallers.length = 0; impacts.length = 0; debris.length = 0; hurtFlash = 0; rockTimer = 1.2; }
 // How far the underside of each rock rises above its lowest point, left to right, as a share of its height
 const ROCK_UNDERSIDE = {
   crystal_cluster: [0.131, 0.119, 0.109, 0.097, 0.089, 0.052, 0.04, 0.042, 0.05, 0.052, 0.045, 0.022, 0.01, 0.015, 0.022, 0.042, 0.05, 0.047, 0.04, 0.05, 0.064, 0.101, 0.104, 0.119, 0.134],
@@ -231,6 +231,13 @@ function seatRock(k, cx, base, w, h, flip, stay = /^(ruin|gothic)/.test(k)) { //
   u.forEach((up, i) => { if (up > 0.3) return; const q = i / (u.length - 1), sx = x + ((flip ? 1 - q : q) - 0.5) * w * 0.98, g = terrainY(sx, y); if (g !== null) bottom = Math.max(bottom, g - 4 + up * h); });
   return { x, bottom: Math.min(bottom, base + h * 0.5) };
 }
+// Hanging rock needs rock over it, all the way across (the user noticed some that hung in the air). `solid(x, y)`: is there rock here? The picture fades in over its top
+// 30%, so that line of it has to lie inside the rock and its lower half in the open. Slides it up into the rock, makes it smaller if that is not enough, or leaves it out (null)
+function seatHang(x, roof, h, ratio, solid) {
+  for (let k = 0; k < 4; k++, h *= 0.8) { const w = h * ratio; if (h < 40) return null; for (let up = 0; up <= 0.5; up += 0.1) { const y = roof - h * (0.36 + up); if ([-0.38, -0.25, -0.12, 0, 0.12, 0.25, 0.38].every(u => solid(x + u * w, y + h * 0.31)) && !solid(x, y + h * 0.78)) return { x, y, w, h }; } }
+  return null;
+}
+const pathOf = pts => { const p = new Path2D(); pts.forEach(([a, b], i) => i ? p.lineTo(a, b) : p.moveTo(a, b)); p.closePath(); return p; }, pathTest = makeCanvas(1, 1).getContext('2d');
 function drawDressed(p, now) {
   const fire = p.k === 'prop_brazier' || p.k === 'prop_cage_hang', img = fire ? caveParts[p.k] : dressed(p.k, p.k.startsWith('ruin_') ? 'ruin' : 'bg'); if (!img) return;
   const h = p.h, w = h * img.width / img.height; let x = p.centerX ? p.x - w / 2 : p.x, y = typeof p.bottomY === 'number' ? p.bottomY - h : p.y;
@@ -250,6 +257,7 @@ function prepareCave() {
   const bite = (x, pts, out) => { x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(out, pts[0][1] - 60); x.lineTo(pts[0][0], pts[0][1] - 60); pts.forEach(q => x.lineTo(q[0], q[1])); x.lineTo(out, 1650); x.closePath(); x.fill(); x.restore(); };
   const ground = []; CAVE.walk.forEach(q => { const p = PITS.find(o => o[2] === q[0]); if (p) ground.push(...pitL(p), ...pitR(p).reverse()); ground.push(q); });
   const opening = x => { x.beginPath(); ceil.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineTo(9500, -90); x.lineTo(9500, 834); [...ground].reverse().forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); };
+  const air = pathOf([...ceil, [9500, -90], [9500, 834], ...[...ground].reverse()]);
   const tile = (x, img, size, X0, X1, Y0, Y1) => { for (let i = Math.floor(X0 / size); i * size < X1; i++) for (let j = Math.floor(Y0 / size); j * size < Y1; j++) { x.save(); x.translate((i + (i & 1)) * size, (j + (j & 1)) * size); x.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1); x.drawImage(img, img.width * 0.02, img.height * 0.02, img.width * 0.96, img.height * 0.96, 0, 0, size + 0.6, size + 0.6); x.restore(); } };
   // cold, desaturated copy of the rock textures
   const cool = (img, tint) => { const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'color'; x.fillStyle = '#39434d'; x.globalAlpha = 0.85; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); return c; };
@@ -284,9 +292,9 @@ function prepareCave() {
     f.globalCompositeOperation = 'destination-out'; opening(f); f.fill(); f.globalCompositeOperation = 'source-over';
     if (X1 > 4180 + LONGER) { f.globalCompositeOperation = 'destination-out'; const g = f.createLinearGradient(4430 + LONGER, 0, 4500 + LONGER, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); f.fillStyle = g; f.fillRect(4400 + LONGER, top, 1200, bottom - top); f.globalCompositeOperation = 'source-over'; }
     hang.forEach(o => {
-      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = lineAt(ceil, o.x), room = lineAt(CAVE.walk, o.x) - roof, h = clamp(room * 0.30, 62, 190) * o.h, w = h * src.width / src.height;
+      const src = caveParts[o.k]; if (!src || !near(o.x, 260)) return; const roof = lineAt(ceil, o.x), room = lineAt(CAVE.walk, o.x) - roof; if (o.seat === undefined) o.seat = seatHang(o.x, roof, clamp(room * 0.30, 62, 190) * o.h, src.width / src.height, (x, y) => !pathTest.isPointInPath(air, x, y)); if (!o.seat) return;
       const id = 'hang_' + o.k; if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(5,6,10,0.92)'); g.addColorStop(0.55, 'rgba(10,14,20,0.46)'); g.addColorStop(1, 'rgba(10,14,20,0.30)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
-      f.save(); f.translate(o.x, roof - h * 0.36); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -w / 2, 0, w, h); f.restore();
+      f.save(); f.translate(o.x, o.seat.y); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -o.seat.w / 2, 0, o.seat.w, o.seat.h); f.restore();
     });
     // walkable stone
     activeRegion.platforms.filter(p => p.style === 'tunnel').forEach(p => { if (p.x < X1 + 60 && p.x + p.w > X0 - 60) { const c = makeCanvas(p.w * scale, 170 * scale), x = c.getContext('2d'); x.scale(scale, scale); x.translate(-p.x, -(p.y - 40)); layFloor(x, 'center_floor', p.x, p.y, p.x + p.w, p.y, 330, 18); const gapL = PITS.find(o => o[2] === p.x), gapR = PITS.find(o => o[0] === p.x + p.w); if (gapL) bite(x, pitR(gapL), p.x - 30); if (gapR) bite(x, pitL(gapR), p.x + p.w + 30); fadeEdges(c, { b: 0.62, r: p.x === 8095 ? 0.12 : 0, l: 0 }); f.drawImage(c, p.x, p.y - 40, p.w, 170); } });
@@ -313,7 +321,7 @@ function updateHollow(dt) {
     keepInTunnel(); if (player.state !== 'death' && fellInPit()) { killPlayer(false, 1); pit = true; }
   });
   if (pit && player.state === 'death') return;
-  updateRockfall(dt); updateAltar(dt); updateImpacts(dt);
+  updateRockfall(dt); updateAltar(dt); updateImpacts(dt); updateFill(dt);
   if (activeRegion.tunnel && !introEscaped) updateCaveIn(dt);
 }
 const fellInPit = () => player.x < CAVE_LEN && player.y > 1190;
@@ -331,7 +339,7 @@ function startCaveIn(by) {
   eachHero(() => { if (by !== player && player.state !== 'death' && player.x < by.x - CAVE_BEHIND) standBeside(by.x, by.y); });
 }
 function sealCaveIn() {
-  introEscaped = true; caveIn.x = CAVE_LEN - 170; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
+  rescueLost(); startFill(caveIn.on ? caveIn.x : CAVE_LEN - 420); introEscaped = true; caveIn.x = CAVE_LEN - 170; caveIn.sealed = true; caveIn.on = false; caveIn.rocks.length = 0;
   if (!visiting()) { checkpointRoom = activeRegion.roomId; checkpointX = CAVE_LEN + 340; checkpointY = 820; }
   shake = 20; AUDIO.playWorld('cave_collapse', 0.92); caveDust(CAVE_LEN - 60, 640, 34, 260); saveCurrentProgress(); showWorldToast('YOU ESCAPED', 2200);
 }
@@ -362,22 +370,61 @@ function updateCaveIn(dt) {
   eachHero(() => { if (caveIn.x < stop && caveIn.x > player.x - 34 && player.state !== 'death') { caveDust(player.x, player.y - 90, 16, 140); killPlayer(true, 1); } }); const out = caveRunners(); if (!out.length) return;
   if (!visiting() && out.every(c => c.x > CAVE_LEN + 60)) { tellAll({ k: 'escaped' }); sealCaveIn(); } // out into the open, all of you
 }
+// The end of the chase (the user liked it better this way): you are out, and the rocks come down one after another into the end of the tunnel until it is full to the roof.
+// Every rock has its place in the heap. While it falls it is drawn by itself; the moment it lies still it is painted into one picture and never drawn again, so there are never
+// more on the move than the rolling front of the chase draws in every frame, and afterwards the whole heap is a single picture.
+const FILL = { x0: 7960, w: 560, top: 280, h: 860, stop: 8090, kinds: ['rock_cluster_low', 'boulder_cluster', 'rock_cluster_vine', 'rock_stepped_outcrop'] };
+let fillPlaces = null;
+function heapPlaces() { // bottom row first, each row a little further back than the one below it: a slope of rubble that ends under the roof
+  if (fillPlaces) return fillPlaces; let sd = 41; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, L = [], put = (x, y, h, row) => L.push({ x, y, h, k: FILL.kinds[(L.length * 3 + row) % 4], a: (rnd() - 0.5) * 0.9, wait: 0.05 + row * 0.19 + rnd() * 0.30, spin: (rnd() - 0.5) * 5 });
+  const fl = 850, foot = 8416; let row = 0;
+  for (let y = fl + 6; y > 380; y -= 60, row++) { const front = foot - Math.max(0, fl - y) * 0.28 + (rnd() - 0.5) * 26; for (let x = front - 62; x > FILL.x0 + 70; x -= 84 + rnd() * 16) if (y - 34 > lineAt(CAVE.ceil, x)) put(x + (rnd() - 0.5) * 16, y, 116 + rnd() * 50, Math.max(0, row - 2)); }
+  [[8030, 950], [8070, 910], [8040, 1010]].forEach(([x, y]) => put(x, y, 130, 0)); // down the last pit
+  for (let x = 8060; x < 8330; x += 58) put(x, lineAt(CAVE.ceil, x) + 34, 104 + rnd() * 26, row - 1); // the last ones wedge in under the roof
+  return (fillPlaces = L);
+}
+// Small ready-made pictures: phones never shrink the big ones in mid-fall
+function heapRock(k) { const img = dressed(k, 'pile'); return img && stamp('heap_' + k, 250, 250 * img.height / img.width, (x, w, h) => { x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h); x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.5; x.drawImage(img, 0, 0, w, h); }); } // a little brighter, or nobody sees them come down
+function layRock(x, q, y = q.y, a = q.a) { const img = heapRock(q.k); if (!img) return false; const w = q.h * img.width / img.height; x.save(); x.translate(q.x, y); x.rotate(a); x.drawImage(img, -w / 2, -q.h / 2, w, q.h); x.restore(); return true; }
+// Nothing shows under the floor they lie on, nor above the roof they fall out of
+const heapClip = x => { const a = FILL.x0 - 60, b = FILL.x0 + FILL.w + 60; x.beginPath(); for (let q = a; q <= b; q += 40) x[q === a ? 'moveTo' : 'lineTo'](q, lineAt(CAVE.ceil, q) - 6); for (let q = b; q >= a; q -= 10) x.lineTo(q, CAVE.pit(q) ? 1140 : lineAt(CAVE.walk, q) + 15); x.closePath(); x.clip(); };
+const heapCanvas = () => { const c = makeCanvas(FILL.w, FILL.h), x = c.getContext('2d'); x.translate(-FILL.x0, -FILL.top); heapClip(x); return [c, x]; };
+function shadeHeap(x, a = 1, how = 'source-atop') { // sunk into the dark at the back, a little brighter towards the open
+  x.save(); x.globalAlpha = a; x.globalCompositeOperation = how; const g = x.createLinearGradient(FILL.x0 + 20, 0, FILL.x0 + 290, 0); g.addColorStop(0, '#05060a'); g.addColorStop(0.5, 'rgba(5,6,10,0.55)'); g.addColorStop(1, 'rgba(5,6,10,0)'); x.fillStyle = g; x.fillRect(FILL.x0 - 900, FILL.top - 200, FILL.w + 900, FILL.h + 200); x.restore();
+}
+function startFill(from) { const [c, x] = heapCanvas(); caveIn.fill = { t: 0, x: Math.max(FILL.stop - 700, Math.min(from, FILL.stop)), c, x2: x, left: heapPlaces().map(q => ({ ...q, t: -q.wait, from: lineAt(CAVE.ceil, q.x) - 90 })) }; }
+const FILL_G = 2700;
+function updateFill(dt) {
+  const F = caveIn.fill; if (!F || activeRegion !== START_REGION) return; F.t += dt; F.x = Math.min(FILL.stop, F.x + 620 * dt);
+  if (caveIn.sealed && F.x < FILL.stop) shake = Math.max(shake, 6);
+  for (let i = 0; i < F.left.length; i++) { const q = F.left[i]; q.t += dt; if (q.t <= 0 || q.from + FILL_G / 2 * q.t * q.t < q.y) continue; // home: a thud, dust and chips, and into the picture with it
+    if (!layRock(F.x2, q)) continue; F.left.splice(i--, 1); F.n = (F.n || 0) + 1; shake = Math.max(shake, 7); kickCamera(0, 1.6);
+    if (F.n % (mobileGfx ? 5 : 3) === 1) AUDIO.playWorld('rock_impact', 0.76 + Math.random() * 0.3); if (F.n % 2) caveDust(q.x + 20, q.y + 20, mobileGfx ? 1 : 2, 60);
+    for (let j = 0; j < (mobileGfx ? 1 : 3); j++) particles.push({ kind: 'chip', x: q.x + 30, y: q.y, vx: 40 + Math.random() * 300, vy: -60 - Math.random() * 240, life: 0.7, maxLife: 0.8, size: 2 + Math.random() * 5, color: '#4c4e52', floor: lineAt(CAVE.walk, Math.max(8330, q.x + 60)) });
+  }
+  if (!F.left.length && F.x >= FILL.stop) { softCache.heap = null; caveIn.fill = null; AUDIO.playWorld('rock_impact', 0.6); shake = Math.max(shake, 12); caveDust(8330, 700, mobileGfx ? 8 : 18, 240); }
+}
+function settledHeap() {
+  if (softCache.heap) return softCache.heap; if (!FILL.kinds.every(heapRock)) return null; const [c, x] = heapCanvas(); rollingFront(x, FILL.stop, 0); heapPlaces().slice().sort((a, b) => a.wait - b.wait).forEach(q => layRock(x, q)); shadeHeap(x); return (softCache.heap = c);
+}
+// The wall of rock that comes after you
+function rollingFront(x, X, roll) {
+  const roof = lineAt(CAVE.ceil, X), fl = Math.min(1040, lineAt(CAVE.walk, X)), ks = FILL.kinds;
+  for (let row = 0, y = fl + 30; y > roof - 60; y -= 58, row++) for (let j = 0; j < 3; j++) {
+    const img = heapRock(ks[(row + j) % 4]); if (!img) continue; const h = 128 + ((row * 37 + j * 53) % 60), w = h * img.width / img.height, slump = (fl - y) * -0.30 + 70;
+    x.save(); x.translate(X - j * 88 + slump - 60 + Math.sin(row * 2.3) * 22, y - 40 + Math.sin(roll + row + j) * 5); x.rotate((roll ? Math.sin(roll * 0.8 + row * 1.7) * 0.35 : 0) + Math.sin(row * 1.9 + j) * 0.5); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
+  }
+}
 function drawCaveIn(now) {
-  if (!caveIn.on && !caveIn.sealed) return; const X = caveIn.x;
-  if (X > cameraX - 300) {
+  if (!caveIn.on && !caveIn.sealed) return; const F = caveIn.fill, X = F ? F.x : caveIn.sealed ? FILL.stop : caveIn.x;
+  if ((F || caveIn.sealed ? FILL.x0 + FILL.w : X) > cameraX - 300) {
     const g = ctx.createLinearGradient(X - 190, 0, X - 30, 0); g.addColorStop(0, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(Math.min(cameraX, X - 400) - 40, 300, X - 30 - Math.min(cameraX, X - 400) + 40, 1250);
-    const roof = lineAt(CAVE.ceil, X), fl = Math.min(1040, lineAt(CAVE.walk, X)), ks = ['rock_cluster_low', 'boulder_cluster', 'rock_cluster_vine', 'rock_stepped_outcrop'], roll = caveIn.sealed || caveIn.x >= CAVE_LEN - 170 ? 0 : now * 0.004;
-    const pile = ctx => {
-    for (let row = 0, y = fl + 30; y > roof - 60; y -= 58, row++) for (let j = 0; j < 3; j++) {
-      const img = dressed(ks[(row + j) % 4], 'pile'); if (!img) continue; const h = 128 + ((row * 37 + j * 53) % 60), w = h * img.width / img.height, slump = (fl - y) * -0.30 + 70;
-      ctx.save(); ctx.translate(X - j * 88 + slump - 60 + Math.sin(row * 2.3) * 22, y - 40 + Math.sin(roll + row + j) * 5); ctx.rotate((roll ? Math.sin(roll * 0.8 + row * 1.7) * 0.35 : 0) + Math.sin(row * 1.9 + j) * 0.5); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
-    }
-    };
-    if (roll) pile(ctx);
-    else { // settled for good: draw it once and keep the picture
-      if (!softCache.pile) { const c = makeCanvas(620, 1000), x = c.getContext('2d'); x.translate(430 - X, -(fl - 860)); pile(x); softCache.pile = c; }
-      if (softCache.pile) ctx.drawImage(softCache.pile, X - 430, fl - 860);
-    }
+    if (F) {
+      rollingFront(ctx, X, F.x < FILL.stop ? now * 0.004 : 0); ctx.drawImage(F.c, FILL.x0, FILL.top, FILL.w, FILL.h);
+      ctx.save(); heapClip(ctx);
+      F.left.forEach(q => { if (q.t > 0) layRock(ctx, q, q.from + FILL_G / 2 * q.t * q.t, q.a + q.spin * Math.max(0, Math.sqrt(2 * (q.y - q.from) / FILL_G) - q.t)); }); ctx.restore(); shadeHeap(ctx, smoothstep(F.t / 0.9), 'source-over');
+    } else if (caveIn.sealed) { const c = settledHeap(); if (c) ctx.drawImage(c, FILL.x0, FILL.top, FILL.w, FILL.h); }
+    else rollingFront(ctx, X, now * 0.004);
   }
   caveIn.rocks.forEach(r => { if (r.wait > 0) return; const img = dressed(r.k, 'pile'); if (!img) return; const w = r.r * 2.9; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); ctx.drawImage(img, -w / 2, -w * 0.3, w, w * img.height / img.width); ctx.restore(); });
 }
@@ -391,7 +438,7 @@ function updateCaveCamera(dt) {
 // ---- Rocks shaken loose from the open cavern's roof -----------------------------------------------------
 const fallers = []; let rockTimer = 1.2;
 function updateRockfall(dt) {
-  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1]);
+  const z = player.state !== 'death' && !inPassage() && activeRegion.rockfalls.find(q => player.x > q[0] && player.x < q[1] && (!q[3] || roomEnemies.some(e => e.id === q[3] && e.awake && e.hp > 0))); // q[3]: only while this one is fighting
   if (z && (rockTimer -= dt) <= 0) {
     const add = (x, wait, r, k) => { const g = groundUnder(x, 200); fallers.push({ x, y: Math.min(40, cameraY - 40), g: g ? g.y : 1650, open: !g, ledge: Boolean(z[2]), vy: 0, wait, r, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, k, hit: new Set() }); };
     AUDIO.playAttack('jump_heavy_land');
@@ -403,7 +450,7 @@ function updateRockfall(dt) {
       if (next && next !== here) add(on(next), 0.35 + Math.random() * 0.3, 22 + Math.random() * 10, 'boulder_cluster');
       for (let tries = 0; tries < 8; tries++) { const x = clamp(player.x + (Math.random() - 0.5) * 1100, z[0], z[1]); if (!groundUnder(x, 200)) { add(x, 0.2 + Math.random() * 0.8, 30 + Math.random() * 18, 'rock_stepped_outcrop'); break; } }
     } else { // open ground: one where you are heading, one behind, one ahead
-      rockTimer = 3.0 + Math.random() * 1.6; shake = Math.max(shake, 6);
+      rockTimer = (z[3] ? 2.7 : 3.0) + Math.random() * 1.6; shake = Math.max(shake, 6);
       for (let i = 0; i < 3; i++) add(clamp(player.x + [player.vx * 0.55, -150 - Math.random() * 60, 170 + Math.random() * 70][i], z[0] - 30, z[1] + 30), 0.55 + i * 0.28, 27 + Math.random() * 15, ['rock_cluster_low', 'boulder_cluster', 'rock_stepped_outcrop'][i]);
     }
   }
@@ -414,7 +461,7 @@ function updateRockfall(dt) {
     const strikes = c => c && c.hp > 0 && !r.hit.has(c) && Math.abs(c.x - r.x) < r.r + 17 && r.y + r.r > c.y - 165 && r.y < c.y;
     let landed = false; eachHero(() => { if (!landed && strikes(player) && player.invuln <= 0 && player.state !== 'death') { landed = true; r.hit.add(player); rockHitsPlayer(r, r.ledge ? 13 : 18, r.ledge ? 'ledge' : 'open'); } });
     if (landed) { fallers.splice(i, 1); if (player.state === 'death') return; continue; }
-    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
+    if (!visiting()) roomEnemies.forEach(e => { if (strikes(e)) { r.hit.add(e); if (e.title) { e.hp = Math.max(0, e.hp - 5); jolt(e, e.x < r.x ? -1 : 1, 1, e.y - 190); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 175 * e.size, e.x < r.x ? -1 : 1, 0.8); return; } /* a champion shrugs it off */ const d = e.x < r.x ? -1 : 1; e.hp = Math.max(0, e.hp - 40); jolt(e, d, 1.8, e.y - 160); AUDIO.playHit('heavy', { ...hitFeel(e), how: 'mace' }); rockImpact(r, e.y - 130, d, 0.8); sprayBlood({ x: e.x, y: e.y - 125, dx: d, dy: -0.4 }, true, e.y); if (e.hp > 0) startAction(e, 'hurt_heavy'); e.vx = d * 380; e.vy = -240; e.onGround = false; } }); // they are not safe either
     if (r.open) { if (r.y > 1640) fallers.splice(i, 1); continue; }
     if (r.y > r.g - r.r * 0.4) {
       spawnDust(r.x, r.g, 1, 9, 1.7); spawnDust(r.x, r.g, -1, 9, 1.7); AUDIO.playWorld('rock_impact', 0.88 + Math.random() * 0.24); shake = Math.max(shake, 9);
@@ -437,7 +484,7 @@ function rockImpact(r, y, dir, power) {
 // Returns true when the hit kills
 function rockHitsPlayer(r, dmg, where) {
   const away = where === 'chase' ? 1 : player.x < r.x ? -1 : 1, blocked = player.state === 'block', y = player.y - 140;
-  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg)); AUDIO.playHit('heavy', { how: 'mace' }); AUDIO.playWorld('rock_impact', 1.05); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
+  player.hp = Math.max(0, player.hp - softened(blocked ? Math.ceil(dmg * 0.45) : dmg, false, BLOW.rock)); AUDIO.playHit('heavy', { how: 'mace' }); AUDIO.playWorld('rock_impact', 1.05); if (blocked) { AUDIO.playAttack('block'); wardHit(player); }
   jolt(player, away, 2.6, y); rockImpact(r, y, away, blocked ? 0.7 : 1.15); hitstop = blocked ? 0.07 : 0.13; shake = Math.max(shake, blocked ? 14 : 26); kickCamera(away * 4, 0, 0.06); hurtFlash = blocked ? 0.4 : 1;
   if (player.hp <= 0) { killPlayer(true, away); return true; }
   if (blocked) { player.vx = away * 340; return false; }
@@ -459,7 +506,7 @@ function litRock(k, lift) {
   const w = lift > 0.7 ? 192 : 80; return stamp(id, w, w * img.height / img.width, (x, a, b) => { x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, a, b); x.globalCompositeOperation = 'lighter'; x.globalAlpha = lift; x.drawImage(img, 0, 0, a, b); });
 }
 const splinterStamp = () => stamp('splinter', 64, 4, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(200,190,176,0)'); g.addColorStop(1, 'rgb(226,216,200)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-const flashStamp = () => { const W2 = viewW + 120, H2 = VIRTUAL_H + 120; return stamp('flash' + Math.round(viewW), W2 / 8, H2 / 8, x => { x.scale(0.125, 0.125); const g = x.createRadialGradient(W2 / 2, H2 / 2, VIRTUAL_H * 0.32, W2 / 2, H2 / 2, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, 'rgb(110,8,6)'); x.fillStyle = g; x.fillRect(0, 0, W2, H2); }); };
+const flashStamp = () => { const W2 = viewW + 120, H2 = VIRTUAL_H + 120; return stamp('flash' + Math.round(viewW), W2 / 8, H2 / 8, x => { x.scale(0.125, 0.125); const g = x.createRadialGradient(W2 / 2, H2 / 2, VIRTUAL_H * 0.32, W2 / 2, H2 / 2, viewW * 0.62); g.addColorStop(0, noBlood ? 'rgba(10,9,14,0)' : 'rgba(150,10,8,0)'); g.addColorStop(1, noBlood ? 'rgb(6,6,9)' : 'rgb(110,8,6)'); x.fillStyle = g; x.fillRect(0, 0, W2, H2); }); };
 // One thing a frame, for warmHitArt(); false once all is ready
 function warmRocks() {
   if (!activeRegion.rockfalls.length && !activeRegion.tunnel) return false;
@@ -483,7 +530,7 @@ function drawImpacts() {
   ctx.globalAlpha = 1;
   ctx.restore();
   if (mobileGfx && hurtFlash > 0) { ctx.globalAlpha = 0.36 * hurtFlash * hurtFlash; ctx.drawImage(flashStamp(), cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); ctx.globalAlpha = 1; }
-  else if (hurtFlash > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H / 2, g = ctx.createRadialGradient(cx, cy, VIRTUAL_H * 0.32, cx, cy, viewW * 0.62); g.addColorStop(0, 'rgba(150,10,8,0)'); g.addColorStop(1, `rgba(110,8,6,${0.36 * hurtFlash * hurtFlash})`); ctx.fillStyle = g; ctx.fillRect(cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); }
+  else if (hurtFlash > 0) { const cx = cameraX + viewW / 2, cy = cameraY + VIRTUAL_H / 2, g = ctx.createRadialGradient(cx, cy, VIRTUAL_H * 0.32, cx, cy, viewW * 0.62); g.addColorStop(0, noBlood ? 'rgba(10,9,14,0)' : 'rgba(150,10,8,0)'); g.addColorStop(1, `rgba(${noBlood ? '6,6,9' : '110,8,6'},${0.36 * hurtFlash * hurtFlash})`); ctx.fillStyle = g; ctx.fillRect(cameraX - 60, cameraY - 60, viewW + 120, VIRTUAL_H + 120); }
 }
 function drawRockfall() {
   fallers.forEach(r => {
@@ -587,7 +634,7 @@ function buildEnemyInstance(spec, floorY) {
     aiTimer: 1.0, hitApplied: false, vineTimer: 0, chillTimer: 0, exploded: false,
     buffs: { redLightning: 0, fire: 0, invisible: 0 },
     def: spec, title: spec.title || '', awake: false, size: spec.size || 1, renderScale: spec.size || 1, power: spec.power || 1, speed: spec.speed || 120, poise: 0,
-    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: 'none', weight: spec.weight || 'medium', plain: true }
+    gear: { head: spec.head || 'undead_skull', helmet: spec.helmet || null, chest: spec.chest, arms: spec.arms, legs: spec.legs, sword: spec.sword || 0, shield: spec.shield || 'none', weight: spec.weight || 'medium', plain: true }
   };
 }
 
@@ -605,7 +652,8 @@ function buildBossInstance(b) {
     gear: { shield: 'none', weight: 'heavy', ...b.gear }
   };
 }
-const inArenaBox = b => heroesUp().some(c => c.x > b.def.arena.x0 && c.x < b.def.arena.x1 && c.y < b.def.arena.yMax);
+// The gate's own edge counts too: pressed against it you once stood 1 px outside the arena, and the boss froze (the user found it)
+const inArenaBox = b => { const A = b.def.arena, g = b.def.gate, stop = g ? GATE_STOP - 8 : 0, x0 = g && g.x < A.x0 ? Math.min(A.x0, g.x + stop) : A.x0, x1 = g && g.x > A.x1 ? Math.max(A.x1, g.x - stop) : A.x1; return heroesUp().some(c => c.x > x0 && c.x < x1 && c.y < A.yMax); };
 const inArena = b => !b.def.ambush && (b.kind !== 'dragon' || b.awake) && inArenaBox(b) && (!b.gate || b.hp <= 0 || b.gate.phase === 'fight'); // behind a gate it sleeps until you are locked in
 function pickBoss() { dungeonBoss = regionBosses.find(inArena) || regionBosses.filter(b => !b.def.ambush).reduce((m, b) => (!m || Math.abs(b.x - player.x) < Math.abs(m.x - player.x) ? b : m), null); }
 
@@ -793,7 +841,7 @@ function enterDungeonRoom(roomId, spawnX = null, forceRespawnMobs = false, spawn
   dungeonBoss = null; pickBoss(); lightList = null; // the gates' lights are new
   lastZoneName = (zoneHere(world) || world.zones.find(z => !z.deep)).name;
   showZoneToast(lastZoneName);
-  couchGather(); saveCurrentProgress();
+  couchGather(); saveCurrentProgress(); setTimeout(() => { if (gameMode === 'story') theWeb(); }, 700); // ready before the first hunt, or phones would hitch in the middle of a fight (js/hunt.js)
 }
 
 function restAtBonfire() {
@@ -894,12 +942,12 @@ function skeletonBlow(re) {
   if (a && !re.hitApplied && ['light1', 'light2', 'light3', 'heavy'].includes(re.state) && (bite = meleeContact(re, player)) && re.stateTime <= a.dur * (a.contact + 0.20)) {
     if (player.state !== 'death' && player.invuln <= 0) {
       re.hitApplied = true;
-      const dmg = Math.round((re.state === 'heavy' ? 28 : 15) * (re.power || 1));
+      const volt = re.buffs.redLightning > 0, dmg = Math.round((re.state === 'heavy' ? 28 : 15) * (re.power || 1)) + (volt ? VANGUARD.volt.dmg : 0); // the Horned Vanguard's lightning (js/vanguard.js)
       if (isParrying(player) && player.facing !== re.facing) parryStun(re, player);
       else if (player.state === 'block' && player.facing !== re.facing) { spendGuard(re.state === 'heavy'); player.vx = re.facing * 120; AUDIO.playAttack('block'); bladeClash(re, player, re.state === 'heavy'); }
       else {
-        player.hp = Math.max(0, player.hp - softened(dmg));
-        AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1');
+        player.hp = Math.max(0, player.hp - softened(dmg, false, foeSplit(re)));
+        AUDIO.playHit(re.state === 'heavy' ? 'heavy' : 'light1', { redLightning: volt });
         bladeBite(re, player, bite, re.state === 'heavy');
         if (player.hp <= 0) killPlayer();
         else { startAction(player, re.state === 'heavy' ? 'hurt_heavy' : 'hurt_light'); player.vx = re.facing * (re.state === 'heavy' ? 230 : 120); shake = Math.max(shake, re.state === 'heavy' ? 8 : 4); }
@@ -921,7 +969,7 @@ function champSlam(re) {
   eachHero(() => {
     if (Math.abs(player.x - x) > 190 || !player.onGround || Math.abs(player.y - re.y) > 70 || player.invuln > 0 || ['death', 'roll'].includes(player.state) || (re.struck || []).includes(player) || re.hitApplied) return;
     if (player.state === 'block') { spendGuard(true); player.vx = Math.sign(player.x - re.x) * 260; AUDIO.playAttack('block'); return; }
-    player.hp = Math.max(0, player.hp - softened(Math.round(16 * re.power))); AUDIO.playHit('heavy'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_heavy'); player.vx = Math.sign(player.x - re.x || 1) * 420; }
+    player.hp = Math.max(0, player.hp - softened(Math.round(16 * re.power), false, BLOW.rock)); AUDIO.playHit('heavy'); if (player.hp <= 0) killPlayer(); else { startAction(player, 'hurt_heavy'); player.vx = Math.sign(player.x - re.x || 1) * 420; }
   });
 }
 // Skeletons and bandits
@@ -929,14 +977,15 @@ function updateRoomEnemies(sdt) {
   // Edge-Aware Skeleton AI (with full knockback, vertical launch physics & player hit pushback!)
   syncHard(); updateAcid(sdt); updateMobBurns(sdt);
   roomEnemies.forEach(re => {
-    claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); return; } // the host moves them
+    claimFelled(re); if (visiting()) { puppetEnemy(re, sdt); houseStep(re); return; } // the host moves them
     if (!sameLevel(re) && !partnerOn(re.deep)) return; // the other level of a passage stands still
-    aimAt(re);
+    houseStep(re); aimAt(re);
     re.stateTime += sdt * mobTempo(re);
     if (re.vineTimer > 0) re.vineTimer = Math.max(0, re.vineTimer - sdt);
     if (re.chillTimer > 0) re.chillTimer = Math.max(0, re.chillTimer - sdt);
     if (tossStep(re, sdt)) return; // on a blade, thrown, or flat on the floor (js/weapons.js)
-    if (re.kind) { updateCreature(re, sdt); return; }
+    if (huntStep(re, sdt)) return; // after you, off his own ground (js/hunt.js)
+    if (re.kind) { const { x, y } = re; updateCreature(re, sdt); if (CREATURES[re.kind].flies && huntsAlong(re)) keepFlierOut(re, x, y, sdt); return; }
     if (slipStep(re, sdt) || trySlip(re, sdt)) return; // rolls to your other side (js/creatures.js)
     const reFloor = mobFloor(re);
     if (re.hp <= 0) {
@@ -952,7 +1001,8 @@ function updateRoomEnemies(sdt) {
     const ddx = quarry.x - re.x, ddy = Math.abs(quarry.y - re.y), adx = Math.abs(ddx);
     const arms = armsOf(re);
     if (re.title) re.awake = quarry.state !== 'death' && (re.awake ? adx < 1500 : adx < 640 && ddy < 260);
-    if (mobArmStep(re, sdt, adx)) { /* swinging a greatsword or a mace, or drawing a bow (js/mob-arms.js) */ }
+    if (re.def.brain && vanguardStep(re, sdt, adx, ddx)) { /* red lightning, or the impaling charge (js/vanguard.js) */ }
+    else if (mobArmStep(re, sdt, adx)) { /* swinging a greatsword or a mace, or drawing a bow (js/mob-arms.js) */ }
     else if (['hurt_light', 'hurt_heavy', 'parried', 'light1', 'light2', 'light3', 'heavy'].includes(re.state)) {
       re.vx *= Math.pow(re.onGround ? 0.002 : 0.35, sdt);
       const a = ANIMS[re.state]; swingAtHeroes(re, () => skeletonBlow(re)); if (re.title) { brawl(re, adx, ddx); if (re.state !== 'heavy' && ANIMS[re.state] !== a) return; }
@@ -974,8 +1024,8 @@ function updateRoomEnemies(sdt) {
         } else if (adx <= reach && re.aiTimer <= 0) {
           re.vx = 0;
           const useHeavy = !spamsLight(re) && Math.random() < (re.title ? 0.45 : 0.36);
-          if (arms) mobAttack(re, useHeavy); else { startAction(re, useHeavy ? 'heavy' : 'light1'); AUDIO.playAttack(useHeavy ? 'heavy' : 'light1'); }
-          re.aiTimer = arms ? arms.rest + Math.random() * 0.9 : re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
+          if (arms && !(useHeavy && Math.random() < (re.def.slam || 0))) mobAttack(re, useHeavy); else { startAction(re, useHeavy ? 'heavy' : 'light1'); AUDIO.playAttack(useHeavy ? 'heavy' : 'light1'); }
+          re.aiTimer = arms ? (re.def.rest || arms.rest) + Math.random() * 0.9 : re.title ? (re.hp < re.maxHp / 2 ? 0.7 : 1.1) + Math.random() * 0.5 : 1.65 + Math.random() * 0.9;
         } else {
           re.vx *= Math.pow(0.002, sdt);
           re.state = 'idle';
@@ -1003,7 +1053,7 @@ function bossBlow() {
     if (isParrying(player) && player.facing !== dungeonBoss.facing) parryStun(dungeonBoss, player);
     else if (player.state === 'block' && player.facing !== dungeonBoss.facing) { spendGuard(true); player.vx = dungeonBoss.facing * 170; AUDIO.playAttack('block'); bladeClash(dungeonBoss, player, true); }
     else {
-      player.hp = Math.max(0, player.hp - softened(dmg));
+      player.hp = Math.max(0, player.hp - softened(dmg, false, foeSplit(dungeonBoss)));
       AUDIO.playHit('heavy');
       bladeBite(dungeonBoss, player, bite, true);
       if (player.hp <= 0) killPlayer();
@@ -1362,6 +1412,7 @@ if (!pl.solid || !pl.fillH || paintedGround(pl)) return;
     ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(it.x, it.y - 28, pulse * 1.8, 0, Math.PI * 2); ctx.fill();
   });
 
+  drawLostCinder(now); // js/stats.js
   drawGates(now);
 
   // PASS J: Room Undead Skull Enemies (culled to visible viewport, full death collapse!)
@@ -1413,11 +1464,12 @@ function storyFloorBelowPlayer(c = player) {
 
 // Foreground rocks, steam and vignette
 function renderStoryForeground(now) {
-  const world = activeRegion; drawWaysFront(); drawForestFront(now);
+  const world = activeRegion; drawSlabsFront(); /* js/crimson.js */ drawWaysFront(); drawForestFront(now);
   (world.props || []).filter(p => p.layer === 'fg').forEach(p => {
     if (p.x < cameraX - 360 || p.x > cameraX + viewW + 360) return;
     drawCaveProp(p, 0.96);
   });
+  drawDepthsFront(); // js/depths.js
   // Procedural rising steam / ground fog drifting up from the bottom of the cavern (no sprite needed!)
   ctx.save();
   ctx.translate(cameraX, cameraY);

@@ -9,7 +9,7 @@
 //   `frost` (0 to 3: how long the ice has blown on him). hobble() turns these into a slower walk.
 //   What a blow does to him is a fate, like the greatswords': slime, cripple, quake, hook, roll. It is decided where he lives (maceFate()), so online play needs nothing more.
 //   MACE_FX is what goes along in the state packets.
-// LIMITS: stamina only, except the mirror shield (rests 30 s, user's rule). Giants take the damage and slow down, but are not rolled up; bosses cannot be frozen.
+// LIMITS: mana and a little stamina, and the mirror shield (rests 30 s, user's rule). Giants take the damage and slow down, but are not rolled up; bosses cannot be frozen.
 // Fire and the holy beam are live, never a picture (user's rule for fire).
 // Art: effects/mace-arts.webp and effects/dragonling.webp, cut with `python3 tools/cut-sprites.py maces`.
 
@@ -30,12 +30,12 @@ Object.assign(ART_LIST, {
   59: { name: 'Flamethrower (hold)', cost: 0.10, go: 'ma_flame' },
   60: { name: 'Icethrower (hold)', cost: 0.10, go: 'ma_frost' }
 });
-// Numbers worth tuning. Damage, seconds, px. `drain`: stamina a second while held
+// Numbers worth tuning. Damage, seconds, px. `drain`: mana a second while held
 const MACE = {
-  acid: { dmg: 16, slow: 6, tick: 3, puddle: 4 }, leg: { dmg: 30, long: 12 }, beam: { dmg: 7, every: 0.16, reach: 900, drain: 24 }, hook: { dmg: 20, reach: 720, out: 1350, back: 1000 },
+  acid: { dmg: 16, slow: 6, tick: 3, puddle: 4 }, leg: { dmg: 30, long: 12 }, beam: { dmg: 7, every: 0.16, reach: 900, drain: 15 }, hook: { dmg: 20, reach: 720, out: 1350, back: 1000 },
   grow: { long: 20, size: 1.95, dmg: 1.5 }, shift: { dmg: 24, side: 5, gap: 112 }, boulder: { r0: 34, r1: 112, grow: 900, speed: 440, dmg: 18, more: 20, end: 26, reach: 1500 },
   dome: { push: 640 }, blood: { dmg: 95, r: 290 }, mirror: { long: 10, dmg: 26 }, pillar: { long: 14, h: 298, half: 60, dmg: 28, fall: 44, knocks: 5 }, skull: { dmg: 24, r: 110, life: 6 },
-  flame: { dmg: 7, every: 0.18, reach: 330, drain: 22 }, frost: { dmg: 3, every: 0.2, reach: 350, drain: 20, full: 3, ice: 6 }, whelp: { hp: 140, bite: 15, dive: 28, fire: 5, leash: 620 }
+  flame: { dmg: 7, every: 0.18, reach: 330, drain: 14 }, frost: { dmg: 3, every: 0.2, reach: 350, drain: 13, full: 3, ice: 6 }, whelp: { hp: 140, bite: 15, dive: 28, fire: 5, leash: 620 }
 };
 
 // ---- What goes along in the packets, after the greatswords' ----
@@ -268,13 +268,13 @@ function maceArt() { // Q with a mace in hand
   if (bloodReady(player)) { goreSmash(); return; }
   const wait = (player.artRest && player.artRest[id]) || 0, on = { 50: onHim(player, 'grow'), 54: onHim(player, 'blood'), 55: Boolean(player.pet && player.pet.hp > 0), 58: arts.some(q => q.k === 'skull' && q.mine && q.owner === player), 56: mirrored(player) }[id];
   if (wait > 0 || on) { showWorldToast(wait > 0 ? `${A.name.replace(/ \(.*/, '').toUpperCase()}: ${Math.ceil(wait)}s` : id === 54 ? `BLOOD ${Math.round(bloodFill(player) * 100)}%` : 'ALREADY ACTIVE', 900); return; }
-  const cost = player.maxStamina * A.cost; if (!canSpendStamina(cost)) return; player.stamina -= cost; player.sprayAt = 0; beginMove2(A.go, true); player.artHits = []; if (id === 55) AUDIO.loadWyrm();
+  if (!payArt(id)) return; player.sprayAt = 0; beginMove2(A.go, true); player.artHits = []; if (id === 55) AUDIO.loadWyrm();
 }
 function goreSmash() { beginMove2('ma_gore', true); player.artHits = []; castSkillSound(9); }
 // From artStep(): one frame of a mace's move
 function maceStep(dt, st, t, once, drive, moveDir) {
   const f = player.facing, a = ANIMS[st], u = t / a.dur, hits = player.artHits || (player.artHits = []); let driven = false; const run = (v, stop) => { driven = true; drive(v, stop); };
-  const held = Boolean(keys.KeyQ) && !isModalBlockingInput(), drain = n => { player.stamina = Math.max(0, player.stamina - n * dt); }, front = (d, y = player.y) => { const x = player.x + f * d, g = floorBy(x, y, 70, 120); return { x, y: g && !inRock(x, g.y - 40) ? g.y : y }; };
+  const held = Boolean(keys.KeyQ) && !isModalBlockingInput(), drain = (n, stamina = 4) => drainArt(n, stamina, dt), front = (d, y = player.y) => { const x = player.x + f * d, g = floorBy(x, y, 70, 120); return { x, y: g && !inRock(x, g.y - 40) ? g.y : y }; };
   if (st === 'ma_acid') {
     if (u > 0.20 && u < 0.42) run(240, 110); if (once('throw', a.dur * 0.40)) castArt({ k: 'slime', x: player.x + f * 120, y: player.y - 118 });
     if (u > 0.36 && u < 0.52) smite(player.x + f * 10, player.y - 170, player.x + f * 175, player.y - 40, hits, MACE.acid.dmg, true, () => ({ color: '#a6e22e', kbMult: 0.5, fate: 'slime' }));
@@ -290,7 +290,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
         if (room > 10) { const y = st === 'ma_beam' ? beamY(player) : m.y; smite(player.x + f * 40, y - tall, m.x + f * room, y + (st === 'ma_beam' ? tall : 96), [], M.dmg, false, () => ({ bolt: 'ray', ...(st === 'ma_beam' ? (gust ? { color: '#ffe9a0', kbMult: 1.1 } : { dot: true, color: '#ffe066' }) : st === 'ma_flame' ? (gust ? { color: FIRE_RED, vx: f * 260 } : { dot: true, color: FIRE_RED }) : { dot: true, color: '#bfeaff', fate: 'frost' }) })); }
       }
     }
-    if ((t > SPRAY[st] + 0.25 && !held) || player.stamina <= 0.02) { neutral(); return; }
+    if ((t > SPRAY[st] + 0.25 && !held) || artSpent()) { neutral(); return; }
   } else if (st === 'ma_hook') {
     if (once('shoot', 0.29)) { castArt({ k: 'hook', x: player.x + f * 190, y: player.y - 114 }); player.vx = -f * 120; shake = Math.max(shake, 5); }
     const h = arts.find(q => q.k === 'hook' && q.mine && q.owner === player); if (t > 0.34 && (!h || h.back)) { beginMove2('ma_haul', true); player.artHits = []; return; }
@@ -306,7 +306,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     }
   } else if (st === 'ma_roll') { if (u > 0.2 && u < 0.4) run(140); if (once('roll', a.dur * 0.40)) { const p = front(118); castArt({ k: 'boulder', x: p.x, y: p.y }); player.vx = -f * 90; } }
   else if (st === 'ma_dome') {
-    if (moveDir) player.facing = moveDir; drain(BLOCK_COST.hold); if ((t > 0.2 && !held) || player.stamina <= 0.02) { if (player.stamina <= 0.02) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique('q8'); } neutral(); return; }
+    if (moveDir) player.facing = moveDir; drain(5, BLOCK_COST.hold); if ((t > 0.2 && !held) || artSpent()) { if (artSpent()) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique('q8'); } neutral(); return; }
   } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(9); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
   else if (st === 'ma_gore') {
     if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
@@ -471,7 +471,7 @@ function pushFromColumns(dt) {
 // It stands between him and you: he hacks at it until it comes down (user's rule)
 function hackAt(e, dt) {
   if (!['idle', 'walk', 'run'].includes(e.state) || e.telegraphTimer > 0 || player.state === 'death') return; e.hack = (e.hack ?? 0.35) - dt; if (e.hack > 0) return; e.hack = 0.55; const f = e.facing;
-  if (e.kind) { if (!CREATURE_MOVES[e.kind].stab) return; beginMove(e, 'stab'); e.facing = f; AUDIO.playAttack('light2'); return; }
+  if (e.kind) { const hack = CREATURES[e.kind].hack || 'stab'; if (!CREATURE_MOVES[e.kind][hack]) return; beginMove(e, hack); e.facing = f; if (hack === 'stab') AUDIO.playAttack('light2'); return; }
   if (armsOf(e)) { mobAttack(e, false); e.facing = f; return; }
   const st = e === enemy || Math.random() < 0.5 ? 'light1' : 'heavy'; startAction(e, st); e.vx = 0; AUDIO.playAttack(st);
 }
@@ -533,7 +533,7 @@ function ropeLine(x0, y0, x1, y1, sag) { // the painted rope laid along a slack 
   for (let i = 0; i < n; i++) { const [ax, ay] = at(i / n), [bx, by] = at((i + 1) / n), l = Math.hypot(bx - ax, by - ay), part = ((i % 4) / 4) * sw; ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(by - ay, bx - ax)); ctx.drawImage(img, sx + part, sy, sw / 4, sh, -0.5, -4.5, l + 1, 9); ctx.restore(); }
 }
 const warmMote = () => stamp('warmmote', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,150,0.9)'); g.addColorStop(0.35, 'rgba(255,130,40,0.45)'); g.addColorStop(1, 'rgba(255,70,10,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
-const redMote = () => stamp('redmote', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,90,80,0.95)'); g.addColorStop(0.35, 'rgba(220,16,24,0.5)'); g.addColorStop(1, 'rgba(160,0,10,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const redMote = () => stamp('redmote', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 'rgba(255,90,80,0.95)', 'rgba(150,140,180,0.8)'], [0.35, 'rgba(220,16,24,0.5)', 'rgba(74,66,100,0.5)'], [1, 'rgba(160,0,10,0)', 'rgba(30,26,44,0)']].forEach(([q, a, b]) => g.addColorStop(q, noBlood ? b : a)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
 const goldMote = () => stamp('goldmote', 64, 64, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,252,232,1)'); g.addColorStop(0.3, 'rgba(255,226,130,0.6)'); g.addColorStop(1, 'rgba(255,196,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
 function moteOf(img, x, y, r, a) { if (a <= 0.01 || r < 1) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(img, x - r, y - r, r * 2, r * 2); ctx.restore(); }
 const lightMote2 = (x, y, r, a) => moteOf(warmMote(), x, y, r, a);
@@ -569,7 +569,7 @@ function drawWhelp(c) {
 function drawMaceArts() { // from drawArts(), over the fighters
   const now = performance.now() / 1000;
   for (const p of puffs) { const u = p.t / p.long, w = (50 + 170 * u) * p.r; mart(19, p.x, p.y, w * 1.25, { d: p.d, rot: Math.sin(p.a) * 0.25, a: 0.62 * Math.sin(Math.min(1, u * 1.15 + 0.08) * Math.PI) }); }
-  if (gore.length) { ctx.save(); ctx.lineCap = 'round'; for (const g of gore) { const s = Math.hypot(g.vx, g.vy) || 1, l = Math.min(34, s * 0.035); ctx.strokeStyle = '#8c0d12'; ctx.lineWidth = g.w; ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - g.vx / s * l, g.y - g.vy / s * l); ctx.stroke(); ctx.strokeStyle = '#d8242c'; ctx.lineWidth = g.w * 0.4; ctx.stroke(); } ctx.restore(); }
+  if (gore.length) { ctx.save(); ctx.lineCap = 'round'; for (const g of gore) { const s = Math.hypot(g.vx, g.vy) || 1, l = Math.min(34, s * 0.035); ctx.strokeStyle = noBlood ? '#0d0c12' : '#8c0d12'; ctx.lineWidth = g.w * (noBlood ? 1.8 : 1); ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - g.vx / s * l, g.y - g.vy / s * l); ctx.stroke(); ctx.strokeStyle = noBlood ? '#2a2733' : '#d8242c'; ctx.lineWidth = g.w * 0.4; ctx.stroke(); } ctx.restore(); }
   artBodies().forEach(ch => {
     if (!ch || !artInSight(ch.x)) return; if (ch.pet) drawWhelp(ch); if (ch.hp <= 0) return;
     if (ch.state === 'ma_beam' && spraying(ch)) drawBeam(ch);
@@ -580,8 +580,8 @@ function drawMaceArts() { // from drawArts(), over the fighters
 }
 // The steel itself takes the color. From drawFigure(), over the held weapon, in the figure's own space
 const redMace = { img: null, c: null };
-function redHead(img) { if (redMace.img === img) return redMace.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(235,14,24,0.85)'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(img.width * 0.35, 0, img.width * 0.62, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); redMace.img = img; redMace.c = c; return c; }
-function drawBloodMace(ch, key, x, y, ang, len) { if (!(ch.buffs && ch.buffs.blood > 0) || !spriteParts[key]) return; const q = bloodFill(ch); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = '#ff1a24'; ctx.shadowBlur = 8 + 24 * q; } drawBigWeapon(redHead(spriteParts[key]), key, x, y, ang, len, 0.15 + 0.75 * q); ctx.restore(); }
+function redHead(img) { if (redMace.img === img) return redMace.c; const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = noBlood ? 'rgba(96,84,130,0.85)' : 'rgba(235,14,24,0.85)'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(img.width * 0.35, 0, img.width * 0.62, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); redMace.img = img; redMace.c = c; return c; }
+function drawBloodMace(ch, key, x, y, ang, len) { if (!(ch.buffs && ch.buffs.blood > 0) || !spriteParts[key]) return; const q = bloodFill(ch); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (!mobileGfx) { ctx.shadowColor = noBlood ? '#6a5c94' : '#ff1a24'; ctx.shadowBlur = 8 + 24 * q; } drawBigWeapon(redHead(spriteParts[key]), key, x, y, ang, len, 0.15 + 0.75 * q); ctx.restore(); }
 
 // ---- 2: the broken leg. The shin is drawn in two halves with an angle between them, any armor, and the user's wound over the break ----
 const LAME = { at: 0.46, bend: 0.62 };
@@ -593,7 +593,7 @@ function drawBrokenShin(ch, img, leg, boot) {
 }
 // ---- Acid and frost on a body: on the figure's own layer, so only he takes it. From paintCharacter() ----
 function ailWash(ch, off, M, ox, oy) {
-  const acid = clamp((ch.muck || 0) / 0.6, 0, 1), cold = clamp((ch.frost || 0) / MACE.frost.full, 0, 1); if (acid <= 0 && cold <= 0.02) return; const k = ch.kind ? ch.size || 1 : 1, wide = ch.kind === 'spider' ? 1.9 : 1;
+  const acid = clamp((ch.muck || 0) / 0.6, 0, 1), cold = clamp((ch.frost || 0) / MACE.frost.full, 0, 1); if (acid <= 0 && cold <= 0.02) return; const k = ch.kind ? ch.size || 1 : 1, wide = ch.kind === 'spider' || ch.kind === 'bear' ? 1.9 : 1;
   off.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy); if (!ch.kind) unscale(off, ch); const R = ch.renderScale || k, H = 190 * R; off.globalCompositeOperation = 'source-atop';
   if (acid > 0) { off.globalAlpha = 0.24 * acid; off.fillStyle = '#7fc322'; off.fillRect(ch.x - 200 * R, ch.y - 230 * R, 400 * R, 250 * R); }
   if (cold > 0) { off.globalAlpha = 0.5 * cold; off.fillStyle = '#a9dcf2'; off.fillRect(ch.x - 200 * R, ch.y - 230 * R, 400 * R, 250 * R); const img = spriteParts.mart_20; if (img) { off.globalAlpha = Math.min(1, cold * 1.5); for (const d of [0, -26, 24]) off.drawImage(img, ch.x - H * 0.62 * wide + d * R, ch.y - H * 1.02 + Math.abs(d) * 0.5, H * 1.24 * wide, H * 1.12); } }

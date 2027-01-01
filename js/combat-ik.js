@@ -630,7 +630,7 @@ function compileFlow(a) {
   const fr = a.frames, n = fr.length, T = fr.map(f => f.t), ch = {};
   fr.forEach(f => { if (f.usePolarArm) f.swordAng = f.armAng + f.wristOff; if (typeof f.twist !== 'number') f.twist = 0; if (typeof f.tilt !== 'number') f.tilt = 1; });
   for (const k in fr[0]) {
-    if (k === 't' || k === 'ease' || k === 'hard' || k === 'wristOff' || k === 'smear' || typeof fr[0][k] !== 'number') continue;
+    if (k === 't' || k === 'ease' || k === 'hard' || k === 'whip' || k === 'wristOff' || k === 'smear' || typeof fr[0][k] !== 'number') continue;
     const v = fr.map(f => f[k]), s = [], mi = [], mo = [];
     for (let i = 0; i < n - 1; i++) s.push((v[i + 1] - v[i]) / (T[i + 1] - T[i]));
     for (let i = 0; i < n; i++) {
@@ -640,7 +640,8 @@ function compileFlow(a) {
         m = (w0 + w1) / (w0 / s[i - 1] + w1 / s[i]);
       }
       // `hard` = the blade meets something solid: arrive at full speed, stop dead
-      mi.push(fr[i].hard ? s[i - 1] * 1.6 : m); mo.push(fr[i].hard ? 0 : m);
+      // `whip` = the blade is already flying when this begins: leave at full speed, do not start from rest
+      mi.push(fr[i].hard ? s[i - 1] * 1.6 : m); mo.push(fr[i].hard ? 0 : fr[i].whip ? s[i] : m);
     }
     ch[k] = { v, mi, mo };
   }
@@ -998,7 +999,7 @@ function getBloodOverlay(key) {
   const x = c.getContext('2d'), w = c.width, h = c.height; let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 46; i++) {
     const px = w * (0.46 + 0.54 * Math.pow(rnd(), 0.7)), py = h * (0.32 + rnd() * 0.36);
-    x.fillStyle = ['rgba(92,7,7,0.85)', 'rgba(58,3,5,0.9)', 'rgba(122,12,10,0.7)'][i % 3];
+    x.fillStyle = (noBlood ? ['rgba(14,13,18,0.7)', 'rgba(8,8,12,0.75)', 'rgba(24,22,30,0.55)'] : ['rgba(92,7,7,0.85)', 'rgba(58,3,5,0.9)', 'rgba(122,12,10,0.7)'])[i % 3];
     x.beginPath(); x.ellipse(px, py, w * (0.008 + rnd() * 0.045), h * (0.02 + rnd() * 0.06), (rnd() - 0.5) * 0.5, 0, Math.PI * 2); x.fill();
   }
   x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0);
@@ -1031,10 +1032,11 @@ function groundStrike(x, y, dir, sc = 1) {
   for (let i = 0; i < 8; i++) particles.push({ kind: 'chip', x, y: y - 4, vx: (Math.random() - 0.3) * 300 * dir, vy: -120 - Math.random() * 260, life: 0.5 + Math.random() * 0.4, maxLife: 0.9, size: 2 + Math.random() * 3.5, color: '#4b443f', floor: y });
   shake = Math.max(shake, 7); kickCamera(0, 7, 0.006);
 }
-function sprayBlood(c, heavy, floor) {
-  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1));
+const bleedOf = e => (e && e.kind && CREATURES[e.kind] && CREATURES[e.kind].gore ? CREATURES[e.kind].gore(e) : 1); // how freely he bleeds: a standing bear hardly, a fallen one like a fountain
+function sprayBlood(c, heavy, floor, gore = 1) {
+  const base = Math.atan2(c.dy, c.dx), cols = ['#5c0808', '#7c0d0d', '#9a1212', '#3f0505'], n = Math.round((heavy ? 64 : 34) * (mobileGfx ? 0.65 : 1) * gore), far = gore > 1 ? 1.25 : 1;
   for (let i = 0; i < n; i++) {
-    const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9);
+    const jet = i < n * 0.6, a = base + (Math.random() - 0.5) * (jet ? 0.55 : 1.9), v = (jet ? 260 + Math.random() * 520 : 60 + Math.random() * 240) * (heavy ? 1.2 : 0.9) * far;
     particles.push({ kind: 'blood', isBlood: true, x: c.x, y: c.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: 0.7 + Math.random() * 0.6, maxLife: 0.9, size: 0.7 + Math.pow(Math.random(), 2.2) * (jet ? 3.6 : 2.8), color: cols[(Math.random() * 4) | 0], floor: floor + 1 + Math.random() * 9 });
   }
   for (let i = 0; i < (heavy ? 5 : 3); i++) particles.push({ kind: 'mist', x: c.x + c.dx * i * 9, y: c.y + c.dy * i * 9, vx: c.dx * 90, vy: c.dy * 90 - 10, life: 0.16 + Math.random() * 0.12, maxLife: 0.28, size: 12 + Math.random() * 14, color: '#7d0d0d', floor: 1e9 });
@@ -1054,6 +1056,8 @@ function hitFx(tgt, c, heavy) {
   tgt.hitAt = fxClock; tgt.hitHard = heavy; hitBurst(c.x, c.y, c.dx, c.dy, heavy);
   if (squirts.length > 5) squirts.shift();
   const back = c.dx >= 0 ? -1 : 1; // out of the wound, up and back past the blade, where nothing hides it
+  const gore = bleedOf(tgt); if (gore < 1) return; // no wound worth the name
+  if (gore > 1) for (let i = -1; i < 2; i++) squirts.push({ who: tgt, ox: c.x - tgt.x + i * 34, oy: c.y - tgt.y, ang: -Math.PI / 2 + i * 0.42 + (Math.random() - 0.5) * 0.4, t: 0, life: 1.0 + Math.random() * 0.4, owed: 14, v: 640 + Math.random() * 160, heavy: true }); // wide open: it spouts
   squirts.push({ who: tgt, ox: c.x - tgt.x, oy: c.y - tgt.y, ang: Math.atan2(-0.95 - Math.random() * 0.5, back * (0.55 + Math.random() * 0.5)), t: 0, life: heavy ? 0.7 : 0.42, owed: heavy ? 16 : 9, v: heavy ? 600 : 480, heavy });
 }
 const hitShake = ch => { const q = fxClock - (ch.hitAt ?? -9); return hitstop > 0 && q < 0.3 ? ((motionFrame >> 1) & 1 ? 1 : -1) * (ch.hitHard ? 5 : 3.2) * (1 - q / 0.35) : 0; };
@@ -1079,7 +1083,7 @@ function drawHitBursts() {
     const q = b.t / b.life, out = 1 - Math.pow(1 - q, 3), k = b.heavy ? 1.2 : 0.85, col = b.steel ? '205,226,255' : '255,214,176';
     ctx.save(); ctx.translate(b.x, b.y);
     const f = clamp(1 - q * 1.7, 0, 1); // white-hot core, gone first
-    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
+    if (f > 0) { const r = 46 * k, g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,248,236,${0.7 * f})`); g.addColorStop(0.3, `rgba(${b.steel ? '150,190,255' : noBlood ? '120,116,130' : '190,40,26'},${0.34 * f})`); g.addColorStop(1, noBlood ? 'rgba(70,68,80,0)' : 'rgba(120,30,20,0)'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); }
     const n = b.heavy ? 11 : 8; ctx.fillStyle = `rgba(${col},${0.55 * (1 - q) * (1 - q)})`; ctx.beginPath(); // spikes thrown out in a ring
     for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2 + b.a + Math.sin(i * 7.3 + b.a) * 0.22, long = 0.6 + 0.4 * Math.sin(i * 12.9 + b.a * 3), r0 = (16 + 40 * out) * k, r1 = r0 + (8 + 38 * long * long) * k * (1 - q * 0.7), t = 1.5 * k * (1 - q), c = Math.cos(w), s = Math.sin(w); ctx.moveTo(c * r0 - s * t, s * r0 + c * t); ctx.lineTo(c * r1, s * r1); ctx.lineTo(c * r0 + s * t, s * r0 - c * t); }
     ctx.fill();
@@ -1103,7 +1107,7 @@ function jolt(ch, dir, power, contactY) {
 // Everything that happens the instant a sword bites
 function bladeBite(att, tgt, c, heavy) {
   auraBite(att, c.x, c.y);
-  sprayBlood(c, heavy, tgt.floorY ?? tgt.y); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
+  sprayBlood(c, heavy, tgt.floorY ?? tgt.y, bleedOf(tgt)); hitFx(tgt, c, heavy); if (heavy) spawnSparks(c.x, c.y, -c.dx, -0.5, 4, '#fff1d6');
   jolt(tgt, att.facing, heavy ? 1.5 : 0.95, c.y);
   att.bladeBlood = Math.min(1, (att.bladeBlood || 0) + (heavy ? 0.32 : 0.18));
   holdHit(heavy ? 0.13 : 0.07); shake = Math.max(shake, heavy ? 9 : 4);
@@ -1112,7 +1116,7 @@ function bladeBite(att, tgt, c, heavy) {
 // ---- Guard and parry, the same for everything that can hit you ----
 const BLOCK_COST = { light: 42, heavy: 65, hold: 8 }; // stamina per blow caught, and per second with the guard up
 const PARRY_WINDOW = 0.36; // seconds after the press in which a blow is turned aside
-const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light)); };
+const spendGuard = heavy => { player.stamina = Math.max(0, player.stamina - (heavy ? BLOCK_COST.heavy : BLOCK_COST.light) * guardCost()); }; // a heavier shield takes more of it (js/stats.js)
 const isParrying = ch => ch.state === 'parry' && ch.stateTime < PARRY_WINDOW;
 const isStunned = ch => ch.state === 'parried' || ch.state === 'stun' || Boolean(ch.parried && ch.state.startsWith('hurt'));
 // Strength of the blue glow, 0 to 1: flares on the parry, throbs, dies as the stun runs out
@@ -1130,6 +1134,7 @@ function parryFx(ch) {
 // `by` turned aside the blow of `att`, who now stands stunned. The dragon has his own stun (js/dragon.js).
 function parryStun(att, by) {
   parryFx(by); const dir = att.x >= by.x ? 1 : -1;
+  if (canTopple(att) || (att.kind === 'bear' && att.state === 'down')) { if (att.state !== 'down') toppleBear(att); if (by === player) tellStun(att); return; } // his leap turned aside: down he goes (js/beasts.js)
   if (att.kind) { startAction(att, 'hurt_heavy'); att.parried = true; att.stagger = ANIMS.parried.dur; }
   else startAction(att, 'parried');
   att.vx = dir * 190; att.hitApplied = true;
@@ -1160,6 +1165,7 @@ function warmHitArt() {
   warmAt = motionFrame + 60; // all there: look again in a second, for new gear and new enemies
 }
 function drawParticle(pt) {
+  if (noBlood && isBloodBit(pt)) { drawSmokeBit(pt); return; } // js/no-blood.js
   const a = clamp(pt.life / pt.maxLife, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = pt.color;
   if (pt.kind === 'spark' || pt.kind === 'blood') {
     const sp = Math.hypot(pt.vx, pt.vy), l = pt.kind === 'spark' ? Math.min(26, sp * 0.035) : Math.min(13, sp * 0.017);
@@ -1173,6 +1179,7 @@ function drawParticle(pt) {
   } else ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
 }
 function stepParticle(pt, dt) {
+  if (noBlood && isBloodBit(pt)) { stepSmokeBit(pt, dt); return; }
   const soft = pt.kind === 'dust' || pt.kind === 'mist';
   pt.x += pt.vx * dt; pt.y += pt.vy * dt;
   if (soft) { const d = Math.pow(0.05, dt); pt.vx *= d; pt.vy *= d; } else pt.vy += (pt.isBlood ? 1150 : 620) * dt;
@@ -1186,7 +1193,7 @@ function stepParticle(pt, dt) {
 }
 
 // =========================================================================
-// 3. SKELETAL RENDERER (MODULAR 30-SET ARMOR)
+// 3. SKELETAL RENDERER (MODULAR 42-SET ARMOR)
 // =========================================================================
 function drawPartWithFit(spriteKey, fitKey, x, y, rot, scaleX = 1, scaleY = 1, alpha = 1) {
   const img = spriteParts[spriteKey], fit = PART_FIT[fitKey];
@@ -1284,20 +1291,27 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     else drawPartWithFit(shieldKey, fitKey, bgArm.ex + 4, bgArm.ey, shAng, pose.shieldScaleX, 1);
   }
 
+  // Carried on the shoulder in these four, the far upper arm lies BEHIND the chest, only its forearm comes out in front (user's rule)
+  const calm = ['idle', 'walk', 'run', 'crouch'].includes(ch.state);
   const drawOffArm = () => {
   drawPartWithFit(resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
   };
   const drawOffForearm = () => {
+  // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
+  const nearArt = resolveArmorKey('arms', armsSet, 'forearm_fg');
+  if (reach >= 0.5 && calm && spriteParts[nearArt]) { drawPartWithFit(nearArt, 'forearm_fg', bgArm.jx, bgArm.jy, bgArm.lowerAngle, -1); return; }
   const bgForearmBlock = resolveArmorKey('arms', armsSet, 'forearm_block_palm');
   if (spriteParts[bgForearmBlock]) {
-    drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
+    // The thumb lies towards the blade (user's rule). The picture has it on its upper edge, which is the wrong one once the arm comes down onto the grip from in front of him
+    const over = wKind === 'greatsword' && twoHand > 0.5 && Math.sin(bgArm.lowerAngle - effSwordAng) < -0.2;
+    drawPartWithFit(bgForearmBlock, 'forearm_block_palm', bgArm.jx, bgArm.jy, bgArm.lowerAngle - (over ? PART_FIT.forearm_block_palm.rotOff * 2 : 0), 1, over ? -1 : 1);
   } else {
     drawPartWithFit(resolveArmorKey('arms', armsSet, 'forearm_bg'), 'forearm_bg', bgArm.jx, bgArm.jy, bgArm.lowerAngle);
   }
   };
   // Both hands low on the near side: the off arm crosses in front of the body, not behind it
   const offArmFront = reach < 0.5 && twoHand > 0.35 && pose.armAng > 0.75 && twist < 0.2;
-  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); }
+  if (!offArmFront && reach < 0.5) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && calm) drawOffArm();
 
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'thigh_bg'), 'thigh_bg', hipX + RIG.bgHipX, hipY + 2, bgLeg.upperAngle);
   drawPartWithFit(resolveArmorKey('legs', legsSet, 'boot_bg'), 'boot_bg', bgLeg.ex, bgLeg.ey, pose.bgFootAng);
@@ -1314,7 +1328,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (ch.lame > 0) drawBrokenShin(ch, shinFg, fgLeg, bootFg); // js/mace-arts.js
   else { bootFg(); drawPartWithFit(shinFg, 'shin_fg', fgLeg.jx, fgLeg.jy, fgLeg.lowerAngle); }
 
-  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5) drawOffArm(); // its forearm follows after the sword, fingers over the grip
+  if (offArmFront) { drawOffArm(); drawOffForearm(); } else if (reach >= 0.5 && !calm) drawOffArm(); // its forearm follows after the sword, fingers over the grip
   // Head or Helmet above torso and shields, with foreground arm rendered on top
   // On death, always use the death.png face for now
   if (pose.deadLevel > 0.35) {
@@ -1542,7 +1556,7 @@ function updateGibsAndDecals(dt) {
 function renderBloodDecals() {
   bloodDecals.forEach(d => {
     const fade = clamp(d.life / 1.5, 0, 1);
-    const w = d.w * d.grow, h = d.h * d.grow;
+    const w = d.w * d.grow, h = d.h * d.grow; if (noBlood && d.drop) { drawFogDecal(d, w, fade); return; }
     if (mobileGfx && d.drop) { ctx.globalAlpha = 0.88 * fade; ctx.drawImage(dropStamp(), d.x - w * 0.5, d.y - h * 0.4, w, h * 0.8); ctx.globalAlpha = 1; return; }
     ctx.save();
     ctx.globalAlpha = 0.88 * fade;
@@ -1576,7 +1590,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'block') return makeBlockPose(t);
   if (st === 'crouch') return makeCrouchPose(t);
   if (st === 'jump') return makeJumpPose(forcedAnim ? Math.sin(t * 4) * 400 : ch.vy);
-  if (st === 'roll') { const dur = getRollDuration(ch.gear.weight); return makeRollPose((t % dur) / dur, ch.gear.weight); }
+  if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
     const a = ANIMS[st], p = evalFlow(a, (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur);

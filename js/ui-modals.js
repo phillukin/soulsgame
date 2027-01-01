@@ -100,19 +100,19 @@ function renderInventoryModal() {
           <span class="inv-slot-title">Helmet (Optional)</span>
           ${helmetMeta ? '<button class="inv-unequip-btn" id="btnUnequipHelmet">Unequip</button>' : ''}
         </div>
-        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${helmetMeta.name}` : 'None (Showing Head)'}</div>
+        <div class="inv-slot-val">${helmetMeta ? `#${helmetMeta.id} ${pieceName(helmetMeta, 'helmet')}` : 'None (Showing Head)'}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Chest (Required)</span></div>
-        <div class="inv-slot-val">#${chestMeta.id} ${chestMeta.name}</div>
+        <div class="inv-slot-val">#${chestMeta.id} ${pieceName(chestMeta, 'chest')}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Arms (Required)</span></div>
-        <div class="inv-slot-val">#${armsMeta.id} ${armsMeta.name}</div>
+        <div class="inv-slot-val">#${armsMeta.id} ${pieceName(armsMeta, 'arms')}</div>
       </div>
       <div class="inv-slot-card">
         <div class="inv-slot-top"><span class="inv-slot-title">Legs (Required)</span></div>
-        <div class="inv-slot-val">#${legsMeta.id} ${legsMeta.name}</div>
+        <div class="inv-slot-val">#${legsMeta.id} ${pieceName(legsMeta, 'legs')}</div>
       </div>
     `;
 
@@ -139,7 +139,7 @@ function renderInventoryModal() {
     tab.classList.toggle('active', tab.dataset.tab === activeInvTab);
   });
 
-  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons');
+  invModal.classList.toggle('on-weapons', activeInvTab === 'weapons'); bagSummary();
   invGrid.innerHTML = '';
 
   if (activeInvTab === 'weapons') {
@@ -166,7 +166,7 @@ function renderInventoryModal() {
         const c = document.createElement('canvas'); c.width = 72; c.height = 72; drawThumbnailToCanvas(c, thumbOf('sword_' + (w.id || 1)));
         const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = w.name;
         const text = document.createElement('span'); text.className = 'inv-item-skill'; text.textContent = at || line(w);
-        btn.append(c, name, text); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
+        btn.append(c, name, text, weaponLines(w.id)); btn.addEventListener('click', () => { equipWeapon(w.id, bagSlot); renderInventoryModal(); rebuildSliceGrid(); }); invGrid.appendChild(btn);
       });
     };
     if (bagSlot && second !== null && show !== 'shield') {
@@ -206,7 +206,7 @@ function renderInventoryModal() {
       drawThumbnailToCanvas(c, src);
       const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = sh.name;
       const tag = document.createElement('span'); tag.className = 'inv-item-tag'; tag.textContent = sh.round ? 'Round' : 'Kite';
-      btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+      btn.append(c, name, tag, shieldLines(sh.id));
       btn.addEventListener('click', () => {
         player.gear.shield = sh.id;
         document.getElementById('btnShield').textContent = 'Shield: ' + sh.name;
@@ -266,9 +266,9 @@ function renderInventoryModal() {
       drawCompositeThumb(c, thumbOf(`legs_${set.id}_hips`), thumbOf(`legs_${set.id}_shin_fg`));
     }
 
-    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${set.name}`;
+    const name = document.createElement('span'); name.className = 'inv-item-name'; name.textContent = `#${set.id} ${pieceName(set, activeInvTab)}`;
     const tag = document.createElement('span'); tag.className = `inv-item-tag ${set.weight}`; tag.textContent = set.weight;
-    btn.appendChild(c); btn.appendChild(name); btn.appendChild(tag);
+    btn.append(c, name, tag, armorLines(activeInvTab, set.id));
 
     btn.addEventListener('click', () => {
       if (activeInvTab === 'helmet') {
@@ -413,7 +413,7 @@ btnConfirmCreate.addEventListener('click', () => {
     activeSaveSlot = pendingNewSaveSlot;
     pendingNewSaveSlot = null;
     ownedInventory = created.owned;
-    player.gear = { ...created.gear };
+    player.gear = { ...created.gear }; readProgress(player, created);
     collectedLootIds.clear();
     restoreBosses(created); restoreFlags(created.flags);
     checkpointRoom = created.checkpointRoom;
@@ -428,7 +428,8 @@ document.getElementById('btnNewCharacter').addEventListener('click', () => {
 });
 
 document.getElementById('btnShield').addEventListener('click', e => { const o = [...SHIELD_ROSTER.map(s => s.id), 'none']; player.gear.shield = o[(o.indexOf(player.gear.shield) + 1) % o.length]; const sh = SHIELD_ROSTER.find(s => s.id === player.gear.shield); e.target.textContent = 'Shield: ' + (sh ? sh.name : 'None'); });
-document.getElementById('btnWeight').addEventListener('click', e => { const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
+document.getElementById('btnWeight').addEventListener('click', e => { if (gameMode === 'story') { syncWeightButton(); return; } const o = ['light', 'medium', 'heavy']; player.gear.weight = o[(o.indexOf(player.gear.weight) + 1) % o.length]; e.target.textContent = 'Roll: ' + player.gear.weight[0].toUpperCase() + player.gear.weight.slice(1); });
+const syncWeightButton = () => { const g = player.gear, b = document.getElementById('btnWeight'); b.textContent = gameMode === 'story' ? `Load: ${Math.round(loadOf(player) * 100)}% (${loadWord(loadOf(player)).toLowerCase()} roll)` : 'Roll: ' + g.weight[0].toUpperCase() + g.weight.slice(1); }; // in story mode the weight of the gear decides
 const speeds = [1.0, 0.5, 0.25, 0.1];
 document.getElementById('btnSpeed').addEventListener('click', e => { timeScale = speeds[(speeds.indexOf(timeScale) + 1) % speeds.length]; e.target.textContent = `Speed: ${timeScale}x`; });
 document.getElementById('btnDebug').addEventListener('click', e => { debugMode = !debugMode; e.target.classList.toggle('active', debugMode); });
@@ -441,7 +442,7 @@ function setOptionsOpen(open) {
   if (open && optionsModal.classList.contains('hidden')) AUDIO.playWorld('menu_open');
   optionsModal.classList.toggle('hidden', !open);
   btnOptions.classList.toggle('active', open);
-  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); } syncAllItems();
+  if (open) { for (const k in keys) keys[k] = false; syncControlsUi(); showShrineList(false); syncWeightButton(); } syncAllItems();
 }
 // ---- Teleport to any shrine of any region, rested at or not. New `bonfires` show up by themselves, named after their zone ----
 const shrineListEl = document.getElementById('shrineList'), btnTeleport = document.getElementById('btnTeleport');
@@ -496,6 +497,7 @@ function escapeToOptions(e) {
   if (couchDraft) { e.preventDefault(); btnCancelCreate.click(); return true; }
   if (couchPickOpen()) { e.preventDefault(); setCouchPickOpen(false); return true; }
   if (partyMenuOpen()) { e.preventDefault(); setPartyMenuOpen(false); return true; }
+  if (levelsOpen()) { e.preventDefault(); closeLevels(); return true; }
   const open = !optionsModal.classList.contains('hidden');
   if (!open && (syncGameFlow() === 'menu' || scene)) return false;
   e.preventDefault();
@@ -576,13 +578,14 @@ document.getElementById('saveSlotList').addEventListener('click', e => {
     gameMode = 'story';
     activeSaveSlot = i;
     ownedInventory = s.owned || makeStarterInventory();
-    player.gear = { ...s.gear };
+    player.gear = { ...s.gear }; readProgress(player, s); // js/stats.js
     collectedLootIds.clear(); (s.collectedLoot || []).forEach(id => collectedLootIds.add(id));
     restoreBosses(s); restoreFlags(s.flags); // older saves have none
     checkpointRoom = region.roomId;
     // saves from earlier versions of the level: same spot, moved along with it
     const v = s.worldV || 1; introEscaped = v < 2 || Boolean(s.introEscaped);
     checkpointX = known ? migrateSaveX(s.checkpointX || 380, v) : region.start.x; checkpointY = known ? s.checkpointY || 820 : region.start.y; restoreAltars(s);
+    if (region.id === 'undead_caves' && checkpointX > 11000 && !altarAt(region, checkpointX, checkpointY)) { const b = region.bonfires.reduce((m, q) => Math.abs(q.x - checkpointX) < Math.abs(m.x - checkpointX) ? q : m); [checkpointX, checkpointY] = [b.x, b.y]; } // the gallery's shrine moved when the chasm grew (v4.23): the old spot is thin air now
     if (region.id === 'crimson_hollow' && !region.bonfires.some(b => Math.hypot(b.x - checkpointX, b.y - checkpointY) < 200)) [checkpointX, checkpointY] = [region.bonfires[0].x, region.bonfires[0].y]; // saved before the cave was rebuilt (v4.11, v4.20): its shrine stands elsewhere now
     freshBody(player);
     saveSelectModal.classList.add('hidden');

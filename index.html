@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>2D Soulslike 1v1 Fighter — 30 Armor Sets + 76 Weapons + 15 Shields + P2P (v4.20-ENDCAPS)</title>
-<link rel="stylesheet" href="css/styles.css?v=4.20">
-<link rel="stylesheet" href="css/menus.css?v=4.20">
+<title>2D Soulslike 1v1 Fighter — 42 Armor Sets + 76 Weapons + 15 Shields + P2P (v4.33-WINDED-HOUNDS)</title>
+<link rel="stylesheet" href="css/styles.css?v=4.33">
+<link rel="stylesheet" href="css/menus.css?v=4.33">
 <script type="application/json" id="dungeon-design-rules">
 {
   "assistant_handoff_note": "Read and confirm these rules with the user before generating new levels or sprite sheets.",
@@ -40,7 +40,7 @@
 <body>
 
 <canvas id="game"></canvas>
-<div class="version-tag" id="versionTag" aria-hidden="true">v4.20-ENDCAPS</div>
+<div class="version-tag" id="versionTag" aria-hidden="true">v4.33-WINDED-HOUNDS</div>
 
 <div class="loading-screen" id="loadingScreen">
   <div class="loading-title">ASHEN DUEL</div>
@@ -121,16 +121,35 @@
         <button class="btn" id="btnCloseInv">Close</button>
       </div>
     </div>
+    <div class="inv-summary" id="invSummary"></div>
     <div class="inv-equipped-bar" id="invEquippedBar"></div>
     <div class="inv-tabs" id="invTabs">
       <button class="inv-tab active" data-tab="weapons">Weapons &amp; Shields</button>
-      <button class="inv-tab" data-tab="helmet">Helmets (30)</button>
-      <button class="inv-tab" data-tab="chest">Chest (30)</button>
-      <button class="inv-tab" data-tab="arms">Arms (30)</button>
-      <button class="inv-tab" data-tab="legs">Legs (30)</button>
+      <button class="inv-tab" data-tab="helmet">Helmets (42)</button>
+      <button class="inv-tab" data-tab="chest">Chest (42)</button>
+      <button class="inv-tab" data-tab="arms">Arms (42)</button>
+      <button class="inv-tab" data-tab="legs">Legs (42)</button>
       <button class="inv-tab" data-tab="keys">Key Items</button>
     </div>
     <div class="inv-grid" id="invGrid"></div>
+  </div>
+</div>
+
+<div class="save-backdrop hidden" id="levelModal">
+  <div class="save-modal level-modal" role="dialog" aria-labelledby="levelTitle">
+    <div class="options-header">
+      <h2 id="levelTitle">LEVEL UP</h2>
+      <div class="level-foot">
+        <button type="button" class="btn pvp-cancel hidden" id="btnLevelReset">Reset to Level 1</button>
+        <button type="button" class="btn pvp-find" id="btnLevelOk">Confirm</button>
+        <button type="button" class="btn" id="btnLevelClose">Close</button>
+      </div>
+    </div>
+    <div class="level-head" id="levelHead" aria-live="polite"></div>
+    <div class="level-body">
+      <div class="level-rows" id="levelRows"></div>
+      <div class="level-effects" id="levelEffects"></div>
+    </div>
   </div>
 </div>
 
@@ -192,17 +211,21 @@
 
 <div class="hud-top-left">
   <div class="bar-wrap"><div id="hpBar" class="bar-fill hp-fill" style="width:100%"></div></div>
-  <div id="stamWrap" class="bar-wrap" style="width:210px; height:14px;">
+  <div id="stamWrap" class="bar-wrap stam-wrap">
     <div id="stamBar" class="bar-fill stamina-fill" style="width:100%"></div>
     <div id="stamThreshold" class="stam-threshold-mark" title="20% recharge threshold"></div>
     <span id="stamPctLabel" class="stam-pct-label">100%</span>
     <div id="stamRechargeBadge" class="stam-recharge-badge">RECHARGING &lt;20%</div>
   </div>
+  <div id="manaWrap" class="bar-wrap mana-wrap"><div id="manaBar" class="bar-fill mana-fill" style="width:100%"></div></div>
+  <div class="hud-cinder hidden" id="cinderCount"></div>
   <div class="hud-meta" id="stateReadout">STATE: IDLE | ROLL: MEDIUM | FLASKS: 5</div>
 </div>
 <div class="hud-top-left hud2 hidden" id="hud2">
   <div class="bar-wrap"><div id="hpBar2" class="bar-fill hp-fill" style="width:100%"></div></div>
-  <div id="stamWrap2" class="bar-wrap" style="width:210px; height:14px;"><div id="stamBar2" class="bar-fill stamina-fill" style="width:100%"></div></div>
+  <div id="stamWrap2" class="bar-wrap stam-wrap"><div id="stamBar2" class="bar-fill stamina-fill" style="width:100%"></div></div>
+  <div id="manaWrap2" class="bar-wrap mana-wrap"><div id="manaBar2" class="bar-fill mana-fill" style="width:100%"></div></div>
+  <div class="hud-cinder hidden" id="cinderCount2"></div>
   <div class="hud-meta" id="stateReadout2">PLAYER 2 | FLASKS: 5</div>
 </div>
 
@@ -243,7 +266,7 @@
     <div class="options-header">
       <h2>OPTIONS</h2>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="build-tag" id="buildTag">v4.20-ENDCAPS</span>
+        <span class="build-tag" id="buildTag">v4.33-WINDED-HOUNDS</span>
         <button type="button" class="btn" id="btnCloseOptions">Close</button>
       </div>
     </div>
@@ -259,6 +282,7 @@
         <button class="btn" id="btnInventory">Inventory [I]</button>
         <button class="btn" id="btnTeleport">Teleport to Shrine</button>
         <button class="btn" id="btnAllItems">Give All Items</button>
+        <button class="btn" id="btnAddLevels">Add Levels (Test)</button>
         <button class="btn" id="btnDummy">Remove Dummy</button>
         <button class="btn" id="btnHead">Head: Nosferatu</button>
         <button class="btn" id="btnShield">Shield: Kite Shield</button>
@@ -266,6 +290,7 @@
         <button class="btn" id="btnSpeed">Speed: 1.0x</button>
         <button class="btn active" id="btnMusic">Music: ON</button>
         <button class="btn active" id="btnSfx">SFX: ON</button>
+        <button class="btn" id="btnNoBlood">No Blood: OFF</button>
         <button class="btn" id="btnFullscreen">Fullscreen</button>
         <button class="btn" id="btnNewCharacter">New Character</button>
         <button class="btn" id="btnDebug">IK / Floor Debug</button>
@@ -437,40 +462,46 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/audio.js?v=4.20"></script>
-<script src="js/assets.js?v=4.20"></script>
-<script src="js/combat-ik.js?v=4.20"></script>
-<script src="js/weapons.js?v=4.20"></script>
-<script src="js/vfx-special.js?v=4.20"></script>
-<script src="js/greatsword-arts.js?v=4.20"></script>
-<script src="js/mace-arts.js?v=4.20"></script>
-<script src="js/lighting.js?v=4.20"></script>
-<script src="js/blade-aura.js?v=4.20"></script>
-<script src="js/fires.js?v=4.20"></script>
-<script src="js/creatures.js?v=4.20"></script>
-<script src="js/dragon.js?v=4.20"></script>
-<script src="js/crimson.js?v=4.20"></script>
-<script src="js/mob-arms.js?v=4.20"></script>
-<script src="js/voices.js?v=4.20"></script>
-<script src="js/npc-ai.js?v=4.20"></script>
-<script src="js/cutscene.js?v=4.20"></script>
-<script src="js/net-p2p.js?v=4.20"></script>
-<script src="js/input.js?v=4.20"></script>
-<script src="js/net-world.js?v=4.20"></script>
-<script src="js/couch.js?v=4.20"></script>
-<script src="js/regions.js?v=4.20"></script>
-<script src="js/regions/undead-caves.js?v=4.20"></script>
-<script src="js/regions/violet-grave.js?v=4.20"></script>
-<script src="js/regions/hub.js?v=4.20"></script>
-<script src="js/regions/crimson-hollow.js?v=4.20"></script>
-<script src="js/regions/threshold.js?v=4.20"></script>
-<script src="js/forest.js?v=4.20"></script>
-<script src="js/passages.js?v=4.20"></script>
-<script src="js/ways.js?v=4.20"></script>
-<script src="js/ledge-scene.js?v=4.20"></script>
-<script src="js/collision.js?v=4.20"></script>
-<script src="js/world-story.js?v=4.20"></script>
-<script src="js/ui-modals.js?v=4.20"></script>
-<script src="js/main.js?v=4.20"></script>
+<script src="js/audio.js?v=4.33"></script>
+<script src="js/assets.js?v=4.33"></script>
+<script src="js/combat-ik.js?v=4.33"></script>
+<script src="js/no-blood.js?v=4.33"></script>
+<script src="js/weapons.js?v=4.33"></script>
+<script src="js/vfx-special.js?v=4.33"></script>
+<script src="js/greatsword-arts.js?v=4.33"></script>
+<script src="js/mace-arts.js?v=4.33"></script>
+<script src="js/lighting.js?v=4.33"></script>
+<script src="js/blade-aura.js?v=4.33"></script>
+<script src="js/fires.js?v=4.33"></script>
+<script src="js/creatures.js?v=4.33"></script>
+<script src="js/dragon.js?v=4.33"></script>
+<script src="js/crimson.js?v=4.33"></script>
+<script src="js/beasts.js?v=4.33"></script>
+<script src="js/mob-arms.js?v=4.33"></script>
+<script src="js/voices.js?v=4.33"></script>
+<script src="js/npc-ai.js?v=4.33"></script>
+<script src="js/cutscene.js?v=4.33"></script>
+<script src="js/net-p2p.js?v=4.33"></script>
+<script src="js/input.js?v=4.33"></script>
+<script src="js/net-world.js?v=4.33"></script>
+<script src="js/couch.js?v=4.33"></script>
+<script src="js/stats.js?v=4.33"></script>
+<script src="js/regions.js?v=4.33"></script>
+<script src="js/regions/undead-caves.js?v=4.33"></script>
+<script src="js/regions/violet-grave.js?v=4.33"></script>
+<script src="js/regions/hub.js?v=4.33"></script>
+<script src="js/regions/crimson-hollow.js?v=4.33"></script>
+<script src="js/regions/threshold.js?v=4.33"></script>
+<script src="js/forest.js?v=4.33"></script>
+<script src="js/passages.js?v=4.33"></script>
+<script src="js/depths.js?v=4.33"></script>
+<script src="js/ways.js?v=4.33"></script>
+<script src="js/ledge-scene.js?v=4.33"></script>
+<script src="js/collision.js?v=4.33"></script>
+<script src="js/hunt.js?v=4.33"></script>
+<script src="js/world-story.js?v=4.33"></script>
+<script src="js/vanguard.js?v=4.33"></script>
+<script src="js/ui-modals.js?v=4.33"></script>
+<script src="js/main.js?v=4.33"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ const DARK = (() => {
     x0: 11900, mouth: 27468, top: 0, height: 2950, end: 27408, // end: where it opens into the Violet Grave
     ravine: 16420, // where the Bandit King's hall, the upper floor on the left, opens into the ravine of the Emberwood
     // The lowest floor, left to right. Two points 4 apart are a cliff
-    walk: [[11900, 2580], [12800, 2580], [13100, 2560], [14200, 2560], [14500, 2600], [15400, 2600], [15800, 2540], [16500, 2540], [16900, 2500], [21456, 2500], [21460, 1900], [22010, 1900], [22260, 1860], [23260, 1860], [23560, 1800], [24556, 1800],
+    walk: [[11900, 2580], [12800, 2580], [13100, 2560], [14200, 2560], [14500, 2600], [15400, 2600], [15800, 2540], [16500, 2540], [16900, 2500], [20620, 2500], [20760, 2425], [20850, 2425], [20980, 2500], /* the shrine's rise */ [21456, 2500], [21460, 1900], [22010, 1900], [22260, 1860], [23260, 1860], [23560, 1800], [24556, 1800],
       [24560, 1560], [25640, 1560], [25644, 1060], [25700, 1060], [25900, 1000], [27468, 1000]],
     isles: [ // the Bandit King's hall, over the tunnel you come by, and the Weeping Stair. join: this end runs on into the next one
       { line: [[12520, 1760], [14620, 1760], [15070, 1650], [15550, 1650], [16040, 1500], [16560, 1500]], thick: 480 },
@@ -27,6 +27,7 @@ const DARK = (() => {
     cover: [[0, 1200], [13040, 1200], [13800, 1240], [15800, 1220], [16420, 1210], [16900, 1100], [19600, 1000], [20600, -400], [28000, -400]], // what lies over it: the forest, then nothing
     turn: [16450, 17100], fleshRight: true,                            // ordinary cave rock to the left of this, flesh to the right, one melting into the other
     dark: ['rgba(9,1,3,0.68)', 'rgba(9,1,3,0.68)'], rockDark: ['rgba(2,3,6,0.80)', 'rgba(2,3,8,0.27)'], // hardly any light among the flesh (user's rule)
+    depths: [17530, 26960],                                            // here the back wall is torn open and the living cavern shows behind it (js/depths.js)
     flesh: true, stone: { color: '#4a2224', back: '#a88a88', rock: '#d6bebc' }, gore: 5, mist: '176,20,24',
     falls: [[25200, 630, 1120], [24180, 720, 1800], [21940, 1260, 1900], [19530, 1650, 2500], [17820, 1590, 2500]], // blood that never stops running: x, from, to
     roots: [11990, 16100],                                             // roots of the forest above come through the roof
@@ -64,12 +65,12 @@ const DARK = (() => {
 })();
 // The ground of any stretch of it, for a region where it lies dx, dy further on
 function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same for the floors above the lowest
-  const add = (line, thick) => line.forEach(([x1, y1], i) => {
+  const add = (line, thick, end = 1e9) => line.forEach(([x1, y1], i) => {
     const b = line[i + 1]; if (!b || b[0] <= from || x1 >= to || b[0] - x1 < 10) return;
-    if (b[1] === y1) R.platforms.push({ x: x1 + dx, y: y1 + dy, w: b[0] - x1, style: 'passage', solid: true, oneWay: false, fillH: thick, deep: true });
+    if (b[1] === y1) R.platforms.push({ x: x1 + dx, y: y1 + dy, w: Math.min(b[0], end) - x1, style: 'passage', solid: true, oneWay: false, fillH: thick, deep: true });
     else R.slopes.push({ x1: x1 - 20 + dx, y1: y1 + dy, x2: b[0] + 20 + dx, y2: b[1] + dy, style: 'passage', deep: true });
   });
-  add(DARK.walk, 700); to = Math.min(to, upTo); DARK.isles.forEach(s => add(s.line, s.thick));
+  add(DARK.walk, 700, to); /* cut off there: the hub's copy ran on through the Old Mine as a floor nobody saw */ to = Math.min(to, upTo); DARK.isles.forEach(s => add(s.line, s.thick));
 }
 {
   const R = { platforms: [], slopes: [] }; darkGround(R, 0, 28000);
@@ -86,10 +87,11 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     id: 'crimson_hollow',
     roomId: 'crimson_hollow', // in saves: never change
     name: 'The Bleeding Dark',
+    cinder: 1.9,
     width: 27700,
     height: 2950,
     start: { x: 20360, y: 2500 },
-    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall'], layers: [] },
+    art: { packs: ['cave_1', 'cave_2', 'cave_3', 'cave_4', 'cave_5', 'cave_6', 'forest_ruins', 'flesh_floors', 'flesh_growths', 'flesh_hall', 'flesh_heart', 'flesh_wall', 'way_art_maw'], layers: ['bloodFar', 'bloodMid', 'bloodTop', 'bloodLow'] },
     mist: '176,20,24',
     openTop: true,
     crimson: true, // js/crimson.js
@@ -101,7 +103,7 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     ],
     platforms: R.platforms, slopes: R.slopes,
     bonfires: [{ id: 'bf_crimson', x: 20360, y: 2500, h: 160 }],
-    barriers: [{ id: 'sangrath_door', x: 17450, y: 2500, h: 330, boss: 'sangrath', wait: 5.2, flesh: true }], // the only way on lies behind him
+    barriers: [{ id: 'sangrath_door', x: 17450, y: 2500, h: 330, boss: 'sangrath', wait: 5.2, art: 'd_maw' }], // the only way on lies behind him
     seal: { x: 18050, y: 2500 }, // cemented shut. Give it `needs: '<key item id>'` once the place under it is built
     loot: [
       { id: 'loot_dragon_heart', x: 18640, y: 2500, slot: 'key', itemId: 'dragon_heart', label: 'Dragon Heart', after: 'sangrath' },
@@ -110,7 +112,7 @@ function darkGround(R, from, to, dx = 0, dy = 0, upTo = 1e9) { // upTo: the same
     enemies: [
       whelp('whelp_c8', 25210, 1560, 24660, 25560, { size: 1.3, power: 1.25, hp: 190 }),
       whelp('whelp_c1', 24200, 1800, 23640, 24500, { alt: 175 }), whelp('whelp_c4', 23460, 1800, 22860, 24110), whelp('whelp_c6', 22460, 1860, 21560, 23210), whelp('whelp_c7', 22110, 1900, 21540, 23060, { alt: 180 }),
-      whelp('whelp_c5', 21010, 2500, 20680, 21380), whelp('whelp_c3', 20900, 2500, 20640, 21400, { alt: 175 }),
+      whelp('whelp_c5', 21200, 2500, 21030, 21400), whelp('whelp_c3', 23140, 1860, 22600, 23900, { alt: 175 }), // c3 used to hang over the shrine
       whelp('whelp_c9', 16900, 2500, 16540, 17040), whelp('whelp_c2', 16380, 2540, 16110, 16800)
     ],
     bosses: [

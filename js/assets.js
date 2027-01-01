@@ -3,7 +3,7 @@
 // ASSETS: rosters, sheet loading, sprite and cave slicing, prepared-art caches.
 
 // =========================================================================
-// 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 30 ARMOR SETS)
+// 1. MODULAR SPRITE SHEETS AUTO-LOADER & SLICER (17 SHEETS / 42 ARMOR SETS)
 // =========================================================================
 const SHEET_FILES = {
   head: 'character/head.webp',
@@ -50,7 +50,7 @@ const HEAD_ROSTER = [
   { id: 'elder_alt',    label: 'Iron-Jaw Elder' }
 ];
 
-// 30 Armor Sets (Sets 1–10 Light, 11–20 Medium, 21–30 Heavy)
+// 42 Armor Sets (Sets 1–10 Light, 11–20 Medium, 21–42 Heavy). `parts`: a piece that has a name of its own, because it looks different from the rest of its number
 const ARMOR_SETS = [
   { id: 1,  name: 'Starter Brigandine', weight: 'light' },
   { id: 2,  name: 'Rogue Leather',      weight: 'light' },
@@ -81,8 +81,21 @@ const ARMOR_SETS = [
   { id: 27, name: 'Dwarven Forge',      weight: 'heavy' },
   { id: 28, name: 'Stone Guardian',     weight: 'heavy' },
   { id: 29, name: 'Lich Champion',      weight: 'heavy' },
-  { id: 30, name: 'Demonic Knight',     weight: 'heavy' }
+  { id: 30, name: 'Demonic Knight',     weight: 'heavy' },
+  { id: 31, name: 'Magmaforged',        weight: 'heavy', parts: { chest: 'Chainbound Brute' } },
+  { id: 32, name: 'Skullreaver',        weight: 'heavy', parts: { chest: 'Nightblade', helmet: 'Black Ronin' } },
+  { id: 33, name: 'Horned Warlord',     weight: 'heavy', parts: { helmet: 'Tourney Knight' } },
+  { id: 34, name: 'Beast Lord',         weight: 'heavy', parts: { helmet: 'Leafguard' } },
+  { id: 35, name: 'Golden Sentinel',    weight: 'heavy' },
+  { id: 36, name: 'Knotwork Thane',     weight: 'heavy' },
+  { id: 37, name: 'Runebound',          weight: 'heavy', parts: { legs: 'Bonewalker' } },
+  { id: 38, name: 'Frostguard',         weight: 'heavy', parts: { legs: 'Black Wyrm' } },
+  { id: 39, name: 'Wildwood Warden',    weight: 'heavy', parts: { legs: 'Nightblade' } },
+  { id: 40, name: 'Royal Azure',        weight: 'heavy', parts: { legs: 'Legionary' } },
+  { id: 41, name: 'Crimson Samurai',    weight: 'heavy', parts: { legs: 'Holy Crusader' } },
+  { id: 42, name: 'Violet Dragon',      weight: 'heavy', parts: { legs: 'Chainbound Brute' } }
 ];
+const pieceName = (set, slot) => (set.parts && set.parts[slot]) || set.name;
 
 const SWORD_ROSTER = [
   { id: 0,  name: 'Starter Longsword',  skill: 'Green Spark Thrust' },
@@ -1327,7 +1340,7 @@ function wantGear(g) {
 }
 const vfxPacks = () => Object.keys(artPacks || {}).filter(n => n.startsWith('vfx_') || n === 'guard');
 // Set 1, the first head, sword and shields are what the renderer falls back to while something else is on its way
-const basePacks = () => ['thumbs', 'thumbs_weapons', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
+const basePacks = () => ['thumbs', 'thumbs_weapons', 'thumbs_armor', 'blood', 'shield_s1', 'shield_s4', ...gearPacks({}), ...gearPacks(player.gear), ...gearPacks(enemy.gear)];
 const bossPacks = b => b.kind ? creaturePacks(b.kind).filter(isPack) : [...gearPacks({ shield: 'none', ...b.gear }), ...(b.ambush ? regionPacks(REGIONS[b.gate.next]).filter(isPack) : [])]; // an ambush carries you straight into the next region, so that must be in too
 // How much of a boss's art is in, 0 to 1. Once complete it stays complete: a reload from the inspector keeps the old pictures until the new ones land.
 const bossArtIn = new Set();
@@ -1360,7 +1373,8 @@ const bagPacks = o => !o ? [] : [
 ];
 
 // Big single pictures that are not cut up
-const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp' }, layerJobs = {};
+const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp',
+  bloodFar: 'background/parts/blood_far.webp', bloodMid: 'background/parts/blood_pillars.webp', bloodTop: 'background/parts/blood_top.webp', bloodLow: 'background/parts/blood_low.webp' }, layerJobs = {};
 function loadLayer(key) {
   return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }
@@ -1402,7 +1416,7 @@ async function loadGameArt(fresh = false) {
     try {
       const res = await fetch('data/sprite-packs.json', { cache: 'no-cache' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      artPacks = await res.json();
+      artPacks = await res.json(); if (mobileGfx) Object.values(artPacks).forEach(p => { if (p.small) Object.assign(p, p.small); }); // the same pictures cut smaller, for a phone's memory
     } catch (err) { console.warn('data/sprite-packs.json not loaded, slicing the full sheets:', err.message); }
   }
   if (!artPacks) { autoLoadAll(fresh); return; }
