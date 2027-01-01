@@ -535,7 +535,7 @@ function artStep(dt, moveDir, m) {
     if (once('gather', 0.05)) embers(player.x, player.y - 40, '#cfe4ff', 14, 130, 120);
     if (once('blow', a.dur * 0.42)) { castArt({ k: 'ring', x: player.x, y: player.y }); smite(player.x - ART.aura.r, player.y - 230, player.x + ART.aura.r, player.y + 12, hits, ART.aura.dmg, true, q => ({ color: '#dfeaff', kbUp: canToss(q) ? 180 : 0, ...away(player.x, ART.aura.push)(q) })); }
   } else if (st === 'ga_quake') {
-    if (u > 0.36 && u < 0.52) drive(160); if (once('split', a.dur * 0.575)) { const x = player.x + f * 110, g = floorBy(x, player.y) || { y: player.y }; shake = Math.max(shake, 20); kickCamera(0, 9, 0.010); groundSmash(x, g.y, f, 240, true); castArt({ k: 'quake', x, y: g.y }); smite(player.x + f * 10, player.y - 170, player.x + f * 200, player.y + 10, hits, 18, true, () => ({ kbMult: 0.2 })); }
+    if (u > 0.36 && u < 0.52) drive(160); if (once('split', a.dur * a.ground)) { const x = player.x + f * 110, g = floorBy(x, player.y) || { y: player.y }; shake = Math.max(shake, 20); kickCamera(0, 9, 0.010); groundSmash(x, g.y, f, 240, true); castArt({ k: 'quake', x, y: g.y }); smite(player.x + f * 10, player.y - 170, player.x + f * 200, player.y + 10, hits, 18, true, () => ({ kbMult: 0.2 })); }
   } else if (st === 'ga_hand') {
     if (once('call', a.dur * 0.30)) { const q = inFront(ART.hand.range) || inFront(ART.hand.range, ART.hand.range), x = q ? (q.kind === 'dragon' ? player.x + f * 330 : q.x) : player.x + f * 230, g = floorBy(x, q && q.kind !== 'dragon' ? floorUnder(q) : player.y, 70, 200) || { y: player.y }; castArt({ k: 'hand', x, y: g.y }); }
   } else if (st === 'ga_meteor') {

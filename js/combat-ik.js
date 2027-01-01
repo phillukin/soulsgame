@@ -264,18 +264,6 @@ const ANIMS = {
       { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00 }
     ]
   },
-  // Q5 & Q11: 2H Ground-Shattering Shockwave / Stalagmite Slam (arm lifts sword cleanly back to guard)
-  q_cleave: {
-    dur: 0.76,
-    frames: [
-      { t: 0.00, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 },
-      { t: 0.30, ease: easeOutCubic, ...IDLE_KF, hipX: -16, hipY: -95, torsoLean: -0.28, headPitch: 0.18, fgFootX: -32, bgFootX: 20, usePolarArm: 1, armAng: -2.35, armReach: 66, wristOff: -1.80, twoHand: 1 },
-      { t: 0.54, ease: easeInCubic,  ...CROUCH_KF, hipX: 24, hipY: -64, torsoLean: 0.50, headPitch: -0.32, fgFootX: -36, bgFootX: 44, usePolarArm: 1, armAng: 0.60, armReach: 69, wristOff: 0.14, twoHand: 1, smear: 1.65, hitbox: true },
-      { t: 0.72, ease: easeInOutQuad, ...CROUCH_KF, hipX: 20, hipY: -68, torsoLean: 0.42, headPitch: -0.24, usePolarArm: 1, armAng: 0.68, armReach: 66, wristOff: -1.63, twoHand: 0.85 },
-      { t: 0.86, ease: easeInOutQuad, ...IDLE_KF, hipX: 8, hipY: -90, torsoLean: 0.22, headPitch: -0.12, usePolarArm: 1, armAng: -0.06, armReach: 56, wristOff: -0.89, twoHand: 0.4 },
-      { t: 1.00, ease: easeInOutQuad, ...IDLE_KF, usePolarArm: 1, armAng: 1.18, armReach: 58, wristOff: -2.00, twoHand: 0 }
-    ]
-  },
   // Q7: 1H Athletic Boomerang Throw
   q_throw: {
     dur: 0.50,
@@ -572,7 +560,7 @@ Object.assign(ANIMS, {
     [0.54, 0.67, 69.6, 0.00], [0.64, 0.74, 69.5, -0.02], [0.72, 0.72, 68.0, -0.55], [0.80, 0.72, 61.0, -1.40], [0.90, 0.67, 54.0, -1.50], [1.00, 0.80, 50.8, -1.42]
   ] } },
   // HEAVY: gather, heave it over the shoulder, hang for a beat, bury it in the floor, wrench it free
-  heavy: { dur: 0.94, sweep: 0.12, contact: 0.51, step: 0.50, ground: 0.575, frames: [
+  heavy: { dur: 0.94, sweep: 0.12, contact: 0.51, step: 0.50, ground: 0.595, frames: [
     arc(0.00, IDLE_KF, 1.18, 58, -0.82, { twoHand: 0 }),
     arc(0.14, IDLE_KF, 0.55, 46, -1.15, { hipX: 2, hipY: -91, torsoLean: 0.17, twist: 0.2, twoHand: 0.9 }),
     arc(0.33, IDLE_KF, -2.12, 58, -3.65, { hipX: -19, hipY: -97, torsoLean: -0.32, twist: -1, headPitch: 0.20, fgFootX: -36, bgFootX: 16, bgFootY: GROUND - 10, bgFootAng: -0.18, twoHand: 1 }),
@@ -583,9 +571,9 @@ Object.assign(ANIMS, {
     arc(0.78, IDLE_KF, 0.74, 66, 0.56, { hipX: 26, hipY: -72, torsoLean: 0.52, twist: 0.9, headPitch: -0.30, fgFootX: -40, fgFootY: GROUND - 3, fgFootAng: 0.34, bgFootX: 54, twoHand: 1 }),
     arc(1.00, IDLE_KF, 0.92, 54, -0.40, { hipX: 9, hipY: -89, torsoLean: 0.22, twist: 0.2, headPitch: -0.12, bgFootX: 42, twoHand: 0.35 })
   ],
-  // Players (see light1): the blade trails the hands over the top, comes down level as he drops on one knee (`sink`, head up: `nod`), rests there a beat, then is lifted into guard while he rises.
-  // `ground`: when it strikes the floor. The mace and greatsword moves copied from this one keep the arm of the frames above
-  hand: { cut: [0.42, 0.60], ground: 0.595, far: [[0, 0], [0.43, 0], [0.49, -0.34], [0.53, -0.33], [0.60, 0], [1, 0]],
+  // The sword arm (see light1), for EVERY grounded overhead smash, on any weapon, for enemies and bosses too (`all`, user's rule): the blade trails the hands over the top, comes down level as he drops on one knee (`sink`, head up: `nod`), rests there a beat, then is lifted into guard while he rises.
+  // Moves copied from this one take the arm along; those with times of their own, or one hand, get it through heavyArm(). Not the jumping ones (user's rule)
+  hand: { all: true, cut: [0.42, 0.60], far: [[0, 0], [0.43, 0], [0.49, -0.34], [0.53, -0.33], [0.60, 0], [1, 0]],
     sink: [[0, 0], [0.55, 0], [0.61, 26], [0.78, 0], [1, 0]], push: [[0, 0], [0.55, 0], [0.60, 4], [0.68, 0], [1, 0]], nod: [[0, 0], [0.54, 0], [0.61, 0.40], [0.70, 0], [1, 0]], keys: [
     [0.00, 1.18, 58.0, -0.82], [0.07, 0.97, 51.9, -0.93], [0.14, 0.55, 46.0, -1.15], [0.22, -0.58, 50.1, -2.08], [0.30, -1.93, 56.4, -3.40], [0.36, -2.16, 58.9, -3.79], [0.42, -2.27, 59.9, -3.93], [0.48, -1.17, 66.8, -2.48],
     [0.535, 0.02, 69.2, -1.10], [0.59, 1.21, 69.4, 0.03], [0.64, 1.25, 69.6, 0.08], [0.69, 1.26, 67.8, 0.10], [0.75, 0.77, 66.3, -0.75], [0.82, 0.78, 64.7, -0.89], [0.90, 0.85, 58.9, -1.06], [1.00, 0.92, 54.0, -1.10]
@@ -635,7 +623,7 @@ Object.assign(ANIMS, {
     line(0.70, IDLE_KF, 102, -108, 0.08, { hipX: 35, hipY: -78, torsoLean: 0.46, twist: 0.9, headPitch: -0.30, fgFootX: -38, fgFootY: GROUND - 6, fgFootAng: 0.46, bgFootX: 60, bgHandX: 12, bgHandY: -106, shieldAng: -0.28, shieldScaleX: 0.70 }),
     line(1.00, IDLE_KF, 40, -104, -0.45, { hipX: 14, hipY: -90, torsoLean: 0.24, twist: 0.2, bgFootX: 46, bgHandX: 40, bgHandY: -116 })
   ] },
-  sprint_heavy: { dur: 0.92, sweep: 0.12, contact: 0.50, step: 0.48, ground: 0.57, frames: [
+  sprint_heavy: { dur: 0.92, sweep: 0.12, contact: 0.50, step: 0.48, ground: 0.585, frames: [
     arc(0.00, IDLE_KF, 1.75, 62, 0.50, { hipX: 4, hipY: -95, torsoLean: 0.36, twist: -0.3, headPitch: -0.12, twoHand: 0.4 }),
     arc(0.18, IDLE_KF, 0.10, 54, -1.45, { hipX: -2, hipY: -98, torsoLean: 0.06, twist: -0.4, fgFootX: -10, fgFootY: GROUND - 16, bgFootX: 6, twoHand: 1 }),
     arc(0.34, IDLE_KF, -2.16, 60, -3.80, { hipX: -20, hipY: -97, torsoLean: -0.28, twist: -1, headPitch: 0.18, fgFootX: -30, bgFootX: 14, bgFootY: GROUND - 16, bgFootAng: -0.18, twoHand: 1 }),
@@ -648,8 +636,15 @@ Object.assign(ANIMS, {
   ] }
 });
 // The unique (Q) arts keep their own choreography and just run on the new curves.
-ANIMS.q_thrust.contact = 0.40; ANIMS.special.contact = 0.38; ANIMS.q_cleave.contact = 0.48; ANIMS.q_cleave.ground = 0.54;
-ANIMS.q_cleave.frames[2].hard = 1;
+ANIMS.q_thrust.contact = 0.40; ANIMS.special.contact = 0.38;
+// The Heavy's arm for an overhead smash that runs by times of its own. at: [[time in the Heavy, time in this move], ...], lead: first keys of its own instead, one: one hand, the other stays as the frames have it
+function heavyArm(at, { lead = [], one = false } = {}) {
+  const H = ANIMS.heavy.hand, from = at[0][0], time = x => { let i = 0; while (i < at.length - 2 && x > at[i + 1][0]) i++; const [a, b] = at[i], [c, d] = at[i + 1]; return b + (d - b) * (x - a) / (c - a); };
+  const ease = l => { const q = l.filter(z => z[0] > from), was = l.filter(z => z[0] <= from).pop(); return [[0, was[1]], ...q.map(([t, v]) => [time(t), v])]; };
+  return { all: true, cut: H.cut.map(time), ...(one ? {} : { far: ease(H.far) }), sink: ease(H.sink), push: ease(H.push), nod: ease(H.nod), keys: [...lead, ...H.keys.filter(z => z[0] >= from).map(([t, ...v]) => [time(t), ...v])] };
+}
+ANIMS.sprint_heavy.hand = heavyArm([[0.22, 0.25], [0.30, 0.31], [0.42, 0.41], [0.51, 0.50], [0.59, 0.58], [1, 1]], { lead: [[0, 1.75, 62, 0.50], [0.09, 1.02, 57, -0.50], [0.18, 0.10, 52, -1.48]] });
+ANIMS.q_cleave = { ...ANIMS.heavy, dur: 0.76, frames: ANIMS.heavy.frames.map(f => ({ ...f })) }; // the slam of the Brass Broadsword and the Dwarven Runeblade
 
 // Compile every sword move into monotone cubic curves: velocity is continuous through each key, never overshoots.
 function compileFlow(a) {
@@ -684,11 +679,12 @@ function easeThrough(T, v) {
   for (let i = n - 2; i > 0; i--) m[i] = d[i] - c[i] * m[i + 1];
   return m;
 }
-for (const k in ANIMS) { // an arm of its own (`hand`), laid over the move by handOver()
-  const H = ANIMS[k].hand; if (!H) continue; H.of = ANIMS[k]; H.T = H.keys.map(q => q[0]); H.ch = {};
+function compileHand(a) { // an arm of its own (`hand`), laid over the move by handOver()
+  const H = a.hand; if (!H || H.T) return; H.of = a; H.T = H.keys.map(q => q[0]); H.ch = {};
   ['armAng', 'armReach', 'swordAng'].forEach((name, i) => { const v = H.keys.map(q => q[i + 1]), m = easeThrough(H.T, v); H.ch[name] = { v, mi: m, mo: m }; });
   H.more = {}; [['twoHand', H.grip], ['farTurn', H.far], ['dip', H.dip], ['sink', H.sink], ['push', H.push], ['nod', H.nod]].forEach(([name, q]) => { if (q) { const rest = q.map(() => 0); H.more[name] = { T: q.map(z => z[0]), c: { v: q.map(z => z[1]), mi: rest, mo: rest } }; } }); // [time, value], eased from one to the next
 }
+for (const k in ANIMS) compileHand(ANIMS[k]);
 compileFlow(ANIMS.q_buff);
 
 const flowSeg = (T, x) => { let i = 0; while (i < T.length - 2 && x > T[i + 1]) i++; return i; };
@@ -896,7 +892,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
     if (an && !forced && st === r.st) {
       const u0 = r.t / an.dur, u1 = t / an.dur, hit = m => m && u0 < m && u1 >= m;
       if (hit(an.step) && grounded) spawnDust(ch.x + ch.facing * 46 * sc, ch.y, ch.facing, 4, 0.7);
-      if (hit(!isMob(ch) && an.hand && an.hand.of === an && an.hand.ground || an.ground) && grounded && r.segs.length) { const s = r.segs[r.segs.length - 1]; groundStrike(ch.x + (s.tx - ch.x) * sc, ch.y, ch.facing, sc); }
+      if (hit(an.ground) && grounded && r.segs.length) { const s = r.segs[r.segs.length - 1]; groundStrike(ch.x + (s.tx - ch.x) * sc, ch.y, ch.facing, sc); }
     }
   }
   r.active = base.hitbox;
@@ -1660,7 +1656,7 @@ function basePose(ch, dt, forcedAnim, forcedTime) {
   if (st === 'roll') { const dur = rollTime(ch); return makeRollPose((t % dur) / dur, ch.gear.weight); }
   if (ANIMS[st] && ANIMS[st].pose) return ANIMS[st].pose(ch, t); // moves worked out as they go (js/ledge-scene.js)
   if (ANIMS[st] && ANIMS[st].flow) { 
-    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && a.hand.of === a && !isMob(ch)) handOver(a, u, p); // not for moves copied from it
+    const a = ANIMS[st], u = (forcedAnim ? t % (a.dur + 0.35) : t) / a.dur, p = evalFlow(a, u); if (a.hand && (a.hand.all || a.hand.of === a && !isMob(ch))) handOver(a, u, p); // the Lights': players only, and not for moves copied from them
     if (AIR_CUTS.has(st) && !forcedAnim) { // touching down mid-cut: the legs come down and take the weight, the cut finishes
       const k = ch.airLegs = ch.onGround === false ? 0 : Math.min(1, (ch.airLegs || 0) + dt / 0.09);
       p.fgFootX = lerp(p.fgFootX, -34, k); p.fgFootY = lerp(p.fgFootY, GROUND, k); p.fgFootAng = lerp(p.fgFootAng, 0.04, k); p.bgFootX = lerp(p.bgFootX, 40, k); p.bgFootY = lerp(p.bgFootY, GROUND, k); p.bgFootAng = lerp(p.bgFootAng, 0, k); p.hipY = lerp(p.hipY, -84, k);

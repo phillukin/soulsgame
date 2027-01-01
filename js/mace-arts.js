@@ -298,7 +298,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
   else if (st === 'ma_grow') { if (once('up', a.dur * 0.40)) { player.buffs.grow = MACE.grow.long; castParticles(player.x + f * 10, player.y - 230, '#ffd98a', 30, 260); shake = Math.max(shake, 9); kickCamera(0, -6, 0.01); AUDIO.playAttack('charged'); } }
   else if (st === 'ma_shift' || st === 'ma_pillar') {
     if (u > 0.36 && u < 0.52) run(160); if (u > 0.46 && u < 0.62) smite(player.x + f * 10, player.y - 170, player.x + f * 170, player.y + 10, hits, 16, true, () => ({ kbMult: 0.2 }));
-    if (once('split', a.dur * 0.575)) {
+    if (once('split', a.dur * a.ground)) {
       if (st === 'ma_shift') { const p = front(100); groundSmash(p.x, p.y, f, 220, true); castArt({ k: 'shift', x: p.x, y: p.y }); }
       else { // under whoever is nearest in front of him, never so close that it shuts him in
         const q = inFront(520, -70), p = front(q && q.kind !== 'dragon' ? clamp((q.x - player.x) * f, 150, 520) : 230), mine = arts.filter(c => standing(c) && c.owner === player); if (mine.length >= 3) breakColumn(mine[0]); shake = Math.max(shake, 12); if (!inRock(p.x, p.y - 60)) castArt({ k: 'column', x: p.x, y: p.y });
@@ -309,7 +309,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     if (moveDir) player.facing = moveDir; drain(5, BLOCK_COST.hold); if ((t > 0.2 && !held) || artSpent()) { if (artSpent()) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique('q8'); } neutral(); return; }
   } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(9); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
   else if (st === 'ma_gore') {
-    if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
+    if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * a.ground)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
   } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playVoice('whelp_call'); } }
   else if (st === 'ma_mirror') { if (once('up', a.dur * 0.32)) { player.buffs.mirror = MACE.mirror.long; player.mirrorAt = fxClock; castParticles(player.x + f * 40, player.y - 100, '#e8f2f6', 26, 220); } }
   else if (st === 'ma_skulls') { if (once('call', a.dur * 0.34)) castArt({ k: 'skull', x: player.x + f * 40, y: player.y - 210, s: 0 }); }

@@ -195,10 +195,10 @@ Object.assign(ANIMS, {
   ] },
   mc_whirl: { dur: 1.18, frames: [], pose: (ch, t) => whirlPose(t) },
   mc_charge: { dur: 0.30, frames: [ // drawn back over the shoulder, and held there as long as you like
-    arc(0.00, IDLE_KF, 1.18, 58, -0.82), arc(0.50, IDLE_KF, -1.60, 58, -2.50, { hipX: -10, hipY: -95, torsoLean: -0.12, twist: -0.8, headPitch: 0.08, bgHandX: 54, bgHandY: -124 }),
-    arc(1.00, IDLE_KF, -2.16, 60, -3.56, { hipX: -18, hipY: -90, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122, shieldAng: 0.08 })
+    arc(0.00, IDLE_KF, 1.18, 58, -0.82), arc(0.50, IDLE_KF, -1.60, 55, -3.02, { hipX: -10, hipY: -95, torsoLean: -0.12, twist: -0.8, headPitch: 0.08, bgHandX: 54, bgHandY: -124 }),
+    arc(1.00, IDLE_KF, -2.27, 59.9, -3.93, { hipX: -18, hipY: -90, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122, shieldAng: 0.08 })
   ] },
-  mc_smash: { dur: 0.66, sweep: 0.12, contact: 0.20, step: 0.18, frames: [
+  mc_smash: { dur: 0.66, sweep: 0.12, contact: 0.20, step: 0.18, hand: heavyArm([[0.42, 0], [0.51, 0.20], [0.59, 0.32], [0.69, 0.45], [1, 1]], { one: true }), frames: [
     arc(0.00, IDLE_KF, -2.16, 60, -3.56, { hipX: -16, hipY: -92, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122 }),
     arc(0.20, IDLE_KF, -0.40, 69, -0.56, { hipX: 20, hipY: -86, torsoLean: 0.28, twist: 0.5, headPitch: -0.16, fgFootX: -40, bgFootX: 52, bgHandX: 26, bgHandY: -112, shieldAng: -0.16, hitbox: true }),
     arc(0.32, IDLE_KF, 0.76, 69, 0.62, { hard: 1, hipX: 28, hipY: -70, torsoLean: 0.56, twist: 1, headPitch: -0.34, fgFootX: -42, fgFootY: GROUND - 5, fgFootAng: 0.46, bgFootX: 54, bgHandX: 14, bgHandY: -100, shieldAng: -0.28, hitbox: true }),
@@ -249,7 +249,7 @@ Object.assign(ANIMS, {
     line(0.76, IDLE_KF, -22, -102, -0.10, { hipX: -16, hipY: -84, torsoLean: -0.08, twist: -0.9, fgFootX: -46, bgFootX: 36, bgHandX: 50, bgHandY: -120 }),
     line(1.00, IDLE_KF, 6, -98, -0.70, { hipX: -2, hipY: -95, torsoLean: 0.08, twist: -0.1 })
   ] },
-  sp_light3: { dur: 0.84, sweep: 0.10, contact: 0.42, step: 0.40, ground: 0.49, frames: [ // the whole shaft comes over the top
+  sp_light3: { dur: 0.84, sweep: 0.10, contact: 0.42, step: 0.40, ground: 0.495, hand: heavyArm([[0, 0], [0.42, 0.33], [0.51, 0.42], [0.59, 0.49], [0.75, 0.66], [1, 1]], { one: true }), frames: [ // the whole shaft comes over the top
     arc(0.00, IDLE_KF, 1.30, 56, -0.70),
     arc(0.24, IDLE_KF, -1.80, 62, -2.10, { hipX: -12, hipY: -98, torsoLean: -0.20, twist: -1, headPitch: 0.12, fgFootX: -36, bgFootX: 22, bgHandX: 54, bgHandY: -126 }),
     arc(0.33, IDLE_KF, -1.92, 62, -2.34, { hipX: -8, hipY: -100, torsoLean: -0.22, twist: -1, headPitch: 0.14, fgFootX: -36, bgFootX: 32, bgFootY: GROUND - 14, bgHandX: 54, bgHandY: -126 }),
@@ -426,7 +426,7 @@ function tumblePose(ch, t) {
   return { ...IDLE_KF, hipX: 0, hipY: y, bodyRoll: roll, torsoLean: lerp(-0.5, -1.42, k), headPitch: lerp(0.3, -0.10, k) + a * 0.12, fgFootX: lerp(20, 68, k) + b * 14 * low, fgFootY: lerp(y + 64 + a * 12, -46, k), fgFootAng: -0.5, bgFootX: lerp(44, 60, k) - b * 14 * low, bgFootY: lerp(y + 56 - a * 12, -74, k), bgFootAng: -0.8,
     fgHandX: lerp(-58, -72, k) + a * 10, fgHandY: lerp(y - 60, -76, k), swordAng: -0.95 + a * 0.3, bgHandX: lerp(40, -8, k), bgHandY: lerp(y - 72, -102, k), shieldAng: -0.8 };
 }
-[...Object.keys(ANIMS)].filter(k => /^(gs|mc|sp)_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); });
+[...Object.keys(ANIMS)].filter(k => /^(gs|mc|sp)_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); compileHand(ANIMS[k]); });
 
 function onShoulder(p, two, ang = REST.ang) {
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), fo = two ? -11 + 4 * (p.twist || 0) : RIG.fgShoulderX, x = p.hipX + fo * c - RIG.fgShoulderY * s, y = p.hipY + fo * s + RIG.fgShoulderY * c;
@@ -575,7 +575,7 @@ function weaponStep(dt, moveDir) {
     if (player.onGround) player.slamLanded = true;
     if (!player.slamLanded) { driven = true; player.vx = lerp(player.vx, dir * 110, dt * 5); if (u > 0.22) player.vy = Math.max(player.vy, 1020); if (u > 0.44) player.stateTime = a.dur * 0.44; return; }
   } else if (st === 'mc_smash') {
-    if (u > 0.32 && !player.shot) { player.shot = true; if (player.charge > 0.6) { groundStrike(player.x + dir * 128, player.y, dir, 0.9 + player.charge * 0.35); AUDIO.playAttack('jump_heavy_land'); } }
+    if (u > 0.32 && !player.shot) { player.shot = true; if (player.charge > 0.6) { groundStrike(player.x + dir * 156, player.y, dir, 0.9 + player.charge * 0.35); AUDIO.playAttack('jump_heavy_land'); } }
   } else if (st === 'mc_bull') {
     const end = BULL.coil + BULL.long;
     if (t > BULL.coil && t < end && !player.shot) { drive(BULL.speed); player.vx = dir * Math.max(Math.abs(player.vx), 120); if (((t * 9) | 0) !== (((t - dt) * 9) | 0)) spawnDust(player.x - dir * 20, player.y, -dir, 3, 1); }
