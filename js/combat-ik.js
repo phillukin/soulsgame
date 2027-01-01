@@ -648,13 +648,29 @@ function heavyArm(at, { lead = [], one = false } = {}) {
   return { all: true, cut: H.cut.map(time), ...(one ? {} : { far: ease(H.far) }), sink: ease(H.sink), push: ease(H.push), nod: ease(H.nod), keys: [...lead, ...keys(H.keys)] };
 }
 // Light 2's arm for EVERY uppercut, on any weapon, for enemies and bosses too (user's rule): drawn back level to the hip, ripped up, laid back over the head. The weapon stays upright in the fist, never in a reverse grip.
-// at, lead: as above. tail: last keys of its own, in place of Light 2's from there on. hold: 'shield' the shield hand takes the grip as the blade rises, 'both' two hands throughout, 'one' the shield hand stays as the frames have it
-function riseArm(at, { lead = [], tail = [], hold = 'both', dip = ANIMS.light2.hand.dip } = {}) {
+// at, lead: as above. tail: last keys of its own, in place of Light 2's from there on. hold: 'shield' the shield hand takes the grip as the blade rises, 'both' two hands throughout, 'one' the shield hand stays as the frames have it.
+// out: how much longer the point stays out in front on its way up. near: the weapon stays in front of him all the way, as on the shoulder he carries it on, and never changes sides
+function riseArm(at, { lead = [], tail = [], hold = 'both', dip = ANIMS.light2.hand.dip, out = 0, near = false } = {}) {
   const H = ANIMS.light2.hand, { time, ease, keys } = retimed(at), end = tail.length ? tail[0][0] : 2;
-  return { all: true, cut: [time(0.33), time(0.62)], ...(hold === 'one' ? {} : { far: ease(H.far) }), ...(hold === 'shield' ? { grip: ease(H.grip), dip } : {}), keys: [...lead, ...keys(H.keys).filter(z => z[0] < end - 0.02), ...tail] };
+  const lag = t => out * (t > 0.34 && t < 0.52 ? (t < 0.40 ? 0.5 : 1) : 0);
+  return { all: true, near, cut: [time(0.33), time(0.62)], ...(hold === 'one' ? {} : { far: ease(H.far) }), ...(hold === 'shield' ? { grip: ease(H.grip), dip } : {}), keys: [...lead, ...keys(H.keys.map(([t, a, l, b]) => [t, a, l, b + lag(t)])).filter(z => z[0] < end - 0.02), ...tail] };
 }
 const RISE_AT = [[0.16, 0.14], [0.24, 0.23], [0.31, 0.31], [0.43, 0.42], [0.56, 0.55], [0.72, 0.74], [1, 1]];
-ANIMS.crouch_heavy.hand = riseArm(RISE_AT, { lead: [[0, 1.18, 58, -0.82]], hold: 'shield', dip: [[0, 0], [0.14, 26], [0.30, 44], [0.40, 34], [0.52, 0], [1, 0]] }); // he bends low: the shield goes down with him, or it covers his face
+// The sword's own: out of the crouch he is in, deeper still, the point just over the floor, then far out and up (user's wish). The greatsword's Rising Cut keeps the body above, which the user likes (`gs_rise`)
+const RISING_BODY = ANIMS.crouch_heavy.frames;
+Object.assign(ANIMS.crouch_heavy, {
+  hand: riseArm(RISE_AT, { lead: [[0, 1.30, 56, -0.70]], hold: 'shield', dip: [[0, 0], [1, 0]], out: 0.42 }),
+  frames: [
+    arc(0.00, CROUCH_KF, 1.30, 56, -0.70, { twoHand: 0 }),
+    arc(0.18, CROUCH_KF, 1.90, 58, 2.45, { hipX: -4, hipY: -59, torsoLean: 0.46, twist: -1, headPitch: -0.14, fgFootX: 30, fgFootY: GROUND - 10, fgFootAng: 0.10, bgFootX: -36, bgHandX: 50, bgHandY: -80, twoHand: 1 }),
+    arc(0.30, CROUCH_KF, 2.08, 60, 2.98, { hipX: 12, hipY: -51, torsoLean: 0.58, twist: -1, headPitch: -0.20, fgFootX: 78, fgFootAng: 0, bgFootX: -48, bgFootY: GROUND - 3, bgFootAng: 0.38, bgHandX: 64, bgHandY: -70, twoHand: 1 }),
+    arc(0.42, IDLE_KF, 0.40, 69, 0.55, { hipX: 42, hipY: -72, torsoLean: 0.34, twist: 0.3, headPitch: -0.16, fgFootX: 80, bgFootX: -48, bgFootY: GROUND - 4, bgFootAng: 0.42, bgHandX: 50, bgHandY: -96, twoHand: 1, hitbox: true }),
+    arc(0.53, IDLE_KF, -1.18, 69, -1.30, { hipX: 44, hipY: -96, torsoLean: -0.06, twist: 0.9, headPitch: 0.02, fgFootX: 76, bgFootX: -42, bgFootY: GROUND - 8, bgFootAng: 0.48, twoHand: 1, hitbox: true }),
+    arc(0.65, IDLE_KF, -1.88, 65, -2.62, { hipX: 36, hipY: -101, torsoLean: -0.24, twist: 1, headPitch: 0.12, fgFootX: 68, bgFootX: -38, bgFootY: GROUND - 6, bgFootAng: 0.38, twoHand: 1, hitbox: true }),
+    arc(0.78, IDLE_KF, -1.92, 63, -2.74, { hipX: 28, hipY: -100, torsoLean: -0.20, twist: 0.85, headPitch: 0.10, fgFootX: 62, bgFootX: -36, bgFootAng: 0.10, twoHand: 1 }),
+    arc(1.00, IDLE_KF, -0.20, 56, -1.45, { hipX: 10, hipY: -97, torsoLean: 0.02, twist: 0.2, fgFootX: 42, bgFootX: -24, twoHand: 0.35 })
+  ]
+});
 ANIMS.special.hand = riseArm([[0.16, 0.13], [0.24, 0.20], [0.31, 0.27], [0.43, 0.40], [0.56, 0.56], [0.72, 0.74], [1, 1]], { lead: [[0, 1.18, 58, -0.82]], hold: 'shield' });
 ANIMS.sprint_heavy.hand = heavyArm([[0.22, 0.25], [0.30, 0.31], [0.42, 0.41], [0.51, 0.50], [0.59, 0.58], [1, 1]], { lead: [[0, 1.75, 62, 0.50], [0.09, 1.02, 57, -0.50], [0.18, 0.10, 52, -1.48]] });
 ANIMS.q_cleave = { ...ANIMS.heavy, dur: 0.76, frames: ANIMS.heavy.frames.map(f => ({ ...f })) }; // the slam of the Brass Broadsword and the Dwarven Runeblade
@@ -1370,7 +1386,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
     if (auraWanted(ch)) noteBlade(ch, swordKey, fistX, fistY, effSwordAng, bladeLen, !isInvis);
   };
   // Two-handed wind-ups carry the blade behind the head and back
-  const swordBehind = !bow && twoHand > 0.5 && (ANIMS[ch.state]?.round && pose.tilt < 0.6 ? Math.sin(upper.phi) < 0 : Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2);
+  const swordBehind = !bow && twoHand > 0.5 && !ANIMS[ch.state]?.hand?.near && (ANIMS[ch.state]?.round && pose.tilt < 0.6 ? Math.sin(upper.phi) < 0 : Math.cos(effSwordAng) < 0 && Math.sin(pose.armAng) < 0.2);
   // A greatsword carried on the near shoulder (user's choice): in front of chest, head and shoulder plate alike (user's choice), only the forearm and hand over it, so nothing can cut through it
   const swordCarried = !swordBehind && wKind === 'greatsword' && Math.cos(effSwordAng) < 0 && Math.sin(effSwordAng) < 0.3;
   if (swordBehind) drawSword();
