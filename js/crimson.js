@@ -530,6 +530,7 @@ function drawCrimsonMist(now) {
   // Only in the open cave: over the rock round it the haze turned the black red. Cut with a tiny picture of the opening, so the edge is soft
   const k = mistMask.getContext('2d'), [O, dx, dy] = asPainted(P); k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, mistMask.width, mistMask.height); k.setTransform(m, 0, 0, m, -left * m, -topY * m);
   k.beginPath(); [...O.ceil, ...[...O.walk].reverse()].forEach(([a, b], i) => i ? k.lineTo(a + dx, b + dy) : k.moveTo(a + dx, b + dy)); k.closePath(); k.fill();
+  if (O.isles) { k.globalCompositeOperation = 'destination-out'; k.beginPath(); O.isles.forEach(({ line, thick }) => { const a = line[0][0], e = line[line.length - 1][0]; line.forEach(([u, v], i) => i ? k.lineTo(u + dx, v + dy) : k.moveTo(u + dx, v + dy)); k.lineTo(e + dx, lineAt(line, e) + thick + dy); k.lineTo(a + dx, lineAt(line, a) + thick + dy); k.closePath(); }); k.fill(); k.globalCompositeOperation = 'source-over'; } // nor over the rock of the floors in it
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(mistMask, 0, 0, mistMask.width * q / m, mistMask.height * q / m);
   ctx.save(); ctx.globalAlpha = red; ctx.drawImage(mistCv, left, topY, W / q, H / q); ctx.restore();
 }

@@ -31,6 +31,7 @@ function followInto(x, to, img, a) {
   const r = to.relief.getContext('2d'), k = RELIEF_SIZE; to.worn = null;
   r.setTransform(M.a * k, M.b * k, M.c * k, M.d * k, M.e * k, M.f * k); r.globalAlpha = x.globalAlpha;
   if (!map) { r.globalCompositeOperation = 'destination-out'; r.drawImage(img, ...a); return; }
+  r.globalCompositeOperation = 'destination-out'; r.drawImage(img, ...a); // first it hides what lies behind it, also where it has no map itself: far pillars shaped the light on the props in front of them
   const u = map.width / W, v = map.height / H; r.globalCompositeOperation = 'source-over'; r.drawImage(map, sx * u, sy * v, sw * u, sh * v, dx, dy, dw, dh);
 }
 // The map of a picture, cut to the shape the picture has now (edges that fade, bites taken out of it), and turned round if it is drawn mirrored
