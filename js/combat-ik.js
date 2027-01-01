@@ -771,9 +771,9 @@ function evalFlow(a, u) {
 }
 
 const wrapPi = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-// Chests without shoulder pads (the user's new art, sets 31 and up): a raised arm would leave their armhole open, so its shoulder settles down into it. Hanging down it stays where it was (user's choice)
-const BARE_CHEST_FROM = 31, ARM_SINK = 8, sinkOf = ch => ((ch.gear && ch.gear.chest) >= BARE_CHEST_FROM ? ARM_SINK : 0);
-// Shoulders, sword arm, fist and foreshortened blade for a pose (character-local space). sink: sinkOf() the one it is drawn for. aimX, aimY: the shoulder before it sinks, which moves are made for
+// The chests have no shoulder pads: a raised arm would leave the armhole open, so its shoulder settles down into it. Hanging down it stays where it was (user's choice)
+const ARM_SINK = 8;
+// Shoulders, sword arm, fist and foreshortened blade for a pose (character-local space). sink: ARM_SINK where the arm is drawn or its blade followed. aimX, aimY: the shoulder before it sinks, which moves are made for
 function solveSwordArm(p, grounded, sink = 0) {
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), th = clamp(p.twoHand || 0, 0, 1), tw = clamp(p.twist || 0, -1.2, 1.2);
   // Chest rotation carries the shoulders: wind-up opens the body, the strike throws the sword shoulder through
@@ -937,7 +937,7 @@ function animateCharacter(ch, dt, forced = null, forcedTime = 0) {
         const q = i / N, m = { twoHand: lerp(A.twoHand, pose.twoHand, q), hipX: lerp(A.hipX, pose.hipX, q), hipY: lerp(A.hipY, pose.hipY, q), torsoLean: lerp(A.torsoLean, pose.torsoLean, q), twist: lerp(A.twist, pose.twist, q), bodyRoll: pose.bodyRoll, tilt: lerp(A.tilt, pose.tilt, q), usePolarArm: 1, armReach: lerp(A.armReach, pose.armReach, q), fgHandX: 0, fgHandY: 0, swordAng: 0, gripA: pose.gripA, gripL: pose.gripL, tip: TIP };
         m.armAng = A.armAng + dR * q; m.wristOff = A.swordAng + dA * q - m.armAng;
         if (spin) Object.assign(m, turnedBody(spin(ch, lerp(r.t, t, q)))); const face = ch.facing * (m.turn || 1);
-        const g = solveSwordArm(m, grounded, sinkOf(ch)); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
+        const g = solveSwordArm(m, grounded, ARM_SINK); if (wheel) turnWithBody(g, m, A.bodyRoll + dW * q); const cx = Math.cos(g.ang) * g.len, sy = Math.sin(g.ang) * g.len, ox = lerp(r.px, ch.x, q), oy = lerp(r.py, ch.y, q);
         r.segs.push({ sx: ox + face * g.fgShX, sy: oy + g.fgShY, bx: ox + face * (g.fistX + cx * BASE), by: oy + g.fistY + sy * BASE, tx: ox + face * (g.fistX + cx * TIP), ty: oy + g.fistY + sy * TIP, far: Math.sin(g.phi) < 0 });
         if (i < N && !wheel && (m.turn || 1) === (pose.turn || 1) && (!ANIMS[st]?.edge || q > 0.72) && i % Math.max(1, Math.ceil(N / 18)) === 0) r.ghosts.push({ x: g.fistX, y: g.fistY, ang: g.ang, len: g.len, q });
       }
@@ -1083,37 +1083,9 @@ function hiltOf(key) {
   }
   hiltCache[key] = { img, px }; return px;
 }
-// Turning the body: chest1 is the 3/4 view, chest2 (mirrored) is the same armor side-on with the sword shoulder leading.
-// The rig's `twist` picks between them, so the torso really rotates as a swing goes through.
-const sideFitCache = {};
-function sideFit(set) {
-  const A = spriteParts['chest_' + set], src = spriteParts['chestside_' + set]; if (!A || !src) return null;
-  const hit = sideFitCache[set]; if (hit && hit.A === A && hit.src === src) return hit;
-  let B = src; const hole = { 1: [0.71, 0.44, 0.28, 0.21], 16: [0.74, 0.32, 0.22, 0.19] }[set];
-  if (hole) { // sleeveless armor: close the empty armhole with the garment's own quilting so no black gap shows under a raised arm
-    const w = src.width, h = src.height, [cx, cy, rx, ry] = hole; B = document.createElement('canvas'); B.width = w; B.height = h;
-    const x = B.getContext('2d'); x.drawImage(src, 0, 0); x.save(); x.beginPath(); x.ellipse(cx * w, cy * h, rx * w * 0.93, ry * h * 0.95, 0, 0, Math.PI * 2); x.clip();
-    x.globalCompositeOperation = 'source-atop'; x.drawImage(src, w * 0.12, h * 0.66, w * 0.62, h * 0.22, (cx - rx) * w, (cy - ry) * h, rx * 2 * w, ry * 2 * h);
-    x.fillStyle = 'rgba(8,5,4,0.38)'; x.fillRect(0, 0, w, h); x.restore();
-  }
-  const waist = img => { // centre of the belt line, 0..1 across the art
-    const d = readAlpha(img); if (!d) return 0.5; let sx = 0, n = 0;
-    for (let y = Math.floor(img.height * 0.80); y < img.height * 0.90; y += 2) { let lo = -1, hi = -1; for (let x = 0; x < img.width; x++) if (d[(y * img.width + x) * 4 + 3] > 60) { if (lo < 0) lo = x; hi = x; } if (lo >= 0) { sx += (lo + hi) / 2; n++; } }
-    return n ? sx / n / img.width : 0.5;
-  };
-  const f = PART_FIT.torso, w = f.w * (B.width / A.width) * (A.height / B.height);
-  return (sideFitCache[set] = { A, src, B, w, px: (1 - waist(B)) - (waist(A) - f.px) * f.w / w });
-}
-function drawTorso(set, x, y, rot, twist, solid) {
-  const key = resolveArmorKey('chest', set), side = twist > 0.2 ? sideFit(spriteParts['chest_' + set] ? set : 1) : null;
-  let k = side ? smoothstep((twist - 0.25) / 0.35) : 0; if (solid) k = k > 0.5 ? 1 : 0;
-  const front = clamp(2 - k * 2, 0, 1);
-  if (front > 0) drawPartWithFit(key, 'torso', x, y, rot, (1 - twist * 0.06) * (1 - k * 0.22), 1, front);
-  if (k > 0) {
-    const f = PART_FIT.torso; ctx.save(); if (k < 0.5) ctx.globalAlpha = k * 2;
-    ctx.translate(x, y); ctx.rotate(rot); ctx.scale(-lerp(1.18, 1, k), 1); // mirrored to face forward
-    ctx.drawImage(side.B, -side.w * (1 - side.px), -f.h * f.py, side.w, f.h); ctx.restore();
-  }
+// The chest has one picture, the 3/4 view, for every move (user's choice: no side views). As the body turns with the rig's `twist` it only gets a little narrower
+function drawTorso(set, x, y, rot, twist) {
+  drawPartWithFit(resolveArmorKey('chest', set), 'torso', x, y, rot, 1 - twist * 0.06);
 }
 function drawHeldSword(img, key, x, y, ang, len, alpha) {
   if (img && fitOf(key)) { drawBigWeapon(img, key, x, y, ang, len, alpha); return; }
@@ -1392,7 +1364,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   if (pieceDesk) { bgLeg = pieceDesk.limb('leg_far', bgLeg, hipX + RIG.bgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); fgLeg = pieceDesk.limb('leg_near', fgLeg, hipX + RIG.fgHipX, hipY + 2, RIG.thighLen, RIG.shinLen, 1); }
 
   // Shoulders, sword arm and blade all come from one solver so trails and hits match what is drawn
-  const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05, sinkOf(ch));
+  const upper = solveSwordArm(pose, ch.onGround !== false && pose.deadLevel < 0.05, ARM_SINK);
   const { fgShX, fgShY, bgShX, bgShY, fistX, fistY } = upper;
   const fgArm = upper.arm, effSwordAng = upper.ang, bladeLen = upper.len;
   // Off-hand 2H grip sits right below the main hand on the pommel
@@ -1475,7 +1447,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
 
   partPiece('hips', resolveArmorKey('legs', legsSet, 'hips'), 'hips', hipX + 3, hipY - 5, pose.torsoLean * 0.45);
   onPiece('chest', hipX, hipY - 2, pose.torsoLean, () => {
-  drawTorso(chestSet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0, isInvis);
+  drawTorso(chestSet, hipX, hipY - 2, pose.torsoLean, pose.twist || 0);
   if (pose.deadLevel > 0.2 && spriteParts['blood_stain']) {
     drawPartWithFit('blood_stain', 'blood_stain', lerp(hipX, hipX + spineSin * RIG.torsoLen, 0.55), lerp(hipY, hipY - spineCos * RIG.torsoLen, 0.55), pose.torsoLean, 1, 1, Math.min(0.92, pose.deadLevel));
   }

@@ -8,7 +8,8 @@
     python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
     python3 tools/cut-sprites.py maces        only the maces' Q moves (effects/mace-arts.webp, effects/dragonling.webp)
     python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
-    python3 tools/cut-sprites.py armor        only armor sets 31 to 42 (ARMOR below), white cut out first with tools/key-white.py
+    python3 tools/cut-sprites.py armor        only armor sets 31 to 42 and every chest (ARMOR below), white cut out first with tools/key-white.py
+    python3 tools/cut-sprites.py armor chest  only the chests of all sets
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
@@ -67,7 +68,7 @@ def pack_of(name, cave):
     if m: return f'effects/parts/vfx_{m[1]}'
     m = re.match(r'(arms|legs)_(\d+)_', n)
     if m: return f'character/parts/{m[1]}_{m[2]}'
-    m = re.match(r'(?:chest|chestside)_(\d+)$', n)
+    m = re.match(r'chest_(\d+)$', n)
     if m: return f'character/parts/chest_{m[1]}'
     m = re.match(r'(?:sprint)?head_(.+?)(?:_dead)?$', n)
     if m: return f'character/parts/head_{m[1]}'
@@ -438,15 +439,15 @@ def cut_weapons():
     save('thumbs_weapons', small)
     return built
 
-# Armor sets 31 and up. Arms and legs: six sets to a sheet, by the numbers the user printed on them. Chests: a grid in the order of the sets. Helmets: which set each one belongs to, in sheet order.
-ARMOR = {'arms': {'arms6': 31, 'arms7': 37}, 'legs': {'legs6': 31, 'legs7': 37}, 'chest': {'chest4': range(31, 43)}, 'helmet': {'helmets2': [31, 38, 40, 41, 37, 39, 34, 42, 32, 36, 35, 33]}}
-# The user's chests without shoulder pads (v4.48). Each sits in the frame its padded one had (width, height, left, top, scale), so that the rig's 60 x 68 torso box still fits and nothing gets wider
-CHEST_FRAME = {31: (370, 397, 56, -2, 0.95), 32: (353, 367, 59, 2, 0.93), 33: (364, 383, 68, 31, 0.94), 34: (395, 398, 42, 1, 0.94), 35: (354, 332, 68, 1, 0.94), 36: (377, 336, 69, 2, 0.94), 37: (380, 366, 74, 12, 0.94), 38: (387, 374, 80, 2, 0.94), 39: (373, 363, 34, 20, 0.94), 40: (366, 375, 74, -1, 0.95), 41: (382, 335, 90, 1, 0.94), 42: (361, 412, 62, 38, 0.95)}
+# Armor sets 31 and up, and the chests of all sets. Arms and legs: six sets to a sheet, by the numbers the user printed on them. Chests: a grid in the order of the sets. Helmets: which set each one belongs to, in sheet order.
+ARMOR = {'arms': {'arms6': 31, 'arms7': 37}, 'legs': {'legs6': 31, 'legs7': 37}, 'chest': {'chest1': range(1, 31), 'chest4': range(31, 43)}, 'helmet': {'helmets2': [31, 38, 40, 41, 37, 39, 34, 42, 32, 36, 35, 33]}}
+# The user's chests without shoulder pads. Each sits in the frame its padded one had (width, height, left, top), so that the rig's 60 x 68 torso box still fits and nothing gets wider
+CHEST_FRAME = {1: (220, 257, 0, 0), 2: (258, 256, 23, 1), 3: (247, 270, 15, 3), 4: (256, 268, 14, 6), 5: (269, 273, 31, 3), 6: (251, 267, 26, 2), 7: (260, 274, 23, 1), 8: (259, 266, 4, 1), 9: (261, 272, 21, 1), 10: (268, 276, 24, 2), 11: (265, 272, 40, 3), 12: (267, 262, 41, 1), 13: (267, 262, 35, 0), 14: (268, 273, 40, 3), 15: (260, 278, 36, 0), 16: (217, 256, 0, 0), 17: (274, 275, 36, 1), 18: (271, 267, 41, 0), 19: (274, 276, 45, 0), 20: (271, 277, 43, 0), 21: (292, 270, 64, 0), 22: (283, 275, 39, 1), 23: (274, 278, 43, 0), 24: (274, 264, 35, 0), 25: (278, 276, 43, 8), 26: (277, 284, 41, 18), 27: (285, 263, 46, 0), 28: (283, 263, 42, 0), 29: (280, 270, 49, 5), 30: (280, 298, 39, 26), 31: (381, 412, 59, 0), 32: (368, 383, 60, 1), 33: (375, 397, 69, 31), 34: (407, 413, 41, 0), 35: (369, 346, 71, 1), 36: (389, 349, 70, 1), 37: (396, 381, 77, 13), 38: (403, 390, 85, 3), 39: (389, 378, 36, 20), 40: (373, 388, 74, 0), 41: (394, 347, 92, 0), 42: (372, 427, 64, 38)}
 def cut_armor(only=None):
     """-> character/parts/<arms|legs|chest|helmet>_<set>.webp with the same part names as sets 1 to 30, and small pictures of them for the bag"""
     import numpy as np
     from scipy import ndimage as nd
-    built = {}; small = {}
+    built = {}; small = {}; first = {}
     def save(name, pics, quality=92):
         img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=100, method=6); data = buf.getvalue(); path = f'character/parts/{name}' # slightly lossy: these came from JPEGs
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
@@ -481,16 +482,19 @@ def cut_armor(only=None):
     for kind in ('chest', 'helmet'):
         if only and kind != only: continue
         for sheet, sets in ARMOR[kind].items():
-            for s, (_, _, c) in zip(sets, [p for row in rows(pieces(sheet, 12), 6) for p in row]):
+            for s, (_, _, c) in zip(sets, [p for row in rows(pieces(sheet, len(sets)), 6) for p in row]):
                 if kind == 'helmet': # the frame every head and helmet sits in: normalizeHeadCanvas() in js/assets.js
                     k = min(152 / c.width, 158 / c.height); c = c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
                     box = Image.new('RGBA', (180, 180)); box.paste(c, ((180 - c.width) // 2, 164 - c.height)); c = box
-                thumb(f'{kind}_{s}', c)
-                if kind == 'chest' and s in CHEST_FRAME:
-                    w, h, x, y, k = CHEST_FRAME[s]; c = c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA'); box = Image.new('RGBA', (w, h)); box.paste(c, (x, y)); c = box
+                if kind == 'helmet' or s > 30: thumb(f'{kind}_{s}', c)
+                else: t = c.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); first[f'{kind}_{s}'] = t # those of sets 1 to 30 lie in thumbs.webp
+                if kind == 'chest':
+                    w, h, x, y = CHEST_FRAME[s]; box = Image.new('RGBA', (w, h)); box.paste(c, (x, y)); c = box
                 save(f'{kind}_{s}', {f'{kind}_{s}': c})
     if only: # the small pictures of everything else stay as they are
-        old = Image.open(f'{ROOT}/character/parts/thumbs_armor.webp').convert('RGBA'); small = {**{n: old.crop((x, y, x + w, y + h)) for x, y, w, h, n in json.load(open(f'{ROOT}/data/sprite-packs.json'))['thumbs_armor']['parts']}, **small}
+        def kept(pack): old = Image.open(f'{ROOT}/character/parts/{pack}.webp').convert('RGBA'); return {n: old.crop((x, y, x + w, y + h)) for x, y, w, h, n in json.load(open(f'{ROOT}/data/sprite-packs.json'))[pack]['parts']}
+        small = {**kept('thumbs_armor'), **small}
+        if first: save('thumbs', {**kept('thumbs'), **first})
     save('thumbs_armor', small)
     return built
 

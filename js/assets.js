@@ -15,7 +15,6 @@ const SHEET_FILES = {
   swordeffects: 'effects/swordeffects.webp',
   helmets1: 'character/helmets1.webp',
   chest1: 'character/chest1.webp',
-  chest2: 'character/chest2.webp', // side-on torsos, used when the body turns (optional)
   arms1: 'character/arms1.webp',
   arms2: 'character/arms2.webp',
   arms3: 'character/arms3.webp',
@@ -533,11 +532,11 @@ function fallbackDirectSheet(sheetKey, img) {
       const r = Math.floor(idx / cols), c = idx % cols;
       spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(makeCrop(c / cols, r / rows, 1 / cols, 1 / rows), false);
     }
-  } else if (sheetKey === 'chest1' || sheetKey === 'chest2') {
+  } else if (sheetKey === 'chest1') {
     const cols = 6, rows = 5;
     for (let idx = 0; idx < 30; idx++) {
       const r = Math.floor(idx / cols), c = idx % cols;
-      spriteParts[(sheetKey === 'chest2' ? 'chestside_' : 'chest_') + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
+      spriteParts['chest_' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
     }
   } else if (sheetKey.startsWith('arms')) {
     const sheetNum = parseInt(sheetKey.replace('arms', ''), 10) || 1;
@@ -697,8 +696,8 @@ function sliceModularSheet(sheetKey, img) {
     });
     return { clean: true, count: HEAD_ROSTER.length };
   }
-  if (sheetKey === 'helmets1' || sheetKey === 'chest1' || sheetKey === 'chest2') {
-    const isHelmet = sheetKey === 'helmets1', chestPrefix = sheetKey === 'chest2' ? 'chestside_' : 'chest_';
+  if (sheetKey === 'helmets1' || sheetKey === 'chest1') {
+    const isHelmet = sheetKey === 'helmets1', chestPrefix = 'chest_';
     const cols = 6, rows = 5;
     // Extract blobs directly so outer white margins never misalign the 6x5 grid
     const allBlobs = extractBlobs(prep, 45);
@@ -848,7 +847,7 @@ function autoLoadAll(fresh = false) {
       onAssetSettled(fileName);
     };
     img.onerror = () => {
-      if (sheetKey !== 'chest2') { missing.push(fileName); spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`; }
+      missing.push(fileName); spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`;
       if (--pendingSheets === 0 && missing.length > 0) {
         showStatus(`Could not auto-load: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
       }
