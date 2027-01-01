@@ -547,7 +547,13 @@ Object.assign(ANIMS, {
     arc(0.56, IDLE_KF, -0.66, 68, -0.86, { twoHand: 1, hipX: 26, hipY: -90, torsoLean: 0.04, twist: 1, headPitch: -0.02, bgHandX: 20, bgHandY: -114, shieldAng: -0.24, shieldScaleX: 0.73, hitbox: true }),
     arc(0.72, IDLE_KF, -0.76, 66, -1.02, { twoHand: 1, hipX: 24, hipY: -91, torsoLean: 0.03, twist: 0.9, headPitch: -0.01, bgHandX: 24, bgHandY: -115, shieldAng: -0.20, shieldScaleX: 0.74 }),
     arc(1.00, IDLE_KF, 0.40, 58, -0.95, { twoHand: 0.3, hipX: 10, hipY: -95, torsoLean: 0.10, twist: 0.2, headPitch: -0.05, bgHandX: 44, bgHandY: -121 })
-  ] },
+  ],
+  // Players (see light1): drawn back level to the hip, then ripped up and laid back over the head. The shield stays up in front until the blade rises, only then that hand takes the grip (`grip`):
+  // going there any sooner it hangs over the crossguard (the user noticed). `far` turns the far upper arm up to its forearm (user's choice), `dip` takes the shield hand lower past its own shoulder, or the elbow whips up behind the neck
+  hand: { cut: [0.33, 0.57], grip: [[0, 0], [0.33, 0], [0.47, 1], [0.74, 1], [1, 0.3]], far: [[0, 0], [0.38, 0], [0.49, -0.35], [0.82, -0.34], [0.94, 0], [1, 0]], dip: [[0, 0], [0.08, 19], [0.20, 0], [1, 0]], keys: [
+    [0.00, 0.66, 66.0, -0.96], [0.08, 0.98, 65.5, -0.71], [0.16, 1.64, 64.7, 0.02], [0.24, 1.81, 62.0, 0.20], [0.31, 1.70, 60.5, 0.10], [0.37, 1.15, 67.8, -0.49], [0.43, 0.36, 69.6, -1.21], [0.49, -0.24, 68.8, -1.97],
+    [0.56, -0.66, 68.0, -2.38], [0.64, -0.73, 67.1, -2.47], [0.72, -0.76, 66.0, -2.50], [0.82, -0.43, 62.8, -2.42], [0.91, 0.12, 59.5, -1.83], [1.00, 0.40, 58.0, -1.66]
+  ] } },
   light3: { dur: 0.60, contact: 0.42, step: 0.40, edge: 1, feet0: { fg: -24, bg: 58 },
     steps: [{ f: 'fg', a: 0.00, b: 0.18, to: -20, lift: 6 }, { f: 'bg', a: 0.20, b: 0.40, to: 76, lift: 9 }], frames: [
     line(0.00, IDLE_KF, 80, -178, -1.02, { twoHand: 1, hipX: 24, hipY: -91, torsoLean: 0.03, twist: 0.9, headPitch: -0.01, bgHandX: 24, bgHandY: -115, tilt: 1 }),
@@ -557,7 +563,12 @@ Object.assign(ANIMS, {
     line(0.51, IDLE_KF, 104, -118, 0.02, { hipX: 35, hipY: -77, torsoLean: 0.37, twist: 1, headPitch: -0.25, bgHandX: 14, bgHandY: -107, shieldAng: -0.28, shieldScaleX: 0.70, tilt: 1, hitbox: true }),
     line(0.68, IDLE_KF, 99, -116, 0.05, { hipX: 33, hipY: -78, torsoLean: 0.35, twist: 0.95, headPitch: -0.24, bgHandX: 18, bgHandY: -108, shieldAng: -0.25, shieldScaleX: 0.71, tilt: 1 }),
     line(1.00, IDLE_KF, 38, -104, -0.48, { hipX: 12, hipY: -91, torsoLean: 0.18, twist: 0.1, headPitch: -0.10, bgHandX: 46, bgHandY: -118, tilt: 1 })
-  ] },
+  ],
+  // Players (see light1): from over the head the blade comes round over the top and lies level at the hip, goes straight in from there, low, and is then lifted into guard
+  hand: { cut: [0.30, 0.54], far: [[0, -0.35], [0.06, -0.35], [0.17, 0], [1, 0]], keys: [
+    [0.00, -0.56, 69.5, -2.23], [0.08, -0.40, 53.0, -2.52], [0.16, 1.02, 45.5, -1.90], [0.23, 1.58, 49.5, -0.20], [0.30, 1.40, 60.0, -0.01], [0.37, 0.87, 69.0, -0.01], [0.45, 0.65, 69.6, 0.00],
+    [0.54, 0.67, 69.6, 0.00], [0.64, 0.74, 69.5, -0.02], [0.72, 0.72, 68.0, -0.55], [0.80, 0.72, 61.0, -1.40], [0.90, 0.67, 54.0, -1.50], [1.00, 0.80, 50.8, -1.42]
+  ] } },
   // HEAVY: gather, heave it over the shoulder, hang for a beat, bury it in the floor, wrench it free
   heavy: { dur: 0.94, sweep: 0.12, contact: 0.51, step: 0.50, ground: 0.575, frames: [
     arc(0.00, IDLE_KF, 1.18, 58, -0.82, { twoHand: 0 }),
@@ -667,6 +678,7 @@ function easeThrough(T, v) {
 for (const k in ANIMS) { // an arm of its own (`hand`), laid over the move by handOver()
   const H = ANIMS[k].hand; if (!H) continue; H.T = H.keys.map(q => q[0]); H.ch = {};
   ['armAng', 'armReach', 'swordAng'].forEach((name, i) => { const v = H.keys.map(q => q[i + 1]), m = easeThrough(H.T, v); H.ch[name] = { v, mi: m, mo: m }; });
+  H.more = {}; [['twoHand', H.grip], ['farTurn', H.far], ['dip', H.dip]].forEach(([name, q]) => { if (q) { const rest = q.map(() => 0); H.more[name] = { T: q.map(z => z[0]), c: { v: q.map(z => z[1]), mi: rest, mo: rest } }; } }); // [time, value], eased from one to the next
 }
 compileFlow(ANIMS.q_buff);
 
@@ -678,7 +690,9 @@ function flowAt(T, c, x) {
 const isMob = ch => ch === enemy || Boolean(ch.def); // the arena's opponent, bandits, undead, bosses: not a player, here or over the line
 function handOver(a, u, out) {
   const H = a.hand; for (const k in H.ch) out[k] = flowAt(H.T, H.ch[k], clamp(u + (CHAIN_LEAD[k] || 0) / a.dur, 0, 1));
-  out.wristOff = out.swordAng - out.armAng; out.hitbox = u > H.cut[0] && u <= H.cut[1]; return out;
+  for (const k in H.more) out[k] = flowAt(H.more[k].T, H.more[k].c, clamp(u, 0, 1));
+  if (out.dip) out.bgHandY += out.dip;
+  out.usePolarArm = 1; out.wristOff = out.swordAng - out.armAng; out.hitbox = u > H.cut[0] && u <= H.cut[1]; return out;
 }
 function evalFlow(a, u) {
   const { T, ch } = a.flow, out = { smear: 0, bodyRoll: 0 }, seg = x => flowSeg(T, x);
@@ -719,11 +733,11 @@ function solveSwordArm(p, grounded) {
   return { fgShX, fgShY, bgShX, bgShY, hx, hy, arm, fistX, fistY, ang, phi, len };
 }
 
-const BLEND_CH = ['hipX', 'hipY', 'torsoLean', 'headPitch', 'bodyRoll', 'twist', 'fgFootX', 'fgFootY', 'fgFootAng', 'bgFootX', 'bgFootY', 'bgFootAng', 'armAng', 'armReach', 'swordAng', 'bgHandX', 'bgHandY', 'shieldAng', 'shieldScaleX', 'twoHand', 'tilt'];
+const BLEND_CH = ['hipX', 'hipY', 'torsoLean', 'headPitch', 'bodyRoll', 'twist', 'fgFootX', 'fgFootY', 'fgFootAng', 'bgFootX', 'bgFootY', 'bgFootAng', 'armAng', 'armReach', 'swordAng', 'bgHandX', 'bgHandY', 'shieldAng', 'shieldScaleX', 'twoHand', 'tilt', 'farTurn'];
 const ANGLE_CH = new Set(['bodyRoll', 'armAng', 'swordAng']);
 
 function canonicalPose(p) {
-  const o = { ...p, twist: p.twist || 0, tilt: typeof p.tilt === 'number' && p.tilt === p.tilt ? p.tilt : 1, bodyRoll: p.bodyRoll || 0, shieldScaleX: p.shieldScaleX || 0.8 };
+  const o = { ...p, twist: p.twist || 0, tilt: typeof p.tilt === 'number' && p.tilt === p.tilt ? p.tilt : 1, bodyRoll: p.bodyRoll || 0, farTurn: p.farTurn || 0, shieldScaleX: p.shieldScaleX || 0.8 };
   const g = solveSwordArm(o, false);
   if ((p.usePolarArm || 0) < 0.999) {
     o.armAng = Math.atan2(g.hy - g.fgShY, g.hx - g.fgShX);
@@ -1328,7 +1342,7 @@ function drawFigure(ch, pose, debugMode, isSprinting = false) {
   // Carried on the shoulder in these four, the far upper arm lies BEHIND the chest, only its forearm comes out in front (user's rule)
   const calm = ['idle', 'walk', 'run', 'crouch'].includes(ch.state);
   const drawOffArm = () => {
-  partPiece('upper_arm_far', resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle);
+  partPiece('upper_arm_far', resolveArmorKey('arms', armsSet, 'upper_arm_bg'), 'upper_arm_bg', offShX, bgShY, bgArm.upperAngle + (pose.farTurn || 0));
   };
   const drawOffForearm = () => {
   // Carried on the shoulder, standing, walking, running or crouching: the far hand is the near one's picture turned over (user's choice, and ONLY in these four). The arm itself stays where it is
