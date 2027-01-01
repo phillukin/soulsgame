@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.40-HANDS-TURNED';
+const BUILD_VERSION = 'v4.41-LIT-WORLD';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -76,15 +76,17 @@ function setGfxLevel(n) {
 // Another window size or monitor on desktop: judge it afresh, from full resolution
 function noteScreen() {
   const { vw, vh } = getLogicalViewport(), screen = mobileGfx ? 'phone' : `${vw}x${vh}@${window.devicePixelRatio}`;
-  if (screen !== gfxPerf.screen) { gfxLevel = 0; Object.assign(gfxPerf, { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen }); }
+  if (screen !== gfxPerf.screen) { gfxLevel = 0; Object.assign(gfxPerf, { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen }); luxAfresh(); syncLux(); }
 }
 // Runs before anything is drawn, so a change of resolution never shows a blank frame
 function watchSpeed(frameMs) {
-  const p = gfxPerf, last = gfxSteps().length - 1; if (p.locked || last < 1) return;
+  const p = gfxPerf, last = gfxSteps().length - 1; if ((p.locked || last < 1) && !luxWanted()) return;
   if (gameFlowMode !== 'gameplay' || frameMs > 250) { p.time = p.frames = 0; return; } // menus, app switches
   p.time += frameMs; p.frames++;
   if (p.time < 1500) return;
   const avg = p.time / p.frames; p.time = p.frames = 0;
+  if (luxJudge(avg) || last < 1) return; // the lighting goes before any sharpness does (js/lux.js)
+  if (p.locked) return;
   if (gfxLevel >= last) {
     // Lowest step and no faster: something else sets the pace (Low Power Mode holds iPhones at 30fps), so keep the sharper picture
     p.locked = true; if (avg > p.firstAvg * 0.88) setGfxLevel(0);
@@ -833,6 +835,7 @@ function tick(now) {
     if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
   }
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
+  luxPropShadows(); // js/lux.js
   drawArtFloor();
   drawBurns(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : [hasPvpConn ? pvp.remote : enemy]);
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
@@ -846,13 +849,14 @@ function tick(now) {
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); }
-  ctx.globalAlpha = 1; ctx.restore();
+  luxGather(now); ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(6, 7, 11, ${roomFadeAlpha})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
   }
+  luxFrame(now); fillLuxDesk(); // the finished picture, lit
   couchHud(); statsHud(); const one = bodyOf(0); // the bars top left are player 1's
   const stamPct = clamp((one.stamina / one.maxStamina) * 100, 0, 100);
   if (stamDenyTimer > 0) { stamDenyTimer -= rawDt; if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied'); }

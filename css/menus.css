@@ -217,3 +217,15 @@ body.pad-mode:not(.mobile-mode) .hud-bottom.hud-pad { display: flex; }
 .mobile-mode .inv-stats { align-items: flex-start; text-align: left; line-height: 1.22; }
 .mobile-mode .inv-modal { padding-top: 10px; padding-bottom: 10px; gap: 7px; }
 body.force-landscape-rotate .level-modal { max-width: 780px; }
+
+/* Lighting effects (js/lux.js): the lit picture lies over the game's own, under every bar and button */
+#lux { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+body.mobile-mode #lux, body.mobile-mode .lux-desk, body.mobile-mode .desktop-only { display: none !important; }
+.options-grid .btn:disabled { opacity: 0.45; cursor: default; }
+.lux-desk { position: fixed; top: 128px; left: 18px; z-index: 40; width: 292px; max-height: calc(100vh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 12px; background: rgba(14, 15, 22, 0.94); border: 1px solid #6b5a46; border-radius: 6px; font-size: 12px; }
+.lux-desk.hidden, .lux-desk textarea.hidden { display: none; }
+.lux-desk strong { color: #e8cfa6; margin-bottom: 4px; }
+.lux-desk label { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; }
+.lux-desk input { width: 100%; accent-color: #d4a359; }
+.lux-desk output { text-align: right; color: #cfc3b0; font-variant-numeric: tabular-nums; }
+.lux-desk textarea { width: 100%; background: #0c0d13; color: #cfc3b0; border: 1px solid #443c33; font-size: 11px; user-select: text; -webkit-user-select: text; }

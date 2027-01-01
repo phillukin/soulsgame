@@ -511,6 +511,7 @@ document.getElementById('optionsTabs').addEventListener('click', e => {
   document.querySelectorAll('.options-tab').forEach(t => t.classList.toggle('active', t === tab));
   document.getElementById('optPaneGeneral').classList.toggle('active', target === 'general');
   document.getElementById('optPaneControls').classList.toggle('active', target === 'controls');
+  document.getElementById('optPaneGraphics').classList.toggle('active', target === 'graphics');
   document.getElementById('optPaneNetwork').classList.toggle('active', target === 'network');
   document.getElementById('optPaneInspector').classList.toggle('active', target === 'inspector');
 });
