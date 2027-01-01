@@ -66,7 +66,7 @@ const aimMace = (kick, lean) => (ch, t) => {
 };
 Object.assign(ANIMS, {
   ma_acid: redo(ANIMS.mc_bat, { dur: 0.78 }), ma_roll: redo(ANIMS.mc_bat, { dur: 0.86 }),
-  ma_break: redo(ANIMS.mc_bat, { dur: 0.86 }, q => (q.t > 0.1 && q.t < 0.9 ? { ...q, hipY: q.hipY + 22, torsoLean: q.torsoLean + 0.22, fgHandY: q.fgHandY + 44, swordAng: q.swordAng + (q.t > 0.3 && q.t < 0.55 ? 0.30 : 0) } : q)), // the same swing, down at the shins
+  ma_break: redo(ANIMS.mc_bat, { dur: 0.86, hand: batArm(0.42) }, q => (q.t > 0.1 && q.t < 0.9 ? { ...q, hipY: q.hipY + 22, torsoLean: q.torsoLean + 0.22, fgHandY: q.fgHandY + 44, swordAng: q.swordAng + (q.t > 0.3 && q.t < 0.55 ? 0.30 : 0) } : q)), // the same swing, down at the shins
   ma_beam: { dur: 9, frames: [], pose: (ch, t) => ({ ...aimMace(3, 0.0)(ch, t), hipY: -96, fgHandY: lerp(-104, -166 + Math.sin(t * 41) * 0.5, smoothstep(t / 0.26)), headPitch: -0.04 }) }, ma_flame: { dur: 9, frames: [], pose: aimMace(4, 0.14) }, ma_frost: { dur: 9, frames: [], pose: aimMace(4, 0.14) },
   ma_hook: { dur: 9, frames: [], pose: (ch, t) => {
     const back = { ...IDLE_KF, usePolarArm: 0, hipX: -14, hipY: -84, torsoLean: 0.02, twist: -1, fgHandX: -26, fgHandY: -112, swordAng: -0.10, fgFootX: -40, bgFootX: 30, bgHandX: 54, bgHandY: -118 };
@@ -83,7 +83,7 @@ Object.assign(ANIMS, {
   ma_dome: { dur: 9, frames: [], pose: (ch, t) => blendPose(IDLE_KF, { ...IDLE_KF, usePolarArm: 0, hipX: 0, hipY: -80 + Math.sin(t * 3) * 1.2, torsoLean: 0.08, headPitch: -0.10, fgHandX: 34, fgHandY: -152, swordAng: -1.42 + Math.sin(t * 40) * 0.01, fgFootX: -40, bgFootX: 40, bgHandX: 46, bgHandY: -118, shieldAng: 0.02 }, smoothstep(t / 0.14)) },
   reeled: { dur: 9, frames: [], pose: (ch, t) => ({ ...IDLE_KF, usePolarArm: 0, hipX: 10, hipY: -84, torsoLean: 0.52, headPitch: 0.30, fgHandX: 44, fgHandY: -92, swordAng: 0.9, bgHandX: 54, bgHandY: -100, fgFootX: -36 + Math.sin(t * 24) * 6, bgFootX: 30 - Math.sin(t * 24) * 6, fgFootAng: 0.4 }) }
 });
-Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frames.length) compileFlow(ANIMS[k]); MOVES[k] = { art: true }; SWING_STATES.add(k); });
+Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frames.length) compileFlow(ANIMS[k]); compileHand(ANIMS[k]); MOVES[k] = { art: true }; SWING_STATES.add(k); });
 TOSSED.push('reeled'); ['slime', 'cripple', 'quake', 'hook', 'roll', 'frost'].forEach(k => FATES.add(k));
 Object.assign(GS_CUES, {
   ma_acid: [['acid_swing', 0.23]], ma_break: [['swing', 0.22, 0.9]], ma_roll: [['swing', 0.20, 0.86]], ma_hook: [['harpoon_throw', 0.22]], ma_haul: [['wrench_out', 0.06, 1.1]], ma_shift: [['swing', 0.38, 0.88]], ma_pillar: [['swing', 0.36, 0.9]], ma_gore: [['swing', 0.42, 0.74]],

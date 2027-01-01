@@ -161,6 +161,7 @@ function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
   if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
   if (aura) { updateAura(ch, M, ox, oy, dead); drawAura(ch, false, unseen); }
   if (run) stuckBlade(run);
+  drawLevelSmear(ch, true); // far half of a level swing, under the body
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
   if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
