@@ -1,13 +1,13 @@
 'use strict';
 
-// LUX: mood grading, coloured light with one bounce, bloom, contact shadows and crispness. Desktop only.
+// LUX: mood grading, coloured light with one bounce, bloom, contact shadows, crispness, and light that shapes the stones (relief: js/relief.js). On phones all of it is off until it is switched on in Options > Graphics.
 // The game draws exactly as before. At the end of each frame its finished picture goes to the graphics card, and a second canvas (#lux) lying over the first shows it lit.
 // So no art, collision or drawing code knows about this, and without WebGL 2 (or with everything switched off) the overlay hides and the original picture is simply there.
 // Only the contact shadows are painted into the game's own picture: contactSoft() for bodies (called in js/lighting.js), luxPropShadows() for what stands on the ground.
 //
 // Lights: whatever allLights() knows (braziers, shrines, lanterns, gates), blades with a fire or lightning buff, and every shot in the air. A new one of those needs nothing.
 // All other bright effects light their surroundings by themselves: the brightest pixels of the picture, blurred very wide, are added to the light map (`bleed`).
-// Off on phones (it would cost them frames). A computer that cannot keep up drops it before it drops its resolution (luxJudge(), called by watchSpeed() in js/main.js).
+// Whatever cannot keep up drops it before it drops its resolution (luxJudge(), called by watchSpeed() in js/main.js).
 //
 // TUNING: press F8 in the game for sliders. They change the place you are standing in; "Copy" gives the line to paste into LUX.biomes below.
 
@@ -34,6 +34,9 @@ const LUX = {
   },
   otherwise: 'night', // a region not listed above
   maxLights: 24,
+  // Light on the stones' own shape. depth: how strongly they stand out.  high: how far in front of the wall a light hangs (share of the screen's height): less is more dramatic.  cracks: how dark they are
+  // wet, dry: how much they shine.  lantern: the light you carry yourself. It only shapes what is near you, it makes nothing brighter
+  relief: { depth: 1.9, high: 0.11, cracks: 0.55, wet: 0.55, dry: 0.10, lantern: { a: 0.55, r: 300 } },
   blades: { fire: { c: '255,140,60', r: 270, a: 1.2 }, redLightning: { c: '255,60,44', r: 270, a: 1.1 } },
   shots: { lava: '255,110,34', ice: '120,200,255', vine: '70,220,110', wave: '255,212,80', acid: '150,225,60' }, // others take their own color
   shotLight: { r: 270, a: 1.3 },
@@ -42,11 +45,11 @@ const LUX = {
 };
 
 // ---- Switches (Options > Graphics), kept per device ---------------------------------------------------------------
-const LUX_KEY = 'ashen_duel_lux', LUX_SWITCHES = { all: 'All Effects', mood: 'Mood Lighting', lights: 'Dynamic Lights', bloom: 'Bloom', shadow: 'Contact Shadows', crisp: 'Contrast & Vignette' };
-const luxSet = { all: true, mood: true, lights: true, bloom: true, shadow: true, crisp: true, pick: 'auto' };
+const LUX_KEY = 'ashen_duel_lux', LUX_SWITCHES = { all: 'All Effects', mood: 'Mood Lighting', lights: 'Dynamic Lights', bloom: 'Bloom', relief: 'Surface Detail', shadow: 'Contact Shadows', crisp: 'Contrast & Vignette' };
+const luxSet = { all: !document.body.classList.contains('mobile-mode') /* phones: off until the player wants it (user's rule) */, mood: true, lights: true, bloom: true, relief: true, shadow: true, crisp: true, pick: 'auto' };
 try { const s = JSON.parse(localStorage.getItem(LUX_KEY) || '{}'); for (const k in LUX_SWITCHES) if (typeof s[k] === 'boolean') luxSet[k] = s[k]; if (LUX.moods[s.pick]) luxSet.pick = s.pick; } catch (_) {}
-const luxOn = k => !mobileGfx && luxSet.all && luxSet[k];
-const luxWanted = () => luxOn('mood') || luxOn('lights') || luxOn('bloom') || luxOn('crisp');
+const luxOn = k => luxSet.all && luxSet[k];
+const luxWanted = () => luxOn('relief') || luxOn('mood') || luxOn('lights') || luxOn('bloom') || luxOn('crisp');
 
 // ---- Too slow? ------------------------------------------------------------------------------------------------------
 // After 3 slow seconds the overlay rests. If that does not make the game faster, it was not the cause and comes back for good
@@ -71,11 +74,11 @@ function glideMood(now) {
 }
 
 // ---- Gathering the lights, in the game's own coordinates. Called while the camera is still set ------------------
-const luxLamps = [];
+const luxLamps = [], LAMP_ROOM = LUX.maxLights + 4; // the last four: lanterns
 const hexRgb = h => { const m = /^#([0-9a-f]{6})/i.exec(h || ''); if (!m) return '255,220,170'; const n = parseInt(m[1], 16); return `${n >> 16},${n >> 8 & 255},${n & 255}`; };
 const lampRgb = {}, rgbOf = c => lampRgb[c] || (lampRgb[c] = c.split(',').map(v => v / 255));
 function luxGather(now) {
-  luxLamps.length = 0; if (!luxOn('lights') || luxPace.resting || !luxGl.ready) return;
+  luxLamps.length = 0; if (!(luxOn('lights') || luxOn('relief')) || luxPace.resting || !luxGl.ready) return;
   const M = ctx.getTransform(), H2 = canvas.height, aspect = canvas.width / H2, t = now * 0.001;
   const add = (x, y, r, c, a) => { // positions and sizes as parts of the picture's height
     const X = (M.a * x + M.e) / H2, Y = (M.d * y + M.f) / H2, R = r * M.d / H2, far = R * 2.4; if (a <= 0.01 || X < -far || X > aspect + far || Y < -far || Y > 1 + far) return;
@@ -94,6 +97,7 @@ function luxGather(now) {
   acidShots.forEach(p => { if (!p.arrow) shot(p, LUX.shots.acid); });
   liveBoomerangs().forEach(p => add(p.x, p.y, S.r, '255,222,140', S.a));
   if (luxLamps.length > LUX.maxLights) { luxLamps.sort((a, b) => b.a * b.r - a.a * a.r); luxLamps.length = LUX.maxLights; }
+  if (gameMode === 'story') heroBodies().slice(0, 4).forEach(c => { const n = luxLamps.length, L = LUX.relief.lantern; add(c.x + c.facing * 40, c.y - 120, L.r, '255,225,190', L.a); if (luxLamps.length > n) luxLamps[n].own = true; });
 }
 
 // ---- Contact shadows ---------------------------------------------------------------------------------------------------
@@ -138,7 +142,13 @@ void main() { vec2 q = vec2(uv.x * aspect, uv.y); vec3 s = vec3(0);
 for (int i = 0; i < n; i++) { float d = length(q - at[i].xy) / at[i].z, c = max(0.0, 1.0 - d * d), w = max(0.0, 1.0 - d / 2.4); s += tone[i] * at[i].w * c * c; s += tone[i] * tone[i] * at[i].w * bounce * w * w; }
 vec3 g = texture(a, uv).rgb * 2.0; g += texture(a, uv + vec2(px.x, 0) * 1.5).rgb + texture(a, uv - vec2(px.x, 0) * 1.5).rgb + texture(a, uv + vec2(0, px.y) * 1.5).rgb + texture(a, uv - vec2(0, px.y) * 1.5).rgb;
 o = vec4((s + g / 6.0 * bleed) * 0.5, 1.0); }`,
-  show: `uniform sampler2D glow, lit; uniform vec2 lx; uniform vec3 ambient, shade; uniform float mood, lights, light, rim, bloom, sharp, contrast, color, vignette, aspect, seed;
+  // Where the light comes from at each spot, all lamps and bright things together: to the right, down, and out of the picture. Its length is how much there is
+  aim: `uniform int n; uniform vec4 at[LAMPS]; uniform vec3 tone[LAMPS]; uniform float aspect, high, bleed;
+const vec3 Y = vec3(0.299, 0.587, 0.114); float b(vec2 d) { return dot(texture(a, uv + d * px).rgb, Y); }
+void main() { vec2 q = vec2(uv.x * aspect, uv.y); vec3 s = vec3(0);
+for (int i = 0; i < n; i++) { vec2 d = at[i].xy - q; float r = length(d) / at[i].z, c = max(0.0, 1.0 - r * r), w = max(0.0, 1.0 - r / 2.4); s += normalize(vec3(d, high)) * dot(tone[i], Y) * at[i].w * (c * c + 0.25 * w * w); }
+vec2 g = vec2(b(vec2(1.5, 0)) - b(vec2(-1.5, 0)), b(vec2(0, 1.5)) - b(vec2(0, -1.5))); float y = b(vec2(0)); s += vec3(g * 2.0, y) * bleed; o = vec4(s, 1.0); }`,
+  show: `uniform sampler2D glow, lit, map, aimed; uniform float relief, depth, cracks, wet, dry; uniform vec2 lx; uniform vec3 ambient, shade; uniform float mood, lights, light, rim, bloom, sharp, contrast, color, vignette, aspect, seed;
 const vec3 Y = vec3(0.299, 0.587, 0.114);
 float h(vec2 d) { return dot(texture(a, uv + d * px).rgb, Y); }
 void main() {
@@ -149,6 +159,12 @@ void main() {
   vec2 way = vec2(dot(texture(lit, uv + vec2(lx.x, 0)).rgb - texture(lit, uv - vec2(lx.x, 0)).rgb, Y), dot(texture(lit, uv + vec2(0, lx.y)).rgb - texture(lit, uv - vec2(0, lx.y)).rgb, Y)); way /= length(way) + 0.02;
   float edge = clamp(dot(vec2(l - r, u - d), way) * 2.2, -0.35, 0.8) * smoothstep(0.03, 0.2, y);
   float top = max(c.r, max(c.g, c.b)); c *= dim + L * light * (1.0 + rim * edge) * (1.0 - 0.9 * smoothstep(0.40, 0.95, top)); // what is bright already is not burnt out
+  if (relief > 0.0) { vec4 m = texture(map, uv); if (m.a > 0.02) {
+    vec3 p = m.rgb / m.a, A = texture(aimed, uv).xyz; vec2 n = (p.rg * 255.0 - 128.0) / 127.0 * depth; vec3 N = normalize(vec3(n, 1.0)); bool soaked = p.b < 0.5; float open = clamp(soaked ? p.b * 2.0 : p.b * 2.0 - 1.0, 0.0, 1.0);
+    float E = length(A), near = E / (E + 0.22); vec3 l = A / (E + 0.0001); float bend = dot(N, l) - l.z; // against a flat wall
+    float k = clamp(1.0 + bend * near * (bend > 0.0 ? 0.95 : 1.5), 0.30, 1.8) * mix(1.0, open, cracks); k = mix(k, max(k, 1.0), smoothstep(0.24, 0.46, top)); // what is bright is never dimmed (crystals in a cliff), and what is lit already is not burnt out
+    c *= mix(1.0, 1.0 + (k - 1.0) * (k > 1.0 ? 1.0 - 0.7 * smoothstep(0.30, 0.75, top) : 1.0), m.a * relief);
+    float shine = pow(max(dot(N, normalize(l + vec3(0.0, 0.0, 1.0))), 0.0), soaked ? 42.0 : 12.0) * (soaked ? wet : dry); c += (L * light + c * 0.5) * shine * near * open * m.a * relief; } }
   c += shade * mood * smoothstep(0.0, 0.07, y) * pow(1.0 - min(y, 1.0), 3.0);
   vec3 g = texture(glow, uv).rgb * bloom; c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(g, 1.0));
   y = dot(c, Y); c = mix(vec3(y), c, color); c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
@@ -156,20 +172,20 @@ void main() {
   o = vec4(c + (fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0); // a grain nobody sees, against bands in the dark
 }`
 };
-const luxGl = { ready: false, failed: false, gl: null, cv: null, prog: {}, maps: [], scene: null, lit: null, w: 0, h: 0 };
+const luxGl = { ready: false, failed: false, gl: null, cv: null, prog: {}, maps: [], scene: null, lit: null, aim: null, map: null, w: 0, h: 0 };
 function luxStart() {
   const G = luxGl; if (G.ready || G.failed) return G.ready;
   try {
     if (!G.cv) {
       G.cv = makeCanvas(1, 1); G.cv.id = 'lux'; G.cv.setAttribute('aria-hidden', 'true'); G.cv.style.display = 'none'; canvas.after(G.cv);
       G.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G.ready = false; G.failed = true; luxHide(); syncLux(); });
-      G.cv.addEventListener('webglcontextrestored', () => { Object.assign(G, { failed: false, prog: {}, maps: [], scene: null, lit: null, w: 0, h: 0 }); luxStart(); syncLux(); });
+      G.cv.addEventListener('webglcontextrestored', () => { Object.assign(G, { failed: false, prog: {}, maps: [], scene: null, lit: null, aim: null, map: null, w: 0, h: 0 }); luxStart(); syncLux(); });
       G.gl = G.cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true }); // no graphics card: leave the picture as it is
     }
     const gl = G.gl; if (!gl) throw new Error('no WebGL 2');
     const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
     for (const k in LUX_FRAG) {
-      const p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, LUX_VERT)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, LUX_HEAD + LUX_FRAG[k].replace(/LAMPS/g, LUX.maxLights))); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+      const p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, LUX_VERT)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, LUX_HEAD + LUX_FRAG[k].replace(/LAMPS/g, LAMP_ROOM))); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link'); const at = {};
       for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); at[n] = gl.getUniformLocation(p, n); } G.prog[k] = { p, at };
     }
@@ -184,16 +200,16 @@ function luxTexture(w, h, fine) {
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, fb, w, h };
 }
 function luxSize(w, h) {
-  const G = luxGl, gl = G.gl; if (G.w === w && G.h === h) return; [G.scene, G.lit, ...G.maps].forEach(m => { if (m) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); } });
+  const G = luxGl, gl = G.gl; if (G.w === w && G.h === h) return; [G.scene, G.lit, G.aim, G.map, ...G.maps].forEach(m => { if (m) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); } });
   G.w = G.cv.width = w; G.h = G.cv.height = h; const part = d => [Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d))];
-  G.scene = luxTexture(w, h, false); G.maps = [4, 8, 16, 32, 64].map(d => luxTexture(...part(d), G.fine)); G.lit = luxTexture(...part(8), G.fine);
+  G.scene = luxTexture(w, h, false); G.maps = [4, 8, 16, 32, 64].map(d => luxTexture(...part(d), G.fine)); G.lit = luxTexture(...part(8), G.fine); G.aim = G.map = null;
 }
 const luxHide = () => { const cv = luxGl.cv; if (cv && cv.style.display !== 'none') cv.style.display = 'none'; };
-const luxPos = new Float32Array(LUX.maxLights * 4), luxTone = new Float32Array(LUX.maxLights * 3);
+const luxPos = new Float32Array(LAMP_ROOM * 4), luxTone = new Float32Array(LAMP_ROOM * 3);
 // The last thing in a frame
 function luxFrame(now) {
   if (!luxWanted() || luxPace.resting || !luxStart()) { luxHide(); return; }
-  const G = luxGl, gl = G.gl, m = glideMood(now), crisp = luxOn('crisp'), lights = luxOn('lights'), bloom = luxOn('bloom'), glowing = bloom || lights, aspect = canvas.width / canvas.height, lit = 1 - roomFadeAlpha;
+  const G = luxGl, gl = G.gl, m = glideMood(now), crisp = luxOn('crisp'), lights = luxOn('lights'), bloom = luxOn('bloom'), shaped = luxOn('relief') && G.fine && canvas.relief && gameMode === 'story' && !relief.asked, glowing = bloom || lights || shaped, aspect = canvas.width / canvas.height, lit = 1 - roomFadeAlpha;
   luxSize(canvas.width, canvas.height);
   let P; const use = k => { P = G.prog[k]; gl.useProgram(P.p); gl.uniform1f(P.at.flip, 1); if (P.at.a) gl.uniform1i(P.at.a, 0); }, f = (k, v) => gl.uniform1f(P.at[k], v), v3 = (k, v) => gl.uniform3f(P.at[k], v[0], v[1], v[2]);
   const from = (t, unit = 0) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.tex); }, into = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : G.w, t ? t.h : G.h); }, step = t => gl.uniform2f(P.at.px, 1 / t.w, 1 / t.h), paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -202,12 +218,18 @@ function luxFrame(now) {
     use('bright'); step(G.scene); f('from', m.from); into(G.maps[0]); paint();
     use('down'); for (let i = 1; i < G.maps.length; i++) { from(G.maps[i - 1]); step(G.maps[i - 1]); into(G.maps[i]); paint(); }
   }
-  if (lights) {
+  if (shaped) { // the stones' own shapes, and where their light comes from
+    const S = canvas.relief, R = LUX.relief; if (!G.map || G.map.w !== S.width || G.map.h !== S.height) { if (G.map) { gl.deleteTexture(G.map.tex); gl.deleteFramebuffer(G.map.fb); } G.map = luxTexture(S.width, S.height, false); } if (!G.aim) G.aim = luxTexture(G.lit.w, G.lit.h, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); from(G.map); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, S); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     luxLamps.forEach((q, i) => { luxPos.set([q.x, q.y, q.r, q.a * lit], i * 4); luxTone.set(q.c, i * 3); });
+    use('aim'); from(G.maps[3]); step(G.maps[3]); gl.uniform1i(P.at.n, luxLamps.length); gl.uniform4fv(P.at.at, luxPos); gl.uniform3fv(P.at.tone, luxTone); f('aspect', aspect); f('high', R.high); f('bleed', m.bleed * 0.8); into(G.aim); paint();
+  }
+  if (lights) {
+    luxLamps.forEach((q, i) => { luxPos.set([q.x, q.y, q.r, q.own ? 0 : q.a * lit], i * 4); luxTone.set(q.c, i * 3); });
     use('light'); from(G.maps[4]); step(G.maps[4]); gl.uniform1i(P.at.n, luxLamps.length); gl.uniform4fv(P.at.at, luxPos); gl.uniform3fv(P.at.tone, luxTone); f('aspect', aspect); f('bounce', m.bounce); f('bleed', m.bleed); into(G.lit); paint();
   }
   if (bloom) { use('up'); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); f('k', 0.8); for (let i = G.maps.length - 1; i > 0; i--) { from(G.maps[i]); step(G.maps[i]); into(G.maps[i - 1]); paint(); } gl.disable(gl.BLEND); }
-  use('show'); gl.uniform1f(P.at.flip, -1); from(G.scene); from(G.maps[0], 1); from(G.lit, 2); gl.uniform1i(P.at.glow, 1); gl.uniform1i(P.at.lit, 2); step(G.scene); gl.uniform2f(P.at.lx, 1.5 / G.lit.w, 1.5 / G.lit.h);
+  use('show'); gl.uniform1f(P.at.flip, -1); from(G.scene); from(G.maps[0], 1); from(G.lit, 2); gl.uniform1i(P.at.glow, 1); gl.uniform1i(P.at.lit, 2); gl.uniform1i(P.at.map, 3); gl.uniform1i(P.at.aimed, 4); if (shaped) { from(G.map, 3); from(G.aim, 4); } f('relief', shaped ? 1 : 0); for (const k of ['depth', 'cracks', 'wet', 'dry']) f(k, LUX.relief[k]); step(G.scene); gl.uniform2f(P.at.lx, 1.5 / G.lit.w, 1.5 / G.lit.h);
   f('mood', luxOn('mood') ? 1 : 0); v3('ambient', m.ambient); v3('shade', m.shade); f('lights', lights ? 1 : 0); f('light', m.light); f('rim', m.rim); f('bloom', bloom ? m.bloom : 0); f('aspect', aspect); f('seed', motionFrame % 61);
   f('sharp', crisp ? m.sharp : 0); f('contrast', crisp ? m.contrast : 0); f('color', crisp ? m.color : 1); f('vignette', crisp ? m.vignette : 0); into(null); paint(); gl.activeTexture(gl.TEXTURE0);
   if (G.cv.style.display !== 'block') G.cv.style.display = 'block';
@@ -219,9 +241,10 @@ function luxButton(press) { const b = document.createElement('button'); b.type =
 for (const k in LUX_SWITCHES) luxButtons[k] = luxButton(() => { luxSet[k] = !luxSet[k]; });
 luxButtons.pick = luxButton(() => { luxSet.pick = luxPicks[(luxPicks.indexOf(luxSet.pick) + 1) % luxPicks.length]; });
 function syncLux() {
+  syncRelief(luxOn('relief') && !luxGl.failed && !luxPace.resting); // js/relief.js
   for (const k in LUX_SWITCHES) { const b = luxButtons[k]; b.textContent = `${LUX_SWITCHES[k]}: ${luxSet[k] ? 'ON' : 'OFF'}`; b.classList.toggle('active', luxSet[k]); b.setAttribute('aria-pressed', luxSet[k]); b.disabled = k !== 'all' && !luxSet.all; }
   luxButtons.pick.textContent = `Mood: ${luxSet.pick === 'auto' ? 'Auto (by area)' : capital(luxSet.pick)}`; luxButtons.pick.disabled = !luxSet.all || !(luxSet.mood || luxSet.lights || luxSet.bloom || luxSet.crisp);
-  luxNote.textContent = luxGl.failed ? 'This browser has no WebGL 2 graphics, so only the contact shadows work here.' : luxPace.resting ? 'Resting: this computer was getting slow. Press any button here to bring the effects back.' : 'Press F8 while playing to fine-tune the area you are in.';
+  luxNote.textContent = luxGl.failed ? 'This browser has no WebGL 2 graphics, so only the contact shadows work here.' : luxPace.resting ? 'Resting: this computer was getting slow. Press any button here to bring the effects back.' : document.body.classList.contains('mobile-mode') ? 'Off on phones unless you switch it on. It costs battery and speed.' : 'Press F8 while playing to fine-tune the area you are in.';
 }
 syncLux();
 

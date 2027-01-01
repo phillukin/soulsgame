@@ -220,7 +220,7 @@ body.force-landscape-rotate .level-modal { max-width: 780px; }
 
 /* Lighting effects (js/lux.js): the lit picture lies over the game's own, under every bar and button */
 #lux { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
-body.mobile-mode #lux, body.mobile-mode .lux-desk, body.mobile-mode .desktop-only { display: none !important; }
+body.mobile-mode .lux-desk, body.mobile-mode .desktop-only { display: none !important; }
 .options-grid .btn:disabled { opacity: 0.45; cursor: default; }
 .lux-desk { position: fixed; top: 128px; left: 18px; z-index: 40; width: 292px; max-height: calc(100vh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 12px; background: rgba(14, 15, 22, 0.94); border: 1px solid #6b5a46; border-radius: 6px; font-size: 12px; }
 .lux-desk.hidden, .lux-desk textarea.hidden { display: none; }

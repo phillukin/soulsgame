@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.52-GLOVES';
+const BUILD_VERSION = 'v4.53-RELIEF';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -806,7 +806,7 @@ function tick(now) {
   { updateCaveCamera(rawDt); const z = (1 + Math.max(0, kick.z)) * camZoom; ctx.translate(viewW * 0.5 * (1 - z) + kick.x, VIRTUAL_H * 0.66 * (1 - z) + kick.y); ctx.scale(z, z); }
 
   // 1. Parallax Background (2-0.jpeg for Story Cave, 1-1.webp for Sandbox)
-  if (gameMode === 'story') renderStoryWorld(now, maxCam, maxCamY, simDt);
+  if (gameMode === 'story') { reliefOpen(); renderStoryWorld(now, maxCam, maxCamY, simDt); } // js/relief.js
   else if (arenaLayers.bgReady && arenaLayers.bg) {
     const camRatio = maxCam > 0 ? (cameraX / maxCam) : 0.5;
     const bgParallax = 0.35;
@@ -844,7 +844,7 @@ function tick(now) {
   renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
   drawBurns([player, ...partyHere()]);
   if (gameMode === 'story' && arenaLayers.caveReady) renderStoryForeground(now);
-  renderSpecialEntities();
+  reliefShut(); renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }

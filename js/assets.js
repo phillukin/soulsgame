@@ -1305,7 +1305,7 @@ function pumpPacks() {
     const name = packQueue.shift(), p = artPacks[name];
     packsActive++; packState[name] = 'loading';
     fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
-      .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
+      .then(img => { unpackArt(name, img); return relief.on && dressRelief(name); }).then(() => { packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
       .then(() => { packsActive--; if (!name.startsWith('thumbs')) scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
   }
 }
