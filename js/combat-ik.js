@@ -637,12 +637,25 @@ Object.assign(ANIMS, {
 });
 // The unique (Q) arts keep their own choreography and just run on the new curves.
 ANIMS.q_thrust.contact = 0.40; ANIMS.special.contact = 0.38;
+// Another move's arm at times of its own. at: [[time there, time here], ...]; what lies before the first one is left out
+function retimed(at) {
+  const from = at[0][0], time = x => { let i = 0; while (i < at.length - 2 && x > at[i + 1][0]) i++; const [a, b] = at[i], [c, d] = at[i + 1]; return b + (d - b) * (x - a) / (c - a); };
+  return { time, ease: l => { const q = l.filter(z => z[0] > from), was = l.filter(z => z[0] <= from).pop(); return [[0, was[1]], ...q.map(([t, v]) => [time(t), v])]; }, keys: l => l.filter(z => z[0] >= from).map(([t, ...v]) => [time(t), ...v]) };
+}
 // The Heavy's arm for an overhead smash that runs by times of its own. at: [[time in the Heavy, time in this move], ...], lead: first keys of its own instead, one: one hand, the other stays as the frames have it
 function heavyArm(at, { lead = [], one = false } = {}) {
-  const H = ANIMS.heavy.hand, from = at[0][0], time = x => { let i = 0; while (i < at.length - 2 && x > at[i + 1][0]) i++; const [a, b] = at[i], [c, d] = at[i + 1]; return b + (d - b) * (x - a) / (c - a); };
-  const ease = l => { const q = l.filter(z => z[0] > from), was = l.filter(z => z[0] <= from).pop(); return [[0, was[1]], ...q.map(([t, v]) => [time(t), v])]; };
-  return { all: true, cut: H.cut.map(time), ...(one ? {} : { far: ease(H.far) }), sink: ease(H.sink), push: ease(H.push), nod: ease(H.nod), keys: [...lead, ...H.keys.filter(z => z[0] >= from).map(([t, ...v]) => [time(t), ...v])] };
+  const H = ANIMS.heavy.hand, { time, ease, keys } = retimed(at);
+  return { all: true, cut: H.cut.map(time), ...(one ? {} : { far: ease(H.far) }), sink: ease(H.sink), push: ease(H.push), nod: ease(H.nod), keys: [...lead, ...keys(H.keys)] };
 }
+// Light 2's arm for EVERY uppercut, on any weapon, for enemies and bosses too (user's rule): drawn back level to the hip, ripped up, laid back over the head. The weapon stays upright in the fist, never in a reverse grip.
+// at, lead: as above. tail: last keys of its own, in place of Light 2's from there on. hold: 'shield' the shield hand takes the grip as the blade rises, 'both' two hands throughout, 'one' the shield hand stays as the frames have it
+function riseArm(at, { lead = [], tail = [], hold = 'both', dip = ANIMS.light2.hand.dip } = {}) {
+  const H = ANIMS.light2.hand, { time, ease, keys } = retimed(at), end = tail.length ? tail[0][0] : 2;
+  return { all: true, cut: [time(0.33), time(0.62)], ...(hold === 'one' ? {} : { far: ease(H.far) }), ...(hold === 'shield' ? { grip: ease(H.grip), dip } : {}), keys: [...lead, ...keys(H.keys).filter(z => z[0] < end - 0.02), ...tail] };
+}
+const RISE_AT = [[0.16, 0.14], [0.24, 0.23], [0.31, 0.31], [0.43, 0.42], [0.56, 0.55], [0.72, 0.74], [1, 1]];
+ANIMS.crouch_heavy.hand = riseArm(RISE_AT, { lead: [[0, 1.18, 58, -0.82]], hold: 'shield', dip: [[0, 0], [0.14, 26], [0.30, 44], [0.40, 34], [0.52, 0], [1, 0]] }); // he bends low: the shield goes down with him, or it covers his face
+ANIMS.special.hand = riseArm([[0.16, 0.13], [0.24, 0.20], [0.31, 0.27], [0.43, 0.40], [0.56, 0.56], [0.72, 0.74], [1, 1]], { lead: [[0, 1.18, 58, -0.82]], hold: 'shield' });
 ANIMS.sprint_heavy.hand = heavyArm([[0.22, 0.25], [0.30, 0.31], [0.42, 0.41], [0.51, 0.50], [0.59, 0.58], [1, 1]], { lead: [[0, 1.75, 62, 0.50], [0.09, 1.02, 57, -0.50], [0.18, 0.10, 52, -1.48]] });
 ANIMS.q_cleave = { ...ANIMS.heavy, dur: 0.76, frames: ANIMS.heavy.frames.map(f => ({ ...f })) }; // the slam of the Brass Broadsword and the Dwarven Runeblade
 

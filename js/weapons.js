@@ -81,6 +81,7 @@ const keyed = (base, list) => { const dur = list[list.length - 1][0], frames = l
 const TWO = { twoHand: 1 };
 // Where the hands go so that the blade lies on the near shoulder, whatever the body is doing: hilt close to the chest, elbows bent back behind him, blade steep (user's choice).
 // out: how far in front of the shoulder joint the near fist is. ang: the blade. rise: how far above the joint its middle passes
+const TO_SHOULDER = [[0.88, -0.84, 58, -2.46], [1, -0.90, 48, -2.50]]; // out of an uppercut: laid back onto the shoulder he carries it on
 const REST = { out: 16, ang: -2.18, rise: 0 };
 function carried(t, base, o) { const p = { ...base, ...o }, h = onShoulder(p, 1); return line(t, base, h.fgHandX, h.fgHandY, h.swordAng, o); } // a key pose with the greatsword on the shoulder
 Object.assign(ANIMS, {
@@ -95,7 +96,7 @@ Object.assign(ANIMS, {
     line(0.72, IDLE_KF, 86, -106, 0.10, { ...TWO, hipX: 38, hipY: -73, torsoLean: 0.43, twist: 0.9, headPitch: -0.28, fgFootX: -42, fgFootY: GROUND - 5, fgFootAng: 0.42, bgFootX: 70 }),
     line(1.00, IDLE_KF, 34, -98, 0.34, { ...TWO, hipX: 14, hipY: -87, torsoLean: 0.26, twist: 0.2, headPitch: -0.14, bgFootX: 46 })
   ] },
-  gs_light2: { dur: 0.84, contact: 0.42, step: 0.30, frames: [ // the uppercut
+  gs_light2: { dur: 0.84, contact: 0.42, step: 0.30, hand: riseArm(RISE_AT, { lead: [[0, 0.72, 60, -0.45]], tail: TO_SHOULDER }), frames: [ // the uppercut
     arc(0.00, IDLE_KF, 0.72, 60, 0.36, { ...TWO, hipX: 14, hipY: -86, torsoLean: 0.28 }),
     arc(0.20, IDLE_KF, 1.90, 58, 2.42, { ...TWO, hipX: -2, hipY: -78, torsoLean: 0.42, twist: -1, headPitch: -0.12, fgFootX: 14, fgFootY: GROUND - 10, bgFootX: -30 }),
     arc(0.31, IDLE_KF, 2.04, 60, 2.86, { ...TWO, hipX: 14, hipY: -68, torsoLean: 0.52, twist: -1, headPitch: -0.12, fgFootX: 62, bgFootX: -44, bgFootAng: 0.30 }),
@@ -141,7 +142,7 @@ Object.assign(ANIMS, {
     arc(0.72, CROUCH_KF, 0.80, 67, -0.18, { ...TWO, hipX: 22, hipY: -56, torsoLean: 0.56, twist: 0.95, headPitch: -0.34, fgFootX: -40, bgFootX: 50, tilt: 0.4 }),
     line(1.00, CROUCH_KF, 24, -80, -1.90, { ...TWO, hipX: 4, hipY: -64, torsoLean: 0.36, twist: 0.1 })
   ] },
-  gs_rise: { ...ANIMS.crouch_heavy, dur: 1.08, frames: ANIMS.crouch_heavy.frames.map(f => ({ ...f, twoHand: 1 })) },
+  gs_rise: { ...ANIMS.crouch_heavy, dur: 1.08, hand: riseArm(RISE_AT, { lead: [[0, 1.18, 58, -0.82]], tail: TO_SHOULDER }), frames: ANIMS.crouch_heavy.frames.map(f => ({ ...f, twoHand: 1 })) },
   // Two full turns, head over heels, the blade held out. `wheel`: the blade's path is turned along with the body
   gs_spin: { dur: 0.80, contact: 0.10, sweep: 0.1, wheel: true, edge: 0, frames: [
     line(0.00, JUMP_KF, 30, -124, -2.20, { ...TWO, bodyRoll: 0 }),
@@ -163,7 +164,7 @@ Object.assign(ANIMS, {
     line(1.00, IDLE_KF, 26, -118, -2.40, { ...TWO, hipY: -96 })
   ] },
 
-  gs_drag: { dur: 1.00, contact: 0.46, step: 0.40, frames: [ // the point ploughs along behind him, then the run goes into the cut
+  gs_drag: { dur: 1.00, contact: 0.46, step: 0.40, hand: riseArm([[0.31, 0.36], [0.43, 0.47], [0.56, 0.59], [0.72, 0.77], [1, 1]], { lead: [[0, 1.30, 58, -0.10], [0.12, 1.66, 61, 0.24], [0.27, 1.76, 61, 0.26]], tail: TO_SHOULDER }), frames: [ // the point ploughs along low in front of him, then the run goes into the cut
     arc(0.00, IDLE_KF, 1.90, 58, 2.60, { ...TWO, hipX: 8, hipY: -88, torsoLean: 0.50, twist: -0.8, headPitch: -0.24 }),
     arc(0.16, IDLE_KF, 2.04, 62, 2.74, { ...TWO, hipX: 14, hipY: -82, torsoLean: 0.60, twist: -1, headPitch: -0.30, fgFootX: 52, bgFootX: -44, bgFootY: GROUND - 8, bgFootAng: 0.40 }),
     arc(0.36, IDLE_KF, 2.08, 62, 2.80, { ...TWO, hipX: 16, hipY: -72, torsoLean: 0.60, twist: -1.1, headPitch: -0.30, fgFootX: -40, fgFootAng: 0.30, bgFootX: 62 }),
@@ -217,7 +218,7 @@ Object.assign(ANIMS, {
     line(0.60, IDLE_KF, 40, -134, 1.30, { ...TWO, hipX: 32, hipY: -84, torsoLean: 0.12, twist: 1.2, headPitch: -0.08, fgFootX: -40, fgFootY: GROUND - 6, fgFootAng: 0.54, bgFootX: 58, tilt: 0.24 }),
     line(1.00, IDLE_KF, 14, -92, -0.70, { hipX: 8, hipY: -94, torsoLean: 0.14, bgFootX: 42 })
   ] },
-  mc_upper: { dur: 0.62, contact: 0.40, step: 0.22, frames: [
+  mc_upper: { dur: 0.62, contact: 0.40, step: 0.22, hand: riseArm(RISE_AT, { lead: [[0, 1.30, 56, -0.70]], tail: [[1, 0.60, 56, -1.20]], hold: 'one' }), frames: [
     arc(0.00, CROUCH_KF, 1.30, 56, -0.70),
     arc(0.20, CROUCH_KF, 2.00, 58, 2.30, { hipX: -4, hipY: -62, torsoLean: 0.44, twist: -1, headPitch: -0.20, bgHandX: 52, bgHandY: -92 }),
     arc(0.30, CROUCH_KF, 2.10, 60, 2.70, { hipX: 6, hipY: -60, torsoLean: 0.46, twist: -1, headPitch: -0.22, bgFootX: 40, bgHandX: 52, bgHandY: -92 }),
