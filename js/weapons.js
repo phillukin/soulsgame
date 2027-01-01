@@ -81,6 +81,7 @@ const keyed = (base, list) => { const dur = list[list.length - 1][0], frames = l
 const TWO = { twoHand: 1 };
 // Where the hands go so that the blade lies on the near shoulder, whatever the body is doing: hilt close to the chest, elbows bent back behind him, blade steep (user's choice).
 // out: how far in front of the shoulder joint the near fist is. ang: the blade. rise: how far above the joint its middle passes
+const TO_SHOULDER = [[0.66, -0.73, 66.5, -2.46], [0.78, -0.40, 52, -2.42], [0.90, 0.50, 33, -2.26], [1, 0.95, 27.5, -2.19]]; // out of an uppercut: in one go down onto the shoulder, ending just as he carries it (onShoulder()), or it jumps there afterwards
 const REST = { out: 16, ang: -2.18, rise: 0 };
 function carried(t, base, o) { const p = { ...base, ...o }, h = onShoulder(p, 1); return line(t, base, h.fgHandX, h.fgHandY, h.swordAng, o); } // a key pose with the greatsword on the shoulder
 Object.assign(ANIMS, {
@@ -93,9 +94,9 @@ Object.assign(ANIMS, {
     line(0.42, IDLE_KF, 80, -112, 0.02, { ...TWO, hipX: 32, hipY: -76, torsoLean: 0.38, twist: 0.8, headPitch: -0.24, fgFootX: -46, fgFootY: GROUND - 4, fgFootAng: 0.46, bgFootX: 70, hitbox: true }),
     line(0.54, IDLE_KF, 96, -109, 0.04, { ...TWO, hipX: 42, hipY: -71, torsoLean: 0.46, twist: 1, headPitch: -0.30, fgFootX: -46, fgFootY: GROUND - 8, fgFootAng: 0.58, bgFootX: 74, hitbox: true }),
     line(0.72, IDLE_KF, 86, -106, 0.10, { ...TWO, hipX: 38, hipY: -73, torsoLean: 0.43, twist: 0.9, headPitch: -0.28, fgFootX: -42, fgFootY: GROUND - 5, fgFootAng: 0.42, bgFootX: 70 }),
-    line(1.00, IDLE_KF, 34, -98, 0.34, { ...TWO, hipX: 14, hipY: -87, torsoLean: 0.26, twist: 0.2, headPitch: -0.14, bgFootX: 46 })
+    carried(1.00, IDLE_KF, { ...TWO, hipX: 14, hipY: -87, torsoLean: 0.26, twist: 0.2, headPitch: -0.14, bgFootX: 46 })
   ] },
-  gs_light2: { dur: 0.84, contact: 0.42, step: 0.30, frames: [ // the uppercut
+  gs_light2: { dur: 0.84, contact: 0.42, step: 0.30, hand: riseArm(RISE_AT, { lead: [[0, 0.72, 60, -0.45]], tail: TO_SHOULDER, near: true }), frames: [ // the uppercut
     arc(0.00, IDLE_KF, 0.72, 60, 0.36, { ...TWO, hipX: 14, hipY: -86, torsoLean: 0.28 }),
     arc(0.20, IDLE_KF, 1.90, 58, 2.42, { ...TWO, hipX: -2, hipY: -78, torsoLean: 0.42, twist: -1, headPitch: -0.12, fgFootX: 14, fgFootY: GROUND - 10, bgFootX: -30 }),
     arc(0.31, IDLE_KF, 2.04, 60, 2.86, { ...TWO, hipX: 14, hipY: -68, torsoLean: 0.52, twist: -1, headPitch: -0.12, fgFootX: 62, bgFootX: -44, bgFootAng: 0.30 }),
@@ -121,11 +122,11 @@ Object.assign(ANIMS, {
     line(0.46, IDLE_KF, 86, -112, -0.08, { ...TWO, hipX: 36, hipY: -76, torsoLean: 0.42, twist: 0.8, headPitch: -0.28, fgFootX: -48, fgFootY: GROUND - 5, fgFootAng: 0.48, bgFootX: 76, hitbox: true }),
     line(0.57, IDLE_KF, 102, -112, -0.06, { ...TWO, hipX: 46, hipY: -70, torsoLean: 0.50, twist: 1, headPitch: -0.34, fgFootX: -48, fgFootY: GROUND - 9, fgFootAng: 0.62, bgFootX: 80, hitbox: true }),
     line(0.76, IDLE_KF, 92, -108, 0.02, { ...TWO, hipX: 42, hipY: -72, torsoLean: 0.46, twist: 0.9, headPitch: -0.30, fgFootX: -44, fgFootY: GROUND - 6, fgFootAng: 0.44, bgFootX: 76 }),
-    line(1.00, IDLE_KF, 50, -118, -1.50, { ...TWO, hipX: 14, hipY: -90, torsoLean: 0.20, twist: 0.2, bgFootX: 46 })
+    carried(1.00, IDLE_KF, { ...TWO, hipX: 14, hipY: -90, torsoLean: 0.20, twist: 0.2, bgFootX: 46 })
   ] },
   gs_lift: { dur: 1.24, frames: [ // somebody is on the blade: brace, heave him up, and over the shoulder
-    line(0.00, IDLE_KF, 98, -112, -0.06, { ...TWO, hipX: 44, hipY: -72, torsoLean: 0.46, twist: 0.9, headPitch: -0.30, fgFootX: -46, bgFootX: 76 }),
-    line(0.16, IDLE_KF, 74, -100, -0.16, { ...TWO, hipX: 26, hipY: -68, torsoLean: 0.30, twist: 0.5, headPitch: -0.20, fgFootX: -46, bgFootX: 64 }),
+    arc(0.00, IDLE_KF, 0.66, 69.5, 0, { twoHand: 0, hipX: 44, hipY: -72, torsoLean: 0.46, twist: 0.9, headPitch: -0.30, fgFootX: -46, bgFootX: 76, bgHandX: 24, bgHandY: -102 }), // one hand on it, as the thrust ends; the other takes hold for the heave
+    arc(0.16, IDLE_KF, 0.78, 62, -0.16, { ...TWO, hipX: 26, hipY: -68, torsoLean: 0.30, twist: 0.5, headPitch: -0.20, fgFootX: -46, bgFootX: 64 }),
     line(0.40, IDLE_KF, 62, -166, -1.10, { ...TWO, hipX: 14, hipY: -92, torsoLean: -0.10, twist: 0.1, headPitch: -0.16, fgFootX: -42, bgFootX: 52 }),
     line(0.52, IDLE_KF, 44, -184, -1.36, { ...TWO, hipX: 8, hipY: -98, torsoLean: -0.20, twist: -0.2, headPitch: -0.14, fgFootX: -42, bgFootX: 46 }),
     line(0.66, IDLE_KF, -34, -190, -2.70, { ...TWO, hipX: -10, hipY: -94, torsoLean: -0.44, twist: -0.9, headPitch: 0.10, fgFootX: -44, bgFootX: 34 }),
@@ -141,7 +142,7 @@ Object.assign(ANIMS, {
     arc(0.72, CROUCH_KF, 0.80, 67, -0.18, { ...TWO, hipX: 22, hipY: -56, torsoLean: 0.56, twist: 0.95, headPitch: -0.34, fgFootX: -40, bgFootX: 50, tilt: 0.4 }),
     line(1.00, CROUCH_KF, 24, -80, -1.90, { ...TWO, hipX: 4, hipY: -64, torsoLean: 0.36, twist: 0.1 })
   ] },
-  gs_rise: { ...ANIMS.crouch_heavy, dur: 1.08, frames: ANIMS.crouch_heavy.frames.map(f => ({ ...f, twoHand: 1 })) },
+  gs_rise: { ...ANIMS.crouch_heavy, dur: 1.08, hand: riseArm(RISE_AT, { lead: [[0, 1.18, 58, -0.82]], tail: TO_SHOULDER, near: true }), frames: RISING_BODY.map(f => ({ ...f, twoHand: 1 })) },
   // Two full turns, head over heels, the blade held out. `wheel`: the blade's path is turned along with the body
   gs_spin: { dur: 0.80, contact: 0.10, sweep: 0.1, wheel: true, edge: 0, frames: [
     line(0.00, JUMP_KF, 30, -124, -2.20, { ...TWO, bodyRoll: 0 }),
@@ -163,7 +164,7 @@ Object.assign(ANIMS, {
     line(1.00, IDLE_KF, 26, -118, -2.40, { ...TWO, hipY: -96 })
   ] },
 
-  gs_drag: { dur: 1.00, contact: 0.46, step: 0.40, frames: [ // the point ploughs along behind him, then the run goes into the cut
+  gs_drag: { dur: 1.00, contact: 0.46, step: 0.40, hand: riseArm([[0.31, 0.36], [0.43, 0.47], [0.56, 0.59], [0.72, 0.77], [1, 1]], { lead: [[0, 1.30, 58, -0.10], [0.12, 1.66, 61, 0.24], [0.27, 1.76, 61, 0.26]], tail: TO_SHOULDER, near: true }), frames: [ // the point ploughs along low in front of him, then the run goes into the cut
     arc(0.00, IDLE_KF, 1.90, 58, 2.60, { ...TWO, hipX: 8, hipY: -88, torsoLean: 0.50, twist: -0.8, headPitch: -0.24 }),
     arc(0.16, IDLE_KF, 2.04, 62, 2.74, { ...TWO, hipX: 14, hipY: -82, torsoLean: 0.60, twist: -1, headPitch: -0.30, fgFootX: 52, bgFootX: -44, bgFootY: GROUND - 8, bgFootAng: 0.40 }),
     arc(0.36, IDLE_KF, 2.08, 62, 2.80, { ...TWO, hipX: 16, hipY: -72, torsoLean: 0.60, twist: -1.1, headPitch: -0.30, fgFootX: -40, fgFootAng: 0.30, bgFootX: 62 }),
@@ -193,12 +194,12 @@ Object.assign(ANIMS, {
     arc(0.74, IDLE_KF, 0.72, 64, 1.10, { hipX: 32, hipY: -82, torsoLean: 0.34, twist: 0.9, headPitch: -0.20, fgFootX: 66, bgFootX: -30, bgFootAng: 0.20, bgHandX: 18, bgHandY: -106, tilt: 0.7 }),
     arc(1.00, IDLE_KF, 1.10, 57, -0.60, { hipX: 8, hipY: -94, torsoLean: 0.16 })
   ] },
-  mc_whirl: { dur: 1.18, frames: [], pose: (ch, t) => whirlPose(t) },
+  mc_whirl: { dur: 1.18, level: true, round: true, frames: [], pose: (ch, t) => whirlPose(t) },
   mc_charge: { dur: 0.30, frames: [ // drawn back over the shoulder, and held there as long as you like
-    arc(0.00, IDLE_KF, 1.18, 58, -0.82), arc(0.50, IDLE_KF, -1.60, 58, -2.50, { hipX: -10, hipY: -95, torsoLean: -0.12, twist: -0.8, headPitch: 0.08, bgHandX: 54, bgHandY: -124 }),
-    arc(1.00, IDLE_KF, -2.16, 60, -3.56, { hipX: -18, hipY: -90, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122, shieldAng: 0.08 })
+    arc(0.00, IDLE_KF, 1.18, 58, -0.82), arc(0.50, IDLE_KF, -1.60, 55, -3.02, { hipX: -10, hipY: -95, torsoLean: -0.12, twist: -0.8, headPitch: 0.08, bgHandX: 54, bgHandY: -124 }),
+    arc(1.00, IDLE_KF, -2.27, 59.9, -3.93, { hipX: -18, hipY: -90, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122, shieldAng: 0.08 })
   ] },
-  mc_smash: { dur: 0.66, sweep: 0.12, contact: 0.20, step: 0.18, frames: [
+  mc_smash: { dur: 0.66, sweep: 0.12, contact: 0.20, step: 0.18, hand: heavyArm([[0.42, 0], [0.51, 0.20], [0.59, 0.32], [0.69, 0.45], [1, 1]], { one: true }), frames: [
     arc(0.00, IDLE_KF, -2.16, 60, -3.56, { hipX: -16, hipY: -92, torsoLean: -0.26, twist: -1, headPitch: 0.16, fgFootX: -40, bgFootX: 26, bgHandX: 58, bgHandY: -122 }),
     arc(0.20, IDLE_KF, -0.40, 69, -0.56, { hipX: 20, hipY: -86, torsoLean: 0.28, twist: 0.5, headPitch: -0.16, fgFootX: -40, bgFootX: 52, bgHandX: 26, bgHandY: -112, shieldAng: -0.16, hitbox: true }),
     arc(0.32, IDLE_KF, 0.76, 69, 0.62, { hard: 1, hipX: 28, hipY: -70, torsoLean: 0.56, twist: 1, headPitch: -0.34, fgFootX: -42, fgFootY: GROUND - 5, fgFootAng: 0.46, bgFootX: 54, bgHandX: 14, bgHandY: -100, shieldAng: -0.28, hitbox: true }),
@@ -208,16 +209,16 @@ Object.assign(ANIMS, {
   ] },
   mc_heavy: { ...ANIMS.heavy, dur: 1.02, frames: ANIMS.heavy.frames.map(f => ({ ...f })) },
   // Feet set, eyes on the body in the air, and through it: a level swing in depth
-  mc_bat: { dur: 0.80, sweep: 0.10, contact: 0.36, step: 0.34, frames: [
+  mc_bat: { dur: 0.80, level: true, hand: batArm(), sweep: 0.05, contact: 0.40, step: 0.34, frames: [
     line(0.00, IDLE_KF, 30, -96, -0.10, { ...TWO, hipX: 10, hipY: -86, torsoLean: 0.28, twist: 0.4 }),
-    line(0.18, IDLE_KF, -26, -136, -2.40, { ...TWO, hipX: -16, hipY: -90, torsoLean: -0.10, twist: -1, headPitch: 0.02, fgFootX: -38, bgFootX: 22, tilt: 0.75 }),
-    line(0.27, IDLE_KF, -32, -138, -2.80, { ...TWO, hipX: -14, hipY: -89, torsoLean: -0.10, twist: -1.1, headPitch: 0.02, fgFootX: -38, bgFootX: 34, bgFootY: GROUND - 12, tilt: 0.55 }),
-    line(0.37, IDLE_KF, 40, -132, -1.10, { ...TWO, hipX: 20, hipY: -85, torsoLean: 0.12, twist: 0.4, headPitch: -0.08, fgFootX: -42, fgFootAng: 0.30, bgFootX: 56, tilt: 0.28, hitbox: true }),
-    line(0.47, IDLE_KF, 74, -128, 0.02, { ...TWO, hipX: 30, hipY: -83, torsoLean: 0.18, twist: 1, headPitch: -0.12, fgFootX: -42, fgFootY: GROUND - 6, fgFootAng: 0.52, bgFootX: 58, tilt: 0.26, hitbox: true }),
+    line(0.18, IDLE_KF, -26, -136, -2.40, { ...TWO, hipX: -16, hipY: -90, torsoLean: -0.10, twist: -1, headPitch: 0.02, fgFootX: -38, bgFootX: 22, bgHandX: 54, bgHandY: -124, tilt: 0.75 }),
+    line(0.27, IDLE_KF, -32, -138, -2.80, { ...TWO, hipX: -14, hipY: -89, torsoLean: -0.10, twist: -1.1, headPitch: 0.02, fgFootX: -38, bgFootX: 34, bgFootY: GROUND - 12, bgHandX: 52, bgHandY: -122, tilt: 0.60 }),
+    line(0.37, IDLE_KF, 40, -132, -1.10, { ...TWO, hipX: 20, hipY: -85, torsoLean: 0.12, twist: 0.4, headPitch: -0.08, fgFootX: -42, fgFootAng: 0.30, bgFootX: 56, bgHandX: 34, bgHandY: -114, tilt: 0.44, hitbox: true }),
+    line(0.47, IDLE_KF, 74, -128, 0.02, { ...TWO, hipX: 30, hipY: -83, torsoLean: 0.18, twist: 1, headPitch: -0.12, fgFootX: -42, fgFootY: GROUND - 6, fgFootAng: 0.52, bgFootX: 58, tilt: 0.38, hitbox: true }),
     line(0.60, IDLE_KF, 40, -134, 1.30, { ...TWO, hipX: 32, hipY: -84, torsoLean: 0.12, twist: 1.2, headPitch: -0.08, fgFootX: -40, fgFootY: GROUND - 6, fgFootAng: 0.54, bgFootX: 58, tilt: 0.24 }),
     line(1.00, IDLE_KF, 14, -92, -0.70, { hipX: 8, hipY: -94, torsoLean: 0.14, bgFootX: 42 })
   ] },
-  mc_upper: { dur: 0.62, contact: 0.40, step: 0.22, frames: [
+  mc_upper: { dur: 0.62, contact: 0.40, step: 0.22, hand: riseArm(RISE_AT, { lead: [[0, 1.30, 56, -0.70]], tail: [[1, 0.60, 56, -1.20]], hold: 'one' }), frames: [
     arc(0.00, CROUCH_KF, 1.30, 56, -0.70),
     arc(0.20, CROUCH_KF, 2.00, 58, 2.30, { hipX: -4, hipY: -62, torsoLean: 0.44, twist: -1, headPitch: -0.20, bgHandX: 52, bgHandY: -92 }),
     arc(0.30, CROUCH_KF, 2.10, 60, 2.70, { hipX: 6, hipY: -60, torsoLean: 0.46, twist: -1, headPitch: -0.22, bgFootX: 40, bgHandX: 52, bgHandY: -92 }),
@@ -249,7 +250,7 @@ Object.assign(ANIMS, {
     line(0.76, IDLE_KF, -22, -102, -0.10, { hipX: -16, hipY: -84, torsoLean: -0.08, twist: -0.9, fgFootX: -46, bgFootX: 36, bgHandX: 50, bgHandY: -120 }),
     line(1.00, IDLE_KF, 6, -98, -0.70, { hipX: -2, hipY: -95, torsoLean: 0.08, twist: -0.1 })
   ] },
-  sp_light3: { dur: 0.84, sweep: 0.10, contact: 0.42, step: 0.40, ground: 0.49, frames: [ // the whole shaft comes over the top
+  sp_light3: { dur: 0.84, sweep: 0.10, contact: 0.42, step: 0.40, ground: 0.495, hand: heavyArm([[0, 0], [0.42, 0.33], [0.51, 0.42], [0.59, 0.49], [0.75, 0.66], [1, 1]], { one: true }), frames: [ // the whole shaft comes over the top
     arc(0.00, IDLE_KF, 1.30, 56, -0.70),
     arc(0.24, IDLE_KF, -1.80, 62, -2.10, { hipX: -12, hipY: -98, torsoLean: -0.20, twist: -1, headPitch: 0.12, fgFootX: -36, bgFootX: 22, bgHandX: 54, bgHandY: -126 }),
     arc(0.33, IDLE_KF, -1.92, 62, -2.34, { hipX: -8, hipY: -100, torsoLean: -0.22, twist: -1, headPitch: 0.14, fgFootX: -36, bgFootX: 32, bgFootY: GROUND - 14, bgHandX: 54, bgHandY: -126 }),
@@ -385,13 +386,28 @@ function leapPose(ch, t) {
   return { ...JUMP_KF, ...TWO, usePolarArm: 1, hipX: lerp(-8, 14, fall), hipY: -106, torsoLean: lerp(lerp(0.3, -0.42, up), 0.30, fall), twist: lerp(-1, 0.4, fall), headPitch: lerp(0.24, -0.16, fall), fgFootX: -36, fgFootY: lerp(-66, -34, fall), fgFootAng: 0.7, bgFootX: lerp(26, 40, fall), bgFootY: lerp(-74, -30, fall), bgFootAng: 0.2,
     armAng: lerp(lerp(-1.5, -2.24, up), -0.8, fall), armReach: 66, wristOff: lerp(-1.4, -0.1, fall), hitbox: fall > 0.12 };
 }
+// The bat swing's arm, made like the sword's Lights (js/combat-ik.js): the mace sits in the fist as it does in idle, and the arm brings it round. Back over the shoulder, elbow up, then out at full stretch and level.
+// The forearm always runs ahead of the haft by about 0.5 to 1.4, as in idle; less, and he holds it the wrong way round (the user noticed)
+// [share of the move, arm, reach, blade]. low: how much further down the blow goes
+function batArm(low = 0) {
+  const keys = [[0.00, 1.18, 58.0, -0.82], [0.06, 0.20, 58.0, -1.72], [0.13, -1.55, 59.2, -3.10], [0.20, -2.18, 60.0, -3.62], [0.26, -2.24, 60.4, -3.70], [0.31, -1.90, 62.5, -3.34], [0.36, -0.95, 67.0, -2.25], [0.41, -0.02, 69.2, -1.05], [0.46, 0.44, 69.6, -0.20],
+    [0.52, 0.70, 69.6, 0.32], [0.59, 0.98, 69.2, 0.72], [0.67, 1.16, 67.5, 0.78], [0.76, 1.14, 64.5, 0.25], [0.87, 1.08, 61.5, -0.50], [1.00, 1.10, 59.0, -0.88]];
+  return { all: true, cut: [0.34, 0.60], grip: [[0, 0], [0.34, 0], [0.45, 1], [0.68, 1], [0.95, 0]], // the shield stays out in front until the mace comes round, only then that hand takes the grip, as in the sword's second Light
+    keys: keys.map(([t, a, r, b]) => { const k = low * smoothstep((t - 0.30) / 0.14) * smoothstep((0.95 - t) / 0.2); return [t, a + k, r, b + k * 0.5]; }) };
+}
 const WHIRL = { from: 0.18, turn: 0.38 }; // two turns, blade nearly level: it passes in front of him, then behind his back
+// a: where the mace points, seen from above. 0 in front, a quarter on at the camera's side, half round behind. He turns with it (`turn`), so the arm only ever works in front of his own chest:
+// at full stretch ahead, hanging past the hip on the near side, drawn in with the elbow back on the far side
+function whirlArm(a) {
+  const s = Math.sin(a), n = Math.max(0, s), f = Math.max(0, -s), swordAng = Math.asin(clamp(s, -1, 1)), armAng = n > 0 ? lerp(0.50, 1.50, n) : lerp(0.50, 0.80, f * f);
+  return { usePolarArm: 1, turn: Math.cos(a) < 0 ? -1 : 1, swordAng, armAng, wristOff: swordAng - armAng, armReach: lerp(69, 26, f * f * f) };
+}
 function whirlPose(t) {
-  const a = -2.9 + clamp((t - WHIRL.from) / WHIRL.turn, 0, 2) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), go = smoothstep(t / WHIRL.from), out = smoothstep((t - WHIRL.from - WHIRL.turn * 2) / 0.24);
-  const p = { ...IDLE_KF, ...TWO, hipX: 10 + c * 8, hipY: -82 - Math.abs(s) * 5, torsoLean: 0.16 - c * 0.10, twist: c * 1.1, headPitch: -0.10, fgFootX: -34 - s * 14, bgFootX: 40 + s * 14, fgFootY: GROUND - Math.max(0, s) * 8, bgFootY: GROUND - Math.max(0, -s) * 8, fgHandX: 14 + c * 50, fgHandY: -120 + s * 12, swordAng: a, tilt: 0.24 };
-  if (go < 1) return blendPose({ ...IDLE_KF, twist: 0, tilt: 1, hipX: 6, torsoLean: 0.34, swordAng: -2.2, twoHand: 0.4, fgHandX: -6, fgHandY: -100 }, p, go);
-  if (out > 0) return blendPose(p, { ...IDLE_KF, twist: 0, tilt: 1, swordAng: a + 2.08 }, out);
-  p.hitbox = t > WHIRL.from + 0.06; return p;
+  const u = clamp((t - WHIRL.from - WHIRL.turn * 2) / 0.24, 0, 1), a = -2.9 + clamp((Math.max(t, 0.065) - WHIRL.from) / WHIRL.turn, -1, 2) * Math.PI * 2 + (1 - (1 - u) * (1 - u)) * 2.08, c = Math.cos(a), s = Math.sin(a); // runs straight into the turn, and out of it
+  const p = { ...IDLE_KF, ...TWO, hipX: 8 + c * 10, hipY: -82 - Math.abs(s) * 4, torsoLean: 0.04 + c * 0.16, twist: c, headPitch: -0.08, fgFootX: -34 - s * 14, bgFootX: 40 + s * 14, fgFootY: GROUND - Math.max(0, s) * 8, bgFootY: GROUND - Math.max(0, -s) * 8, tilt: 0.30, ...whirlArm(a) }, turn = p.turn;
+  if (t < 0.065) return { ...blendPose({ ...IDLE_KF, twist: 0, tilt: 1, hipX: 6, torsoLean: 0.34, usePolarArm: 1, armAng: 1.7, armReach: 62, swordAng: 0.5, wristOff: -1.2, twoHand: 0.2 }, p, t / 0.065), turn };
+  if (u > 0 && turn > 0) { const k = (u - 0.35) / 0.65, q = blendPose(p, { ...IDLE_KF, twist: 0, tilt: 1, usePolarArm: 1, armAng: 1.18, armReach: 58, swordAng: -0.82, wristOff: -2.0 }, k); q.turn = 1; return q; }
+  p.hitbox = t > WHIRL.from + 0.06 && u === 0; return p;
 }
 const VAULT_AT = 0.15;
 const VAULT = keyed(IDLE_KF, [
@@ -426,7 +442,20 @@ function tumblePose(ch, t) {
   return { ...IDLE_KF, hipX: 0, hipY: y, bodyRoll: roll, torsoLean: lerp(-0.5, -1.42, k), headPitch: lerp(0.3, -0.10, k) + a * 0.12, fgFootX: lerp(20, 68, k) + b * 14 * low, fgFootY: lerp(y + 64 + a * 12, -46, k), fgFootAng: -0.5, bgFootX: lerp(44, 60, k) - b * 14 * low, bgFootY: lerp(y + 56 - a * 12, -74, k), bgFootAng: -0.8,
     fgHandX: lerp(-58, -72, k) + a * 10, fgHandY: lerp(y - 60, -76, k), swordAng: -0.95 + a * 0.3, bgHandX: lerp(40, -8, k), bgHandY: lerp(y - 72, -102, k), shieldAng: -0.8 };
 }
-[...Object.keys(ANIMS)].filter(k => /^(gs|mc|sp)_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); });
+// Every thrust has Light 3's arm (thrustArm() in js/combat-ik.js; user's rule), one hand on the weapon while it goes in (user's choice)
+const BACK_UP = at => [[at, 0.66, 58, -0.80], [(at + 1) / 2 + 0.02, 0.72, 42, -1.72]]; // the greatsword, after a thrust: drawn in, tipped up and laid back onto the shoulder
+Object.entries({
+  gs_light1: [[[0.23, 0.20], [0.30, 0.30], [0.37, 0.38], [0.45, 0.46], [0.64, 0.68], [1, 1]], { two: [1, 1], near: true, tail: BACK_UP(0.80) }],
+  gs_heavy: [[[0.23, 0.24], [0.30, 0.36], [0.37, 0.43], [0.45, 0.50], [0.64, 0.72], [1, 1]], { two: [1, 1], near: true, tail: BACK_UP(0.83) }],
+  sp_light1: [[[0.23, 0.19], [0.30, 0.26], [0.37, 0.34], [0.45, 0.42], [0.64, 0.64], [1, 1]], { tail: [[0.82, 0.86, 62, -0.38], [1, 1.18, 58, -0.82]] }],
+  sp_light2: [[[0.23, 0.13], [0.30, 0.19], [0.37, 0.27], [0.45, 0.34], [0.54, 0.43], [1, 0.9]], { tail: [[0.62, 1.44, 56, -0.05], [0.76, 1.44, 55, -0.10], [1, 1.18, 58, -0.82]] }], // in, and hauled back to the hip
+  sp_charge: [[[0.23, 0.60], [1, 4]], { tail: [[1, 1.52, 53, -0.02]] }],
+  sp_poke: [[[0.23, 0.14], [0.30, 0.22], [0.37, 0.33], [0.45, 0.42], [0.64, 0.62], [1, 1]], { tail: [[0.82, 0.86, 63, -0.25], [1, 0.95, 58, -0.55]] }],
+  sp_airpoke: [[[0.23, 0.16], [0.30, 0.22], [0.37, 0.31], [0.45, 0.39], [0.64, 0.68], [1, 1]], { aim: 0.86, arm: 0.68, tail: [[1, 1.20, 58, -0.20]] }],
+  sp_slide: [[[0.23, 0.08], [0.30, 0.13], [0.37, 0.19], [0.45, 0.26], [0.64, 0.66], [1, 1.4]], { aim: 0.06, arm: -0.14, tail: [[1, 1.10, 58, -0.70]] }]
+}).forEach(([k, [at, o]]) => { const a = ANIMS[k]; if (o.two) a.frames = freeHand(a.frames); a.hand = thrustArm(at, a.frames, o); });
+ANIMS.sp_dash.hand = { all: true, cut: [0, 99], keys: [[0, 1.52, 53, -0.02], [0.30, 1.22, 63, -0.01], [0.62, 0.80, 69, 0], [1, 0.66, 69.6, 0]] };
+[...Object.keys(ANIMS)].filter(k => /^(gs|mc|sp)_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); compileHand(ANIMS[k]); });
 
 function onShoulder(p, two, ang = REST.ang) {
   const s = Math.sin(p.torsoLean), c = Math.cos(p.torsoLean), fo = two ? -11 + 4 * (p.twist || 0) : RIG.fgShoulderX, x = p.hipX + fo * c - RIG.fgShoulderY * s, y = p.hipY + fo * s + RIG.fgShoulderY * c;
@@ -575,7 +604,7 @@ function weaponStep(dt, moveDir) {
     if (player.onGround) player.slamLanded = true;
     if (!player.slamLanded) { driven = true; player.vx = lerp(player.vx, dir * 110, dt * 5); if (u > 0.22) player.vy = Math.max(player.vy, 1020); if (u > 0.44) player.stateTime = a.dur * 0.44; return; }
   } else if (st === 'mc_smash') {
-    if (u > 0.32 && !player.shot) { player.shot = true; if (player.charge > 0.6) { groundStrike(player.x + dir * 128, player.y, dir, 0.9 + player.charge * 0.35); AUDIO.playAttack('jump_heavy_land'); } }
+    if (u > 0.32 && !player.shot) { player.shot = true; if (player.charge > 0.6) { groundStrike(player.x + dir * 156, player.y, dir, 0.9 + player.charge * 0.35); AUDIO.playAttack('jump_heavy_land'); } }
   } else if (st === 'mc_bull') {
     const end = BULL.coil + BULL.long;
     if (t > BULL.coil && t < end && !player.shot) { drive(BULL.speed); player.vx = dir * Math.max(Math.abs(player.vx), 120); if (((t * 9) | 0) !== (((t - dt) * 9) | 0)) spawnDust(player.x - dir * 20, player.y, -dir, 3, 1); }
@@ -672,9 +701,9 @@ function weaponHits(pose, hasPvpConn) {
   const st = player.state, m = MOVES[st]; if (!m || !m.dmg) return;
   const t = player.stateTime, f = player.facing, bash = m.bash && t < 0.24 ? m.bash : null, A = m.area || bash, last = st === 'mc_whirl' && player.shot; // the shield first, then the mace; the whirl's last turn
   if (A ? t < A[4] || t > A[5] : !pose.hitbox) return;
-  const struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : bash ? bash[6] : last ? 30 : m.dmg; let lifted = null;
+  const behind = t2 => ANIMS[st].round && (t2.x - player.x) * f < 0, struck = player.struck || (player.struck = []), c = player.charge || 0, dmg = Array.isArray(m.dmg) ? Math.round(lerp(m.dmg[0], m.dmg[1], c)) : bash ? bash[6] : last ? 30 : m.dmg; let lifted = null;
   for (const tgt of meleeTargets(hasPvpConn)) {
-    if (struck.includes(tgt) || tgt.skewer || columnBetween(player, tgt)) continue; // not through a pillar
+    if (struck.includes(tgt) || tgt.skewer || columnBetween(player, tgt) || (last && behind(tgt) && t < WHIRL.from + WHIRL.turn + 0.12)) continue; /* the second turn has not come round to him yet */ // not through a pillar
     const at = A ? boxTouch(tgt, Math.min(player.x + f * A[0], player.x + f * A[2]), player.y + A[1], Math.max(player.x + f * A[0], player.x + f * A[2]), player.y + A[3]) : meleeContact(player, tgt); if (!at) continue;
     struck.push(tgt); player.hitApplied = true; let fate = last ? 'bowl' : m.fate || ''; const big = !canToss(tgt);
     if (fate === 'daze' && c < 0.85) fate = ''; // only a full swing rings the bell
@@ -682,7 +711,8 @@ function weaponHits(pose, hasPvpConn) {
     if (fate === 'skewer') lifted = tgt;
     if (st === 'gs_low' && fate && !big) { if (fxClock < (player.sweepRest || 0) && player.sweepHit !== struck) fate = ''; else { player.sweepRest = fxClock + SWEEP_REST; player.sweepHit = struck; } } // one sweep may take several off their feet
     const opts = { contact: at, kbMult: fate === 'skewer' ? 0 : bash ? 0.3 : last ? 3 : m.kb || 0, kbUp: big ? Math.min(m.up || 0, 200) : m.up || 0, fate }; if (st === 'gs_light3') opts.hitKind = 'bash'; if (fate === 'drag') opts.vx = drag(tgt);
-    strike(tgt, fate === 'skewer' ? 18 : dmg, Boolean(m.heavy), opts);
+    const back = behind(tgt); if (back) player.facing = -f; // struck behind his back: thrown that way, not through him
+    try { strike(tgt, fate === 'skewer' ? 18 : dmg, Boolean(m.heavy), opts); } finally { if (back) player.facing = f; }
     if (st === 'mc_bull') { player.shot = true; player.hitAtT = t; AUDIO.playAttack('block'); }
   }
   if (lifted && player.state === 'gs_heavy') { const s = player.struck; startAction(player, 'gs_lift'); player.struck = s; player.shot = false; }

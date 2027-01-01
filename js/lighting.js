@@ -98,6 +98,13 @@ const BOX_SWORD = { l: 290, r: 290, t: 310, b: 80 }, BOX_LONG = { l: 340, r: 350
 function sized(c, w, h) { if (c.width < w || c.height < h) { const k = mobileGfx ? 1.15 : 1; c.width = Math.max(c.width, Math.ceil(w * k)); c.height = Math.max(c.height, Math.ceil(h * k)); } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, c.width, c.height); return x; }
 // Beside a house wall nothing of him, weapon included, shows on its other side
 function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
+  // The caves' floor art lies a little higher than the line they walk on: everybody there is drawn that much up (user's wish)
+  const lift = gameMode === 'story' && activeRegion ? CAVE_LIFT * caveShare() : 0;
+  if (!lift) { standCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
+  ctx.save(); ctx.translate(0, -lift); try { standCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
+}
+const CAVE_LIFT = 10;
+function standCharacter(ch, pose, debugMode, floorY, isSprinting) {
   if (houseBehind(ch)) { const T = ctx.getTransform(); overHouses.push(() => { ctx.save(); ctx.setTransform(T); try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); } }); return; } // js/forest.js. T: the bigger ones are scaled
   const w = gameMode === 'story' && !ch.exploded && !inPassage(ch) ? wallsNear(ch.x, 190).find(q => q.h > 120 && ch.y > q.y - q.h && ch.y <= q.y + 6) : null;
   if (!w) { paintCharacter(ch, pose, debugMode, floorY, isSprinting); return; }
@@ -105,7 +112,7 @@ function renderCharacter(ch, pose, debugMode, floorY, isSprinting = false) {
   try { paintCharacter(ch, pose, debugMode, floorY, isSprinting); } finally { ctx.restore(); }
 }
 function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
-  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD;
+  if (ch.exploded || veiled(ch)) return; BOX = ch.kind && CREATURES[ch.kind].box || drakeOn(ch) ? (ch.kind ? CREATURES[ch.kind].box : BOX_DRAKE) : ch.gear && holds(ch) !== 'sword' ? BOX_LONG : BOX_SWORD; if (pieceDesk) BOX = pieceDesk.box(BOX, ch); // js/piece-editor.js: room for a piece moved far off
   if (mobileGfx) { const pad = 700 + viewW * Math.max(0, 1 / camZoom - 1); if (ch.x < cameraX - pad || ch.x > cameraX + viewW + pad) return; } // body and shadow are both well out of sight
   const main = ctx, M = main.getTransform(), dead = pose.deadLevel || 0, unseen = ch.buffs && ch.buffs.invisible > 0 ? (ch === player ? 0.25 : 0.06) : 1;
   const g = groundUnder(ch.x, ch.y), air = g ? Math.max(0, g.y - ch.y) : 999;
@@ -118,6 +125,7 @@ function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
     if (Math.abs(tilt) > 0.004) { off.translate(ch.x, ch.y + ((ya + yb) / 2 - g.y) * 0.5 * dead); off.rotate(tilt * dead); off.translate(-ch.x, -ch.y); }
   }
   if (ch.spin) { off.translate(ch.x, ch.y - 92); off.rotate(ch.spin); off.translate(-ch.x, 92 - ch.y); } // tumbling through the air
+  if (pieceDesk) pieceDesk.layer = [ox, oy];
   ctx = off; try { drawFigure(ch, pose, debugMode, isSprinting); } finally { ctx = main; }
   const aura = auraWanted(ch); if (aura) auraWash(ch, off, S); burnWash(ch, off, W2, H2);
   const glow = hitGlow(ch); if (glow > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,232,206,${glow})`; off.fillRect(0, 0, W2, H2); } // struck this instant
@@ -135,8 +143,9 @@ function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
     let own = 0;
     lit.forEach((o, i) => { own += o.k; const dx = ch.x - o.l.x, len = clamp(Math.abs(dx) / Math.max(60, (g.y - o.l.y) * 0.95), 0.3, 1.9), sway = o.l.f ? 1 + Math.sin(t * 11 + i * 3) * 0.03 + Math.sin(t * 23.7 + i) * 0.02 : 1; cast(Math.sign(dx || 1) * len * sway, clamp(o.k * 1.7, 0, 0.92), 0.15); });
     if (own < 0.5) cast(-0.62, (0.5 - own) * 1.25, 0.13); // weak light from the roof when nothing else is near
-    const cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = (ch.kind === 'spider' || ch.kind === 'bear' ? 150 : ch.kind === 'hound' ? 100 : ch.kind === 'dread' ? 130 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
-    ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
+    const soft = contactSoft(ch, air), cx = ch.x + (pose.hipX || 0) * 0.5 * ch.facing, rw = soft.size * (ch.kind === 'spider' || ch.kind === 'bear' ? 150 : ch.kind === 'hound' ? 100 : ch.kind === 'dread' ? 130 : dead > 0.5 ? 110 : 64) * (1 - air / 900); // dark where the body meets the ground
+    ctx.translate(cx, g.y + g.slope * (cx - ch.x) + 1); ctx.transform(1, g.slope, 0, 1, 0, 0); ctx.scale(1, 0.2); const k = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); k.addColorStop(0, `rgba(0,0,0,${0.92 * fade * soft.fade})`); k.addColorStop(0.5, `rgba(0,0,0,${0.55 * fade * soft.fade})`); k.addColorStop(1, 'rgba(0,0,0,0)'); if (soft.wide) { const r = rw * soft.wide; ctx.globalAlpha = LUX.shadow.alpha * fade * soft.fade; ctx.drawImage(softShadow(), -r, -r, r * 2, r * 2); ctx.globalAlpha = 1; } // js/lux.js
+    ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 7); ctx.fill(); ctx.restore();
   }
   if (pose.puddleScale > 0.01 && spriteParts['blood_puddle']) { ctx.save(); ctx.translate(ch.x, ch.y); if (g) ctx.rotate(Math.atan(g.slope)); ctx.scale(ch.facing, 1); drawPartWithFit('blood_puddle', 'blood_puddle', pose.hipX - 18, 2, 0, pose.puddleScale, pose.puddleScale, Math.min(0.95, pose.puddleScale * 1.2)); ctx.restore(); }
   // 3) Light the figure: cool shade overall, warm wash and a bright rim on the side facing each light
@@ -159,6 +168,7 @@ function paintCharacter(ch, pose, debugMode, floorY, isSprinting) {
   if (foe > 0) { off.setTransform(1, 0, 0, 1, 0, 0); off.globalAlpha = 1; off.globalCompositeOperation = 'source-atop'; off.fillStyle = `rgba(255,26,16,${0.26 * foe})`; off.fillRect(0, 0, W2, H2); }
   if (aura) { updateAura(ch, M, ox, oy, dead); drawAura(ch, false, unseen); }
   if (run) stuckBlade(run);
+  drawLevelSmear(ch, true); // far half of a level swing, under the body
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1;
   if (foe > 0) { main.shadowColor = `rgba(255,30,18,${foe})`; for (const r of mobileGfx ? [16] : [36, 12]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }
   if (stun > 0) { main.shadowColor = `rgba(70,155,255,${stun})`; for (const r of mobileGfx ? [16] : [34, 14]) { main.shadowBlur = r * S; main.drawImage(bodyCv, 0, 0, W2, H2, ox, oy, W2, H2); } main.shadowBlur = 0; main.shadowColor = 'transparent'; }

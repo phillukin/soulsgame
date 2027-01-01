@@ -15,7 +15,6 @@ const SHEET_FILES = {
   swordeffects: 'effects/swordeffects.webp',
   helmets1: 'character/helmets1.webp',
   chest1: 'character/chest1.webp',
-  chest2: 'character/chest2.webp', // side-on torsos, used when the body turns (optional)
   arms1: 'character/arms1.webp',
   arms2: 'character/arms2.webp',
   arms3: 'character/arms3.webp',
@@ -533,11 +532,11 @@ function fallbackDirectSheet(sheetKey, img) {
       const r = Math.floor(idx / cols), c = idx % cols;
       spriteParts['helmet_' + (idx + 1)] = normalizeHeadCanvas(makeCrop(c / cols, r / rows, 1 / cols, 1 / rows), false);
     }
-  } else if (sheetKey === 'chest1' || sheetKey === 'chest2') {
+  } else if (sheetKey === 'chest1') {
     const cols = 6, rows = 5;
     for (let idx = 0; idx < 30; idx++) {
       const r = Math.floor(idx / cols), c = idx % cols;
-      spriteParts[(sheetKey === 'chest2' ? 'chestside_' : 'chest_') + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
+      spriteParts['chest_' + (idx + 1)] = makeCrop(c / cols, r / rows, 1 / cols, 1 / rows);
     }
   } else if (sheetKey.startsWith('arms')) {
     const sheetNum = parseInt(sheetKey.replace('arms', ''), 10) || 1;
@@ -697,8 +696,8 @@ function sliceModularSheet(sheetKey, img) {
     });
     return { clean: true, count: HEAD_ROSTER.length };
   }
-  if (sheetKey === 'helmets1' || sheetKey === 'chest1' || sheetKey === 'chest2') {
-    const isHelmet = sheetKey === 'helmets1', chestPrefix = sheetKey === 'chest2' ? 'chestside_' : 'chest_';
+  if (sheetKey === 'helmets1' || sheetKey === 'chest1') {
+    const isHelmet = sheetKey === 'helmets1', chestPrefix = 'chest_';
     const cols = 6, rows = 5;
     // Extract blobs directly so outer white margins never misalign the 6x5 grid
     const allBlobs = extractBlobs(prep, 45);
@@ -848,7 +847,7 @@ function autoLoadAll(fresh = false) {
       onAssetSettled(fileName);
     };
     img.onerror = () => {
-      if (sheetKey !== 'chest2') { missing.push(fileName); spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`; }
+      missing.push(fileName); spriteStatusLabel.textContent = `Missing: ${missing.length} sheet(s)`;
       if (--pendingSheets === 0 && missing.length > 0) {
         showStatus(`Could not auto-load: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '...' : ''}`);
       }
@@ -1233,15 +1232,28 @@ function dressed(key, mode) {
   else if (mode === 'wall') { x.fillStyle = 'rgba(15,4,6,0.50)'; x.fillRect(0, 0, w, h); } // grown into the wall behind you, and as dark as that
   else if (mode === 'flesh') { // the Bleeding Dark's own art is dark and red already: only its foot sinks into the gloom
     if (key.startsWith('f_')) { x.globalCompositeOperation = 'color'; x.fillStyle = 'rgba(96,58,54,0.75)'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0, w, h); x.globalCompositeOperation = 'source-atop'; } // the ruins it swallowed are soaked
-    x.fillStyle = `rgba(16,4,6,${key === 'c_throne' ? 0.52 : key === 'c_pillar' ? 0.36 : 0.24})`; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, h * 0.45, 0, h); g.addColorStop(0, 'rgba(12,2,4,0)'); g.addColorStop(1, 'rgba(12,2,4,0.55)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = `rgba(16,4,6,${key === 'c_throne' ? 0.34 : 0.16})`; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, h * 0.45, 0, h); g.addColorStop(0, 'rgba(12,2,4,0)'); g.addColorStop(1, 'rgba(12,2,4,0.55)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   }
   else {
     x.fillStyle = mode === 'ruin' ? 'rgba(20,27,38,0.34)' : 'rgba(17,26,37,0.46)'; x.fillRect(0, 0, w, h);
     const g = x.createLinearGradient(0, h * 0.35, 0, h); g.addColorStop(0, 'rgba(8,11,17,0)'); g.addColorStop(1, 'rgba(8,11,17,0.72)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   }
   x.globalCompositeOperation = 'source-over';
+  if (mode === 'flesh') return (softCache[id] = solidFlesh(key, c)); // solid to the foot: the floor is laid over it
   if (!near && mode !== 'wall') fadeEdges(c, { b: 0.05 });
   return (softCache[id] = c);
+}
+// Nothing in the Bleeding Dark may let the cave behind it show (user's rule). The throne has a skin of dark flesh behind its ribs and tusks, in the picture's own pixels
+// (630 x 467), and the knight's soft edges are drawn in
+const THRONE_BACK = [
+  [[250, 40], [318, 40], [346, 88], [368, 150], [380, 205], [372, 262], [440, 262], [440, 380], [200, 380], [204, 262], [196, 205], [194, 150], [218, 88]],
+  [[88, 172], [132, 222], [212, 256], [230, 385], [90, 385], [62, 300], [66, 225]], [[532, 172], [500, 208], [440, 250], [430, 385], [545, 385], [562, 300], [552, 225]]
+];
+function solidFlesh(key, c) {
+  if (key !== 'c_throne' && key !== 'c_knight') return c; const o = makeCanvas(c.width, c.height), x = o.getContext('2d');
+  if (key === 'c_knight') { for (let i = 0; i < 6; i++) x.drawImage(c, 0, 0); return o; }
+  const wall = caveParts.c_wall; x.save(); x.scale(c.width / 630, c.height / 467); x.lineJoin = 'round'; x.beginPath(); THRONE_BACK.forEach(p => { p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); }); x.fillStyle = x.strokeStyle = '#1a0507'; x.lineWidth = 10; x.stroke(); x.fill();
+  if (wall) { x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.34; x.drawImage(wall, 0, 0, 630, 630); } x.restore(); x.drawImage(c, 0, 0); return o;
 }
 // Wispy fog, painted once from hundreds of faint strokes so no single round blob is ever visible
 const fogArt = [];
@@ -1306,7 +1318,7 @@ function pumpPacks() {
     const name = packQueue.shift(), p = artPacks[name];
     packsActive++; packState[name] = 'loading';
     fetchImageRetry(`${p.file}?h=${p.hash}${artFresh ? '&t=' + Date.now() : ''}`)
-      .then(img => { unpackArt(name, img); packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
+      .then(img => { unpackArt(name, img); return relief.on && dressRelief(name); }).then(() => { packState[name] = 'ready'; }, () => { packState[name] = 'failed'; setTimeout(() => { if (packState[name] === 'failed') delete packState[name]; }, 15000); }) // free to be asked for again later
       .then(() => { packsActive--; if (!name.startsWith('thumbs')) scheduleUiRefresh(); artWaiters.forEach(w => w()); pumpPacks(); });
   }
 }
@@ -1376,7 +1388,7 @@ const bagPacks = o => !o ? [] : [
 const LAYERS = { bg: 'background/1-1.webp', fg: 'background/1-0.webp', caveBg: 'background/2-0.jpeg', forestBg: 'background/forest/backdrop.webp', forestLine: 'background/parts/forest_line.webp',
   bloodFar: 'background/parts/blood_far.webp', bloodMid: 'background/parts/blood_pillars.webp', bloodTop: 'background/parts/blood_top.webp', bloodLow: 'background/parts/blood_low.webp' }, layerJobs = {};
 function loadLayer(key) {
-  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
+  return layerJobs[key] = layerJobs[key] || fetchImageRetry(assetUrl(LAYERS[key], artFresh)).then(img => relief.on ? dressLayer(key, img).then(() => img) : img).then(img => { arenaLayers[key] = img; arenaLayers[key + 'Ready'] = true; }, () => { layerJobs[key] = null; }).then(() => artWaiters.forEach(w => w()));
 }
 
 function setLoadingBar(pct, text) {

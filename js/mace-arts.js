@@ -66,7 +66,7 @@ const aimMace = (kick, lean) => (ch, t) => {
 };
 Object.assign(ANIMS, {
   ma_acid: redo(ANIMS.mc_bat, { dur: 0.78 }), ma_roll: redo(ANIMS.mc_bat, { dur: 0.86 }),
-  ma_break: redo(ANIMS.mc_bat, { dur: 0.86 }, q => (q.t > 0.1 && q.t < 0.9 ? { ...q, hipY: q.hipY + 22, torsoLean: q.torsoLean + 0.22, fgHandY: q.fgHandY + 44, swordAng: q.swordAng + (q.t > 0.3 && q.t < 0.55 ? 0.30 : 0) } : q)), // the same swing, down at the shins
+  ma_break: redo(ANIMS.mc_bat, { dur: 0.86, hand: batArm(0.42) }, q => (q.t > 0.1 && q.t < 0.9 ? { ...q, hipY: q.hipY + 22, torsoLean: q.torsoLean + 0.22, fgHandY: q.fgHandY + 44, swordAng: q.swordAng + (q.t > 0.3 && q.t < 0.55 ? 0.30 : 0) } : q)), // the same swing, down at the shins
   ma_beam: { dur: 9, frames: [], pose: (ch, t) => ({ ...aimMace(3, 0.0)(ch, t), hipY: -96, fgHandY: lerp(-104, -166 + Math.sin(t * 41) * 0.5, smoothstep(t / 0.26)), headPitch: -0.04 }) }, ma_flame: { dur: 9, frames: [], pose: aimMace(4, 0.14) }, ma_frost: { dur: 9, frames: [], pose: aimMace(4, 0.14) },
   ma_hook: { dur: 9, frames: [], pose: (ch, t) => {
     const back = { ...IDLE_KF, usePolarArm: 0, hipX: -14, hipY: -84, torsoLean: 0.02, twist: -1, fgHandX: -26, fgHandY: -112, swordAng: -0.10, fgFootX: -40, bgFootX: 30, bgHandX: 54, bgHandY: -118 };
@@ -83,7 +83,7 @@ Object.assign(ANIMS, {
   ma_dome: { dur: 9, frames: [], pose: (ch, t) => blendPose(IDLE_KF, { ...IDLE_KF, usePolarArm: 0, hipX: 0, hipY: -80 + Math.sin(t * 3) * 1.2, torsoLean: 0.08, headPitch: -0.10, fgHandX: 34, fgHandY: -152, swordAng: -1.42 + Math.sin(t * 40) * 0.01, fgFootX: -40, bgFootX: 40, bgHandX: 46, bgHandY: -118, shieldAng: 0.02 }, smoothstep(t / 0.14)) },
   reeled: { dur: 9, frames: [], pose: (ch, t) => ({ ...IDLE_KF, usePolarArm: 0, hipX: 10, hipY: -84, torsoLean: 0.52, headPitch: 0.30, fgHandX: 44, fgHandY: -92, swordAng: 0.9, bgHandX: 54, bgHandY: -100, fgFootX: -36 + Math.sin(t * 24) * 6, bgFootX: 30 - Math.sin(t * 24) * 6, fgFootAng: 0.4 }) }
 });
-Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frames.length) compileFlow(ANIMS[k]); MOVES[k] = { art: true }; SWING_STATES.add(k); });
+Object.keys(ANIMS).filter(k => /^ma_/.test(k)).forEach(k => { if (ANIMS[k].frames.length) compileFlow(ANIMS[k]); compileHand(ANIMS[k]); MOVES[k] = { art: true }; SWING_STATES.add(k); });
 TOSSED.push('reeled'); ['slime', 'cripple', 'quake', 'hook', 'roll', 'frost'].forEach(k => FATES.add(k));
 Object.assign(GS_CUES, {
   ma_acid: [['acid_swing', 0.23]], ma_break: [['swing', 0.22, 0.9]], ma_roll: [['swing', 0.20, 0.86]], ma_hook: [['harpoon_throw', 0.22]], ma_haul: [['wrench_out', 0.06, 1.1]], ma_shift: [['swing', 0.38, 0.88]], ma_pillar: [['swing', 0.36, 0.9]], ma_gore: [['swing', 0.42, 0.74]],
@@ -298,7 +298,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
   else if (st === 'ma_grow') { if (once('up', a.dur * 0.40)) { player.buffs.grow = MACE.grow.long; castParticles(player.x + f * 10, player.y - 230, '#ffd98a', 30, 260); shake = Math.max(shake, 9); kickCamera(0, -6, 0.01); AUDIO.playAttack('charged'); } }
   else if (st === 'ma_shift' || st === 'ma_pillar') {
     if (u > 0.36 && u < 0.52) run(160); if (u > 0.46 && u < 0.62) smite(player.x + f * 10, player.y - 170, player.x + f * 170, player.y + 10, hits, 16, true, () => ({ kbMult: 0.2 }));
-    if (once('split', a.dur * 0.575)) {
+    if (once('split', a.dur * a.ground)) {
       if (st === 'ma_shift') { const p = front(100); groundSmash(p.x, p.y, f, 220, true); castArt({ k: 'shift', x: p.x, y: p.y }); }
       else { // under whoever is nearest in front of him, never so close that it shuts him in
         const q = inFront(520, -70), p = front(q && q.kind !== 'dragon' ? clamp((q.x - player.x) * f, 150, 520) : 230), mine = arts.filter(c => standing(c) && c.owner === player); if (mine.length >= 3) breakColumn(mine[0]); shake = Math.max(shake, 12); if (!inRock(p.x, p.y - 60)) castArt({ k: 'column', x: p.x, y: p.y });
@@ -309,7 +309,7 @@ function maceStep(dt, st, t, once, drive, moveDir) {
     if (moveDir) player.facing = moveDir; drain(5, BLOCK_COST.hold); if ((t > 0.2 && !held) || artSpent()) { if (artSpent()) { embers(player.x, player.y - 90, '#ffe9a0', 26, 220, 240); AUDIO.playUnique('q8'); } neutral(); return; }
   } else if (st === 'ma_blood') { if (once('up', a.dur * 0.40)) { player.buffs.blood = 1; castSkillSound(9); castParticles(player.x + f * 10, player.y - 220, '#d01822', 30, 240); } }
   else if (st === 'ma_gore') {
-    if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * 0.575)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
+    if (u > 0.30 && u < 0.52) run(300, 120); if (once('smash', a.dur * a.ground)) { player.buffs.blood = 0; const p = front(120), R = MACE.blood.r; castArt({ k: 'gore', x: p.x, y: p.y }); smite(p.x - R, p.y - 260, p.x + R, p.y + 14, hits, MACE.blood.dmg, true, q => ({ color: '#d01822', kbUp: canToss(q) ? 520 : 0, ...away(p.x, 520)(q) })); hitstop = Math.max(hitstop, 0.12); }
   } else if (st === 'ma_call') { if (once('call', a.dur * 0.36)) { const x = player.x + f * 90, y = player.y - 150; player.pet = newWhelp(player, inRock(x, y) ? player.x : x, y); castArt({ k: 'whelpin', x: player.pet.x, y }); AUDIO.playVoice('whelp_call'); } }
   else if (st === 'ma_mirror') { if (once('up', a.dur * 0.32)) { player.buffs.mirror = MACE.mirror.long; player.mirrorAt = fxClock; castParticles(player.x + f * 40, player.y - 100, '#e8f2f6', 26, 220); } }
   else if (st === 'ma_skulls') { if (once('call', a.dur * 0.34)) castArt({ k: 'skull', x: player.x + f * 40, y: player.y - 210, s: 0 }); }

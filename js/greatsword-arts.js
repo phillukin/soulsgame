@@ -43,13 +43,15 @@ const softened = (d, rival = false, split = null) => { if (!rival && coopHard())
 // =========================================================================
 // ANIMATIONS
 // =========================================================================
-const thrustMove = (dur, deep) => ({ dur, contact: 0.40, step: 0.38, frames: [
+// Light 3's arm, one hand on the grip while it goes in (js/combat-ik.js). on: another thrust follows, so it is drawn straight back to the hip. from: it comes out of one, or out of the charge
+const HIP = [1.42, 56, -0.02], GS_IN = [[0.23, 0.16], [0.30, 0.25], [0.37, 0.34], [0.45, 0.43], [0.64, 0.66], [1, 1]];
+const thrustMove = (dur, deep, { from = false, on = false } = {}) => { const body = { ...TWO, hipX: 10, hipY: -88, torsoLean: 0.20, twist: 0, headPitch: -0.12, bgFootX: 44 }, frames = freeHand([
   line(0.00, IDLE_KF, 30, -112, -0.20, { ...TWO, hipX: 6, hipY: -90, torsoLean: 0.16 }),
   line(0.24, IDLE_KF, -28, -112, -0.04, { ...TWO, hipX: -12, hipY: -84, torsoLean: 0.06, twist: -1, headPitch: -0.04, fgFootX: -36, bgFootX: 26, bgFootY: GROUND - 10 }),
   line(0.40, IDLE_KF, 86, -112, 0.0, { ...TWO, hipX: 32 + deep, hipY: -78 - deep * 0.2, torsoLean: 0.38, twist: 0.8, headPitch: -0.24, fgFootX: -46, fgFootY: GROUND - 5, fgFootAng: 0.46, bgFootX: 72, hitbox: true }),
   line(0.60, IDLE_KF, 98, -110, 0.02, { ...TWO, hipX: 40 + deep, hipY: -73 - deep * 0.2, torsoLean: 0.46, twist: 1, headPitch: -0.30, fgFootX: -46, fgFootY: GROUND - 8, fgFootAng: 0.58, bgFootX: 76, hitbox: true }),
-  line(1.00, IDLE_KF, 36, -110, -0.16, { ...TWO, hipX: 10, hipY: -88, torsoLean: 0.20, twist: 0, headPitch: -0.12, bgFootX: 44 })
-] });
+  on ? line(1.00, IDLE_KF, 36, -110, -0.16, body) : carried(1.00, IDLE_KF, body)
+]); return { dur, contact: 0.40, step: 0.38, frames, hand: thrustArm(GS_IN, frames, { lead: [[0, ...(from ? HIP : [1.10, 50, -0.50])]], tail: on ? [[0.78, 1.02, 63, 0], [1, ...HIP]] : BACK_UP(0.80), two: [from ? 0 : 1, on ? 0 : 1], near: true }) }; };
 // The sword raised high in both hands, held, and brought down again
 const raiseMove = (dur, at = 0.42) => ({ dur, frames: [
   carried(0.00, IDLE_KF, TWO),
@@ -60,7 +62,7 @@ const raiseMove = (dur, at = 0.42) => ({ dur, frames: [
 ] });
 const twoHanded2 = (a, o) => ({ ...a, ...o, frames: a.frames.map(f => ({ ...f, twoHand: 1 })) });
 Object.assign(ANIMS, {
-  ga_thrust1: thrustMove(0.40, 0), ga_thrust2: thrustMove(0.38, 6), ga_thrust3: thrustMove(0.66, 14),
+  ga_thrust1: thrustMove(0.40, 0, { on: true }), ga_thrust2: thrustMove(0.38, 6, { from: true, on: true }), ga_thrust3: thrustMove(0.66, 14, { from: true }),
   ga_morph: raiseMove(0.60, 0.50), ga_ward: raiseMove(0.62, 0.30), ga_green: raiseMove(0.70, 0.40), ga_hand: raiseMove(0.80, 0.30), ga_meteor: raiseMove(0.90, 0.34),
   ga_slam: twoHanded2(ANIMS.heavy, { dur: 0.62 }), ga_quake: twoHanded2(ANIMS.heavy, { dur: 0.96 }),
   ga_crash: { dur: 0.80, frames: [ // lands with the blade already in the ground, sinks in behind it, and stays there a moment
@@ -105,11 +107,13 @@ Object.assign(ANIMS, {
   ga_nado: { dur: 9, frames: [], pose: (ch, t) => { // the blade held up in front of him, shaking more the longer it lasts
     const k = smoothstep(t / 0.22), n = clamp(t / ART.nado.full, 0, 1), up = { ...IDLE_KF, ...TWO, usePolarArm: 0, hipX: -6, hipY: -84 + Math.sin(t * 5) * 1.5, torsoLean: 0.02 - n * 0.10, headPitch: -0.10, fgFootX: -42, bgFootX: 40, fgHandX: 40 + Math.sin(t * 47) * n * 2, fgHandY: -126 + Math.sin(t * 39) * n * 2, swordAng: -1.22 + Math.sin(t * 43) * n * 0.03 };
     return blendPose({ ...IDLE_KF, ...TWO, ...onShoulder(IDLE_KF, 1) }, up, k); } },
-  ga_charge: { dur: 9, frames: [], pose: (ch, t) => { const p = makeRunPose(t * 2.9), k = smoothstep(t / 0.12); return { ...p, ...TWO, usePolarArm: 0, hipX: 8, torsoLean: 0.62, headPitch: -0.40, twist: 0.6, fgHandX: lerp(0, 78, k), fgHandY: -104, swordAng: lerp(-0.4, 0.0, k) }; } },
+  ga_charge: { dur: 9, frames: [], pose: (ch, t) => { const p = makeRunPose(t * 2.9), k = smoothstep(t / 0.12); const arm = lerp(1.42, 0.68, k); return { ...p, twoHand: 1 - k, usePolarArm: 1, hipX: 8, torsoLean: 0.62, headPitch: -0.40, twist: 0.6, armAng: arm, armReach: lerp(56, 69.5, k), wristOff: lerp(-0.3, 0, k) - arm, bgHandX: 30, bgHandY: -104 }; } }, // the thrust of Light 3, held out at a run
   ga_portal: { dur: 0.80, frames: [], pose: (ch, t) => { const p = t < 0.36 ? makeRunPose(t * 1.6) : IDLE_KF; return { ...p, ...TWO, usePolarArm: 0, ...onShoulder(p, 1) }; } },
   frozen: { dur: 99, frames: [], pose: () => ({ ...IDLE_KF, usePolarArm: 0, hipY: -90, torsoLean: -0.16, headPitch: 0.24, fgHandX: 34, fgHandY: -120, swordAng: -0.70, bgHandX: 46, bgHandY: -134 }) }
 });
-Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length).forEach(k => compileFlow(ANIMS[k]));
+ANIMS.ga_impale.frames = freeHand(ANIMS.ga_impale.frames).map(f => (f.t < 0.5 || f.t > 0.9 ? f : { ...f, bgHandX: 46, bgHandY: -120 }));
+ANIMS.ga_impale.hand = { ...thrustArm([[0.23, 0.18], [0.30, 0.28], [0.37, 0.325], [0.45, 0.375], [0.54, 0.44], [1, 0.9]], ANIMS.ga_impale.frames, { two: [1, 1], near: true, tail: ANIMS.ga_impale.frames.filter(f => f.t > 0.5 && f.t < 1).map(armKey) }), grip: [[0, 1], [0.16, 0], [0.46, 0], [0.60, 1], [1, 1]] };
+Object.keys(ANIMS).filter(k => /^ga_/.test(k) && ANIMS[k].frames.length).forEach(k => { compileFlow(ANIMS[k]); compileHand(ANIMS[k]); });
 // WHAT IS HEARD, for the swings of everybody in sight: [sound, seconds into the move, pitch]. gsSounds() reads it from the state alone, so a move that is
 // broken off stays silent, a hit-stop holds the sound back too, and others hear it without packets. What a blast or a rock sounds like is in ART_KINDS.
 const GS_CUES = {
@@ -232,7 +236,7 @@ const ART_KINDS = {
   // ---- 1: the wind round each thrust ----
   wind: { long: 0.36, draw(a) {
     const o = a.owner, u = a.t / 0.36, w = (190 + 70 * u) * a.s, x = o.x + o.facing * (100 + 80 * easeOutCubic(clamp(u * 2, 0, 1)) * a.s), f = clamp(u / 0.12, 0, 1) * gone(u, 0.55, 1);
-    artPic(1, x, o.y - 112, w, { d: o.facing, up: spun(a.t), a: f, add: true }); artPic(1, x + o.facing * 22, o.y - 112, w * 0.72, { d: o.facing, up: -spun(a.t + 0.03), a: f * 0.8 });
+    artPic(1, x, o.y - 84, w, { d: o.facing, up: spun(a.t), a: f, add: true }); artPic(1, x + o.facing * 22, o.y - 84, w * 0.72, { d: o.facing, up: -spun(a.t + 0.03), a: f * 0.8 });
   } },
   // ---- 4: the second smash ----
   // Real fire (setBlaze() in js/blade-aura.js), never a picture of it: the user noticed that a painted blast does not move
@@ -247,7 +251,7 @@ const ART_KINDS = {
   flash: { long: 0.24, begin(a) { spawnSparks(a.x, a.y, a.d, -0.4, 12, '#a8ffc4'); }, draw(a) { const u = a.t / 0.24; artPic(4, a.x, a.y, 150 + 130 * u, { d: a.d, a: 1 - u, add: true }); } },
   // ---- The High-Elf Blade (sword 3): the same blast with gold laid over it (user's choice, instead of a beam) ----
   goldblast: { long: 0.9, step(a, dt) {
-    a.x += a.d * 860 * dt; if (smite(a.x - 50, a.y - 46, a.x + 50, a.y + 46, a.got, ART.gold, true, () => ({ color: '#ffe066', vx: a.d * 220 }))) { castArt({ k: 'goldflash', x: a.x, y: a.y, d: a.d }); return true; }
+    a.x += a.d * 860 * dt; if (smite(a.x - 50, a.y - 66, a.x + 50, a.y + 46, a.got, ART.gold, true, () => ({ color: '#ffe066', vx: a.d * 220 }))) { castArt({ k: 'goldflash', x: a.x, y: a.y, d: a.d }); return true; }
     return wall(a);
   }, glide: 860, draw(a) { goldPic(a.x - a.d * 14, a.y, 172 + Math.sin(a.t * 40) * 8, { d: a.d, up: spun(a.t * 0.7), a: clamp(a.t / 0.05, 0, 1) * gone(a.t, 0.7, 0.9), add: true }); if (Math.random() < 0.5) embers(a.x - a.d * 50, a.y, '#ffe066', 1, 40, 30); } },
   goldflash: { long: 0.24, begin(a) { spawnSparks(a.x, a.y, a.d, -0.4, 12, '#fff0b0'); }, draw(a) { const u = a.t / 0.24; goldPic(a.x, a.y, 150 + 130 * u, { d: a.d, a: 1 - u, add: true }); } },
@@ -273,7 +277,7 @@ const ART_KINDS = {
   } },
   // ---- 8: s is the charge, 0 to 1 ----
   spike: { long: 1.05, begin(a) { if (near(a.x)) AUDIO.playGs('tornado_launch', 1.15 - 0.2 * a.s); }, step(a, dt) {
-    a.x += a.d * 900 * dt; const r = 34 + 62 * a.s; smite(a.x - 70 - 60 * a.s, a.y - r, a.x + 90 + 90 * a.s, a.y + r, a.got, Math.round(lerp(...ART.nado.dmg, a.s)), a.s > 0.35, () => ({ color: '#bcd4ff', vx: a.d * lerp(260, 760, a.s), kbUp: a.s > 0.7 ? 260 : 0 })); return a.t > 0.55 + 0.5 * a.s || wall(a);
+    a.x += a.d * 900 * dt; const r = 34 + 62 * a.s; smite(a.x - 70 - 60 * a.s, a.y - r - 28, a.x + 90 + 90 * a.s, a.y + r, a.got, Math.round(lerp(...ART.nado.dmg, a.s)), a.s > 0.35, () => ({ color: '#bcd4ff', vx: a.d * lerp(260, 760, a.s), kbUp: a.s > 0.7 ? 260 : 0 })); return a.t > 0.55 + 0.5 * a.s || wall(a);
   }, glide: 900, draw(a) {
     const w = 190 + 270 * a.s, end = 0.55 + 0.5 * a.s, f = clamp(a.t / 0.05, 0, 1) * gone(a.t, end - 0.14, end); artPic(8, a.x, a.y, w, { d: a.d, up: spun(a.t), a: f }); artPic(8, a.x - a.d * w * 0.12, a.y, w * 1.12, { d: a.d, up: -spun(a.t), a: f * 0.45, add: true }); if (Math.random() < 0.7) embers(a.x - a.d * w * 0.3, a.y, Math.random() < 0.5 ? '#ffe9a8' : '#cfe0ff', 1, w * 0.4, 50);
   } },
@@ -520,7 +524,7 @@ function artStep(dt, moveDir, m) {
     const n = clamp(t / ART.nado.full, 0, 1); if (moveDir) player.facing = moveDir; drainArt(ART.nado.drain, 4, dt); if (once('full', ART.nado.full)) chargeFlash(player);
     if (t > 0.30 && (!keys.KeyQ || artSpent() || t > ART.nado.full + 6)) { go('ga_loose'); player.charge = n; return; }
   } else if (st === 'ga_loose') {
-    if (once('fly', a.dur * 0.38)) { const n = player.charge || 0; castArt({ k: 'spike', x: player.x + f * (120 + 60 * n), y: player.y - 112, s: n }); shake = Math.max(shake, 5 + 10 * n); kickCamera(-f * (4 + 8 * n), 0, 0.006); player.vx = -f * 160 * n; }
+    if (once('fly', a.dur * 0.38)) { const n = player.charge || 0; castArt({ k: 'spike', x: player.x + f * (120 + 60 * n), y: player.y - 84, s: n }); shake = Math.max(shake, 5 + 10 * n); kickCamera(-f * (4 + 8 * n), 0, 0.006); player.vx = -f * 160 * n; }
   } else if (st === 'ga_charge') {
     driven = true; const x0 = player.artX ?? player.x, slow = t > 0.16 && (player.x - x0) * f < ART.charge.speed * dt * 0.25, edge = player.onGround && !floorBy(player.x + f * 46, player.y, 70, 90); player.artX = player.x;
     if (((t * 16) | 0) !== (((t - dt) * 16) | 0)) spawnDust(player.x - f * 24, player.y, -f, 3, 1); let stop = false;
@@ -535,13 +539,13 @@ function artStep(dt, moveDir, m) {
     if (once('gather', 0.05)) embers(player.x, player.y - 40, '#cfe4ff', 14, 130, 120);
     if (once('blow', a.dur * 0.42)) { castArt({ k: 'ring', x: player.x, y: player.y }); smite(player.x - ART.aura.r, player.y - 230, player.x + ART.aura.r, player.y + 12, hits, ART.aura.dmg, true, q => ({ color: '#dfeaff', kbUp: canToss(q) ? 180 : 0, ...away(player.x, ART.aura.push)(q) })); }
   } else if (st === 'ga_quake') {
-    if (u > 0.36 && u < 0.52) drive(160); if (once('split', a.dur * 0.575)) { const x = player.x + f * 110, g = floorBy(x, player.y) || { y: player.y }; shake = Math.max(shake, 20); kickCamera(0, 9, 0.010); groundSmash(x, g.y, f, 240, true); castArt({ k: 'quake', x, y: g.y }); smite(player.x + f * 10, player.y - 170, player.x + f * 200, player.y + 10, hits, 18, true, () => ({ kbMult: 0.2 })); }
+    if (u > 0.36 && u < 0.52) drive(160); if (once('split', a.dur * a.ground)) { const x = player.x + f * 110, g = floorBy(x, player.y) || { y: player.y }; shake = Math.max(shake, 20); kickCamera(0, 9, 0.010); groundSmash(x, g.y, f, 240, true); castArt({ k: 'quake', x, y: g.y }); smite(player.x + f * 10, player.y - 170, player.x + f * 200, player.y + 10, hits, 18, true, () => ({ kbMult: 0.2 })); }
   } else if (st === 'ga_hand') {
     if (once('call', a.dur * 0.30)) { const q = inFront(ART.hand.range) || inFront(ART.hand.range, ART.hand.range), x = q ? (q.kind === 'dragon' ? player.x + f * 330 : q.x) : player.x + f * 230, g = floorBy(x, q && q.kind !== 'dragon' ? floorUnder(q) : player.y, 70, 200) || { y: player.y }; castArt({ k: 'hand', x, y: g.y }); }
   } else if (st === 'ga_meteor') {
     if (once('call', a.dur * 0.30)) { const q = inFront(ART.meteor.range), x = q ? (q.kind === 'dragon' ? player.x + f * 360 : q.x) : player.x + f * 300, g = floorBy(x, q && q.kind !== 'dragon' ? floorUnder(q) : player.y, 70, 200) || { y: player.y }; castArt({ k: 'meteor', x, y: g.y, s: clamp(roofOver(x, g.y) / 640, 0.25, 1) }); }
   } else if (st === 'ga_ice') {
-    if (once('throw', a.dur * 0.40)) { castArt({ k: 'icicle', x: player.x + f * 110, y: player.y - 112 }); player.vx = -f * 90; }
+    if (once('throw', a.dur * 0.40)) { castArt({ k: 'icicle', x: player.x + f * 110, y: player.y - 90 }); player.vx = -f * 90; }
   }
   if (!driven && player.onGround) player.vx *= Math.pow(0.001, dt);
   if (t >= a.dur) neutral();

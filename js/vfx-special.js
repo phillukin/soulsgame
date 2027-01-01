@@ -62,7 +62,7 @@ function triggerUniqueAttack() {
     startAction(player, 'q_thrust');
     player.lungeBoost = 10.5;
     player.specialTag = 'green_thrust';
-    castVfx(1, player.x + player.facing * 75, player.y - 105, player.facing, 0.46, 175, 130, true, 75, -105);
+    castVfx(1, player.x + player.facing * 75, player.y - 88, player.facing, 0.46, 175, 130, true, 75, -88);
     castParticles(player.x + player.facing * 45, player.y - 108, '#39ff7a', 26, 280);
   }
   // Sword 2: Buffs weapon with red lightning for 30 seconds
@@ -118,7 +118,7 @@ function triggerUniqueAttack() {
     startAction(player, 'q_thrust');
     player.lungeBoost = 10.5;
     player.specialTag = 'vampire_thrust';
-    castVfx(9, player.x + player.facing * 75, player.y - 105, player.facing, 0.50, 185, 130, true, 75, -105);
+    castVfx(9, player.x + player.facing * 75, player.y - 88, player.facing, 0.50, 185, 130, true, 75, -88);
     castParticles(player.x + player.facing * 40, player.y - 108, '#cc1439', 24, 240);
   }
   // Sword 10: Invisible for 15s; next attack does double damage and breaks invisibility
@@ -194,7 +194,7 @@ function updateCasts(dt, hasPvpConn) {
 
   // Sword 3: the blast leaves the blade as the thrust reaches out
   if (player.goldReady && player.state !== 'q_laser') player.goldReady = false;
-  if (player.goldReady && player.stateTime >= ANIMS.q_laser.dur * 0.34) { player.goldReady = false; castArt({ k: 'goldblast', x: player.x + player.facing * 130, y: player.y - 112 }); shake = Math.max(shake, 7); }
+  if (player.goldReady && player.stateTime >= ANIMS.q_laser.dur * 0.34) { player.goldReady = false; castArt({ k: 'goldblast', x: player.x + player.facing * 130, y: player.y - 92 }); shake = Math.max(shake, 7); }
 
   if (activeBoomerang) {
     const b = activeBoomerang;

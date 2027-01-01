@@ -191,7 +191,7 @@ function paintGrave() {
   // it brings its own rock, which goes on where this leaves off. So the edge steps back behind it. Canvas: 960 x GRAVE_ROCK.h, the hall's floor at y = GRAVE_ROCK.floor
   const F = GRAVE_ROCK.floor, mountain = mass(960, GRAVE_ROCK.h, [[520, 0], [470, 90], [512, 200], [474, 320], [530, 430], [506, 540], [544, 620], [520, 690], [420, 716], [370, 800], [380, 1000], [430, 1100], [566, 1180], [520, 1240], [536, 1310], [470, 1420]], 0);
   { const x = mountain.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); x.globalCompositeOperation = 'source-atop';
-    const under = x.createLinearGradient(0, F + 40, 0, F + 170); under.addColorStop(0, 'rgba(5,6,10,0)'); under.addColorStop(1, '#05060a'); x.fillStyle = under; x.fillRect(0, F + 40, 960, 400);
+    const under = x.createLinearGradient(0, F + 30, 0, F + 130); under.addColorStop(0, 'rgba(5,6,10,0)'); under.addColorStop(0.55, 'rgba(5,6,10,0.66)'); under.addColorStop(1, '#05060a'); x.fillStyle = under; x.fillRect(0, F + 30, 960, 400);
     x.globalCompositeOperation = 'source-over'; layFloor(x, 'floor_flagstone_slab', 40, F, 420, F, 290, 28); // the hall's own floor runs on to the door
     x.globalCompositeOperation = 'source-atop'; const far = x.createLinearGradient(40, 0, 230, 0); far.addColorStop(0, 'rgba(5,4,10,1)'); far.addColorStop(1, 'rgba(5,4,10,0)'); x.fillStyle = far; x.fillRect(0, F - 30, 230, 200); }
   const wall = mass(760, 1300, [[150, 0], [110, 180], [150, 330], [96, 470], [120, 640], [70, 800], [100, 960], [50, 1120], [30, 1300]], 1), plug = mass(420, 1300, [[120, 0], [80, 200], [140, 380], [60, 560], [110, 720], [40, 880], [84, 1040], [10, 1300]], 1);
@@ -236,9 +236,9 @@ function drawGraveMist(now, dt) {
   const n = mobileLowFx() ? 9 : 15, span = activeRegion.width - G.ox + 900, door = activeRegion.passage ? activeRegion.passage.mouth : -1e9; // it stays in the hall
   ctx.save();
   for (let i = 0; i < n; i++) {
-    const back = i % 3 === 0, w = 700 + (i % 4) * 150, dir = i % 2 ? 1 : -1; let x = ((i * span / n + dir * t * (14 + i % 5 * 5)) % span + span) % span - 700 + G.ox; const y = G.floor - (back ? 205 : 128) + Math.sin(t * 0.45 + i * 1.9) * 14;
+    const back = i % 3 === 0, w = 700 + (i % 4) * 150, dir = i % 2 ? 1 : -1; let x = ((i * span / n + dir * t * (14 + i % 5 * 5)) % span + span) % span - 700 + G.ox; const y = G.floor - (back ? 140 : 82) + Math.sin(t * 0.45 + i * 1.9) * 14;
     const mid = x + w / 2 - graveGustX, push = graveGust * 420 * Math.exp(-Math.abs(mid) / 520); x += Math.sign(mid || 1) * push; if (x + w < cameraX || x > cameraX + viewW) continue;
     ctx.globalAlpha = smoothstep((x + w * 0.35 - door) / 260) * (back ? 0.36 : 0.30) * (0.85 + Math.sin(t * 0.7 + i) * 0.15) * (1 - 0.75 * graveGust * Math.exp(-Math.abs(mid) / 420)); ctx.drawImage(mistSprite(i), x, y, w, back ? 270 : 210);
   }
-  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 120, 0, G.floor + 60); g.addColorStop(0, `rgba(${activeRegion.mist},0)`); g.addColorStop(1, `rgba(${activeRegion.mist},0.14)`); ctx.fillStyle = g; for (let i = 0; i < 10; i++) { ctx.globalAlpha = (i + 0.5) / 10; ctx.fillRect(door + i * 26, G.floor - 120, 26, 180); } ctx.globalAlpha = 1; { const x = Math.max(cameraX - 20, door + 260); ctx.fillRect(x, G.floor - 120, Math.max(0, cameraX + viewW + 20 - x), 180); } ctx.restore();
+  ctx.globalAlpha = 1; const g = ctx.createLinearGradient(0, G.floor - 70, 0, G.floor + 170); [[0, 0], [0.18, 0.06], [0.33, 0.14], [0.5, 0.10], [0.75, 0.035], [1, 0]].forEach(([u, a]) => g.addColorStop(u, `rgba(${activeRegion.mist},${a})`)); // dies away below the floor: cut off, it drew a hard line ctx.fillStyle = g; for (let i = 0; i < 10; i++) { ctx.globalAlpha = (i + 0.5) / 10; ctx.fillRect(door + i * 26, G.floor - 70, 26, 240); } ctx.globalAlpha = 1; { const x = Math.max(cameraX - 20, door + 260); ctx.fillRect(x, G.floor - 70, Math.max(0, cameraX + viewW + 20 - x), 240); } ctx.restore();
 }

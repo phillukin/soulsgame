@@ -1,0 +1,219 @@
+{
+ "arena_cathedral": {
+  "file": "background/light/arena_cathedral.webp",
+  "from": [
+   3640,
+   1024
+  ],
+  "hash": "596aff04",
+  "layer": "bg",
+  "size": [
+   1213,
+   341
+  ]
+ },
+ "arena_front": {
+  "file": "background/light/arena_front.webp",
+  "from": [
+   3640,
+   1024
+  ],
+  "hash": "a826954f",
+  "layer": "fg",
+  "size": [
+   1820,
+   512
+  ]
+ },
+ "blood_far": {
+  "file": "background/light/blood_far.webp",
+  "from": [
+   2048,
+   1152
+  ],
+  "hash": "7d95c4fe",
+  "layer": "bloodFar",
+  "size": [
+   682,
+   384
+  ]
+ },
+ "blood_pillars": {
+  "file": "background/light/blood_pillars.webp",
+  "from": [
+   1720,
+   1221
+  ],
+  "hash": "54647026",
+  "layer": "bloodMid",
+  "size": [
+   860,
+   610
+  ]
+ },
+ "cave_1": {
+  "file": "background/light/cave_1.webp",
+  "hash": "6aca73c2",
+  "of": "bbacedd9",
+  "size": [
+   767,
+   885
+  ]
+ },
+ "cave_2": {
+  "file": "background/light/cave_2.webp",
+  "hash": "003a06ef",
+  "of": "5eedf8fb",
+  "size": [
+   861,
+   877
+  ]
+ },
+ "cave_4": {
+  "file": "background/light/cave_4.webp",
+  "hash": "6f87c16f",
+  "of": "e707f836",
+  "size": [
+   704,
+   924
+  ]
+ },
+ "cave_5": {
+  "file": "background/light/cave_5.webp",
+  "hash": "d8dec567",
+  "of": "b7c5a928",
+  "size": [
+   811,
+   753
+  ]
+ },
+ "cave_6": {
+  "file": "background/light/cave_6.webp",
+  "hash": "e98c9380",
+  "of": "e4101225",
+  "size": [
+   729,
+   849
+  ]
+ },
+ "cave_backdrop": {
+  "file": "background/light/cave_backdrop.webp",
+  "from": [
+   2688,
+   1512
+  ],
+  "hash": "6f47fc79",
+  "layer": "caveBg",
+  "size": [
+   896,
+   504
+  ]
+ },
+ "flesh_floors": {
+  "file": "background/light/flesh_floors.webp",
+  "hash": "bf31723a",
+  "of": "95831f8c",
+  "size": [
+   423,
+   651
+  ]
+ },
+ "flesh_wall": {
+  "file": "background/light/flesh_wall.webp",
+  "hash": "d8db6cbe",
+  "of": "0bb8007c",
+  "size": [
+   513,
+   513
+  ]
+ },
+ "forest_backdrop": {
+  "file": "background/light/forest_backdrop.webp",
+  "from": [
+   2576,
+   1104
+  ],
+  "hash": "41359965",
+  "layer": "forestBg",
+  "size": [
+   858,
+   368
+  ]
+ },
+ "forest_ground": {
+  "file": "background/light/forest_ground.webp",
+  "hash": "b2193b82",
+  "of": "58e64d6c",
+  "size": [
+   410,
+   466
+  ]
+ },
+ "forest_line": {
+  "file": "background/light/forest_line.webp",
+  "from": [
+   1890,
+   757
+  ],
+  "hash": "6b5a7688",
+  "layer": "forestLine",
+  "size": [
+   630,
+   252
+  ]
+ },
+ "forest_ruins": {
+  "file": "background/light/forest_ruins.webp",
+  "hash": "a93f994c",
+  "of": "a43a76d1",
+  "size": [
+   653,
+   643
+  ]
+ },
+ "forest_shack": {
+  "file": "background/light/forest_shack.webp",
+  "hash": "d06c0b11",
+  "of": "78e71899",
+  "size": [
+   1053,
+   1281
+  ]
+ },
+ "forest_treehouse": {
+  "file": "background/light/forest_treehouse.webp",
+  "hash": "db66fa10",
+  "of": "1181ef29",
+  "size": [
+   1731,
+   1424
+  ],
+  "small": {
+   "file": "background/light/forest_treehouse_s.webp",
+   "hash": "65f74960",
+   "of": "3437f54c",
+   "size": [
+    1237,
+    1018
+   ]
+  }
+ },
+ "forest_trees": {
+  "file": "background/light/forest_trees.webp",
+  "hash": "f289901f",
+  "of": "6bcc4c71",
+  "size": [
+   712,
+   960
+  ]
+ },
+ "way_mouth": {
+  "file": "background/light/way_mouth.webp",
+  "hash": "7bc1cc65",
+  "of": "4bef1f51",
+  "size": [
+   1031,
+   1160
+  ]
+ }
+}

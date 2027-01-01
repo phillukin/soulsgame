@@ -8,7 +8,8 @@
     python3 tools/cut-sprites.py arts         only the greatswords' Q moves (effects/greatsword-arts.webp, effects/dragon-form.webp)
     python3 tools/cut-sprites.py maces        only the maces' Q moves (effects/mace-arts.webp, effects/dragonling.webp)
     python3 tools/cut-sprites.py weapons      only the greatswords, bows, maces and spears (character/<kind>.webp), as sword_16 to sword_75
-    python3 tools/cut-sprites.py armor        only armor sets 31 to 42 (ARMOR below), white cut out first with tools/key-white.py
+    python3 tools/cut-sprites.py armor        only armor sets 31 to 42 and every chest (ARMOR below), white cut out first with tools/key-white.py
+    python3 tools/cut-sprites.py armor chest  only the chests of all sets
     python3 tools/cut-sprites.py              everything (needs: pip install playwright pillow, and a Chromium for playwright)
 
 It opens the game with the packs blocked, so the game slices the original sheets itself, then saves exactly those sprites:
@@ -67,7 +68,7 @@ def pack_of(name, cave):
     if m: return f'effects/parts/vfx_{m[1]}'
     m = re.match(r'(arms|legs)_(\d+)_', n)
     if m: return f'character/parts/{m[1]}_{m[2]}'
-    m = re.match(r'(?:chest|chestside)_(\d+)$', n)
+    m = re.match(r'chest_(\d+)$', n)
     if m: return f'character/parts/chest_{m[1]}'
     m = re.match(r'(?:sprint)?head_(.+?)(?:_dead)?$', n)
     if m: return f'character/parts/head_{m[1]}'
@@ -290,9 +291,9 @@ def cut_treehouse(phone=False):
     front.putalpha(front.getchannel('A').point(lambda v: 0 if v < 40 else v))   # the glow round it on the magenta sheet
     return {'f_treehouse': Image.fromarray(a.astype(np.uint8), 'RGBA'), 'f_treehouse_front': front}
 def cut_shack():
-    """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py"""
+    """The user's broken house on stilts, the bandits' hideout: everything (inside open) and the same house with its front wall. Keyed with tools/key-magenta.py, its thick outlines thinned by tools/thin-lines.py"""
     pics = {}
-    for name, file in (('f_shack', 'ruinhouse'), ('f_shack_front', 'ruinhouse_front')):
+    for name, file in (('f_shack', 'ruinhouse-thin'), ('f_shack_front', 'ruinhouse_front-thin')):
         im = Image.open(f'{ROOT}/background/forest/{file}.webp').convert('RGBA').crop((195, 125, 2300, 1405))
         im.putalpha(im.getchannel('A').point(lambda v: 0 if v < 110 else v)); pics[name] = im
     return pics
@@ -438,13 +439,43 @@ def cut_weapons():
     save('thumbs_weapons', small)
     return built
 
-# Armor sets 31 and up. Arms and legs: six sets to a sheet, by the numbers the user printed on them. Chests: a grid in the order of the sets. Helmets: which set each one belongs to, in sheet order.
-ARMOR = {'arms': {'arms6': 31, 'arms7': 37}, 'legs': {'legs6': 31, 'legs7': 37}, 'chest': {'chest4': range(31, 43)}, 'helmet': {'helmets2': [31, 38, 40, 41, 37, 39, 34, 42, 32, 36, 35, 33]}}
-def cut_armor():
+# Armor sets 31 and up, and the chests of all sets. Arms and legs: six sets to a sheet, by the numbers the user printed on them. Chests: a grid in the order of the sets. Helmets: which set each one belongs to, in sheet order.
+ARMOR = {'arms': {'arms6': 31, 'arms7': 37}, 'legs': {'legs6': 31, 'legs7': 37}, 'chest': {'chest1': range(1, 31), 'chest4': range(31, 43)}, 'helmet': {'helmets2': [31, 38, 40, 41, 37, 39, 34, 42, 32, 36, 35, 33]}}
+# The user's chests without shoulder pads. Each sits in the frame its padded one had (width, height, left, top), so that the rig's 60 x 68 torso box still fits and nothing gets wider
+CHEST_FRAME = {1: (220, 257, 0, 0), 2: (258, 256, 23, 1), 3: (247, 270, 15, 3), 4: (256, 268, 14, 6), 5: (269, 273, 31, 3), 6: (251, 267, 26, 2), 7: (260, 274, 23, 1), 8: (259, 266, 4, 1), 9: (261, 272, 21, 1), 10: (268, 276, 24, 2), 11: (265, 272, 40, 3), 12: (267, 262, 41, 1), 13: (267, 262, 35, 0), 14: (268, 273, 40, 3), 15: (260, 278, 36, 0), 16: (217, 256, 0, 0), 17: (274, 275, 36, 1), 18: (271, 267, 41, 0), 19: (274, 276, 45, 0), 20: (271, 277, 43, 0), 21: (292, 270, 64, 0), 22: (283, 275, 39, 1), 23: (274, 278, 43, 0), 24: (274, 264, 35, 0), 25: (278, 276, 43, 8), 26: (277, 284, 41, 18), 27: (285, 263, 46, 0), 28: (283, 263, 42, 0), 29: (280, 270, 49, 5), 30: (280, 298, 39, 26), 31: (381, 412, 59, 0), 32: (368, 383, 60, 1), 33: (375, 397, 69, 31), 34: (407, 413, 41, 0), 35: (369, 346, 71, 1), 36: (389, 349, 70, 1), 37: (396, 381, 77, 13), 38: (403, 390, 85, 3), 39: (389, 378, 36, 20), 40: (373, 388, 74, 0), 41: (394, 347, 92, 0), 42: (355, 405, 56, 15)}
+# The user's new far forearms: full gloves that match the near arm, as on set 38 (v4.52). One sheet of 3 x 3, in this order
+PALMS = {'arms8': [29, 31, 32, 33, 35, 36, 37, 39, 41]}
+PALM_CUT, PALM_WIDE, PALM_PX = 60, 637, 320 # they were painted longer than the rig's forearm: so much plain sleeve goes at the elbow; then the width that fills the picture, and what it is shipped at
+def cut_palms():
+    """-> {set: picture}. The elbow lies where PART_FIT.forearm_block_palm (js/combat-ik.js) has it: 0.16 from the left, 0.56 from the top"""
+    import numpy as np
+    out = {}
+    for sheet, sets in PALMS.items():
+        a = np.asarray(Image.open(f'{ROOT}/character/{sheet}.webp').convert('RGBA')); ch, cw = a.shape[0] // 3, a.shape[1] // 3
+        for i, s in enumerate(sets):
+            c = a[i // 3 * ch:(i // 3 + 1) * ch, i % 3 * cw:(i % 3 + 1) * cw].copy(); on = c[..., 3] > 100; x0 = np.where(on.any(0))[0].min()
+            ys = np.where(on[:, x0 + 36:x0 + 62])[0]; mid, half = (ys.min() + ys.max()) / 2, (ys.max() - ys.min()) / 2 + 12
+            yy, xx = np.mgrid[:ch, :cw]; into = xx - (x0 + PALM_CUT + 46 * (np.abs(yy - mid) / half) ** 2.2) # a round end, with the outline everything has
+            sleeve = xx < x0 + PALM_CUT + 90; c[..., 3] = np.where(sleeve, c[..., 3] * np.clip(into, 0, 1), c[..., 3])
+            line = (np.clip((8 - into) / 3, 0, 1) * sleeve)[..., None]; c[..., :3] = c[..., :3] * (1 - line) + np.array([14, 11, 11]) * line
+            ys = np.where(c[..., 3] > 25)[0]; pivot = mid + 7; tall = int(max((pivot - ys.min() + 2) / .56, (ys.max() + 3 - pivot) / .44) + 1)
+            box = Image.new('RGBA', (PALM_WIDE, tall)); box.paste(Image.fromarray(c, 'RGBA'), (-(x0 + PALM_CUT), round(tall * .56 - pivot)))
+            out[s] = box.convert('RGBa').resize((PALM_PX, round(tall * PALM_PX / PALM_WIDE)), Image.LANCZOS).convert('RGBA')
+    return out
+def swap_palms(built):
+    """Sets below 31 come from the old lossless sheets: their picture is changed in the finished pack"""
+    for s, pic in cut_palms().items():
+        if s > 30: continue
+        path = f'character/parts/arms_{s}'; old = built.get(path) or json.load(open(f'{ROOT}/data/sprite-packs.json'))[f'arms_{s}']; img = Image.open(f'{ROOT}/{path}.webp').convert('RGBA')
+        pics = {tuple(n): img.crop((x, y, x + w, y + h)) for x, y, w, h, *n in old['parts']}; pics[(f'arms_{s}_forearm_block_palm',)] = pic
+        sheet, at = atlas(pics); buf = io.BytesIO(); sheet.save(buf, 'WEBP', lossless=True, quality=90, method=5); data = buf.getvalue(); open(f'{ROOT}/{path}.webp', 'wb').write(data)
+        built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], *n] for n in pics]}
+
+def cut_armor(only=None):
     """-> character/parts/<arms|legs|chest|helmet>_<set>.webp with the same part names as sets 1 to 30, and small pictures of them for the bag"""
     import numpy as np
     from scipy import ndimage as nd
-    built = {}; small = {}
+    built = {}; small = {}; first = {}
     def save(name, pics, quality=92):
         img, at = atlas(pics); buf = io.BytesIO(); img.save(buf, 'WEBP', quality=quality, alpha_quality=100, method=6); data = buf.getvalue(); path = f'character/parts/{name}' # slightly lossy: these came from JPEGs
         open(f'{ROOT}/{path}.webp', 'wb').write(data); built[path] = {'file': path + '.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[n], n] for n in pics]}
@@ -461,11 +492,13 @@ def cut_armor():
     def rows(found, n): found = sorted(found, key=lambda p: p[1]); return [sorted(found[i:i + n], key=lambda p: p[0]) for i in range(0, len(found), n)]
     def thumb(name, pic): t = pic.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); small[name] = t
     names = {'arms': ('upper_arm', 'forearm', 'hand_{}_fist', 'hand_{}_open', 'hand_{}_grip', 'forearm_block_palm'), 'legs': ('hips', 'thigh', 'shin', 'boot')}
+    palms = cut_palms()
     for kind, per in (('arms', 9), ('legs', 7)):
-        for sheet, first in ARMOR[kind].items():
+        if only and kind != only: continue
+        for sheet, start in ARMOR[kind].items():
             high = Image.open(f'{ROOT}/character/{sheet}.webp').height / 6; found = pieces(sheet, per * 6, .155)
             for r in range(6):
-                row = [p for p in found if int(p[1] / high) == r]; s = first + r; pics = {}; assert len(row) == per, f'{sheet}: set {s} has {len(row)} pieces'
+                row = [p for p in found if int(p[1] / high) == r]; s = start + r; pics = {}; assert len(row) == per, f'{sheet}: set {s} has {len(row)} pieces'
                 row.sort(key=lambda p: p[0])
                 if kind == 'arms': cols = [row[0:1], row[1:2], row[2:4], row[4:6], row[6:8], row[8:9]]
                 else: top, low = [sorted(q, key=lambda p: p[0]) for q in (sorted(row[1:], key=lambda p: p[1])[:3], sorted(row[1:], key=lambda p: p[1])[3:])]; cols = [row[:1]] + [list(q) for q in zip(top, low)]
@@ -473,15 +506,25 @@ def cut_armor():
                     col.sort(key=lambda p: p[1])
                     if name in ('hips', 'forearm_block_palm'): pics[f'{kind}_{s}_{name}'] = col[0][2]; continue
                     for side, p in zip(('fg', 'bg'), (col[0], col[-1])): pics[f'{kind}_{s}_' + (name.format(side) if '{}' in name else f'{name}_{side}')] = p[2]
+                if kind == 'arms' and s in palms: pics[f'arms_{s}_forearm_block_palm'] = palms[s]
                 save(f'{kind}_{s}', pics)
                 for k in (('upper_arm_fg', 'forearm_fg') if kind == 'arms' else ('hips', 'shin_fg')): thumb(f'{kind}_{s}_{k}', pics[f'{kind}_{s}_{k}'])
     for kind in ('chest', 'helmet'):
+        if only and kind != only: continue
         for sheet, sets in ARMOR[kind].items():
-            for s, (_, _, c) in zip(sets, [p for row in rows(pieces(sheet, 12), 6) for p in row]):
+            for s, (_, _, c) in zip(sets, [p for row in rows(pieces(sheet, len(sets)), 6) for p in row]):
                 if kind == 'helmet': # the frame every head and helmet sits in: normalizeHeadCanvas() in js/assets.js
                     k = min(152 / c.width, 158 / c.height); c = c.convert('RGBa').resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).convert('RGBA')
                     box = Image.new('RGBA', (180, 180)); box.paste(c, ((180 - c.width) // 2, 164 - c.height)); c = box
-                save(f'{kind}_{s}', {f'{kind}_{s}': c}); thumb(f'{kind}_{s}', c)
+                if kind == 'helmet' or s > 30: thumb(f'{kind}_{s}', c)
+                else: t = c.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); first[f'{kind}_{s}'] = t # those of sets 1 to 30 lie in thumbs.webp
+                if kind == 'chest':
+                    w, h, x, y = CHEST_FRAME[s]; box = Image.new('RGBA', (w, h)); box.paste(c, (x, y)); c = box
+                save(f'{kind}_{s}', {f'{kind}_{s}': c})
+    if only: # the small pictures of everything else stay as they are
+        def kept(pack): old = Image.open(f'{ROOT}/character/parts/{pack}.webp').convert('RGBA'); return {n: old.crop((x, y, x + w, y + h)) for x, y, w, h, n in json.load(open(f'{ROOT}/data/sprite-packs.json'))[pack]['parts']}
+        small = {**kept('thumbs_armor'), **small}
+        if first: save('thumbs', {**kept('thumbs'), **first})
     save('thumbs_armor', small)
     return built
 
@@ -512,7 +555,9 @@ def main():
         new = {p.split('/')[-1]: v for p, v in cut_weapons().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'armor' in sys.argv[1:]:
-        new = {p.split('/')[-1]: v for p, v in cut_armor().items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
+        only = next((k for k in ('arms', 'chest', 'helmet') if k in sys.argv[1:]), None); done = cut_armor(only)
+        if only in (None, 'arms'): swap_palms(done)
+        new = {p.split('/')[-1]: v for p, v in done.items()}; write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), **new})
         print(len(new), 'packs,', round(sum(v['bytes'] for v in new.values()) / 1e6, 2), 'MB'); return
     if 'guard' in sys.argv[1:]:
         write_manifest({**json.load(open(f'{ROOT}/data/sprite-packs.json')), 'guard': cut_guard()['effects/parts/guard']}); return
@@ -548,7 +593,7 @@ def main():
     sheet, at = atlas(small); buf = io.BytesIO(); sheet.save(buf, 'WEBP', quality=90, method=6); data = buf.getvalue()
     open(f'{ROOT}/character/parts/thumbs.webp', 'wb').write(data)
     built['character/parts/thumbs'] = {'file': 'character/parts/thumbs.webp', 'hash': hashlib.sha1(data).hexdigest()[:8], 'bytes': len(data), 'parts': [[*at[k], k] for k in sorted(at)]}
-    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_armor()); built.update(cut_crimson())
+    built.update(cut_creatures()); built.update(cut_guard()); built.update(cut_arts()); built.update(cut_mace_arts()); built.update(cut_forest()); built.update(cut_flesh()); built.update(cut_weapons()); built.update(cut_armor()); swap_palms(built); built.update(cut_crimson())
     manifest = {p.split('/')[-1]: v for p, v in sorted(built.items())}
     assert len(manifest) == len(built)
     write_manifest(manifest)

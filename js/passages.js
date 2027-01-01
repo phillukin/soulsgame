@@ -147,15 +147,15 @@ function paintPassage(P) {
       if (!near(q.x, q.w + 80) || q.y1 < top || q.y0 > bottom) return; b.save(); b.beginPath(); q.pts.forEach(([a, c], i) => i ? b.lineTo(a, c) : b.moveTo(a, c)); b.closePath(); b.save(); b.shadowColor = 'rgba(2,3,6,0.9)'; b.shadowBlur = 34; b.fillStyle = '#05060a'; b.fill(); b.restore(); b.clip(); tile(b, rock, 300, X0, X1);
       const g = b.createLinearGradient(q.x - q.w * 0.7, 0, q.x + q.w * 0.7, 0); [[0, 0.80], [0.3, 0.16], [0.5, 0.04], [0.72, 0.26], [1, 0.86]].forEach(([u, a]) => g.addColorStop(u, `rgba(4,6,10,${a})`)); b.fillStyle = g; b.fillRect(q.x - q.w * 1.2, q.y0 - 20, q.w * 2.4, q.y1 - q.y0 + 40); b.restore();
     });
-    P.dressing.forEach(([k, x, h, f, y]) => { if (noBlood && k === 'c_gore') return; const img = dressed(k, F ? 'flesh' : 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
+    P.dressing.forEach(([k, x, h, f, y]) => { if (noBlood && k === 'c_gore') return; const img = dressed(k, F ? 'flesh' : 'bg'), base = passageFloor(P, x, y); if (!img || !level(base + 60, h + 120)) return; const w = h * img.width / img.height; if (!near(x, w + 200)) return; const st = seatRock(k, x, base, w, h, Boolean(f)); b.save(); b.translate(st.x, st.bottom); b.scale(f ? -1 : 1, 1); if (F) { b.shadowColor = 'rgba(6,1,2,0.9)'; b.shadowBlur = 24; } /* stands out from the cave behind it */ b.drawImage(img, -w / 2, -h, w, h); b.restore(); });
     P.webs.forEach(w => { if (near(w[0], w[2] + 40)) web(b, w); });
     P.braziers.forEach(q => { const [x, y] = [q].flat(), im = F && caveParts.c_brazier || coldBrazier(), h = 125; if (im && near(x, 100)) b.drawImage(im, x - h * im.width / im.height / 2, passageFloor(P, x, y) - h + 10, h * im.width / im.height, h); });
     b.restore();
     // surrounding rock, swallowed by black further in
     const [tc, t] = mk(); tile(t, rock, 360, X0, X1);
-    const [mc, m] = mk(); m.lineJoin = 'round'; m.strokeStyle = 'rgba(255,255,255,0.20)'; [300, 235, 175, 125, 84, 50].forEach(w => { m.lineWidth = w; opening(m); m.stroke(); if (slabs.length) { isles(m); m.stroke(); } });
+    const [mc, m] = mk(); m.lineJoin = 'round'; for (let k = 0; k < 24; k++) { const w = 330 - k * 12; m.strokeStyle = `rgba(255,255,255,${0.004 + 0.085 * smoothstep(k / 9)})`; m.lineWidth = w; opening(m); m.stroke(); if (slabs.length) { isles(m); m.stroke(); } }
     t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(mc, 0, 0);
-    const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, cw + 4, bottom - top); f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S);
+    const [fc, f] = mk(); f.fillStyle = '#05060a'; f.fillRect(X0 - 2, top, cw + 4, bottom - top + 2); /* +2: a hair of what lies behind showed between one row of tiles and the next */ f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(tc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S);
     const [hc, o0] = mk(); opening(o0); o0.fill(); if (slabs.length) { o0.globalCompositeOperation = 'destination-out'; isles(o0); o0.fill(); } // everything open, less the floors in it
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-out'; f.drawImage(hc, 0, 0); f.setTransform(S, 0, 0, S, -X0 * S, -top * S); f.globalCompositeOperation = 'source-over';
     hang.forEach(o => {
@@ -163,12 +163,13 @@ function paintPassage(P) {
       if (!softCache[id]) { const c = makeCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, 0, c.height); [[0, 'rgba(5,6,10,0.92)', 'rgba(10,3,5,0.80)'], [0.55, 'rgba(10,14,20,0.46)', 'rgba(14,4,6,0.30)'], [1, 'rgba(10,14,20,0.30)', 'rgba(14,4,6,0.12)']].forEach(([u, a, q]) => g.addColorStop(u, F ? q : a)); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); if (P.stone && !F) { x.fillStyle = P.stone.color; x.globalAlpha = 0.55; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; } softCache[id] = fadeEdges(c, { t: 0.30, l: 0.12, r: 0.12 }); }
       f.save(); f.translate(o.x, o.seat.y); f.scale(o.f ? -1 : 1, 1); f.drawImage(softCache[id], -o.seat.w / 2, 0, o.seat.w, o.seat.h); f.restore();
     });
+    if (F) blackUnder(f, P, X0, top, S);
     // walkable stone
     const pieces = [...activeRegion.platforms.filter(p => p.style === 'passage').map(p => [p.x, p.y, p.x + p.w, p.y]), ...activeRegion.slopes.filter(s => s.style === 'passage').map(s => [s.x1, s.y1, s.x2, s.y2])];
     pieces.forEach(([x1, y1, x2, y2]) => {
       if (x1 > X1 + 60 || x2 < X0 - 60 || !level(Math.max(y1, y2) + 170, Math.abs(y2 - y1) + 220)) return; const w = x2 - x1 + 40, y0 = Math.min(y1, y2) - 50, hh = Math.abs(y2 - y1) + 220, id = x1 + ',' + y1, had = stone.get(id); if (had) { f.drawImage(had, x1 - 20, y0, w, hh); return; } const c = makeCanvas(w * S, hh * S), x = c.getContext('2d'), a = Math.atan2(y2 - y1, x2 - x1); x.scale(S, S); x.translate(-(x1 - 20), -y0);
       layFloor(x, F ? ['c_floor_1', 'c_floor_1', 'c_floor_2'] : 'center_floor', x1 - 20, y1 - 20 * Math.tan(a), x2 + 20, y2 + 20 * Math.tan(a), 330, 18);
-      if (P.stone && !F) { const own = makeCanvas(c.width, c.height); own.getContext('2d').drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.72; x.fillStyle = P.stone.color; x.fillRect(x1 - 30, y0, w + 20, hh); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(own, x1 - 20, y0, c.width / S, c.height / S); } x.globalCompositeOperation = 'destination-in'; const lg = x.createLinearGradient(x1 - Math.sin(a) * 20, y1 + Math.cos(a) * 20, x1 - Math.sin(a) * 125, y1 + Math.cos(a) * 125); lg.addColorStop(0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(x1 - 30, y0, w + 20, hh);
+      if (P.stone && !F) { const own = makeCanvas(c.width, c.height); own.getContext('2d').drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.72; x.fillStyle = P.stone.color; x.fillRect(x1 - 30, y0, w + 20, hh); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(own, x1 - 20, y0, c.width / S, c.height / S); } x.globalCompositeOperation = 'destination-in'; const lg = x.createLinearGradient(x1 - Math.sin(a) * 20, y1 + Math.cos(a) * 20, x1 - Math.sin(a) * 125, y1 + Math.cos(a) * 125); lg.addColorStop(F ? 0.3 : 0, '#000'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(x1 - 30, y0, w + 20, hh);
       fadeEdges(c, { l: 36 / w, r: 36 / w }); f.drawImage(c, x1 - 20, y0, w, hh); stone.set(id, c); if (stone.size > 10) stone.delete(stone.keys().next().value);
     });
     if (F) (P.isles || []).forEach(({ line, join = '' }) => [['c_cap_l', line[0], 1], ['c_cap_r', line[line.length - 1], -1]].forEach(([k, [x, y], d]) => { if (join.includes(k.slice(-1))) return; // the torn ends of a floor
@@ -191,6 +192,17 @@ function paintPassage(P) {
     if (P.end && X1 > P.end - 200 && top < 1330) { const g = o.createLinearGradient(P.end - 170, 0, P.end - 15, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); o.fillStyle = g; o.fillRect(P.end - 170, top, 1200, Math.min(th, 1400 - top)); } // into the Violet Grave
     return oc;
   };
+}
+// The flesh floor sinks into plain black, never into the rock of the wall: the two lay over one another and the floor looked see-through (the user noticed).
+// Cliff faces keep their rock: at the free end of a floor the black begins further in. In whole pixels of the tile, like every mask in strips
+function blackUnder(f, P, X0, top, S) {
+  const runs = [[]], W = f.canvas.width, H = f.canvas.height; P.walk.forEach((q, i) => { const a = P.walk[i - 1]; if (a && q[0] - a[0] < 10) runs.push([]); runs[runs.length - 1].push(q); });
+  const all = [...runs.map((line, i) => ({ line, l: i > 0 && P.walk[P.walk.indexOf(line[0]) - 1][1] > line[0][1] && !(P.isles || []).some(q => (q.join || '').includes('r') && Math.abs(q.line[q.line.length - 1][0] - line[0][0]) < 120) /* a floor runs on into this one */, r: i < runs.length - 1 && runs[i + 1][0][1] > line[line.length - 1][1] })), ...(P.isles || []).map(({ line, join = '' }) => ({ line, l: !join.includes('l'), r: !join.includes('r') }))];
+  f.save(); f.setTransform(1, 0, 0, 1, 0, 0);
+  all.forEach(({ line, l, r }) => { const a = line[0][0], b = line[line.length - 1][0]; if (b < X0 || a > X0 + W / S) return;
+    for (let u = 0; u < W; u += 4) { const x = X0 + (u + 2) / S; if (x < a || x > b) continue; const y = (lineAt(line, x) - top) * S, y1 = y + 205 * S; if (y > H || y1 < 0) continue; const k = (l ? smoothstep((x - a - 30) / 110) : 1) * (r ? smoothstep((b - x - 30) / 110) : 1); if (k <= 0) continue;
+      const g = f.createLinearGradient(0, y, 0, y1); g.addColorStop(0, '#05060a'); g.addColorStop(0.64, '#05060a'); g.addColorStop(1, 'rgba(5,6,10,0)'); f.globalAlpha = k; f.fillStyle = g; f.fillRect(u, Math.floor(y), 4, Math.ceil(y1 - y)); } });
+  f.restore();
 }
 // Roots of the trees above, through the roof
 function drawRoots(x, P, near, level) {
@@ -248,8 +260,9 @@ function drawPassageFog(t) {
     const x0 = Math.max(P.x0, line[0][0]), x1 = Math.min(P.mouth, P.end && line !== P.walk ? P.end : 1e9, line[line.length - 1][0]), span = x1 - x0 - 300, puffs = n || Math.ceil(span / 420);
     for (let i = 0; i < puffs; i++) {
       const w = 560 + (i % 3) * 130, x = x0 - 200 + (i * span / puffs + t * 15) % span, y = lineAt(line, x + w / 2); if (x + w < camX || x > camX + viewW || y < camY - 100 || y > camY + VIRTUAL_H + 140) continue;
-      const red = P.gore && flesh(P, x + w / 2), cliff = P.home ? 1 - smoothstep((Math.abs(lineAt(line, x + w * 0.2) - lineAt(line, x + w * 0.8)) - 130) / 100) : 1;
-      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * (red ? 0.6 : 1) * cliff * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(red ? mistSprite(i, P.mist) : fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
+      if (P.gore && flesh(P, x + w / 2)) continue; // no haze over the flesh floor or what stands on it (user's rule)
+      const cliff = P.home ? 1 - smoothstep((Math.abs(lineAt(line, x + w * 0.2) - lineAt(line, x + w * 0.8)) - 130) / 100) : 1;
+      ctx.globalAlpha = (0.34 + Math.sin(t * 0.5 + i) * 0.10) * cliff * passageShow * smoothstep((x - x0 + 200) / 260) * smoothstep((x1 - 300 - x) / 260); ctx.drawImage(fogSprite(i), x, y - 116 + Math.sin(t * 0.4 + i * 2) * 10, w, 190);
     }
   });
   ctx.restore();

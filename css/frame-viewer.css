@@ -1,0 +1,69 @@
+/* Frame Viewer (js/frame-viewer.js). The picture itself is the game's canvas: everything here lies round it. Sizes in px and %, never vw or vh: held upright the page is turned */
+body.viewing-frames > *:not(#game):not(#frameViewer) { display: none !important; }
+.frame-viewer { position: fixed; inset: 0; z-index: 90; color: #e2d7c5; pointer-events: none; }
+.frame-viewer.hidden, .frame-viewer .hidden { display: none; }
+.frame-viewer > * { pointer-events: auto; }
+.fv-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.fv-stage:active { cursor: grabbing; }
+.fv-panel {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 264px; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 10px 10px max(10px, env(safe-area-inset-left, 0px)); background: #14131a; border-right: 1px solid #443c33;
+}
+.fv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fv-head h2 { font: 400 16px Georgia, 'Times New Roman', serif; letter-spacing: 1px; color: #e8cfa6; }
+.fv-tabs { display: flex; gap: 6px; }
+.fv-tabs .inv-tab { flex: 1; padding: 8px 4px; min-height: 36px; }
+.fv-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 3px; touch-action: pan-y; }
+body.force-landscape-rotate .fv-list { touch-action: pan-x pan-y; }
+.fv-list h3 { font-size: 12px; font-weight: 600; color: #b9a98f; padding: 10px 4px 3px; }
+.fv-list h3:first-child { padding-top: 2px; }
+.fv-row { flex: none; text-align: left; background: #1b1d26; color: #e2d7c5; border: 1px solid transparent; border-radius: 3px; padding: 8px 10px; min-height: 36px; font-size: 13px; line-height: 1.3; cursor: pointer; }
+.fv-row:hover { border-color: #6b5a46; }
+.fv-row.active { background: #3d2b1f; border-color: #e5b567; color: #ffe6b8; }
+.fv-pick { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #b9a98f; padding: 3px 2px; }
+.fv-pick select { width: 100%; min-height: 38px; font-size: 16px; /* smaller, and an iPhone zooms the page */ background: #1b1d26; color: #e2d7c5; border: 1px solid #52483c; border-radius: 3px; padding: 4px 8px; }
+.fv-top { position: absolute; left: 264px; right: 0; top: 0; display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 10px max(10px, env(safe-area-inset-right, 0px)) 6px 12px; pointer-events: none; }
+.fv-top > * { pointer-events: auto; }
+.fv-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #fff3dc; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.fv-bar { position: absolute; left: 264px; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 8px max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) 12px; background: #14131a; border-top: 1px solid #443c33; }
+.frame-viewer .btn { min-height: 36px; }
+.fv-step { flex: none; width: 64px; height: 48px; background: #3d2b1f; color: #ffe6b8; border: 1px solid #a27d45; border-radius: 4px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: grid; place-items: center; }
+.fv-step:hover { border-color: #e5b567; }
+.fv-step:active { background: #6b4526; }
+.fv-step svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.fv-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fv-count { font-size: 15px; color: #fff3dc; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fv-note { font-size: 12px; color: #b9a98f; font-variant-numeric: tabular-nums; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-track { position: relative; height: 22px; cursor: pointer; touch-action: none; }
+.fv-track::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: #443c33; }
+.fv-fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: #e5b567; }
+.fv-fill::after { content: ''; position: absolute; right: -8px; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: #ffe6b8; }
+.frame-viewer :is(button, select, [tabindex]):focus-visible { outline: 2px solid #ffe6b8; outline-offset: 2px; }
+body.mobile-mode .fv-panel { width: 226px; }
+body.mobile-mode :is(.fv-top, .fv-bar) { left: 226px; }
+body.mobile-mode .fv-who { font-size: 13px; }
+body.force-landscape-rotate .fv-panel { padding-left: max(10px, env(safe-area-inset-top, 0px)); }
+body.force-landscape-rotate :is(.fv-top, .fv-bar) { padding-right: max(12px, env(safe-area-inset-bottom, 0px)); }
+/* Select Piece (js/piece-editor.js) */
+.fv-side { position: absolute; right: 0; top: 0; bottom: 0; width: 300px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px 10px; background: #14131a; border-left: 1px solid #443c33; }
+.fv-picking :is(.fv-top, .fv-bar) { right: 300px; }
+.fv-side > * { flex: none; }
+.fv-pair { display: flex; gap: 6px; }
+.fv-pair .btn { flex: 1; padding-left: 6px; padding-right: 6px; }
+.frame-viewer .btn.active { background: #3d2b1f; border-color: #e5b567; color: #ffe6b8; }
+.frame-viewer .btn:disabled { opacity: 0.45; cursor: default; }
+.fv-hint { margin: 0; font-size: 12px; line-height: 1.35; min-height: 33px; color: #d8c8ac; }
+.fv-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fv-nums label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #b9a98f; }
+.fv-nums input { width: 100%; min-width: 0; min-height: 36px; padding: 4px 6px; font-size: 16px; background: #1b1d26; color: #e2d7c5; border: 1px solid #52483c; border-radius: 3px; }
+.fv-say { font-size: 13px; color: #e8cfa6; padding-top: 2px; }
+#fvPrompt { flex: 1 0 130px; width: 100%; resize: none; padding: 8px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #0d0d12; color: #e2d7c5; border: 1px solid #52483c; border-radius: 3px; user-select: text; -webkit-user-select: text; }
+.fv-keys { margin: 0; font-size: 12px; line-height: 1.35; color: #b9a98f; }
+.frame-viewer :is(input, textarea):focus-visible { outline: 2px solid #ffe6b8; outline-offset: 1px; }
+body.mobile-mode .fv-side { width: 230px; }
+body.mobile-mode .fv-picking .fv-panel, body.mobile-mode .fv-keys { display: none; }
+body.mobile-mode .fv-picking :is(.fv-top, .fv-bar) { left: 0; right: 230px; }
+/* A fourth button has to fit on a phone lying down */
+body.mobile-mode .main-menu { gap: 16px; padding: 12px; }
+body.mobile-mode .menu-actions { gap: 8px; }
+body.mobile-mode .menu-btn { padding: 10px 18px; }

@@ -215,18 +215,20 @@ function wyrmBone(name, x, y, jx, jy, rot, k, mode, kx = 1) {
   const f = CREATURES.dragon.frames[name][0], img = mode ? wyrmTint(name, mode) : spriteParts[`dragon_${name}_0`]; if (!img) return;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (k !== 1 || kx !== 1) ctx.scale(k * kx, k); ctx.drawImage(img, f[0] - jx, f[1] - jy, f[2], f[3]); ctx.restore();
 }
-function drawWyrmArm(a, raised, k, mode) {
+const wyrmPiece = (id, name, x, y, jx, jy, rot, ...q) => onPiece('wyrm_' + id, x, y, rot, () => wyrmBone(name, x, y, jx, jy, rot, ...q)); // may be taken and moved in Select Piece
+function drawWyrmArm(a, raised, k, mode, side) {
+  const wyrmBone = (...q) => wyrmPiece(`${q[0] === 'palm' ? 'claw' : q[0]}_${side}`, ...q);
   const S1 = 0.84 * k, S2 = 0.8 * k, H = 0.92 * k, up = a.upperAngle - Math.atan2(845 - 480, 224 - 490), lo = a.lowerAngle - Math.atan2(1088 - 701, 1075 - 767);
   if (raised) wyrmBone('claw', a.ex, a.ey, 2160, 790, a.lowerAngle + 0.55 - 0.35, H, mode); else wyrmBone('palm', a.ex, a.ey, 1470, 1004, 0, H, mode);
   wyrmBone('fore', a.jx, a.jy, 767, 701, lo, S2, mode); wyrmBone('upper', a.x, a.y, 490, 480, up, S1, mode);
 }
 function drawWyrmBones(e, mode) {
   const G = e.geo, P = e.pose, O = G.body(0, 0);
-  if (!mode) drawWyrmArm(G.away, P.fr > 0.5, 0.94, 'far');
-  wyrmBone('torso', O[0], O[1], 0, 0, P.br, 1, mode);
-  G.neck.forEach(([x, y, a, q]) => wyrmBone('neck', x, y, 2222, 880, a, lerp(0.235, 0.18, q), mode, G.stretch));
-  const j = G.onHead(150, 14); wyrmBone('jaw', j[0], j[1], 1152, 772, P.ha + 0.34 + P.jaw * 0.36, 0.735, mode);
-  wyrmBone('skull', G.head.x, G.head.y, 345, 835, P.ha, 0.93, mode); drawWyrmArm(G.near, P.pr > 0.5, 1, mode);
+  if (!mode) drawWyrmArm(G.away, P.fr > 0.5, 0.94, 'far', 'far');
+  wyrmPiece('torso', 'torso', O[0], O[1], 0, 0, P.br, 1, mode);
+  G.neck.forEach(([x, y, a, q], i) => wyrmPiece('neck' + (i + 1), 'neck', x, y, 2222, 880, a, lerp(0.235, 0.18, q), mode, G.stretch));
+  const j = G.onHead(150, 14); wyrmPiece('jaw', 'jaw', j[0], j[1], 1152, 772, P.ha + 0.34 + P.jaw * 0.36, 0.735, mode);
+  wyrmPiece('skull', 'skull', G.head.x, G.head.y, 345, 835, P.ha, 0.93, mode); drawWyrmArm(G.near, P.pr > 0.5, 1, mode, 'near');
 }
 const wyrmSpace = (e, f) => { ctx.save(); ctx.translate(e.ox + hitShake(e), e.y); ctx.scale(-WYRM.scale, WYRM.scale); ctx.translate(0, -WYRM.floor); f(); ctx.restore(); };
 // His bones lie on what he tore out of the wall: the ribs of the picture end well above its lowest claw, and would hang in the air

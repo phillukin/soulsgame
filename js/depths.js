@@ -7,7 +7,7 @@
 // The cave's back wall was one closed picture. paintPassage() (js/passages.js) now tears it open with tearWall(); there are great holes in it to look through (the picture's ribs and wounds are only on
 // closed wall now). `depths: [from, to]` on a passage: where, in its own coordinates. Only where its tiles are painted is anything drawn.
 // Sheets: background/flesh/{cavern,pillars,fangs}.webp, cut by `python3 tools/cut-sprites.py flesh`.
-const DEPTHS = { far: 1.20, mid: { wide: 1240, storeys: 6, move: 0.34, top: 395, end: 649 } /* top, end: MID_TOP and MID_END of tools/cut-sprites.py in the picture's pixels. Never wider: then they are blurry (the user noticed) */, near: { size: 1.02, move: 1.32, small: 0.72 }, veil: 'rgba(52,7,10,0.20)' };
+const DEPTHS = { far: 1.20, mid: { wide: 1240, storeys: 6, move: 0.34, top: 395, end: 649 } /* top, end: MID_TOP and MID_END of tools/cut-sprites.py in the picture's pixels. Never wider: then they are blurry (the user noticed) */, near: { size: 1.02, move: 1.32, small: 0.72 }, veil: 'rgba(52,7,10,0.20)', haze: 'rgba(104,22,24,0.20)' /* over the pillars too: they keep their distance from what stands on the floor */ };
 
 // ---- Tearing the wall ---------------------------------------------------------------------------------------------
 // Rounded lumps of wall left standing along roof, floors and ends: { x, y, r }. Made once per cave, so all tiles agree
@@ -16,7 +16,7 @@ function wallLumps(P, roof, rnd) {
   const along = (pts, r0, r1, step) => pts.forEach(([ax, ay], i) => { const n = pts[i + 1]; if (!n) return; const d = Math.hypot(n[0] - ax, n[1] - ay), k = Math.max(1, Math.round(d / step)); for (let q = 0; q < k; q++) put(lerp(ax, n[0], (q + rnd() * 0.6) / k), lerp(ay, n[1], (q + 0.3) / k), r0 + rnd() * r1); });
   along(roof, 62, 74, 44); along(P.walk, 26, 34, 30); (P.isles || []).forEach(({ line, thick }) => { const a = line[0][0] + 110, b = line[line.length - 1][0] - 110; for (let x = a; x < b; x += 36) put(x, lineAt(line, x) + thick - 6, 26 + rnd() * 48); for (let x = a - 60; x < b + 60; x += 30) put(x, lineAt(line, x), 20 + rnd() * 26); });
   for (const x of P.depths) for (let y = lineAt(P.ceil, x) - 40; y < lineAt(P.walk, x) + 40; y += 38) put(x, y, 60 + rnd() * 50);
-  P.dressing.forEach(([k, x, , , y]) => { if (k !== 'c_knight') return; const f = passageFloor(P, x, y); for (let q = -2; q <= 2; q++) put(x + q * 42, f - 96 + Math.abs(q) * 26, 74 - Math.abs(q) * 9 + rnd() * 16); }); // they sit against flesh of their own
+  P.dressing.forEach(([k, x, h, m, y]) => { if (k !== 'c_knight') return; const f = passageFloor(P, x, y), at = x + (m ? -0.24 : 0.24) * h; /* the flesh he leans on, not his legs */ for (let q = -2; q <= 2; q++) put(at + q * h * 0.22, f - h * (0.62 - Math.abs(q) * 0.13), h * (0.50 - Math.abs(q) * 0.06) + rnd() * 16); }); // they sit against flesh of their own
   return L;
 }
 // Ribs, wounds and veins grow on closed wall alone: hung up in a hole, with a rag of wall round them, they looked like pictures
@@ -58,6 +58,7 @@ function drawDepths(P, dx, dy, holes) {
       ctx.save(); ctx.translate(i * mw - at, 0); if (i & 1) { ctx.translate(mw, 0); ctx.scale(-1, 1); }
       let y = y0; for (const [a, b] of pieces) { const h = (b - a) * q; if (y < vh && y + h > 0) ctx.drawImage(mid, 0, a, mid.width, b - a, -0.5, y - 0.5, mw + 1, h + 1); y += h; } ctx.restore();
     }
+    if (!noBlood) { ctx.fillStyle = DEPTHS.haze; ctx.fillRect(0, 0, vw, vh); }
   }
   ctx.restore();
 }

@@ -517,8 +517,20 @@ function drawCrimson(now) {
   ctx.restore();
 }
 // Red mist over the picture, after the darkness (user's rule: red mist in here instead of the cave's)
+let mistFloor = null; // the ground under the player, followed gently: the mist stays above it and what stands on it (user's rule)
+let mistCv = null, mistMask = null; // the haze on its own small layer, and the open cave, smaller still, to cut it with
 function drawCrimsonMist(now) {
-  const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? smoothstep((cameraX + viewW / 2 - P.turn[1] + 600) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13; ctx.save();
-  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, x = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = cameraY + 190 + (i * 173 % 620) + Math.sin(t * 0.35 + i * 1.7) * 26; ctx.globalAlpha = (0.105 + 0.035 * Math.sin(t * 0.6 + i)) * red; ctx.drawImage(mistSprite(i, P.mist), x, y, w, w * 0.40); }
-  ctx.globalAlpha = red; ctx.fillStyle = 'rgba(120,8,12,0.05)'; ctx.fillRect(cameraX - 40, cameraY - 40, viewW + 80, VIRTUAL_H + 80); ctx.restore();
+  const P = activeRegion.passage; if (!P || !P.gore || passageShow <= 0) return; const red = passageShow * (P.turn ? smoothstep((cameraX + viewW / 2 - P.turn[1] + 600) / 900) : 1); if (red <= 0) return; const t = now * 0.001, n = mobileLowFx() ? 5 : mobileGfx ? 8 : 13;
+  const g = groundUnder(player.x, player.y - 4), at = g ? g.y : player.y; mistFloor = mistFloor === null || Math.abs(at - mistFloor) > 600 ? at : lerp(mistFloor, at, 0.05);
+  const q = 0.25, m = 1 / 24, left = cameraX - 40, topY = cameraY - 40, vw = viewW + 80, vh = VIRTUAL_H + 80, W = Math.ceil(vw * q), H = Math.ceil(vh * q);
+  if (!mistCv || mistCv.width !== W || mistCv.height !== H) { mistCv = makeCanvas(W, H); mistMask = makeCanvas(Math.ceil(vw * m), Math.ceil(vh * m)); }
+  const x = mistCv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.setTransform(q, 0, 0, q, -left * q, -topY * q);
+  for (let i = 0; i < n; i++) { const w = 820 + (i % 4) * 190, span = viewW + w, sx = cameraX - w + (((i * 397 - cameraX * (0.75 + i % 3 * 0.12) + t * (i % 2 ? 24 : -17)) % span) + span) % span, y = mistFloor - 190 - w * 0.40 - (i * 173 % 300) + Math.sin(t * 0.35 + i * 1.7) * 26; x.globalAlpha = 0.105 + 0.035 * Math.sin(t * 0.6 + i); x.drawImage(mistSprite(i, P.mist), sx, y, w, w * 0.40); }
+  const end = mistFloor - 190, tint = x.createLinearGradient(0, end - 240, 0, end); tint.addColorStop(0, 'rgba(120,8,12,0.05)'); tint.addColorStop(1, 'rgba(120,8,12,0)'); x.globalAlpha = 1; x.fillStyle = tint; x.fillRect(left, topY, vw, Math.max(0, end - topY)); // it thins out: no edge
+  // Only in the open cave: over the rock round it the haze turned the black red. Cut with a tiny picture of the opening, so the edge is soft
+  const k = mistMask.getContext('2d'), [O, dx, dy] = asPainted(P); k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, mistMask.width, mistMask.height); k.setTransform(m, 0, 0, m, -left * m, -topY * m);
+  k.beginPath(); [...O.ceil, ...[...O.walk].reverse()].forEach(([a, b], i) => i ? k.lineTo(a + dx, b + dy) : k.moveTo(a + dx, b + dy)); k.closePath(); k.fill();
+  if (O.isles) { k.globalCompositeOperation = 'destination-out'; k.beginPath(); O.isles.forEach(({ line, thick }) => { const a = line[0][0], e = line[line.length - 1][0]; line.forEach(([u, v], i) => i ? k.lineTo(u + dx, v + dy) : k.moveTo(u + dx, v + dy)); k.lineTo(e + dx, lineAt(line, e) + thick + dy); k.lineTo(a + dx, lineAt(line, a) + thick + dy); k.closePath(); }); k.fill(); k.globalCompositeOperation = 'source-over'; } // nor over the rock of the floors in it
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(mistMask, 0, 0, mistMask.width * q / m, mistMask.height * q / m);
+  ctx.save(); ctx.globalAlpha = red; ctx.drawImage(mistCv, left, topY, W / q, H / q); ctx.restore();
 }

@@ -2,7 +2,7 @@
 
 // MAIN: shared state, game flow and input, player, combat resolution, main loop, startup. Loads last.
 
-const BUILD_VERSION = 'v4.33-WINDED-HOUNDS';
+const BUILD_VERSION = 'v4.59-SOLIDGROUND';
 { // Corner label: index.html carries its own copy, so a stale page or stale code shows up as a mismatch
   const tag = document.getElementById('versionTag');
   if (tag && tag.textContent !== BUILD_VERSION) tag.textContent = `OUT OF SYNC: page ${tag.textContent} / code ${BUILD_VERSION}`;
@@ -76,15 +76,17 @@ function setGfxLevel(n) {
 // Another window size or monitor on desktop: judge it afresh, from full resolution
 function noteScreen() {
   const { vw, vh } = getLogicalViewport(), screen = mobileGfx ? 'phone' : `${vw}x${vh}@${window.devicePixelRatio}`;
-  if (screen !== gfxPerf.screen) { gfxLevel = 0; Object.assign(gfxPerf, { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen }); }
+  if (screen !== gfxPerf.screen) { gfxLevel = 0; Object.assign(gfxPerf, { time: 0, frames: 0, slow: 0, firstAvg: 0, locked: false, screen }); luxAfresh(); syncLux(); }
 }
 // Runs before anything is drawn, so a change of resolution never shows a blank frame
 function watchSpeed(frameMs) {
-  const p = gfxPerf, last = gfxSteps().length - 1; if (p.locked || last < 1) return;
+  const p = gfxPerf, last = gfxSteps().length - 1; if ((p.locked || last < 1) && !luxWanted()) return;
   if (gameFlowMode !== 'gameplay' || frameMs > 250) { p.time = p.frames = 0; return; } // menus, app switches
   p.time += frameMs; p.frames++;
   if (p.time < 1500) return;
   const avg = p.time / p.frames; p.time = p.frames = 0;
+  if (luxJudge(avg) || last < 1) return; // the lighting goes before any sharpness does (js/lux.js)
+  if (p.locked) return;
   if (gfxLevel >= last) {
     // Lowest step and no faster: something else sets the pace (Low Power Mode holds iPhones at 30fps), so keep the sharper picture
     p.locked = true; if (avg > p.firstAvg * 0.88) setGfxLevel(0);
@@ -122,10 +124,11 @@ const isCrouchingInput = () => Boolean(keys['KeyS'] || keys['ArrowDown']);
 // ---- Game flow: the one place that decides who gets the controls ------------------------------------------
 // gameplay | dialogue | cutscene | menu. Only syncGameFlow() writes it. A menu always wins, and pauses any scene under it.
 let gameFlowMode = 'menu';
-const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal', 'couchPickModal', 'levelModal'];
+const MENU_IDS = ['charCreateModal', 'saveSelectModal', 'loadingScreen', 'mainMenu', 'optionsModal', 'invModal', 'partyModal', 'couchPickModal', 'levelModal', 'frameViewer'];
 const isMenuOpen = () => inventoryOpen || MENU_IDS.some(id => !document.getElementById(id).classList.contains('hidden'));
 function clearHeldKeys() { heroBodies().forEach(c => { c.comboQueued = false; }); releaseTouchControls(); forgetPads(); allKeys().forEach(ks => { for (const k in ks) ks[k] = false; }); }
 function syncGameFlow() {
+  if (viewer.sim) return 'gameplay'; // the Frame Viewer's stage (js/frame-viewer.js)
   const mode = isMenuOpen() ? 'menu' : (narrativeMode() || 'gameplay');
   if (mode !== gameFlowMode) { gameFlowMode = mode; document.body.classList.toggle('controls-off', mode !== 'gameplay'); clearHeldKeys(); } // nothing held or queued carries across a change
   return mode;
@@ -730,6 +733,7 @@ const stamBarEl = document.getElementById('stamBar'), stamThresholdEl = document
 let lastT = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
+  if (viewer.on) { viewerFrame(now); return; } // js/frame-viewer.js
   if (mobileGfx && gameFlowMode === 'menu' && pvp.mode !== 'matched' && !partyLive() && now - lastT < 30) return; // 30fps behind menus keeps the phone cool
   watchSpeed(now - lastT);
   const rawDt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
@@ -802,6 +806,7 @@ function tick(now) {
   { updateCaveCamera(rawDt); const z = (1 + Math.max(0, kick.z)) * camZoom; ctx.translate(viewW * 0.5 * (1 - z) + kick.x, VIRTUAL_H * 0.66 * (1 - z) + kick.y); ctx.scale(z, z); }
 
   // 1. Parallax Background (2-0.jpeg for Story Cave, 1-1.webp for Sandbox)
+  reliefOpen(); // js/relief.js
   if (gameMode === 'story') renderStoryWorld(now, maxCam, maxCamY, simDt);
   else if (arenaLayers.bgReady && arenaLayers.bg) {
     const camRatio = maxCam > 0 ? (cameraX / maxCam) : 0.5;
@@ -831,6 +836,7 @@ function tick(now) {
     if (opp.hp > 0 && !(opp.buffs && opp.buffs.invisible > 0)) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(opp.x - 36, opp.y - 182, 72, 7); ctx.fillStyle = hasPvpConn ? '#d4882a' : '#b52828'; ctx.fillRect(opp.x - 35, opp.y - 181, 70 * (opp.hp / opp.maxHp), 5); }
   }
   const playerShadowFloor = gameMode === 'story' ? storyFloorBelowPlayer() : groundY;
+  luxPropShadows(); // js/lux.js
   drawArtFloor();
   drawBurns(gameMode === 'story' ? [...roomEnemies, dungeonBoss] : [hasPvpConn ? pvp.remote : enemy]);
   if (gameMode === 'story') { drawAltarFloor(); drawRockfall(); }
@@ -839,18 +845,19 @@ function tick(now) {
   renderCharacter(player, pPose, debugMode, playerShadowFloor, pSprinting);
   drawBurns([player, ...partyHere()]);
   if (gameMode === 'story' && arenaLayers.caveReady) renderStoryForeground(now);
-  renderSpecialEntities();
+  reliefShut(); renderSpecialEntities();
   renderGibs();
   particles.forEach(drawParticle); ctx.globalAlpha = 1;
   if (gameMode === 'story' && arenaLayers.caveReady) { drawCaveAtmosphere(now); drawGraveMist(now, simDt); drawCrimsonMist(now); drawWyrmFx(now); drawGateGlow(now); drawImpacts(); drawAltarGlow(now); }
   drawHitBursts(); if (gameMode === 'story') { drawPartyMarks(); drawHeroTags(); }
-  ctx.globalAlpha = 1; ctx.restore();
+  luxGather(now); ctx.globalAlpha = 1; ctx.restore();
   if (roomFadeAlpha > 0.01) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(6, 7, 11, ${roomFadeAlpha})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
   }
+  luxFrame(now); fillLuxDesk(); // the finished picture, lit
   couchHud(); statsHud(); const one = bodyOf(0); // the bars top left are player 1's
   const stamPct = clamp((one.stamina / one.maxStamina) * 100, 0, 100);
   if (stamDenyTimer > 0) { stamDenyTimer -= rawDt; if (stamDenyTimer <= 0) document.getElementById('stamWrap').classList.remove('denied'); }
