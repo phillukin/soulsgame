@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "colyseus": {
+      "commit": "9e3ce1326a057f7f1edb71330e1cbb731b9e9536",
+      "computedHash": "241e3318437d42ab6ee8faeedf4c03dee323e327892fc4f7a4c543858c6d76ea",
+      "skillPath": "SKILL.md",
+      "source": "colyseus/skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
