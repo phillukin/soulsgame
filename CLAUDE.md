@@ -17,10 +17,10 @@
 1. `index.html` (markup, `#dungeon-design-rules`, PeerJS, ordered scripts)
 2. `css/styles.css`, `css/menus.css`, `css/frame-viewer.css`
 3. `data/dialogue.json`, `data/sprite-packs.json` (generated)
-4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
+4. `js/audio.js` -> `js/assets.js` -> `js/combat-ik.js` -> `js/no-blood.js` -> `js/weapons.js` -> `js/vfx-special.js` -> `js/greatsword-arts.js` -> `js/mace-arts.js` -> `js/lighting.js` -> `js/blade-aura.js` -> `js/fires.js` -> `js/creatures.js` -> `js/dragon.js` -> `js/crimson.js` -> `js/beasts.js` -> `js/mob-arms.js` -> `js/voices.js` -> `js/npc-ai.js` -> `js/cutscene.js` -> `js/net-p2p.js` -> `js/net-colyseus.js` -> `js/input.js` -> `js/net-world.js` -> `js/couch.js` -> `js/stats.js` -> `js/regions.js` -> `js/regions/*.js` (one per region, then `threshold.js`, which joins two) -> `js/forest.js` -> `js/passages.js` -> `js/depths.js` -> `js/ways.js` -> `js/ledge-scene.js` -> `js/collision.js` -> `js/hunt.js` -> `js/world-story.js` -> `js/vanguard.js` -> `js/ui-modals.js` -> `js/frame-viewer.js` -> `js/piece-editor.js` -> `js/relief.js` -> `js/lux.js` -> `js/main.js`
 
 ## Contracts (Do Not Break)
-- `BUILD_VERSION`: `v4.59-SOLIDGROUND`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
+- `BUILD_VERSION`: `v4.60-ONLINEROOMS`. Raise it on EVERY push so the user can tell which build they are testing. Update it together in: `js/main.js`, `index.html` (`<title>`, `#versionTag`, `#buildTag`, and `?v=` on every local script and stylesheet), and here.
 - `SAVE_STORAGE_KEY`: `ashen_duel_saves_v1` (keep `migrateSaveX`, `worldV`, and `introEscaped` compatible)
 - Region `roomId`, and boss/loot/bonfire/enemy ids: saves store them. Never rename or reuse one. Saves keep `bosses: [ids]`, plus the old `bossDefeated` for older builds.
 - Staging and live share one origin, so they share the same browser saves: a save written by staging must still load in the live build.
@@ -281,6 +281,13 @@
 - A host who answers but cannot be reached is `blocked`: the menu says the networks are in the way, never "no host". Only a TURN relay in `PEER_CONFIG` gets round that.
 - Players on different builds cannot join each other: the menu tells them to reload.
 - Test with 2 to 4 browser windows and 150 ms of lag, and once alone.
+
+## Online Server (`server/`, `js/net-colyseus.js`)
+- Colyseus 0.18 (read the `colyseus` skill first). The arena goes to the server first and falls back to P2P, which is the casual, unranked way (user's rule). Story co-op is still PeerJS only.
+- `js/net-colyseus.js` dresses a room up as a PeerJS connection for `adoptLink()`. The server relays P2P packets unchanged: a new packet `type` must be added to `Relay` in `server/src/rooms/ArenaRoom.ts`.
+- `ONLINE_LIVE` is empty: the live game stays P2P only until the server is hosted. On localhost the game looks for it at port 2567.
+- Never let a client send stats, cinder, loot or a whole save. `addCinder()` and `grantItem()` are for server code only.
+- New heads, shields, armor sets, weapons or level costs: change `server/src/game/rules.ts` too. Run `npm test` and `npm run typecheck` in `server/`.
 
 ## Local Co-op & Controllers
 - `js/couch.js` (its header explains the design). Story mode only, never together with online play. `player`, `keys` and the skill shots are lent to one player at a time: `asHero(i, f)`, `eachHero(f)`.
